@@ -75,7 +75,7 @@ export function Sidebar() {
             "text-xl font-bold transition-opacity duration-200",
             !expanded && !isMobile && "opacity-0"
           )}>
-            GymZenith
+            SparkMotion
           </h1>
           
           {!isMobile && (

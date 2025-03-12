@@ -19,7 +19,7 @@ export function AIChatbot() {
     {
       id: '1',
       role: 'assistant',
-      content: 'Hello! I\'m your GymZenith AI assistant. How can I help you today?',
+      content: 'Hello! I\'m your SparkMotion AI assistant. How can I help you today?',
       timestamp: new Date(),
     },
   ]);

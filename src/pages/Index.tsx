@@ -19,7 +19,7 @@ const Index = () => {
         <div className="flex-1 flex flex-col justify-center p-6 md:p-12 lg:p-20">
           <div className="max-w-xl mx-auto md:mx-0">
             <h1 className="text-5xl md:text-6xl font-bold tracking-tight mb-6 gym-gradient-text">
-              GymZenith
+              SparkMotion
             </h1>
             <p className="text-4xl font-semibold mb-4">
               Gymnastics Class Management Simplified
