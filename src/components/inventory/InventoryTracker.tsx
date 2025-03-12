@@ -26,7 +26,8 @@ import {
   AlertTriangle,
   TrendingUp,
   TrendingDown,
-  BarChart
+  BarChart,
+  Package
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
