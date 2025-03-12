@@ -1,0 +1,63 @@
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProfileSettings } from "./ProfileSettings";
+import { NotificationSettings } from "./NotificationSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { SecuritySettings } from "./SecuritySettings";
+import { User, Bell, Palette, Shield } from "lucide-react";
+
+export function SettingsTabs() {
+  return (
+    <Tabs defaultValue="profile" className="w-full">
+      <TabsList className="flex w-full border-b rounded-none h-auto p-0 bg-transparent space-x-4 px-6 pt-4">
+        <TabsTrigger 
+          value="profile" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <User className="h-4 w-4" />
+          <span>Profile</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="notifications" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Bell className="h-4 w-4" />
+          <span>Notifications</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="appearance" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Palette className="h-4 w-4" />
+          <span>Appearance</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="security" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Shield className="h-4 w-4" />
+          <span>Security</span>
+        </TabsTrigger>
+      </TabsList>
+      
+      <TabsContent value="profile" className="p-6">
+        <ProfileSettings />
+      </TabsContent>
+      
+      <TabsContent value="notifications" className="p-6">
+        <NotificationSettings />
+      </TabsContent>
+      
+      <TabsContent value="appearance" className="p-6">
+        <AppearanceSettings />
+      </TabsContent>
+      
+      <TabsContent value="security" className="p-6">
+        <SecuritySettings />
+      </TabsContent>
+    </Tabs>
+  );
+}

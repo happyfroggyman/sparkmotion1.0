@@ -13,8 +13,8 @@ import Students from "./pages/Students";
 import Progress from "./pages/Progress";
 import Inventory from "./pages/Inventory";
 import Reports from "./pages/Reports";
+import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
-import { AIChatbot } from "./components/chat/AIChatbot";
 import Support from "./pages/Support";
 
 const queryClient = new QueryClient();
@@ -39,6 +39,7 @@ const App = () => (
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/support" element={<Support />} />
+              <Route path="/settings" element={<Settings />} />
             </Route>
             
             {/* Catch-all route */}

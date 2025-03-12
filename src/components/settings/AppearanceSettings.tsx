@@ -1,0 +1,134 @@
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+
+export function AppearanceSettings() {
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  const [settings, setSettings] = useState({
+    theme: "system",
+    fontSize: "medium",
+    compactMode: "expanded",
+  });
+
+  const handleThemeChange = (value: string) => {
+    setSettings({
+      ...settings,
+      theme: value,
+    });
+  };
+
+  const handleFontSizeChange = (value: string) => {
+    setSettings({
+      ...settings,
+      fontSize: value,
+    });
+  };
+
+  const handleCompactModeChange = (value: string) => {
+    setSettings({
+      ...settings,
+      compactMode: value,
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    
+    // This would typically save to a database or local storage
+    setTimeout(() => {
+      toast({
+        title: "Appearance settings updated",
+        description: "Your appearance preferences have been saved.",
+      });
+      setIsLoading(false);
+    }, 600);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-lg font-medium">Appearance Settings</h3>
+        <p className="text-sm text-muted-foreground">
+          Customize how SparkMotion looks and feels.
+        </p>
+      </div>
+      
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>Theme</Label>
+            <RadioGroup
+              value={settings.theme}
+              onValueChange={handleThemeChange}
+              className="flex flex-col space-y-1"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="light" id="theme-light" />
+                <Label htmlFor="theme-light" className="font-normal">Light</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="dark" id="theme-dark" />
+                <Label htmlFor="theme-dark" className="font-normal">Dark</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="system" id="theme-system" />
+                <Label htmlFor="theme-system" className="font-normal">System</Label>
+              </div>
+            </RadioGroup>
+          </div>
+          
+          <div className="space-y-2">
+            <Label htmlFor="font-size">Font Size</Label>
+            <Select
+              value={settings.fontSize}
+              onValueChange={handleFontSizeChange}
+            >
+              <SelectTrigger id="font-size">
+                <SelectValue placeholder="Select font size" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="small">Small</SelectItem>
+                <SelectItem value="medium">Medium</SelectItem>
+                <SelectItem value="large">Large</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <div className="space-y-2">
+            <Label>Layout Density</Label>
+            <RadioGroup
+              value={settings.compactMode}
+              onValueChange={handleCompactModeChange}
+              className="flex flex-col space-y-1"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="compact" id="layout-compact" />
+                <Label htmlFor="layout-compact" className="font-normal">Compact</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="comfortable" id="layout-comfortable" />
+                <Label htmlFor="layout-comfortable" className="font-normal">Comfortable</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="expanded" id="layout-expanded" />
+                <Label htmlFor="layout-expanded" className="font-normal">Expanded</Label>
+              </div>
+            </RadioGroup>
+          </div>
+        </div>
+        
+        <div className="flex justify-end">
+          <Button type="submit" disabled={isLoading}>
+            {isLoading ? "Saving..." : "Save Preferences"}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
