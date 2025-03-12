@@ -11,6 +11,7 @@ import Dashboard from "./pages/Dashboard";
 import Calendar from "./pages/Calendar";
 import Students from "./pages/Students";
 import Progress from "./pages/Progress";
+import Inventory from "./pages/Inventory";
 import NotFound from "./pages/NotFound";
 import { AIChatbot } from "./components/chat/AIChatbot";
 
@@ -33,6 +34,7 @@ const App = () => (
               <Route path="/calendar" element={<Calendar />} />
               <Route path="/students" element={<Students />} />
               <Route path="/progress" element={<Progress />} />
+              <Route path="/inventory" element={<Inventory />} />
               <Route path="/support" element={<div className="p-8"><AIChatbot /></div>} />
             </Route>
             
