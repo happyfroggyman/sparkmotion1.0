@@ -15,6 +15,7 @@ import Inventory from "./pages/Inventory";
 import Reports from "./pages/Reports";
 import NotFound from "./pages/NotFound";
 import { AIChatbot } from "./components/chat/AIChatbot";
+import Support from "./pages/Support";
 
 const queryClient = new QueryClient();
 
@@ -37,7 +38,7 @@ const App = () => (
               <Route path="/progress" element={<Progress />} />
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/reports" element={<Reports />} />
-              <Route path="/support" element={<div className="p-8"><AIChatbot /></div>} />
+              <Route path="/support" element={<Support />} />
             </Route>
             
             {/* Catch-all route */}
