@@ -14,7 +14,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         <LayoutProvider>
           <App />
-          <Toaster />
         </LayoutProvider>
       </ThemeProvider>
     </BrowserRouter>

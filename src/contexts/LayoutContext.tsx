@@ -12,21 +12,27 @@ const LayoutContext = createContext<LayoutContextType | undefined>(undefined);
 
 export function LayoutProvider({ children }: { children: React.ReactNode }) {
   const [density, setDensity] = useState<LayoutDensity>(() => {
-    // Get saved density from localStorage or default to expanded
-    const savedDensity = localStorage.getItem("layoutDensity") as LayoutDensity;
-    return savedDensity && ["compact", "comfortable", "expanded"].includes(savedDensity)
-      ? savedDensity
-      : "expanded";
+    // If running in the browser, try to get from localStorage
+    if (typeof window !== 'undefined') {
+      const savedDensity = localStorage.getItem("layoutDensity") as LayoutDensity;
+      return savedDensity && ["compact", "comfortable", "expanded"].includes(savedDensity)
+        ? savedDensity
+        : "expanded";
+    }
+    return "expanded"; // Default value when not in browser
   });
 
   useEffect(() => {
-    // Save density preference to localStorage
-    localStorage.setItem("layoutDensity", density);
-    
-    // Apply layout density classes to the document
-    const root = window.document.documentElement;
-    root.classList.remove("layout-compact", "layout-comfortable", "layout-expanded");
-    root.classList.add(`layout-${density}`);
+    // Only run in browser environment
+    if (typeof window !== 'undefined') {
+      // Save density preference to localStorage
+      localStorage.setItem("layoutDensity", density);
+      
+      // Apply layout density classes to the document
+      const root = window.document.documentElement;
+      root.classList.remove("layout-compact", "layout-comfortable", "layout-expanded");
+      root.classList.add(`layout-${density}`);
+    }
   }, [density]);
 
   const value = { density, setDensity };
