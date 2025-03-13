@@ -2,11 +2,12 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { StudentForm } from '@/components/students/StudentForm';
-import { StudentList } from '@/components/students/StudentList';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { UserPlus } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { StatCard } from '@/components/dashboard/StatCard';
+import { QuickActions } from '@/components/dashboard/QuickActions';
+import { ClassCalendar } from '@/components/calendar/ClassCalendar';
+import { AIChatbot } from '@/components/chat/AIChatbot';
+import { ReportsDashboard } from '@/components/reports/ReportsDashboard';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getStudentTableName, dynamicTable } from '@/utils/dynamicTables';
@@ -34,7 +35,6 @@ interface Student {
 }
 
 const Dashboard = () => {
-  const [showStudentForm, setShowStudentForm] = useState(false);
   const [studentTableName, setStudentTableName] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -53,9 +53,9 @@ const Dashboard = () => {
     fetchTableName();
   }, [user]);
 
-  // Fetch students from dynamic Supabase table
-  const { data: students, isLoading, refetch } = useQuery({
-    queryKey: ['students', user?.id, studentTableName],
+  // Fetch students count from dynamic Supabase table
+  const { data: students, isLoading } = useQuery({
+    queryKey: ['students-count', user?.id, studentTableName],
     queryFn: async () => {
       // Check if user is authenticated and we have a table name
       if (!user || !studentTableName) {
@@ -87,75 +87,69 @@ const Dashboard = () => {
     enabled: !!user && !!studentTableName,
   });
 
-  const handleAddStudent = () => {
-    setShowStudentForm(true);
-  };
-
-  const handleStudentAdded = () => {
-    setShowStudentForm(false);
-    refetch();
-    toast({
-      title: 'Success',
-      description: 'Student has been registered successfully',
-    });
-  };
-
-  const handleStudentDeleted = () => {
-    refetch();
-    toast({
-      title: 'Student removed',
-      description: 'Student has been successfully removed from your records',
-    });
-  };
+  const studentCount = students?.length || 0;
 
   return (
     <DashboardLayout>
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-2">
+      <div className="space-y-6">
+        {/* Page Header */}
         <div>
           <h1 className="text-3xl font-bold">Dashboard</h1>
           <p className="text-muted-foreground">Welcome to your coaching dashboard</p>
-          {studentTableName && (
-            <p className="text-xs text-muted-foreground mt-1">Using table: {studentTableName}</p>
-          )}
         </div>
         
-        <Button 
-          onClick={handleAddStudent} 
-          className="mt-4 md:mt-0"
-          disabled={!studentTableName}
-        >
-          <UserPlus className="mr-2 h-4 w-4" />
-          Add New Student
-        </Button>
+        {/* Stats Row */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <StatCard 
+            title="Students"
+            value={studentCount.toString()}
+            description="Total registered"
+            trend="+12.5%"
+            trendUp={true}
+            icon="users"
+          />
+          <StatCard 
+            title="Classes"
+            value="24"
+            description="This week"
+            trend="+4.2%"
+            trendUp={true}
+            icon="calendar"
+          />
+          <StatCard 
+            title="Revenue"
+            value="$4,891"
+            description="This month"
+            trend="+10.6%"
+            trendUp={true}
+            icon="dollar"
+          />
+          <StatCard 
+            title="Renewal Rate"
+            value="86%"
+            description="Last 30 days"
+            trend="-2.3%"
+            trendUp={false}
+            icon="activity"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Quick Actions */}
+          <QuickActions />
+          
+          {/* Class Calendar */}
+          <ClassCalendar />
+        </div>
+        
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* AI Chatbot */}
+          <AIChatbot />
+          
+          {/* Reports Dashboard */}
+          <ReportsDashboard />
+        </div>
       </div>
-      
-      {/* Student List */}
-      <StudentList 
-        students={students as Student[] || []} 
-        isLoading={isLoading || !studentTableName} 
-        onStudentDeleted={handleStudentDeleted}
-        tableName={studentTableName}
-      />
-      
-      {/* New Student Dialog */}
-      <Dialog open={showStudentForm} onOpenChange={setShowStudentForm}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Add New Student</DialogTitle>
-            <DialogDescription>
-              Register a new student to the system
-            </DialogDescription>
-          </DialogHeader>
-          {showStudentForm && studentTableName && (
-            <StudentForm 
-              onSuccess={handleStudentAdded} 
-              onCancel={() => setShowStudentForm(false)} 
-              tableName={studentTableName}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </DashboardLayout>
   );
 };
