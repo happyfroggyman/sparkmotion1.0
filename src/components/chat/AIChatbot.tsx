@@ -75,7 +75,7 @@ export function AIChatbot() {
       <CardHeader className="flex-none">
         <CardTitle className="text-xl flex items-center">
           <Bot className="h-5 w-5 mr-2 text-primary" />
-          AI Assistant
+          Sparky
         </CardTitle>
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4">
@@ -97,7 +97,7 @@ export function AIChatbot() {
                   <User className="h-4 w-4" />
                 )}
                 <span className="font-semibold">
-                  {message.role === 'user' ? 'You' : 'Assistant'}
+                  {message.role === 'user' ? 'You' : 'Sparky'}
                 </span>
               </div>
               <div className="whitespace-pre-wrap">{message.content}</div>

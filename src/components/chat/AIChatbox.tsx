@@ -79,7 +79,7 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
         <div className="flex items-center justify-between">
           <CardTitle className="text-base flex items-center">
             <Bot className="h-5 w-5 mr-2 text-primary" />
-            AI Assistant
+            Sparky
           </CardTitle>
           <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
             <X className="h-4 w-4" />
@@ -105,7 +105,7 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
                   <User className="h-4 w-4" />
                 )}
                 <span className="font-semibold">
-                  {message.role === 'user' ? 'You' : 'Assistant'}
+                  {message.role === 'user' ? 'You' : 'Sparky'}
                 </span>
               </div>
               <div className="whitespace-pre-wrap">{message.content}</div>
