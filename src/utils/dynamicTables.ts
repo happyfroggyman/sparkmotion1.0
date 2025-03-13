@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export async function getStudentTableName(profileId: string): Promise<string | null> {
   try {
+    console.log('Fetching student table name for profile:', profileId);
+    
     const { data, error } = await supabase
       .from('profile_student_tables')
       .select('table_name')
@@ -17,6 +19,7 @@ export async function getStudentTableName(profileId: string): Promise<string | n
       return null;
     }
     
+    console.log('Retrieved table name:', data?.table_name);
     return data?.table_name || null;
   } catch (error) {
     console.error('Error fetching student table name:', error);
@@ -30,6 +33,7 @@ export async function getStudentTableName(profileId: string): Promise<string | n
  * since we're working with dynamic table names
  */
 export function dynamicTable(tableName: string) {
+  console.log('Using dynamic table:', tableName);
   // Force type assertion with 'any' to bypass TypeScript's static type checking
   // This is necessary because we're working with dynamic table names
   return supabase.from(tableName as any);

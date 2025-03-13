@@ -42,7 +42,9 @@ const Students = () => {
   useEffect(() => {
     const fetchTableName = async () => {
       if (user) {
+        console.log('Fetching table name for user:', user.id);
         const tableName = await getStudentTableName(user.id);
+        console.log('Setting student table name:', tableName);
         setStudentTableName(tableName);
       }
     };
@@ -54,15 +56,18 @@ const Students = () => {
     queryKey: ['students', user?.id, studentTableName],
     queryFn: async () => {
       if (!user || !studentTableName) {
+        console.log('User or table name not available, returning empty array');
         return [] as Student[];
       }
       
+      console.log(`Fetching students from table: ${studentTableName} for profile: ${user.id}`);
       const { data, error } = await dynamicTable(studentTableName)
         .select('*')
         .eq('profile_id', user.id)
         .order('last_name', { ascending: true });
 
       if (error) {
+        console.error('Error loading students:', error);
         toast({
           title: 'Error loading students',
           description: error.message,
@@ -71,6 +76,7 @@ const Students = () => {
         throw error;
       }
       
+      console.log('Students data retrieved:', data);
       // Convert to unknown first and then to Student[] to avoid type errors
       return (data as unknown as Student[]) || [];
     },
