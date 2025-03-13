@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { 
@@ -33,71 +33,232 @@ import {
   AlertTriangle,
   TrendingUp,
   TrendingDown,
-  BarChart,
   Package
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
-import { InventoryItemForm, InventoryItem } from "./InventoryItemForm";
+import { InventoryItemForm, InventoryItem, Category } from "./InventoryItemForm";
+import { supabase } from "@/integrations/supabase/client";
 
-// Mock data for inventory items
-const mockInventoryItems = [
-  { id: 1, name: "SparkMotion T-Shirt", category: "Apparel", price: 24.99, quantity: 45, threshold: 10 },
-  { id: 2, name: "Water Bottle", category: "Accessories", price: 12.99, quantity: 32, threshold: 15 },
-  { id: 3, name: "Resistance Bands (Set of 3)", category: "Equipment", price: 19.99, quantity: 18, threshold: 10 },
-  { id: 4, name: "Yoga Mat", category: "Equipment", price: 29.99, quantity: 8, threshold: 10 },
-  { id: 5, name: "Protein Powder (2lb)", category: "Nutrition", price: 39.99, quantity: 12, threshold: 5 },
-  { id: 6, name: "Gym Bag", category: "Accessories", price: 34.99, quantity: 7, threshold: 8 },
-  { id: 7, name: "Jump Rope", category: "Equipment", price: 14.99, quantity: 22, threshold: 10 },
-  { id: 8, name: "Workout Gloves", category: "Accessories", price: 19.99, quantity: 4, threshold: 10 },
-];
+// Inventory statistics type
+interface InventoryStat {
+  name: string;
+  value: string;
+  icon: any;
+  color: string;
+}
 
-// Mock data for inventory statistics
-const inventoryStats = [
-  { name: "Total Items", value: "8", icon: Package, color: "text-gym-purple" },
-  { name: "Low Stock Items", value: "3", icon: AlertTriangle, color: "text-gym-coral" },
-  { name: "High Turnover", value: "2", icon: TrendingUp, color: "text-gym-blue" },
-  { name: "Slow Movers", value: "1", icon: TrendingDown, color: "text-gym-teal" },
-];
+// Category distribution type
+interface CategoryDistribution {
+  id: string;
+  name: string;
+  count: number;
+  percentage: number;
+  color: string;
+}
 
 export function InventoryTracker() {
-  const [inventoryItems, setInventoryItems] = useState(mockInventoryItems);
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryDistribution, setCategoryDistribution] = useState<CategoryDistribution[]>([]);
+  const [inventoryStats, setInventoryStats] = useState<InventoryStat[]>([
+    { name: "Total Items", value: "0", icon: Package, color: "text-gym-purple" },
+    { name: "Low Stock Items", value: "0", icon: AlertTriangle, color: "text-gym-coral" },
+    { name: "High Turnover", value: "0", icon: TrendingUp, color: "text-gym-blue" },
+    { name: "Slow Movers", value: "0", icon: TrendingDown, color: "text-gym-teal" },
+  ]);
+
+  // Category colors mapping
+  const categoryColors: Record<string, string> = {
+    'Apparel': 'bg-gym-purple',
+    'Equipment': 'bg-gym-teal',
+    'Accessories': 'bg-gym-blue',
+    'Nutrition': 'bg-gym-coral',
+  };
+
+  useEffect(() => {
+    fetchInventoryData();
+  }, []);
+
+  const fetchInventoryData = async () => {
+    try {
+      setLoading(true);
+      
+      // Fetch categories
+      const { data: categoriesData, error: categoriesError } = await supabase
+        .from('inventory_categories')
+        .select('*');
+      
+      if (categoriesError) throw categoriesError;
+      setCategories(categoriesData || []);
+      
+      // Fetch inventory items with their categories
+      const { data: itemsData, error: itemsError } = await supabase
+        .from('inventory_items')
+        .select(`
+          *,
+          inventory_categories (name)
+        `);
+      
+      if (itemsError) throw itemsError;
+      
+      // Transform the data to match our component's expected format
+      const formattedItems: InventoryItem[] = (itemsData || []).map(item => ({
+        id: item.id,
+        name: item.name,
+        category_id: item.category_id,
+        category_name: item.inventory_categories?.name || 'Unknown',
+        price: item.price,
+        quantity: item.quantity,
+        threshold: item.threshold
+      }));
+      
+      setInventoryItems(formattedItems);
+      
+      // Calculate statistics
+      updateInventoryStats(formattedItems, categoriesData || []);
+      
+    } catch (error) {
+      console.error('Error fetching inventory data:', error);
+      toast.error('Failed to load inventory data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateInventoryStats = (items: InventoryItem[], cats: Category[]) => {
+    // Calculate low stock items
+    const lowStockCount = items.filter(item => item.quantity <= item.threshold).length;
+    
+    // For demo purposes, we'll just set high turnover and slow movers to fixed values
+    // In a real app, this would be calculated based on sales data
+    const highTurnoverCount = Math.min(2, items.length);
+    const slowMoversCount = Math.min(1, items.length);
+    
+    // Update inventory stats
+    setInventoryStats([
+      { name: "Total Items", value: items.length.toString(), icon: Package, color: "text-gym-purple" },
+      { name: "Low Stock Items", value: lowStockCount.toString(), icon: AlertTriangle, color: "text-gym-coral" },
+      { name: "High Turnover", value: highTurnoverCount.toString(), icon: TrendingUp, color: "text-gym-blue" },
+      { name: "Slow Movers", value: slowMoversCount.toString(), icon: TrendingDown, color: "text-gym-teal" },
+    ]);
+    
+    // Calculate category distribution
+    if (cats.length > 0 && items.length > 0) {
+      const categoryCount: Record<string, number> = {};
+      
+      // Initialize count for all categories
+      cats.forEach(cat => {
+        categoryCount[cat.id] = 0;
+      });
+      
+      // Count items per category
+      items.forEach(item => {
+        if (categoryCount[item.category_id] !== undefined) {
+          categoryCount[item.category_id]++;
+        }
+      });
+      
+      // Calculate percentages and create distribution objects
+      const distribution: CategoryDistribution[] = cats.map(cat => {
+        const count = categoryCount[cat.id] || 0;
+        const percentage = items.length > 0 ? Math.round((count / items.length) * 100) : 0;
+        
+        return {
+          id: cat.id,
+          name: cat.name,
+          count,
+          percentage,
+          color: categoryColors[cat.name] || 'bg-gray-500'
+        };
+      });
+      
+      setCategoryDistribution(distribution);
+    }
+  };
 
   const filteredItems = inventoryItems.filter(item => 
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.category.toLowerCase().includes(searchTerm.toLowerCase())
+    (item.category_name && item.category_name.toLowerCase().includes(searchTerm.toLowerCase()))
   );
   
-  const handleAddStock = (id: number, amount: number) => {
-    setInventoryItems(items => 
-      items.map(item => 
-        item.id === id ? { ...item, quantity: item.quantity + amount } : item
-      )
-    );
-    
-    const itemName = inventoryItems.find(item => item.id === id)?.name;
-    toast.success(`Added ${amount} units to ${itemName}`);
+  const handleAddStock = async (id: string, amount: number) => {
+    try {
+      const item = inventoryItems.find(item => item.id === id);
+      if (!item) return;
+      
+      const newQuantity = item.quantity + amount;
+      
+      const { error } = await supabase
+        .from('inventory_items')
+        .update({ quantity: newQuantity })
+        .eq('id', id);
+      
+      if (error) throw error;
+      
+      // Update local state
+      setInventoryItems(items => 
+        items.map(item => 
+          item.id === id ? { ...item, quantity: newQuantity } : item
+        )
+      );
+      
+      toast.success(`Added ${amount} units to ${item.name}`);
+      
+      // Update stats
+      updateInventoryStats(
+        inventoryItems.map(item => item.id === id ? { ...item, quantity: newQuantity } : item),
+        categories
+      );
+      
+    } catch (error) {
+      console.error('Error adding stock:', error);
+      toast.error('Failed to update stock');
+    }
   };
   
-  const handleRemoveStock = (id: number, amount: number) => {
-    const item = inventoryItems.find(item => item.id === id);
-    if (!item) return;
-    
-    if (item.quantity < amount) {
-      toast.error(`Cannot remove ${amount} units. Only ${item.quantity} in stock.`);
-      return;
+  const handleRemoveStock = async (id: string, amount: number) => {
+    try {
+      const item = inventoryItems.find(item => item.id === id);
+      if (!item) return;
+      
+      if (item.quantity < amount) {
+        toast.error(`Cannot remove ${amount} units. Only ${item.quantity} in stock.`);
+        return;
+      }
+      
+      const newQuantity = item.quantity - amount;
+      
+      const { error } = await supabase
+        .from('inventory_items')
+        .update({ quantity: newQuantity })
+        .eq('id', id);
+      
+      if (error) throw error;
+      
+      // Update local state
+      setInventoryItems(items => 
+        items.map(item => 
+          item.id === id ? { ...item, quantity: newQuantity } : item
+        )
+      );
+      
+      toast.success(`Removed ${amount} units from ${item.name}`);
+      
+      // Update stats
+      updateInventoryStats(
+        inventoryItems.map(item => item.id === id ? { ...item, quantity: newQuantity } : item),
+        categories
+      );
+      
+    } catch (error) {
+      console.error('Error removing stock:', error);
+      toast.error('Failed to update stock');
     }
-    
-    setInventoryItems(items => 
-      items.map(item => 
-        item.id === id ? { ...item, quantity: item.quantity - amount } : item
-      )
-    );
-    
-    toast.success(`Removed ${amount} units from ${item.name}`);
   };
 
   const handleEditItem = (item: InventoryItem) => {
@@ -108,37 +269,55 @@ export function InventoryTracker() {
     setIsAddingItem(true);
   };
 
-  const handleDeleteItem = (id: number) => {
-    const item = inventoryItems.find(item => item.id === id);
-    if (!item) return;
-    
-    setInventoryItems(items => items.filter(item => item.id !== id));
-    toast.success(`Removed ${item.name} from inventory`);
+  const handleDeleteItem = async (id: string) => {
+    try {
+      const item = inventoryItems.find(item => item.id === id);
+      if (!item) return;
+      
+      const { error } = await supabase
+        .from('inventory_items')
+        .delete()
+        .eq('id', id);
+      
+      if (error) throw error;
+      
+      // Update local state
+      setInventoryItems(items => items.filter(item => item.id !== id));
+      
+      toast.success(`Removed ${item.name} from inventory`);
+      
+      // Update stats
+      updateInventoryStats(
+        inventoryItems.filter(item => item.id !== id),
+        categories
+      );
+      
+    } catch (error) {
+      console.error('Error deleting item:', error);
+      toast.error('Failed to delete item');
+    }
   };
 
-  const handleItemFormSuccess = () => {
-    // In a real app, we would save to database
+  const handleItemFormSuccess = (item: InventoryItem) => {
     if (editingItem) {
+      // Update existing item in the list
       setInventoryItems(items => 
-        items.map(item => item.id === editingItem.id ? { ...editingItem } : item)
+        items.map(i => i.id === item.id ? item : i)
       );
       setEditingItem(null);
     } else {
-      // Add new item with a generated ID
-      const newId = Math.max(...inventoryItems.map(item => item.id)) + 1;
-      setInventoryItems(items => [
-        ...items,
-        { 
-          id: newId,
-          name: "New Item",
-          category: "Apparel",
-          price: 20.00,
-          quantity: 10,
-          threshold: 5
-        }
-      ]);
+      // Add new item to the list
+      setInventoryItems(items => [...items, item]);
       setIsAddingItem(false);
     }
+    
+    // Update stats
+    updateInventoryStats(
+      editingItem 
+        ? inventoryItems.map(i => i.id === item.id ? item : i)
+        : [...inventoryItems, item],
+      categories
+    );
   };
 
   const handleItemFormCancel = () => {
@@ -146,20 +325,11 @@ export function InventoryTracker() {
     setEditingItem(null);
   };
 
-  // Calculate updated stats
-  const lowStockCount = inventoryItems.filter(item => item.quantity <= item.threshold).length;
-  const updatedStats = [
-    { ...inventoryStats[0], value: inventoryItems.length.toString() },
-    { ...inventoryStats[1], value: lowStockCount.toString() },
-    { ...inventoryStats[2], value: "2" }, // Keep mock data for now
-    { ...inventoryStats[3], value: "1" }, // Keep mock data for now
-  ];
-
   return (
     <div className="space-y-6">
       {/* Inventory Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {updatedStats.map((stat) => (
+        {inventoryStats.map((stat) => (
           <Card key={stat.name}>
             <CardContent className="p-4 flex items-center gap-4">
               <div className={`rounded-full p-2 ${stat.color} bg-opacity-10`}>
@@ -182,34 +352,30 @@ export function InventoryTracker() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-sm font-medium">Apparel</span>
-                <span className="text-sm">13%</span>
+            {categoryDistribution.map((category) => (
+              <div key={category.id} className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm font-medium">{category.name}</span>
+                  <span className="text-sm">{category.percentage}%</span>
+                </div>
+                <Progress 
+                  value={category.percentage} 
+                  indicatorClassName={category.color} 
+                />
               </div>
-              <Progress value={13} indicatorClassName="bg-gym-purple" />
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-sm font-medium">Accessories</span>
-                <span className="text-sm">38%</span>
+            ))}
+            
+            {categoryDistribution.length === 0 && !loading && (
+              <div className="text-center py-4 text-muted-foreground">
+                No inventory data available
               </div>
-              <Progress value={38} indicatorClassName="bg-gym-blue" />
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-sm font-medium">Equipment</span>
-                <span className="text-sm">37%</span>
+            )}
+            
+            {loading && (
+              <div className="text-center py-4 text-muted-foreground">
+                Loading category data...
               </div>
-              <Progress value={37} indicatorClassName="bg-gym-teal" />
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-sm font-medium">Nutrition</span>
-                <span className="text-sm">12%</span>
-              </div>
-              <Progress value={12} indicatorClassName="bg-gym-coral" />
-            </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -250,7 +416,13 @@ export function InventoryTracker() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredItems.length === 0 ? (
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
+                      Loading inventory items...
+                    </TableCell>
+                  </TableRow>
+                ) : filteredItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
                       No items found
@@ -260,8 +432,8 @@ export function InventoryTracker() {
                   filteredItems.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>{item.category}</TableCell>
-                      <TableCell>${item.price.toFixed(2)}</TableCell>
+                      <TableCell>{item.category_name}</TableCell>
+                      <TableCell>${Number(item.price).toFixed(2)}</TableCell>
                       <TableCell>{item.quantity}</TableCell>
                       <TableCell>
                         {item.quantity <= item.threshold ? (
