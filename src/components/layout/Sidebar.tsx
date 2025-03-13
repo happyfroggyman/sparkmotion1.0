@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { 
@@ -130,7 +131,7 @@ export function Sidebar() {
             )}
             onClick={toggleChatbox}
           >
-            <Flame className="h-5 w-5 shrink-0" />
+            <Flame className="h-6 w-6 shrink-0" />
             {(expanded || isMobile) && <span className="ml-2">AI Assistant</span>}
           </Button>
         </div>
