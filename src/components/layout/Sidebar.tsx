@@ -16,6 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { AIChatbox } from '@/components/chat/AIChatbox';
 
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
@@ -30,10 +31,12 @@ const navItems = [
 
 export function Sidebar() {
   const [expanded, setExpanded] = useState(true);
+  const [showChatbox, setShowChatbox] = useState(false);
   const isMobile = useIsMobile();
   const location = useLocation();
   
   const toggleSidebar = () => setExpanded(!expanded);
+  const toggleChatbox = () => setShowChatbox(!showChatbox);
   
   // On mobile, always start with sidebar collapsed
   const showSidebar = isMobile ? expanded : true;
@@ -129,12 +132,16 @@ export function Sidebar() {
               "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white",
               !expanded && !isMobile && "p-2"
             )}
+            onClick={toggleChatbox}
           >
             <MessageSquare className="h-5 w-5 shrink-0" />
             {(expanded || isMobile) && <span className="ml-2">AI Assistant</span>}
           </Button>
         </div>
       </aside>
+
+      {/* AI Chatbox floating in corner */}
+      {showChatbox && <AIChatbox onClose={toggleChatbox} />}
     </>
   );
 }
