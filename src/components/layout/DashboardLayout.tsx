@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useLayout } from '@/contexts/LayoutContext';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -12,15 +13,20 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const isMobile = useIsMobile();
+  const { density } = useLayout();
   
   return (
-    <div className="min-h-screen bg-background">
+    <div className={cn("min-h-screen bg-background", `layout-${density}`)}>
       <Sidebar />
       <Header sidebarExpanded={sidebarExpanded && !isMobile} />
       <main className={cn(
         "pt-16 min-h-screen transition-all duration-300",
         sidebarExpanded && !isMobile ? "lg:pl-64" : "lg:pl-20",
-        "px-4 pb-4 md:px-6 md:pb-6 lg:px-8 lg:pb-8",
+        {
+          "px-2 pb-2 md:px-3 md:pb-3 lg:px-4 lg:pb-4": density === "compact",
+          "px-3 pb-3 md:px-4 md:pb-4 lg:px-6 lg:pb-6": density === "comfortable", 
+          "px-4 pb-4 md:px-6 md:pb-6 lg:px-8 lg:pb-8": density === "expanded",
+        }
       )}>
         <div className="max-w-7xl mx-auto">
           {children}

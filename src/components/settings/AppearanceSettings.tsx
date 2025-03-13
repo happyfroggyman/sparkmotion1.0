@@ -6,20 +6,26 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun } from "lucide-react";
+import { useLayout } from "@/contexts/LayoutContext";
+import { Moon, Sun, LayoutGrid, Layers, AlignJustify } from "lucide-react";
 
 export function AppearanceSettings() {
   const { toast } = useToast();
   const { theme, setTheme } = useTheme();
+  const { density, setDensity } = useLayout();
   const [isLoading, setIsLoading] = useState(false);
   const [settings, setSettings] = useState({
     fontSize: "medium",
-    compactMode: "expanded",
   });
 
   const handleThemeChange = (value: string) => {
     // Update theme in ThemeContext
     setTheme(value as "light" | "dark");
+  };
+
+  const handleDensityChange = (value: string) => {
+    // Update density in LayoutContext
+    setDensity(value as "compact" | "comfortable" | "expanded");
   };
 
   const handleFontSizeChange = (value: string) => {
@@ -29,18 +35,11 @@ export function AppearanceSettings() {
     });
   };
 
-  const handleCompactModeChange = (value: string) => {
-    setSettings({
-      ...settings,
-      compactMode: value,
-    });
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // This would typically save to a database or local storage
+    // This would typically save a database or local storage
     setTimeout(() => {
       toast({
         title: "Appearance settings updated",
@@ -105,21 +104,30 @@ export function AppearanceSettings() {
           <div className="space-y-2">
             <Label>Layout Density</Label>
             <RadioGroup
-              value={settings.compactMode}
-              onValueChange={handleCompactModeChange}
+              value={density}
+              onValueChange={handleDensityChange}
               className="flex flex-col space-y-1"
             >
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="compact" id="layout-compact" />
-                <Label htmlFor="layout-compact" className="font-normal">Compact</Label>
+                <Label htmlFor="layout-compact" className="font-normal flex items-center gap-2">
+                  <LayoutGrid className="h-4 w-4" />
+                  Compact
+                </Label>
               </div>
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="comfortable" id="layout-comfortable" />
-                <Label htmlFor="layout-comfortable" className="font-normal">Comfortable</Label>
+                <Label htmlFor="layout-comfortable" className="font-normal flex items-center gap-2">
+                  <Layers className="h-4 w-4" />
+                  Comfortable
+                </Label>
               </div>
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="expanded" id="layout-expanded" />
-                <Label htmlFor="layout-expanded" className="font-normal">Expanded</Label>
+                <Label htmlFor="layout-expanded" className="font-normal flex items-center gap-2">
+                  <AlignJustify className="h-4 w-4" />
+                  Expanded
+                </Label>
               </div>
             </RadioGroup>
           </div>

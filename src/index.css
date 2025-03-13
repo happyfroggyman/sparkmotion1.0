@@ -110,6 +110,19 @@
   h3 {
     @apply text-xl md:text-2xl;
   }
+  
+  /* Layout density styles */
+  .layout-compact {
+    --layout-spacing: 0.5rem;
+  }
+  
+  .layout-comfortable {
+    --layout-spacing: 1rem;
+  }
+  
+  .layout-expanded {
+    --layout-spacing: 1.5rem;
+  }
 }
 
 @layer components {
@@ -131,5 +144,24 @@
   
   .btn-secondary {
     @apply bg-secondary text-secondary-foreground hover:bg-secondary/80;
+  }
+  
+  /* Apply layout density to components */
+  .layout-compact .card,
+  .layout-compact .form-group,
+  .layout-compact .tabs-content {
+    @apply p-2 space-y-2;
+  }
+  
+  .layout-comfortable .card,
+  .layout-comfortable .form-group,
+  .layout-comfortable .tabs-content {
+    @apply p-4 space-y-4;
+  }
+  
+  .layout-expanded .card,
+  .layout-expanded .form-group,
+  .layout-expanded .tabs-content {
+    @apply p-6 space-y-6;
   }
 }
