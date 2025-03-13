@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Send, Flame, User } from 'lucide-react';
+import { Send, Bot, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChatMessage {
@@ -74,8 +74,8 @@ export function AIChatbot() {
     <Card className="flex flex-col h-[600px] max-h-[80vh]">
       <CardHeader className="flex-none">
         <CardTitle className="text-xl flex items-center">
-          <Flame className="h-5 w-5 mr-2 text-[#ea384c]" />
-          Sparky
+          <Bot className="h-5 w-5 mr-2 text-primary" />
+          AI Assistant
         </CardTitle>
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4">
@@ -92,12 +92,12 @@ export function AIChatbot() {
             >
               <div className="flex items-center gap-2">
                 {message.role === 'assistant' ? (
-                  <Flame className="h-4 w-4 text-[#ea384c]" />
+                  <Bot className="h-4 w-4" />
                 ) : (
                   <User className="h-4 w-4" />
                 )}
                 <span className="font-semibold">
-                  {message.role === 'user' ? 'You' : 'Sparky'}
+                  {message.role === 'user' ? 'You' : 'Assistant'}
                 </span>
               </div>
               <div className="whitespace-pre-wrap">{message.content}</div>

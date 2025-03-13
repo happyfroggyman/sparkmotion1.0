@@ -12,9 +12,9 @@ const Support = () => {
     <DashboardLayout>
       <div className="container py-6 space-y-6">
         <div className="flex flex-col gap-2">
-          <h1>Sparky</h1>
+          <h1>AI Support Assistant</h1>
           <p className="text-muted-foreground">
-            Get help with any questions about SparkMotion - Sparky is here to help
+            Get help with any questions about SparkMotion - our AI assistant is here to help
           </p>
         </div>
         

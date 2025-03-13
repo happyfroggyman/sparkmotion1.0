@@ -16,17 +16,16 @@ import {
   CardContent, 
   CardFooter 
 } from '@/components/ui/card';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { dynamicTable } from '@/utils/dynamicTables';
 
 interface StudentFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
-  tableName: string;
 }
 
-export function StudentForm({ onSuccess, onCancel, tableName }: StudentFormProps) {
+export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { toast } = useToast();
   const { user } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -70,53 +69,22 @@ export function StudentForm({ onSuccess, onCancel, tableName }: StudentFormProps
       return;
     }
     
-    if (!tableName) {
-      toast({
-        title: 'Error',
-        description: 'Unable to determine your student table',
-        variant: 'destructive',
-      });
-      return;
-    }
-    
-    if (isSubmitting) return; // Prevent multiple submissions
     setIsSubmitting(true);
 
     try {
-      console.log(`Attempting to insert student into table: ${tableName}`);
-      // Insert student into the dynamic table
-      const { error } = await dynamicTable(tableName)
-        .insert([{
-          ...formData,
-          profile_id: user.id
-        }]);
+      // Insert student into Supabase
+      // The owner_id will be automatically set to the current user's ID
+      // thanks to the DEFAULT auth.uid() in the database and RLS policies
+      const { error } = await supabase
+        .from('students')
+        .insert([formData]);
 
       if (error) throw error;
-
-      console.log('Student successfully added');
-      // Reset form data after successful submission
-      setFormData({
-        first_name: '',
-        last_name: '',
-        date_of_birth: '',
-        gender: '',
-        skill_level: '',
-        medical_info: '',
-        parent_name: '',
-        relationship: '',
-        phone: '',
-        email: '',
-        address: '',
-        city: '',
-        state: '',
-        zip: ''
-      });
 
       // Call onSuccess callback if provided
       if (onSuccess) onSuccess();
       
     } catch (error: any) {
-      console.error('Error registering student:', error);
       toast({
         title: 'Error registering student',
         description: error.message,

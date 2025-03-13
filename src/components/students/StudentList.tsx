@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+
 import { 
   Table, 
   TableBody, 
@@ -16,22 +16,9 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import { Trash2 } from 'lucide-react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { useToast } from '@/hooks/use-toast';
-import { dynamicTable } from '@/utils/dynamicTables';
+import { format } from 'date-fns';
 
-export interface Student {
+interface Student {
   id: string;
   first_name: string;
   last_name: string;
@@ -40,37 +27,20 @@ export interface Student {
   skill_level?: string;
   email?: string;
   phone?: string;
-  medical_info?: string;
-  parent_name?: string;
-  relationship?: string;
-  address?: string;
-  city?: string;
-  state?: string;
-  zip?: string;
 }
 
 interface StudentListProps {
   students: Student[];
   isLoading: boolean;
-  onStudentDeleted?: () => void;
-  tableName: string | null;
 }
 
-export function StudentList({ students, isLoading, onStudentDeleted, tableName }: StudentListProps) {
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
-  const { toast } = useToast();
-
-  useEffect(() => {
-    setFilteredStudents(students);
-  }, [students]);
-
+export function StudentList({ students, isLoading }: StudentListProps) {
+  // Function to get initials from name
   const getInitials = (firstName: string, lastName: string) => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
   };
   
+  // Function to get badge color based on skill level
   const getSkillLevelBadge = (level?: string) => {
     if (!level) return null;
     
@@ -86,6 +56,7 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
     }
   };
 
+  // Calculate age from date of birth
   const calculateAge = (dateOfBirth?: string) => {
     if (!dateOfBirth) return 'N/A';
     
@@ -101,68 +72,8 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
     return age;
   };
 
-  const handleDeleteClick = (student: Student) => {
-    setStudentToDelete(student);
-    setIsDeleteDialogOpen(true);
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!studentToDelete || !tableName) return;
-    
-    setIsDeleting(true);
-    try {
-      const { error } = await dynamicTable(tableName)
-        .delete()
-        .eq('id', studentToDelete.id);
-
-      if (error) {
-        throw error;
-      }
-
-      setFilteredStudents(prev => prev.filter(student => student.id !== studentToDelete.id));
-      
-      toast({
-        title: 'Student deleted',
-        description: `${studentToDelete.first_name} ${studentToDelete.last_name} has been removed from your records.`,
-      });
-      
-      if (onStudentDeleted) {
-        onStudentDeleted();
-      }
-    } catch (error: any) {
-      toast({
-        title: 'Error',
-        description: error.message || 'Failed to delete student',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsDeleting(false);
-      setIsDeleteDialogOpen(false);
-      setStudentToDelete(null);
-    }
-  };
-
-  if (!tableName) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Student Roster</CardTitle>
-          <CardDescription>
-            Loading your personalized student table...
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center justify-center py-10">
-          <div className="text-center space-y-3">
-            <p className="text-muted-foreground">
-              Please wait while we set up your student roster
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (!isLoading && filteredStudents.length === 0) {
+  // For the empty state when no students exist yet
+  if (!isLoading && students.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -183,100 +94,62 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
   }
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Student Roster</CardTitle>
-          <CardDescription>
-            {filteredStudents.length} students registered
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
+    <Card>
+      <CardHeader>
+        <CardTitle>Student Roster</CardTitle>
+        <CardDescription>
+          {students.length} students registered
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Student</TableHead>
+              <TableHead>Contact</TableHead>
+              <TableHead>Skill Level</TableHead>
+              <TableHead>Age</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
               <TableRow>
-                <TableHead>Student</TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead>Skill Level</TableHead>
-                <TableHead>Age</TableHead>
-                <TableHead className="w-[80px]">Actions</TableHead>
+                <TableCell colSpan={4} className="text-center py-10">
+                  Loading students...
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-10">
-                    Loading students...
+            ) : (
+              students.map((student) => (
+                <TableRow key={student.id}>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center space-x-3">
+                      <Avatar>
+                        <AvatarFallback>
+                          {getInitials(student.first_name, student.last_name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <div className="font-medium">{student.first_name} {student.last_name}</div>
+                        <div className="text-sm text-muted-foreground">{student.gender || 'Not specified'}</div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    {student.email && <div className="text-sm">{student.email}</div>}
+                    {student.phone && <div className="text-sm text-muted-foreground">{student.phone}</div>}
+                  </TableCell>
+                  <TableCell>
+                    {getSkillLevelBadge(student.skill_level)}
+                  </TableCell>
+                  <TableCell>
+                    {calculateAge(student.date_of_birth)}
                   </TableCell>
                 </TableRow>
-              ) : (
-                filteredStudents.map((student) => (
-                  <TableRow key={student.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center space-x-3">
-                        <Avatar>
-                          <AvatarFallback>
-                            {getInitials(student.first_name, student.last_name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-medium">{student.first_name} {student.last_name}</div>
-                          <div className="text-sm text-muted-foreground">{student.gender || 'Not specified'}</div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {student.email && <div className="text-sm">{student.email}</div>}
-                      {student.phone && <div className="text-sm text-muted-foreground">{student.phone}</div>}
-                    </TableCell>
-                    <TableCell>
-                      {getSkillLevelBadge(student.skill_level)}
-                    </TableCell>
-                    <TableCell>
-                      {calculateAge(student.date_of_birth)}
-                    </TableCell>
-                    <TableCell>
-                      <Button 
-                        variant="ghost" 
-                        size="icon"
-                        onClick={() => handleDeleteClick(student)}
-                        title="Delete student"
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete{' '}
-              <span className="font-semibold">
-                {studentToDelete?.first_name} {studentToDelete?.last_name}
-              </span>{' '}
-              from your student records.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteConfirm}
-              disabled={isDeleting}
-              className="bg-destructive hover:bg-destructive/90"
-            >
-              {isDeleting ? 'Deleting...' : 'Delete'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   );
 }
