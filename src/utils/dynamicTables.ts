@@ -30,6 +30,7 @@ export async function getStudentTableName(profileId: string): Promise<string | n
  * since we're working with dynamic table names
  */
 export function dynamicTable(tableName: string) {
-  // Use 'any' type to bypass TypeScript's static table checking
-  return supabase.from(tableName) as any;
+  // Force type assertion with 'any' to bypass TypeScript's static type checking
+  // This is necessary because we're working with dynamic table names
+  return supabase.from(tableName as any);
 }

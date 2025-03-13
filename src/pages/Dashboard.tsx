@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -20,7 +21,16 @@ interface Student {
   skill_level?: string;
   email?: string;
   phone?: string;
-  // Other fields can be added as needed
+  medical_info?: string;
+  parent_name?: string;
+  relationship?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+  profile_id: string;
+  created_at: string;
+  updated_at: string;
 }
 
 const Dashboard = () => {
@@ -47,7 +57,7 @@ const Dashboard = () => {
     queryFn: async () => {
       // Check if user is authenticated and we have a table name
       if (!user || !studentTableName) {
-        return [];
+        return [] as Student[];
       }
       
       const { data, error } = await dynamicTable(studentTableName)
@@ -64,7 +74,7 @@ const Dashboard = () => {
         throw error;
       }
       
-      return data || [];
+      return (data as Student[]) || [];
     },
     // Only run the query if the user is authenticated and we have a table name
     enabled: !!user && !!studentTableName,

@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -10,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getStudentTableName, dynamicTable } from '@/utils/dynamicTables';
 
+// Define a more specific Student interface
 interface Student {
   id: string;
   first_name: string;
@@ -19,6 +21,16 @@ interface Student {
   skill_level?: string;
   email?: string;
   phone?: string;
+  medical_info?: string;
+  parent_name?: string;
+  relationship?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+  profile_id: string;
+  created_at: string;
+  updated_at: string;
 }
 
 const Students = () => {
@@ -42,7 +54,7 @@ const Students = () => {
     queryKey: ['students', user?.id, studentTableName],
     queryFn: async () => {
       if (!user || !studentTableName) {
-        return [];
+        return [] as Student[];
       }
       
       const { data, error } = await dynamicTable(studentTableName)
@@ -59,7 +71,7 @@ const Students = () => {
         throw error;
       }
       
-      return data || [];
+      return (data as Student[]) || [];
     },
     enabled: !!user && !!studentTableName,
   });
