@@ -11,6 +11,7 @@ import { ReportsDashboard } from '@/components/reports/ReportsDashboard';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getStudentTableName, dynamicTable } from '@/utils/dynamicTables';
+import { Users, Calendar, DollarSign, Activity } from 'lucide-react';
 
 // Define the Student type to avoid type errors
 interface Student {
@@ -104,33 +105,41 @@ const Dashboard = () => {
             title="Students"
             value={studentCount.toString()}
             description="Total registered"
-            trend="+12.5%"
-            trendUp={true}
-            icon="users"
+            trend={{
+              value: "12.5%",
+              isPositive: true
+            }}
+            icon={<Users className="h-4 w-4" />}
           />
           <StatCard 
             title="Classes"
             value="24"
             description="This week"
-            trend="+4.2%"
-            trendUp={true}
-            icon="calendar"
+            trend={{
+              value: "4.2%",
+              isPositive: true
+            }}
+            icon={<Calendar className="h-4 w-4" />}
           />
           <StatCard 
             title="Revenue"
             value="$4,891"
             description="This month"
-            trend="+10.6%"
-            trendUp={true}
-            icon="dollar"
+            trend={{
+              value: "10.6%",
+              isPositive: true
+            }}
+            icon={<DollarSign className="h-4 w-4" />}
           />
           <StatCard 
             title="Renewal Rate"
             value="86%"
             description="Last 30 days"
-            trend="-2.3%"
-            trendUp={false}
-            icon="activity"
+            trend={{
+              value: "2.3%",
+              isPositive: false
+            }}
+            icon={<Activity className="h-4 w-4" />}
           />
         </div>
 

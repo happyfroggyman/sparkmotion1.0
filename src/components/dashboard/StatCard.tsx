@@ -7,6 +7,7 @@ interface StatCardProps {
   title: string;
   value: string;
   icon: ReactNode;
+  description?: string;
   trend?: {
     value: string;
     isPositive: boolean;
@@ -19,6 +20,7 @@ export function StatCard({
   title, 
   value, 
   icon, 
+  description,
   trend, 
   className, 
   variant = 'default' 
@@ -45,6 +47,7 @@ export function StatCard({
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>
+        {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
       </CardContent>
       {trend && (
         <CardFooter className={cn(
