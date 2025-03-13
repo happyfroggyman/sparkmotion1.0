@@ -71,7 +71,8 @@ const Students = () => {
         throw error;
       }
       
-      return (data as Student[]) || [];
+      // Convert to unknown first and then to Student[] to avoid type errors
+      return (data as unknown as Student[]) || [];
     },
     enabled: !!user && !!studentTableName,
   });
@@ -119,7 +120,7 @@ const Students = () => {
       </div>
       
       <StudentList 
-        students={(students as Student[]) || []} 
+        students={students as Student[] || []} 
         isLoading={isLoading || !studentTableName} 
         onStudentDeleted={handleStudentDeleted}
         tableName={studentTableName}
