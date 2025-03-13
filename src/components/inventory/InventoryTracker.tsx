@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,12 @@ import {
   DialogTitle,
   DialogDescription
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu";
 import { 
   Search, 
   Plus, 
@@ -33,14 +38,16 @@ import {
   AlertTriangle,
   TrendingUp,
   TrendingDown,
-  Package
+  Package,
+  MoreVertical,
+  MinusCircle,
+  PlusCircle,
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { InventoryItemForm, InventoryItem, Category } from "./InventoryItemForm";
 import { supabase } from "@/integrations/supabase/client";
 
-// Inventory statistics type
 interface InventoryStat {
   name: string;
   value: string;
@@ -48,7 +55,6 @@ interface InventoryStat {
   color: string;
 }
 
-// Category distribution type
 interface CategoryDistribution {
   id: string;
   name: string;
@@ -72,7 +78,6 @@ export function InventoryTracker() {
     { name: "Slow Movers", value: "0", icon: TrendingDown, color: "text-gym-teal" },
   ]);
 
-  // Category colors mapping
   const categoryColors: Record<string, string> = {
     'Apparel': 'bg-gym-purple',
     'Equipment': 'bg-gym-teal',
@@ -88,7 +93,6 @@ export function InventoryTracker() {
     try {
       setLoading(true);
       
-      // Fetch categories
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('inventory_categories')
         .select('*');
@@ -96,7 +100,6 @@ export function InventoryTracker() {
       if (categoriesError) throw categoriesError;
       setCategories(categoriesData || []);
       
-      // Fetch inventory items with their categories
       const { data: itemsData, error: itemsError } = await supabase
         .from('inventory_items')
         .select(`
@@ -106,7 +109,6 @@ export function InventoryTracker() {
       
       if (itemsError) throw itemsError;
       
-      // Transform the data to match our component's expected format
       const formattedItems: InventoryItem[] = (itemsData || []).map(item => ({
         id: item.id,
         name: item.name,
@@ -119,7 +121,6 @@ export function InventoryTracker() {
       
       setInventoryItems(formattedItems);
       
-      // Calculate statistics
       updateInventoryStats(formattedItems, categoriesData || []);
       
     } catch (error) {
@@ -131,15 +132,11 @@ export function InventoryTracker() {
   };
 
   const updateInventoryStats = (items: InventoryItem[], cats: Category[]) => {
-    // Calculate low stock items
     const lowStockCount = items.filter(item => item.quantity <= item.threshold).length;
     
-    // For demo purposes, we'll just set high turnover and slow movers to fixed values
-    // In a real app, this would be calculated based on sales data
     const highTurnoverCount = Math.min(2, items.length);
     const slowMoversCount = Math.min(1, items.length);
     
-    // Update inventory stats
     setInventoryStats([
       { name: "Total Items", value: items.length.toString(), icon: Package, color: "text-gym-purple" },
       { name: "Low Stock Items", value: lowStockCount.toString(), icon: AlertTriangle, color: "text-gym-coral" },
@@ -147,23 +144,19 @@ export function InventoryTracker() {
       { name: "Slow Movers", value: slowMoversCount.toString(), icon: TrendingDown, color: "text-gym-teal" },
     ]);
     
-    // Calculate category distribution
     if (cats.length > 0 && items.length > 0) {
       const categoryCount: Record<string, number> = {};
       
-      // Initialize count for all categories
       cats.forEach(cat => {
         categoryCount[cat.id] = 0;
       });
       
-      // Count items per category
       items.forEach(item => {
         if (categoryCount[item.category_id] !== undefined) {
           categoryCount[item.category_id]++;
         }
       });
       
-      // Calculate percentages and create distribution objects
       const distribution: CategoryDistribution[] = cats.map(cat => {
         const count = categoryCount[cat.id] || 0;
         const percentage = items.length > 0 ? Math.round((count / items.length) * 100) : 0;
@@ -200,7 +193,6 @@ export function InventoryTracker() {
       
       if (error) throw error;
       
-      // Update local state
       setInventoryItems(items => 
         items.map(item => 
           item.id === id ? { ...item, quantity: newQuantity } : item
@@ -209,7 +201,6 @@ export function InventoryTracker() {
       
       toast.success(`Added ${amount} units to ${item.name}`);
       
-      // Update stats
       updateInventoryStats(
         inventoryItems.map(item => item.id === id ? { ...item, quantity: newQuantity } : item),
         categories
@@ -220,7 +211,7 @@ export function InventoryTracker() {
       toast.error('Failed to update stock');
     }
   };
-  
+
   const handleRemoveStock = async (id: string, amount: number) => {
     try {
       const item = inventoryItems.find(item => item.id === id);
@@ -240,7 +231,6 @@ export function InventoryTracker() {
       
       if (error) throw error;
       
-      // Update local state
       setInventoryItems(items => 
         items.map(item => 
           item.id === id ? { ...item, quantity: newQuantity } : item
@@ -249,7 +239,6 @@ export function InventoryTracker() {
       
       toast.success(`Removed ${amount} units from ${item.name}`);
       
-      // Update stats
       updateInventoryStats(
         inventoryItems.map(item => item.id === id ? { ...item, quantity: newQuantity } : item),
         categories
@@ -281,12 +270,10 @@ export function InventoryTracker() {
       
       if (error) throw error;
       
-      // Update local state
       setInventoryItems(items => items.filter(item => item.id !== id));
       
       toast.success(`Removed ${item.name} from inventory`);
       
-      // Update stats
       updateInventoryStats(
         inventoryItems.filter(item => item.id !== id),
         categories
@@ -300,18 +287,15 @@ export function InventoryTracker() {
 
   const handleItemFormSuccess = (item: InventoryItem) => {
     if (editingItem) {
-      // Update existing item in the list
       setInventoryItems(items => 
         items.map(i => i.id === item.id ? item : i)
       );
       setEditingItem(null);
     } else {
-      // Add new item to the list
       setInventoryItems(items => [...items, item]);
       setIsAddingItem(false);
     }
     
-    // Update stats
     updateInventoryStats(
       editingItem 
         ? inventoryItems.map(i => i.id === item.id ? item : i)
@@ -327,7 +311,6 @@ export function InventoryTracker() {
 
   return (
     <div className="space-y-6">
-      {/* Inventory Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {inventoryStats.map((stat) => (
           <Card key={stat.name}>
@@ -344,7 +327,6 @@ export function InventoryTracker() {
         ))}
       </div>
 
-      {/* Inventory Category Distribution */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-lg">Inventory by Category</CardTitle>
@@ -380,7 +362,6 @@ export function InventoryTracker() {
         </CardContent>
       </Card>
 
-      {/* Inventory Table */}
       <Card>
         <CardHeader className="pb-2">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -451,25 +432,43 @@ export function InventoryTracker() {
                             size="icon" 
                             className="h-8 w-8"
                             onClick={() => handleAddStock(item.id, 1)}
+                            title="Add Stock"
                           >
-                            <Plus className="h-4 w-4" />
+                            <PlusCircle className="h-4 w-4" />
                           </Button>
                           <Button 
                             variant="outline" 
                             size="icon" 
                             className="h-8 w-8"
                             onClick={() => handleRemoveStock(item.id, 1)}
+                            title="Remove Stock"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <MinusCircle className="h-4 w-4" />
                           </Button>
-                          <Button 
-                            variant="outline" 
-                            size="icon" 
-                            className="h-8 w-8"
-                            onClick={() => handleEditItem(item)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button 
+                                variant="outline" 
+                                size="icon" 
+                                className="h-8 w-8"
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleEditItem(item)}>
+                                <Edit className="h-4 w-4 mr-2" />
+                                Edit Item
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                className="text-red-500 focus:text-red-500"
+                                onClick={() => handleDeleteItem(item.id)}
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete Item
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -481,7 +480,6 @@ export function InventoryTracker() {
         </CardContent>
       </Card>
 
-      {/* Add/Edit Item Dialog */}
       <Dialog open={isAddingItem || editingItem !== null} onOpenChange={(open) => {
         if (!open) {
           setIsAddingItem(false);
