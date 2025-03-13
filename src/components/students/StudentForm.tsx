@@ -16,7 +16,6 @@ import {
   CardContent, 
   CardFooter 
 } from '@/components/ui/card';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { dynamicTable } from '@/utils/dynamicTables';
@@ -84,6 +83,7 @@ export function StudentForm({ onSuccess, onCancel, tableName }: StudentFormProps
     setIsSubmitting(true);
 
     try {
+      console.log(`Attempting to insert student into table: ${tableName}`);
       // Insert student into the dynamic table
       const { error } = await dynamicTable(tableName)
         .insert([{
@@ -93,6 +93,7 @@ export function StudentForm({ onSuccess, onCancel, tableName }: StudentFormProps
 
       if (error) throw error;
 
+      console.log('Student successfully added');
       // Reset form data after successful submission
       setFormData({
         first_name: '',
@@ -115,6 +116,7 @@ export function StudentForm({ onSuccess, onCancel, tableName }: StudentFormProps
       if (onSuccess) onSuccess();
       
     } catch (error: any) {
+      console.error('Error registering student:', error);
       toast({
         title: 'Error registering student',
         description: error.message,
