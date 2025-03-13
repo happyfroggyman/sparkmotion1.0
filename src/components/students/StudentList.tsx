@@ -1,4 +1,5 @@
 
+import { useState, useEffect } from 'react';
 import { 
   Table, 
   TableBody, 
@@ -28,7 +29,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -57,7 +57,7 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
   const { toast } = useToast();
 
   // Initialize filteredStudents with students when the component mounts or students change
-  React.useEffect(() => {
+  useEffect(() => {
     setFilteredStudents(students);
   }, [students]);
 
