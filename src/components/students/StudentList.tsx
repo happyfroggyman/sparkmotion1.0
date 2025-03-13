@@ -53,7 +53,13 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
   const { toast } = useToast();
+
+  // Initialize filteredStudents with students when the component mounts or students change
+  React.useEffect(() => {
+    setFilteredStudents(students);
+  }, [students]);
 
   // Function to get initials from name
   const getInitials = (firstName: string, lastName: string) => {
@@ -113,6 +119,9 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
         throw error;
       }
 
+      // Update the local state to remove the deleted student
+      setFilteredStudents(prev => prev.filter(student => student.id !== studentToDelete.id));
+      
       toast({
         title: 'Student deleted',
         description: `${studentToDelete.first_name} ${studentToDelete.last_name} has been removed from your records.`,
@@ -136,7 +145,7 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
   };
 
   // For the empty state when no students exist yet
-  if (!isLoading && students.length === 0) {
+  if (!isLoading && filteredStudents.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -162,7 +171,7 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
         <CardHeader>
           <CardTitle>Student Roster</CardTitle>
           <CardDescription>
-            {students.length} students registered
+            {filteredStudents.length} students registered
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -184,7 +193,7 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
                   </TableCell>
                 </TableRow>
               ) : (
-                students.map((student) => (
+                filteredStudents.map((student) => (
                   <TableRow key={student.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center space-x-3">
