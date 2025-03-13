@@ -18,6 +18,13 @@ import {
   CardDescription
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription
+} from "@/components/ui/dialog";
 import { 
   Search, 
   Plus, 
@@ -31,6 +38,7 @@ import {
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
+import { InventoryItemForm, InventoryItem } from "./InventoryItemForm";
 
 // Mock data for inventory items
 const mockInventoryItems = [
@@ -55,6 +63,8 @@ const inventoryStats = [
 export function InventoryTracker() {
   const [inventoryItems, setInventoryItems] = useState(mockInventoryItems);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isAddingItem, setIsAddingItem] = useState(false);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
 
   const filteredItems = inventoryItems.filter(item => 
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -90,11 +100,66 @@ export function InventoryTracker() {
     toast.success(`Removed ${amount} units from ${item.name}`);
   };
 
+  const handleEditItem = (item: InventoryItem) => {
+    setEditingItem(item);
+  };
+
+  const handleAddNewItem = () => {
+    setIsAddingItem(true);
+  };
+
+  const handleDeleteItem = (id: number) => {
+    const item = inventoryItems.find(item => item.id === id);
+    if (!item) return;
+    
+    setInventoryItems(items => items.filter(item => item.id !== id));
+    toast.success(`Removed ${item.name} from inventory`);
+  };
+
+  const handleItemFormSuccess = () => {
+    // In a real app, we would save to database
+    if (editingItem) {
+      setInventoryItems(items => 
+        items.map(item => item.id === editingItem.id ? { ...editingItem } : item)
+      );
+      setEditingItem(null);
+    } else {
+      // Add new item with a generated ID
+      const newId = Math.max(...inventoryItems.map(item => item.id)) + 1;
+      setInventoryItems(items => [
+        ...items,
+        { 
+          id: newId,
+          name: "New Item",
+          category: "Apparel",
+          price: 20.00,
+          quantity: 10,
+          threshold: 5
+        }
+      ]);
+      setIsAddingItem(false);
+    }
+  };
+
+  const handleItemFormCancel = () => {
+    setIsAddingItem(false);
+    setEditingItem(null);
+  };
+
+  // Calculate updated stats
+  const lowStockCount = inventoryItems.filter(item => item.quantity <= item.threshold).length;
+  const updatedStats = [
+    { ...inventoryStats[0], value: inventoryItems.length.toString() },
+    { ...inventoryStats[1], value: lowStockCount.toString() },
+    { ...inventoryStats[2], value: "2" }, // Keep mock data for now
+    { ...inventoryStats[3], value: "1" }, // Keep mock data for now
+  ];
+
   return (
     <div className="space-y-6">
       {/* Inventory Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {inventoryStats.map((stat) => (
+        {updatedStats.map((stat) => (
           <Card key={stat.name}>
             <CardContent className="p-4 flex items-center gap-4">
               <div className={`rounded-full p-2 ${stat.color} bg-opacity-10`}>
@@ -164,7 +229,7 @@ export function InventoryTracker() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              <Button className="ml-2" size="sm">
+              <Button className="ml-2" size="sm" onClick={handleAddNewItem}>
                 <Plus className="h-4 w-4 mr-1" />
                 New Item
               </Button>
@@ -229,6 +294,7 @@ export function InventoryTracker() {
                             variant="outline" 
                             size="icon" 
                             className="h-8 w-8"
+                            onClick={() => handleEditItem(item)}
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
@@ -242,6 +308,32 @@ export function InventoryTracker() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Add/Edit Item Dialog */}
+      <Dialog open={isAddingItem || editingItem !== null} onOpenChange={(open) => {
+        if (!open) {
+          setIsAddingItem(false);
+          setEditingItem(null);
+        }
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingItem ? 'Edit Item' : 'Add New Item'}</DialogTitle>
+            <DialogDescription>
+              {editingItem 
+                ? 'Update the inventory item details below'
+                : 'Enter the details for the new inventory item'
+              }
+            </DialogDescription>
+          </DialogHeader>
+
+          <InventoryItemForm 
+            onSuccess={handleItemFormSuccess}
+            onCancel={handleItemFormCancel}
+            initialItem={editingItem || undefined}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
