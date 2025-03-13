@@ -59,6 +59,10 @@ const Students = () => {
     });
   };
 
+  const handleStudentDeleted = () => {
+    refetch();
+  };
+
   return (
     <DashboardLayout>
       {/* Page Header */}
@@ -78,7 +82,11 @@ const Students = () => {
       </div>
       
       {/* Student List */}
-      <StudentList students={students || []} isLoading={isLoading} />
+      <StudentList 
+        students={students || []} 
+        isLoading={isLoading} 
+        onStudentDeleted={handleStudentDeleted}
+      />
       
       {/* New Student Dialog */}
       <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>

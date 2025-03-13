@@ -16,7 +16,21 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { format } from 'date-fns';
+import { Button } from '@/components/ui/button';
+import { Trash2 } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 
 interface Student {
   id: string;
@@ -32,9 +46,15 @@ interface Student {
 interface StudentListProps {
   students: Student[];
   isLoading: boolean;
+  onStudentDeleted?: () => void;
 }
 
-export function StudentList({ students, isLoading }: StudentListProps) {
+export function StudentList({ students, isLoading, onStudentDeleted }: StudentListProps) {
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
+
   // Function to get initials from name
   const getInitials = (firstName: string, lastName: string) => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
@@ -72,6 +92,49 @@ export function StudentList({ students, isLoading }: StudentListProps) {
     return age;
   };
 
+  // Handle opening the delete confirmation dialog
+  const handleDeleteClick = (student: Student) => {
+    setStudentToDelete(student);
+    setIsDeleteDialogOpen(true);
+  };
+
+  // Handle the deletion process
+  const handleDeleteConfirm = async () => {
+    if (!studentToDelete) return;
+    
+    setIsDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('students')
+        .delete()
+        .eq('id', studentToDelete.id);
+
+      if (error) {
+        throw error;
+      }
+
+      toast({
+        title: 'Student deleted',
+        description: `${studentToDelete.first_name} ${studentToDelete.last_name} has been removed from your records.`,
+      });
+      
+      // Call the callback to refresh the student list
+      if (onStudentDeleted) {
+        onStudentDeleted();
+      }
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to delete student',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteDialogOpen(false);
+      setStudentToDelete(null);
+    }
+  };
+
   // For the empty state when no students exist yet
   if (!isLoading && students.length === 0) {
     return (
@@ -94,62 +157,101 @@ export function StudentList({ students, isLoading }: StudentListProps) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Student Roster</CardTitle>
-        <CardDescription>
-          {students.length} students registered
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Student</TableHead>
-              <TableHead>Contact</TableHead>
-              <TableHead>Skill Level</TableHead>
-              <TableHead>Age</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Student Roster</CardTitle>
+          <CardDescription>
+            {students.length} students registered
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={4} className="text-center py-10">
-                  Loading students...
-                </TableCell>
+                <TableHead>Student</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Skill Level</TableHead>
+                <TableHead>Age</TableHead>
+                <TableHead className="w-[80px]">Actions</TableHead>
               </TableRow>
-            ) : (
-              students.map((student) => (
-                <TableRow key={student.id}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center space-x-3">
-                      <Avatar>
-                        <AvatarFallback>
-                          {getInitials(student.first_name, student.last_name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <div className="font-medium">{student.first_name} {student.last_name}</div>
-                        <div className="text-sm text-muted-foreground">{student.gender || 'Not specified'}</div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {student.email && <div className="text-sm">{student.email}</div>}
-                    {student.phone && <div className="text-sm text-muted-foreground">{student.phone}</div>}
-                  </TableCell>
-                  <TableCell>
-                    {getSkillLevelBadge(student.skill_level)}
-                  </TableCell>
-                  <TableCell>
-                    {calculateAge(student.date_of_birth)}
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-10">
+                    Loading students...
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+              ) : (
+                students.map((student) => (
+                  <TableRow key={student.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center space-x-3">
+                        <Avatar>
+                          <AvatarFallback>
+                            {getInitials(student.first_name, student.last_name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <div className="font-medium">{student.first_name} {student.last_name}</div>
+                          <div className="text-sm text-muted-foreground">{student.gender || 'Not specified'}</div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {student.email && <div className="text-sm">{student.email}</div>}
+                      {student.phone && <div className="text-sm text-muted-foreground">{student.phone}</div>}
+                    </TableCell>
+                    <TableCell>
+                      {getSkillLevelBadge(student.skill_level)}
+                    </TableCell>
+                    <TableCell>
+                      {calculateAge(student.date_of_birth)}
+                    </TableCell>
+                    <TableCell>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => handleDeleteClick(student)}
+                        title="Delete student"
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete{' '}
+              <span className="font-semibold">
+                {studentToDelete?.first_name} {studentToDelete?.last_name}
+              </span>{' '}
+              from your student records.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDeleteConfirm}
+              disabled={isDeleting}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
