@@ -10,6 +10,7 @@ import { UserPlus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getStudentTableName, dynamicTable } from '@/utils/dynamicTables';
+import { supabase } from '@/integrations/supabase/client';
 
 // Define a more specific Student interface
 interface Student {
@@ -39,11 +40,60 @@ const Students = () => {
   const { toast } = useToast();
   const { user } = useAuth();
 
+  // Helper function to create student table for this user if it doesn't exist
+  const createStudentTableIfNeeded = async () => {
+    if (!user) return null;
+    
+    try {
+      // First check if we already have a table name
+      const existingTableName = await getStudentTableName(user.id);
+      if (existingTableName) {
+        console.log('Using existing student table:', existingTableName);
+        return existingTableName;
+      }
+      
+      // If not, create a new table entry for this user
+      console.log('Creating new student table entry for user:', user.id);
+      
+      // We'll use the profile_students table for new users
+      const tableName = 'profile_students';
+      
+      // Create entry in profile_student_tables to associate the user with this table
+      const { error } = await supabase
+        .from('profile_student_tables')
+        .insert([
+          { profile_id: user.id, table_name: tableName }
+        ]);
+        
+      if (error) {
+        console.error('Error creating student table entry:', error);
+        toast({
+          title: 'Error setting up student records',
+          description: error.message,
+          variant: 'destructive',
+        });
+        return null;
+      }
+      
+      console.log('Created new student table entry:', tableName);
+      return tableName;
+    } catch (error: any) {
+      console.error('Error in createStudentTableIfNeeded:', error);
+      toast({
+        title: 'Error setting up student records',
+        description: error.message,
+        variant: 'destructive',
+      });
+      return null;
+    }
+  };
+
   useEffect(() => {
     const fetchTableName = async () => {
       if (user) {
         console.log('Fetching table name for user:', user.id);
-        const tableName = await getStudentTableName(user.id);
+        // Try to get existing table or create a new one
+        const tableName = await createStudentTableIfNeeded();
         console.log('Setting student table name:', tableName);
         setStudentTableName(tableName);
       }
@@ -119,7 +169,6 @@ const Students = () => {
         <Button 
           onClick={handleAddStudent} 
           className="mt-4 md:mt-0"
-          disabled={!studentTableName}
         >
           <UserPlus className="mr-2 h-4 w-4" />
           Add New Student
