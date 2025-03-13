@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight } from 'lucide-react';
 import { AuthForms } from '@/components/auth/AuthForms';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 const Index = () => {
   const navigate = useNavigate();
@@ -70,18 +69,11 @@ const Index = () => {
         </div>
       </div>
 
-      {/* Auth Forms Dialog for mobile */}
-      <Dialog open={showAuth} onOpenChange={setShowAuth}>
-        <DialogContent className="sm:max-w-md">
-          <AuthForms onComplete={handleAuthComplete} />
-        </DialogContent>
-      </Dialog>
-
-      {/* Slide-in Auth Panel for desktop */}
+      {/* Slide-in Auth Panel */}
       <div 
         className={`fixed top-0 right-0 h-full w-full md:w-1/3 lg:w-1/4 bg-muted shadow-xl transform transition-transform duration-300 ease-in-out z-10 ${
           showAuth ? 'translate-x-0' : 'translate-x-full'
-        } md:flex hidden`}
+        }`}
       >
         <div className="w-full h-full flex items-center justify-center p-6">
           <div className="w-full max-w-md">
