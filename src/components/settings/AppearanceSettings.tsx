@@ -6,7 +6,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, Monitor } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 
 export function AppearanceSettings() {
   const { toast } = useToast();
@@ -19,7 +19,7 @@ export function AppearanceSettings() {
 
   const handleThemeChange = (value: string) => {
     // Update theme in ThemeContext
-    setTheme(value as "light" | "dark" | "system");
+    setTheme(value as "light" | "dark");
   };
 
   const handleFontSizeChange = (value: string) => {
@@ -80,13 +80,6 @@ export function AppearanceSettings() {
                 <Label htmlFor="theme-dark" className="font-normal flex items-center gap-2">
                   <Moon className="h-4 w-4" />
                   Dark
-                </Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="system" id="theme-system" />
-                <Label htmlFor="theme-system" className="font-normal flex items-center gap-2">
-                  <Monitor className="h-4 w-4" />
-                  System
                 </Label>
               </div>
             </RadioGroup>
