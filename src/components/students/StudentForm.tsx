@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface StudentFormProps {
   onSuccess?: () => void;
@@ -26,6 +27,7 @@ interface StudentFormProps {
 
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Form state
@@ -57,10 +59,22 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!user) {
+      toast({
+        title: 'Authentication required',
+        description: 'You must be logged in to add students',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
     setIsSubmitting(true);
 
     try {
       // Insert student into Supabase
+      // The owner_id will be automatically set to the current user's ID
+      // thanks to the DEFAULT auth.uid() in the database and RLS policies
       const { error } = await supabase
         .from('students')
         .insert([formData]);

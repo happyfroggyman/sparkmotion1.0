@@ -9,15 +9,23 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { UserPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
-  // Fetch students from Supabase
+  // Fetch students from Supabase - the RLS policies will automatically
+  // filter to show only students owned by the current user
   const { data: students, isLoading, refetch } = useQuery({
-    queryKey: ['students'],
+    queryKey: ['students', user?.id],
     queryFn: async () => {
+      // Check if user is authenticated
+      if (!user) {
+        return [];
+      }
+      
       const { data, error } = await supabase
         .from('students')
         .select('*')
@@ -34,6 +42,8 @@ const Students = () => {
       
       return data || [];
     },
+    // Only run the query if the user is authenticated
+    enabled: !!user,
   });
 
   const handleAddStudent = () => {
