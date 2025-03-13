@@ -5,21 +5,21 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Moon, Sun, Monitor } from "lucide-react";
 
 export function AppearanceSettings() {
   const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [settings, setSettings] = useState({
-    theme: "system",
     fontSize: "medium",
     compactMode: "expanded",
   });
 
   const handleThemeChange = (value: string) => {
-    setSettings({
-      ...settings,
-      theme: value,
-    });
+    // Update theme in ThemeContext
+    setTheme(value as "light" | "dark" | "system");
   };
 
   const handleFontSizeChange = (value: string) => {
@@ -64,21 +64,30 @@ export function AppearanceSettings() {
           <div className="space-y-2">
             <Label>Theme</Label>
             <RadioGroup
-              value={settings.theme}
+              value={theme}
               onValueChange={handleThemeChange}
               className="flex flex-col space-y-1"
             >
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="light" id="theme-light" />
-                <Label htmlFor="theme-light" className="font-normal">Light</Label>
+                <Label htmlFor="theme-light" className="font-normal flex items-center gap-2">
+                  <Sun className="h-4 w-4" />
+                  Light
+                </Label>
               </div>
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="dark" id="theme-dark" />
-                <Label htmlFor="theme-dark" className="font-normal">Dark</Label>
+                <Label htmlFor="theme-dark" className="font-normal flex items-center gap-2">
+                  <Moon className="h-4 w-4" />
+                  Dark
+                </Label>
               </div>
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="system" id="theme-system" />
-                <Label htmlFor="theme-system" className="font-normal">System</Label>
+                <Label htmlFor="theme-system" className="font-normal flex items-center gap-2">
+                  <Monitor className="h-4 w-4" />
+                  System
+                </Label>
               </div>
             </RadioGroup>
           </div>

@@ -2,8 +2,11 @@
 import { useEffect } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { SettingsTabs } from "@/components/settings/SettingsTabs";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const Settings = () => {
+  const { theme } = useTheme();
+  
   useEffect(() => {
     document.title = "Settings - SparkMotion";
   }, []);
