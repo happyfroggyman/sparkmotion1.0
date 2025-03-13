@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StudentForm } from '@/components/students/StudentForm';
@@ -10,25 +10,38 @@ import { UserPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { getStudentTableName, dynamicTable } from '@/utils/dynamicTables';
 
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
+  const [studentTableName, setStudentTableName] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
-  // Fetch students from Supabase - now using the profile_students table
+  // Get the dynamic table name for this profile
+  useEffect(() => {
+    const fetchTableName = async () => {
+      if (user) {
+        const tableName = await getStudentTableName(user.id);
+        setStudentTableName(tableName);
+      }
+    };
+    
+    fetchTableName();
+  }, [user]);
+
+  // Fetch students from dynamic Supabase table
   const { data: students, isLoading, refetch } = useQuery({
-    queryKey: ['profile_students', user?.id],
+    queryKey: ['students', user?.id, studentTableName],
     queryFn: async () => {
-      // Check if user is authenticated
-      if (!user) {
+      // Check if user is authenticated and we have a table name
+      if (!user || !studentTableName) {
         return [];
       }
       
-      const { data, error } = await supabase
-        .from('profile_students')
+      const { data, error } = await dynamicTable(studentTableName)
         .select('*')
-        .eq('profile_id', user.id) // Use profile_id instead of owner_id
+        .eq('profile_id', user.id)
         .order('last_name', { ascending: true });
 
       if (error) {
@@ -42,8 +55,8 @@ const Students = () => {
       
       return data || [];
     },
-    // Only run the query if the user is authenticated
-    enabled: !!user,
+    // Only run the query if the user is authenticated and we have a table name
+    enabled: !!user && !!studentTableName,
   });
 
   const handleAddStudent = () => {
@@ -74,11 +87,15 @@ const Students = () => {
         <div>
           <h1 className="text-3xl font-bold">Students</h1>
           <p className="text-muted-foreground">Manage your class roster</p>
+          {studentTableName && (
+            <p className="text-xs text-muted-foreground mt-1">Using table: {studentTableName}</p>
+          )}
         </div>
         
         <Button 
           onClick={handleAddStudent} 
           className="mt-4 md:mt-0"
+          disabled={!studentTableName}
         >
           <UserPlus className="mr-2 h-4 w-4" />
           Add New Student
@@ -88,8 +105,9 @@ const Students = () => {
       {/* Student List */}
       <StudentList 
         students={students || []} 
-        isLoading={isLoading} 
+        isLoading={isLoading || !studentTableName} 
         onStudentDeleted={handleStudentDeleted}
+        tableName={studentTableName}
       />
       
       {/* New Student Dialog */}
@@ -101,7 +119,13 @@ const Students = () => {
               Register a new student to the system
             </DialogDescription>
           </DialogHeader>
-          <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
+          {studentTableName && (
+            <StudentForm 
+              onSuccess={handleStudentAdded} 
+              onCancel={() => setIsAddingStudent(false)} 
+              tableName={studentTableName}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </DashboardLayout>

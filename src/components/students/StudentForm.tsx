@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,13 +19,15 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { dynamicTable } from '@/utils/dynamicTables';
 
 interface StudentFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
+  tableName: string;
 }
 
-export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
+export function StudentForm({ onSuccess, onCancel, tableName }: StudentFormProps) {
   const { toast } = useToast();
   const { user } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -68,16 +71,24 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       return;
     }
     
+    if (!tableName) {
+      toast({
+        title: 'Error',
+        description: 'Unable to determine your student table',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
     if (isSubmitting) return; // Prevent multiple submissions
     setIsSubmitting(true);
 
     try {
-      // Insert student into Supabase using the new profile_students table
-      const { error } = await supabase
-        .from('profile_students')
+      // Insert student into the dynamic table
+      const { error } = await dynamicTable(tableName)
         .insert([{
           ...formData,
-          profile_id: user.id // Use profile_id instead of owner_id
+          profile_id: user.id
         }]);
 
       if (error) throw error;

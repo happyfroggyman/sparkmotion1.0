@@ -9,6 +9,77 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      _students: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string
+          date_of_birth: string | null
+          email: string | null
+          first_name: string
+          gender: string | null
+          id: string
+          last_name: string
+          medical_info: string | null
+          parent_name: string | null
+          phone: string | null
+          profile_id: string
+          relationship: string | null
+          skill_level: string | null
+          state: string | null
+          updated_at: string
+          zip: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          first_name: string
+          gender?: string | null
+          id?: string
+          last_name: string
+          medical_info?: string | null
+          parent_name?: string | null
+          phone?: string | null
+          profile_id: string
+          relationship?: string | null
+          skill_level?: string | null
+          state?: string | null
+          updated_at?: string
+          zip?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          first_name?: string
+          gender?: string | null
+          id?: string
+          last_name?: string
+          medical_info?: string | null
+          parent_name?: string | null
+          phone?: string | null
+          profile_id?: string
+          relationship?: string | null
+          skill_level?: string | null
+          state?: string | null
+          updated_at?: string
+          zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "_students_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_categories: {
         Row: {
           created_at: string
@@ -67,6 +138,32 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "inventory_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profile_student_tables: {
+        Row: {
+          created_at: string | null
+          profile_id: string
+          table_name: string
+        }
+        Insert: {
+          created_at?: string | null
+          profile_id: string
+          table_name: string
+        }
+        Update: {
+          created_at?: string | null
+          profile_id?: string
+          table_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_student_tables_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -240,7 +337,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_profile_student_table: {
+        Args: {
+          profile_id: string
+          profile_name: string
+        }
+        Returns: undefined
+      }
+      get_profile_student_table: {
+        Args: {
+          profile_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

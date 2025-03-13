@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { dynamicTable } from '@/utils/dynamicTables';
 
 interface Student {
   id: string;
@@ -47,9 +48,10 @@ interface StudentListProps {
   students: Student[];
   isLoading: boolean;
   onStudentDeleted?: () => void;
+  tableName: string | null;
 }
 
-export function StudentList({ students, isLoading, onStudentDeleted }: StudentListProps) {
+export function StudentList({ students, isLoading, onStudentDeleted, tableName }: StudentListProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -106,12 +108,12 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
 
   // Handle the deletion process
   const handleDeleteConfirm = async () => {
-    if (!studentToDelete) return;
+    if (!studentToDelete || !tableName) return;
     
     setIsDeleting(true);
     try {
-      const { error } = await supabase
-        .from('profile_students') // Updated table name
+      // Use the dynamic table for deletion
+      const { error } = await dynamicTable(tableName)
         .delete()
         .eq('id', studentToDelete.id);
 
@@ -144,7 +146,27 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
     }
   };
 
-  // For the empty state when no students exist yet
+  // For the empty state when no students exist yet or table is not available
+  if (!tableName) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Student Roster</CardTitle>
+          <CardDescription>
+            Loading your personalized student table...
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center justify-center py-10">
+          <div className="text-center space-y-3">
+            <p className="text-muted-foreground">
+              Please wait while we set up your student roster
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (!isLoading && filteredStudents.length === 0) {
     return (
       <Card>
