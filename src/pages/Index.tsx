@@ -1,23 +1,30 @@
 
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight } from 'lucide-react';
 import { AuthForms } from '@/components/auth/AuthForms';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 const Index = () => {
   const navigate = useNavigate();
+  const [showAuth, setShowAuth] = useState(false);
   
   const handleGetStarted = () => {
+    setShowAuth(true);
+  };
+  
+  const handleAuthComplete = () => {
     navigate('/dashboard');
   };
   
   return (
     <div className="min-h-screen flex flex-col">
       {/* Hero Section */}
-      <div className="flex-1 flex flex-col md:flex-row">
-        {/* Left Column - Content */}
+      <div className="flex-1 flex flex-col">
+        {/* Content */}
         <div className="flex-1 flex flex-col justify-center p-6 md:p-12 lg:p-20">
-          <div className="max-w-xl mx-auto md:mx-0">
+          <div className="max-w-xl mx-auto">
             <h1 className="text-5xl md:text-6xl font-bold tracking-tight mb-6 gym-gradient-text">
               SparkMotion
             </h1>
@@ -61,11 +68,24 @@ const Index = () => {
             </div>
           </div>
         </div>
-        
-        {/* Right Column - Auth Forms */}
-        <div className="flex-1 bg-muted flex items-center justify-center p-6 md:p-12">
+      </div>
+
+      {/* Auth Forms Dialog for mobile */}
+      <Dialog open={showAuth} onOpenChange={setShowAuth}>
+        <DialogContent className="sm:max-w-md">
+          <AuthForms onComplete={handleAuthComplete} />
+        </DialogContent>
+      </Dialog>
+
+      {/* Slide-in Auth Panel for desktop */}
+      <div 
+        className={`fixed top-0 right-0 h-full w-full md:w-1/3 lg:w-1/4 bg-muted shadow-xl transform transition-transform duration-300 ease-in-out z-10 ${
+          showAuth ? 'translate-x-0' : 'translate-x-full'
+        } md:flex hidden`}
+      >
+        <div className="w-full h-full flex items-center justify-center p-6">
           <div className="w-full max-w-md">
-            <AuthForms />
+            <AuthForms onComplete={handleAuthComplete} />
           </div>
         </div>
       </div>

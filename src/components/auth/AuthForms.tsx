@@ -6,9 +6,13 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 
-export function AuthForms() {
+interface AuthFormsProps {
+  onComplete?: () => void;
+}
+
+export function AuthForms({ onComplete }: AuthFormsProps) {
   const [activeTab, setActiveTab] = useState('login');
   const { signIn, signUp, loading } = useAuth();
   
@@ -26,12 +30,15 @@ export function AuthForms() {
   // Form validation states
   const [passwordError, setPasswordError] = useState('');
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    signIn(loginEmail, loginPassword);
+    const success = await signIn(loginEmail, loginPassword);
+    if (success && onComplete) {
+      onComplete();
+    }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     
     // Basic validation
@@ -46,7 +53,10 @@ export function AuthForms() {
     }
     
     setPasswordError('');
-    signUp(registerEmail, registerPassword, firstName, lastName);
+    const success = await signUp(registerEmail, registerPassword, firstName, lastName);
+    if (success && onComplete) {
+      onComplete();
+    }
   };
 
   return (
