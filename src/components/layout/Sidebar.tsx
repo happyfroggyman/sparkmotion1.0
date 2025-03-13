@@ -132,7 +132,7 @@ export function Sidebar() {
             onClick={toggleChatbox}
           >
             <Flame className="h-10 w-10 shrink-0" />
-            {(expanded || isMobile) && <span className="ml-2">AI Assistant</span>}
+            {(expanded || isMobile) && <span className="ml-2">Sparky</span>}
           </Button>
         </div>
       </aside>
