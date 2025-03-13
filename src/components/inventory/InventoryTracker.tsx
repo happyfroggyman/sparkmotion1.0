@@ -40,8 +40,6 @@ import {
   TrendingDown,
   Package,
   MoreVertical,
-  MinusCircle,
-  PlusCircle,
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
@@ -431,44 +429,26 @@ export function InventoryTracker() {
                             variant="outline" 
                             size="icon" 
                             className="h-8 w-8"
-                            onClick={() => handleAddStock(item.id, 1)}
-                            title="Add Stock"
+                            onClick={() => handleEditItem(item)}
                           >
-                            <PlusCircle className="h-4 w-4" />
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="icon" 
+                            className="h-8 w-8"
+                            onClick={() => handleAddStock(item.id, 1)}
+                          >
+                            <Plus className="h-4 w-4" />
                           </Button>
                           <Button 
                             variant="outline" 
                             size="icon" 
                             className="h-8 w-8"
                             onClick={() => handleRemoveStock(item.id, 1)}
-                            title="Remove Stock"
                           >
-                            <MinusCircle className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" />
                           </Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button 
-                                variant="outline" 
-                                size="icon" 
-                                className="h-8 w-8"
-                              >
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleEditItem(item)}>
-                                <Edit className="h-4 w-4 mr-2" />
-                                Edit Item
-                              </DropdownMenuItem>
-                              <DropdownMenuItem 
-                                className="text-red-500 focus:text-red-500"
-                                onClick={() => handleDeleteItem(item.id)}
-                              >
-                                <Trash2 className="h-4 w-4 mr-2" />
-                                Delete Item
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
