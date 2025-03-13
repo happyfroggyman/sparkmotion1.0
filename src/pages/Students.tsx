@@ -84,6 +84,7 @@ const Students = () => {
   });
 
   const handleAddStudent = () => {
+    console.log('Add student button clicked, setting isAddingStudent to true');
     setIsAddingStudent(true);
   };
 
