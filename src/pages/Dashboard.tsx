@@ -1,28 +1,93 @@
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { StatCard } from '@/components/dashboard/StatCard';
-import { QuickActions } from '@/components/dashboard/QuickActions';
-import { ClassCalendar } from '@/components/calendar/ClassCalendar';
-import { Users, Calendar, CreditCard, TrendingUp, BarChart } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StudentForm } from '@/components/students/StudentForm';
+import { StudentList } from '@/components/students/StudentList';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { UserPlus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { getStudentTableName, dynamicTable } from '@/utils/dynamicTables';
+
+// Define the Student type to avoid type errors
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth?: string;
+  gender?: string;
+  skill_level?: string;
+  email?: string;
+  phone?: string;
+  // Other fields can be added as needed
+}
 
 const Dashboard = () => {
-  const [isAddingStudent, setIsAddingStudent] = useState(false);
+  const [showStudentForm, setShowStudentForm] = useState(false);
+  const [studentTableName, setStudentTableName] = useState<string | null>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
+
+  // Get the dynamic table name for this profile
+  useEffect(() => {
+    const fetchTableName = async () => {
+      if (user) {
+        const tableName = await getStudentTableName(user.id);
+        setStudentTableName(tableName);
+      }
+    };
+    
+    fetchTableName();
+  }, [user]);
+
+  // Fetch students from dynamic Supabase table
+  const { data: students, isLoading, refetch } = useQuery({
+    queryKey: ['students', user?.id, studentTableName],
+    queryFn: async () => {
+      // Check if user is authenticated and we have a table name
+      if (!user || !studentTableName) {
+        return [];
+      }
+      
+      const { data, error } = await dynamicTable(studentTableName)
+        .select('*')
+        .eq('profile_id', user.id)
+        .order('last_name', { ascending: true });
+
+      if (error) {
+        toast({
+          title: 'Error loading students',
+          description: error.message,
+          variant: 'destructive',
+        });
+        throw error;
+      }
+      
+      return data || [];
+    },
+    // Only run the query if the user is authenticated and we have a table name
+    enabled: !!user && !!studentTableName,
+  });
 
   const handleAddStudent = () => {
-    setIsAddingStudent(true);
+    setShowStudentForm(true);
   };
 
   const handleStudentAdded = () => {
-    setIsAddingStudent(false);
+    setShowStudentForm(false);
+    refetch();
     toast({
       title: 'Success',
       description: 'Student has been registered successfully',
+    });
+  };
+
+  const handleStudentDeleted = () => {
+    refetch();
+    toast({
+      title: 'Student removed',
+      description: 'Student has been successfully removed from your records',
     });
   };
 
@@ -32,103 +97,32 @@ const Dashboard = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-2">
         <div>
           <h1 className="text-3xl font-bold">Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, Admin</p>
-        </div>
-        <p className="text-sm text-muted-foreground mt-2 md:mt-0">
-          Last updated: {new Date().toLocaleDateString()} at {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </p>
-      </div>
-      
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard 
-          title="Total Students" 
-          value="248" 
-          icon={<Users className="h-4 w-4" />} 
-          trend={{ value: "12%", isPositive: true }}
-        />
-        <StatCard 
-          title="Classes This Week" 
-          value="56" 
-          icon={<Calendar className="h-4 w-4" />} 
-        />
-        <StatCard 
-          title="Monthly Revenue" 
-          value="$28,459" 
-          icon={<CreditCard className="h-4 w-4" />} 
-          trend={{ value: "8%", isPositive: true }}
-        />
-        <StatCard 
-          title="New Enrollments" 
-          value="32" 
-          icon={<TrendingUp className="h-4 w-4" />} 
-          variant="colored"
-        />
-      </div>
-      
-      {/* Quick Actions */}
-      <div className="mb-6">
-        <QuickActions onNewStudent={handleAddStudent} />
-      </div>
-      
-      {/* Main Content */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        {/* Calendar */}
-        <div className="lg:col-span-2">
-          <ClassCalendar />
+          <p className="text-muted-foreground">Welcome to your coaching dashboard</p>
+          {studentTableName && (
+            <p className="text-xs text-muted-foreground mt-1">Using table: {studentTableName}</p>
+          )}
         </div>
         
-        {/* Revenue Chart */}
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <BarChart className="h-5 w-5 mr-2" />
-              Revenue Trends
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-8">
-              <div className="text-center py-12 px-4">
-                <div className="bg-muted rounded-md w-full h-[180px] mb-3 flex items-center justify-center">
-                  <p className="text-muted-foreground">Revenue Chart Placeholder</p>
-                </div>
-                <p className="text-sm text-muted-foreground">Monthly revenue breakdown for the past 6 months</p>
-              </div>
-              
-              <div className="space-y-2">
-                <h4 className="font-medium">Revenue Breakdown</h4>
-                
-                <div className="flex justify-between items-center text-sm">
-                  <span>Class Tuition</span>
-                  <span className="font-medium">$18,250</span>
-                </div>
-                <div className="h-2 bg-secondary rounded-full">
-                  <div className="h-full bg-gym-purple rounded-full w-[65%]"></div>
-                </div>
-                
-                <div className="flex justify-between items-center text-sm">
-                  <span>Private Lessons</span>
-                  <span className="font-medium">$6,320</span>
-                </div>
-                <div className="h-2 bg-secondary rounded-full">
-                  <div className="h-full bg-gym-blue rounded-full w-[22%]"></div>
-                </div>
-                
-                <div className="flex justify-between items-center text-sm">
-                  <span>Merchandise</span>
-                  <span className="font-medium">$3,889</span>
-                </div>
-                <div className="h-2 bg-secondary rounded-full">
-                  <div className="h-full bg-gym-coral rounded-full w-[13%]"></div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <Button 
+          onClick={handleAddStudent} 
+          className="mt-4 md:mt-0"
+          disabled={!studentTableName}
+        >
+          <UserPlus className="mr-2 h-4 w-4" />
+          Add New Student
+        </Button>
       </div>
       
+      {/* Student List */}
+      <StudentList 
+        students={(students as Student[]) || []} 
+        isLoading={isLoading || !studentTableName} 
+        onStudentDeleted={handleStudentDeleted}
+        tableName={studentTableName}
+      />
+      
       {/* New Student Dialog */}
-      <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
+      <Dialog open={showStudentForm} onOpenChange={setShowStudentForm}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Student</DialogTitle>
@@ -136,7 +130,13 @@ const Dashboard = () => {
               Register a new student to the system
             </DialogDescription>
           </DialogHeader>
-          <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
+          {showStudentForm && studentTableName && (
+            <StudentForm 
+              onSuccess={handleStudentAdded} 
+              onCancel={() => setShowStudentForm(false)} 
+              tableName={studentTableName}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </DashboardLayout>

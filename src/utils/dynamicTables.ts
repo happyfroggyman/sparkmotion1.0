@@ -26,7 +26,10 @@ export async function getStudentTableName(profileId: string): Promise<string | n
 
 /**
  * Creates a Supabase query builder for a dynamic table
+ * We use any type here to bypass TypeScript's static table checking
+ * since we're working with dynamic table names
  */
 export function dynamicTable(tableName: string) {
-  return supabase.from(tableName);
+  // Use 'any' type to bypass TypeScript's static table checking
+  return supabase.from(tableName) as any;
 }

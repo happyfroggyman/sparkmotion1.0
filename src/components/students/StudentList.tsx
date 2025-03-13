@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { 
   Table, 
@@ -29,11 +28,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { dynamicTable } from '@/utils/dynamicTables';
 
-interface Student {
+export interface Student {
   id: string;
   first_name: string;
   last_name: string;
@@ -42,6 +40,13 @@ interface Student {
   skill_level?: string;
   email?: string;
   phone?: string;
+  medical_info?: string;
+  parent_name?: string;
+  relationship?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
 }
 
 interface StudentListProps {
@@ -58,17 +63,14 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
   const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
   const { toast } = useToast();
 
-  // Initialize filteredStudents with students when the component mounts or students change
   useEffect(() => {
     setFilteredStudents(students);
   }, [students]);
 
-  // Function to get initials from name
   const getInitials = (firstName: string, lastName: string) => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
   };
   
-  // Function to get badge color based on skill level
   const getSkillLevelBadge = (level?: string) => {
     if (!level) return null;
     
@@ -84,7 +86,6 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
     }
   };
 
-  // Calculate age from date of birth
   const calculateAge = (dateOfBirth?: string) => {
     if (!dateOfBirth) return 'N/A';
     
@@ -100,19 +101,16 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
     return age;
   };
 
-  // Handle opening the delete confirmation dialog
   const handleDeleteClick = (student: Student) => {
     setStudentToDelete(student);
     setIsDeleteDialogOpen(true);
   };
 
-  // Handle the deletion process
   const handleDeleteConfirm = async () => {
     if (!studentToDelete || !tableName) return;
     
     setIsDeleting(true);
     try {
-      // Use the dynamic table for deletion
       const { error } = await dynamicTable(tableName)
         .delete()
         .eq('id', studentToDelete.id);
@@ -121,7 +119,6 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
         throw error;
       }
 
-      // Update the local state to remove the deleted student
       setFilteredStudents(prev => prev.filter(student => student.id !== studentToDelete.id));
       
       toast({
@@ -129,7 +126,6 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
         description: `${studentToDelete.first_name} ${studentToDelete.last_name} has been removed from your records.`,
       });
       
-      // Call the callback to refresh the student list
       if (onStudentDeleted) {
         onStudentDeleted();
       }
@@ -146,7 +142,6 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
     }
   };
 
-  // For the empty state when no students exist yet or table is not available
   if (!tableName) {
     return (
       <Card>
@@ -258,7 +253,6 @@ export function StudentList({ students, isLoading, onStudentDeleted, tableName }
         </CardContent>
       </Card>
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -7,10 +6,20 @@ import { StudentList } from '@/components/students/StudentList';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { UserPlus } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getStudentTableName, dynamicTable } from '@/utils/dynamicTables';
+
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth?: string;
+  gender?: string;
+  skill_level?: string;
+  email?: string;
+  phone?: string;
+}
 
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
@@ -18,7 +27,6 @@ const Students = () => {
   const { toast } = useToast();
   const { user } = useAuth();
 
-  // Get the dynamic table name for this profile
   useEffect(() => {
     const fetchTableName = async () => {
       if (user) {
@@ -30,11 +38,9 @@ const Students = () => {
     fetchTableName();
   }, [user]);
 
-  // Fetch students from dynamic Supabase table
   const { data: students, isLoading, refetch } = useQuery({
     queryKey: ['students', user?.id, studentTableName],
     queryFn: async () => {
-      // Check if user is authenticated and we have a table name
       if (!user || !studentTableName) {
         return [];
       }
@@ -55,7 +61,6 @@ const Students = () => {
       
       return data || [];
     },
-    // Only run the query if the user is authenticated and we have a table name
     enabled: !!user && !!studentTableName,
   });
 
@@ -82,7 +87,6 @@ const Students = () => {
 
   return (
     <DashboardLayout>
-      {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-2">
         <div>
           <h1 className="text-3xl font-bold">Students</h1>
@@ -102,15 +106,13 @@ const Students = () => {
         </Button>
       </div>
       
-      {/* Student List */}
       <StudentList 
-        students={students || []} 
+        students={(students as Student[]) || []} 
         isLoading={isLoading || !studentTableName} 
         onStudentDeleted={handleStudentDeleted}
         tableName={studentTableName}
       />
       
-      {/* New Student Dialog */}
       <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
