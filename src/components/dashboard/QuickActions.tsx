@@ -10,16 +10,43 @@ import {
   ShoppingBag 
 } from 'lucide-react';
 
-const actions = [
-  { name: 'Add Class', icon: CalendarPlus, color: 'text-gym-purple' },
-  { name: 'New Student', icon: UserPlus, color: 'text-gym-blue' },
-  { name: 'Record Payment', icon: DollarSign, color: 'text-gym-teal' },
-  { name: 'Send Message', icon: MessageSquare, color: 'text-gym-coral' },
-  { name: 'View Reports', icon: BarChart, color: 'text-gym-purple' },
-  { name: 'Add Inventory', icon: ShoppingBag, color: 'text-gym-blue' },
-];
+// Define the props for the QuickActions component
+interface QuickActionsProps {
+  onNewStudent?: () => void;
+  onAddClass?: () => void;
+  onRecordPayment?: () => void;
+  onSendMessage?: () => void;
+  onViewReports?: () => void;
+  onAddInventory?: () => void;
+}
 
-export function QuickActions() {
+export function QuickActions({
+  onNewStudent,
+  onAddClass,
+  onRecordPayment,
+  onSendMessage,
+  onViewReports,
+  onAddInventory
+}: QuickActionsProps) {
+  // Map of action names to their respective handlers
+  const actionHandlers = {
+    'Add Class': onAddClass,
+    'New Student': onNewStudent,
+    'Record Payment': onRecordPayment,
+    'Send Message': onSendMessage,
+    'View Reports': onViewReports,
+    'Add Inventory': onAddInventory
+  };
+
+  const actions = [
+    { name: 'Add Class', icon: CalendarPlus, color: 'text-gym-purple' },
+    { name: 'New Student', icon: UserPlus, color: 'text-gym-blue' },
+    { name: 'Record Payment', icon: DollarSign, color: 'text-gym-teal' },
+    { name: 'Send Message', icon: MessageSquare, color: 'text-gym-coral' },
+    { name: 'View Reports', icon: BarChart, color: 'text-gym-purple' },
+    { name: 'Add Inventory', icon: ShoppingBag, color: 'text-gym-blue' },
+  ];
+
   return (
     <Card>
       <CardHeader>
@@ -32,6 +59,7 @@ export function QuickActions() {
               key={action.name}
               variant="outline"
               className="h-auto py-4 flex flex-col items-center gap-2"
+              onClick={actionHandlers[action.name as keyof typeof actionHandlers]}
             >
               <action.icon className={`h-5 w-5 ${action.color}`} />
               <span className="text-xs">{action.name}</span>

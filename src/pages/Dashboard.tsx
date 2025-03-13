@@ -1,12 +1,31 @@
 
+import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { QuickActions } from '@/components/dashboard/QuickActions';
 import { ClassCalendar } from '@/components/calendar/ClassCalendar';
 import { Users, Calendar, CreditCard, TrendingUp, BarChart } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { StudentForm } from '@/components/students/StudentForm';
+import { useToast } from '@/hooks/use-toast';
 
 const Dashboard = () => {
+  const [isAddingStudent, setIsAddingStudent] = useState(false);
+  const { toast } = useToast();
+
+  const handleAddStudent = () => {
+    setIsAddingStudent(true);
+  };
+
+  const handleStudentAdded = () => {
+    setIsAddingStudent(false);
+    toast({
+      title: 'Success',
+      description: 'Student has been registered successfully',
+    });
+  };
+
   return (
     <DashboardLayout>
       {/* Page Header */}
@@ -49,7 +68,7 @@ const Dashboard = () => {
       
       {/* Quick Actions */}
       <div className="mb-6">
-        <QuickActions />
+        <QuickActions onNewStudent={handleAddStudent} />
       </div>
       
       {/* Main Content */}
@@ -107,6 +126,19 @@ const Dashboard = () => {
           </CardContent>
         </Card>
       </div>
+      
+      {/* New Student Dialog */}
+      <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add New Student</DialogTitle>
+            <DialogDescription>
+              Register a new student to the system
+            </DialogDescription>
+          </DialogHeader>
+          <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
