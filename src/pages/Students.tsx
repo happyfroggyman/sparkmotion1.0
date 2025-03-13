@@ -61,6 +61,10 @@ const Students = () => {
 
   const handleStudentDeleted = () => {
     refetch();
+    toast({
+      title: 'Student removed',
+      description: 'Student has been successfully removed from your records',
+    });
   };
 
   return (
