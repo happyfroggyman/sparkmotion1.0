@@ -111,7 +111,7 @@ export function StudentList({ students, isLoading, onStudentDeleted }: StudentLi
     setIsDeleting(true);
     try {
       const { error } = await supabase
-        .from('students')
+        .from('profile_students') // Updated table name
         .delete()
         .eq('id', studentToDelete.id);
 

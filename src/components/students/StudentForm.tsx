@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -73,14 +72,12 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
     setIsSubmitting(true);
 
     try {
-      // Insert student into Supabase
-      // The owner_id will be automatically set to the current user's ID
-      // thanks to the DEFAULT auth.uid() in the database and RLS policies
+      // Insert student into Supabase using the new profile_students table
       const { error } = await supabase
-        .from('students')
+        .from('profile_students')
         .insert([{
           ...formData,
-          owner_id: user.id // Explicitly set the owner_id to ensure correct ownership
+          profile_id: user.id // Use profile_id instead of owner_id
         }]);
 
       if (error) throw error;
