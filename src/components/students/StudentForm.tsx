@@ -69,6 +69,7 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       return;
     }
     
+    if (isSubmitting) return; // Prevent multiple submissions
     setIsSubmitting(true);
 
     try {
@@ -77,9 +78,30 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       // thanks to the DEFAULT auth.uid() in the database and RLS policies
       const { error } = await supabase
         .from('students')
-        .insert([formData]);
+        .insert([{
+          ...formData,
+          owner_id: user.id // Explicitly set the owner_id to ensure correct ownership
+        }]);
 
       if (error) throw error;
+
+      // Reset form data after successful submission
+      setFormData({
+        first_name: '',
+        last_name: '',
+        date_of_birth: '',
+        gender: '',
+        skill_level: '',
+        medical_info: '',
+        parent_name: '',
+        relationship: '',
+        phone: '',
+        email: '',
+        address: '',
+        city: '',
+        state: '',
+        zip: ''
+      });
 
       // Call onSuccess callback if provided
       if (onSuccess) onSuccess();

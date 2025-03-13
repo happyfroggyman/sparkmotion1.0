@@ -29,6 +29,7 @@ const Students = () => {
       const { data, error } = await supabase
         .from('students')
         .select('*')
+        .eq('owner_id', user.id) // Ensure we only get students owned by the current user
         .order('last_name', { ascending: true });
 
       if (error) {
