@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
@@ -81,18 +80,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      setProfile(data);
-      setPortalType(data.portal_type || 'default');
+      // Validate portal_type is a valid AuthPortalType
+      const validPortalType = validatePortalType(data.portal_type);
+      
+      setProfile({
+        ...data,
+        portal_type: validPortalType
+      });
+      
+      setPortalType(validPortalType);
       
       // Redirect based on portal type if needed
       if (location.pathname === '/dashboard') {
-        if (data.portal_type === 'staff') {
+        if (validPortalType === 'staff') {
           navigate('/staff-portal');
         }
       }
     } catch (error) {
       console.error('Error fetching profile:', error);
     }
+  };
+
+  // Helper function to validate portal_type
+  const validatePortalType = (type: string): AuthPortalType => {
+    const validTypes: AuthPortalType[] = ['default', 'staff', 'parent'];
+    return validTypes.includes(type as AuthPortalType) 
+      ? (type as AuthPortalType) 
+      : 'default';
   };
 
   const signUp = async (
