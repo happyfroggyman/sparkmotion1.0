@@ -169,7 +169,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_profile_student_table: {
+        Args: {
+          profile_id: string
+          profile_name: string
+        }
+        Returns: undefined
+      }
+      get_profile_student_table: {
+        Args: {
+          profile_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

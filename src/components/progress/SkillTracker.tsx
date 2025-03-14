@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Check, Plus, Search, Target, Award, ListChecks } from "lucide-react";
 import { StudentSkillCard } from "./StudentSkillCard";
+import { AddSkillDialog } from "./AddSkillDialog";
+import { useToast } from "@/components/ui/use-toast";
 
 // Mock data for skills tracking
 const MOCK_STUDENTS = [
@@ -44,11 +46,51 @@ const MOCK_STUDENTS = [
 export function SkillTracker() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
+  const [isAddSkillOpen, setIsAddSkillOpen] = useState(false);
+  const [students, setStudents] = useState(MOCK_STUDENTS);
+  const { toast } = useToast();
   
   // Filter students based on search query
-  const filteredStudents = MOCK_STUDENTS.filter(student => 
+  const filteredStudents = students.filter(student => 
     student.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const handleAddSkill = (newSkill: { name: string; level: number; milestone: string }) => {
+    // For demo purposes, we'll add the skill to the selected student
+    // or the first student if none is selected
+    const targetStudentId = selectedStudent || students[0].id;
+    
+    setStudents(prevStudents => 
+      prevStudents.map(student => {
+        if (student.id === targetStudentId) {
+          // Check if skill with the same name already exists
+          const skillExists = student.skills.some(
+            skill => skill.name.toLowerCase() === newSkill.name.toLowerCase()
+          );
+          
+          if (skillExists) {
+            toast({
+              title: "Skill already exists",
+              description: `${newSkill.name} is already tracked for ${student.name}`,
+              variant: "destructive"
+            });
+            return student;
+          }
+          
+          // Add new skill to the student
+          const updatedSkills = [...student.skills, newSkill];
+          
+          toast({
+            title: "Skill added successfully",
+            description: `${newSkill.name} has been added to ${student.name}'s skill list`
+          });
+          
+          return { ...student, skills: updatedSkills };
+        }
+        return student;
+      })
+    );
+  };
   
   return (
     <div className="space-y-6">
@@ -63,7 +105,10 @@ export function SkillTracker() {
           />
         </div>
         
-        <Button className="w-full sm:w-auto">
+        <Button 
+          className="w-full sm:w-auto" 
+          onClick={() => setIsAddSkillOpen(true)}
+        >
           <Plus className="mr-2 h-4 w-4" />
           Add New Skill
         </Button>
@@ -117,6 +162,13 @@ export function SkillTracker() {
           </CardContent>
         </Card>
       </div>
+      
+      {/* Add Skill Dialog */}
+      <AddSkillDialog 
+        open={isAddSkillOpen}
+        onOpenChange={setIsAddSkillOpen}
+        onAddSkill={handleAddSkill}
+      />
     </div>
   );
 }
