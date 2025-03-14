@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
@@ -39,7 +38,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { toast } = useToast();
 
   useEffect(() => {
-    // Set initial session and user
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
@@ -49,7 +47,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     });
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         setSession(session);
@@ -81,7 +78,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      // Validate portal_type is a valid AuthPortalType
       const validPortalType = validatePortalType(data.portal_type);
       
       setProfile({
@@ -91,7 +87,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       setPortalType(validPortalType);
       
-      // Redirect based on portal type if needed
       if (location.pathname === '/dashboard') {
         if (validPortalType === 'staff') {
           navigate('/staff-portal');
@@ -102,7 +97,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Helper function to validate portal_type
   const validatePortalType = (type: string): AuthPortalType => {
     const validTypes: AuthPortalType[] = ['default', 'staff', 'parent'];
     return validTypes.includes(type as AuthPortalType) 
@@ -120,7 +114,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       setLoading(true);
       
-      // Sign up the user with portal_type in metadata
       const { data, error } = await supabase.auth.signUp({ 
         email, 
         password,
@@ -142,45 +135,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
-      // Update profile with portal type
       if (data.user) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .update({ 
-            portal_type: portalType,
-            first_name: firstName,
-            last_name: lastName
-          })
-          .eq('id', data.user.id);
-          
-        if (profileError) {
-          console.error('Error updating profile portal type:', profileError);
-        }
-        
-        // For staff profiles, our trigger will automatically create an entry in staff_profiles
-        // But we can check and create one manually if needed
-        if (portalType === 'staff') {
-          // Check if staff profile exists
-          const { data: staffProfileData, error: staffCheckError } = await supabase
-            .from('staff_profiles')
+        try {
+          const { data: existingProfile, error: profileCheckError } = await supabase
+            .from('profiles')
             .select('id')
             .eq('id', data.user.id)
             .maybeSingle();
             
-          if (staffCheckError) {
-            console.error('Error checking staff profile:', staffCheckError);
+          if (profileCheckError && profileCheckError.code !== 'PGRST116') {
+            console.error('Error checking profile:', profileCheckError);
           }
           
-          // If staff profile doesn't exist, create it
-          if (!staffProfileData) {
-            const { error: createStaffError } = await supabase
-              .from('staff_profiles')
-              .insert({ id: data.user.id });
+          if (!existingProfile) {
+            const { error: createProfileError } = await supabase
+              .from('profiles')
+              .insert({ 
+                id: data.user.id,
+                first_name: firstName,
+                last_name: lastName,
+                portal_type: portalType
+              });
               
-            if (createStaffError) {
-              console.error('Error creating staff profile:', createStaffError);
+            if (createProfileError) {
+              console.error('Error creating profile:', createProfileError);
+            }
+          } else {
+            const { error: updateProfileError } = await supabase
+              .from('profiles')
+              .update({ 
+                portal_type: portalType,
+                first_name: firstName,
+                last_name: lastName
+              })
+              .eq('id', data.user.id);
+              
+            if (updateProfileError) {
+              console.error('Error updating profile:', updateProfileError);
             }
           }
+          
+          if (portalType === 'staff') {
+            try {
+              const { data: staffProfileData, error: staffCheckError } = await supabase
+                .from('staff_profiles')
+                .select('id')
+                .eq('id', data.user.id)
+                .maybeSingle();
+                
+              if (staffCheckError && staffCheckError.code !== 'PGRST116') {
+                console.error('Error checking staff profile:', staffCheckError);
+              }
+              
+              if (!staffProfileData) {
+                const { error: createStaffError } = await supabase
+                  .from('staff_profiles')
+                  .insert({ id: data.user.id });
+                  
+                if (createStaffError) {
+                  console.error('Error creating staff profile:', createStaffError);
+                }
+              }
+            } catch (staffError) {
+              console.error('Error handling staff profile:', staffError);
+            }
+          }
+        } catch (profileError) {
+          console.error('Error handling profile:', profileError);
         }
       }
 
@@ -193,7 +214,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (error: any) {
       toast({
         title: "Sign up failed",
-        description: error.message,
+        description: error.message || "An unexpected error occurred",
         variant: "destructive",
       });
       return false;
@@ -224,10 +245,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
-      // Set the portal type for this session
       setPortalType(portalType);
 
-      // Fetch profile to get actual portal type
       if (data.user) {
         await fetchProfile(data.user.id);
       }
@@ -237,11 +256,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: `Welcome back to SparkMotion ${portalType !== 'default' ? portalType + ' portal' : ''}!`,
       });
       
-      // Redirect staff users to staff portal right after login
       if (portalType === 'staff') {
         navigate('/staff-portal');
       } else {
-        // For other users, redirect to dashboard
         navigate('/dashboard');
       }
       
@@ -273,7 +290,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       
-      // Reset portal type on sign out
       setPortalType('default');
       navigate('/');
     } catch (error: any) {
