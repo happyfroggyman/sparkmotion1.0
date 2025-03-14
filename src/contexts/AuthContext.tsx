@@ -101,6 +101,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       : 'default';
   };
 
+  const ensureProfileStudentTable = async (userId: string, firstName: string, lastName: string) => {
+    try {
+      const profileName = `${firstName}${lastName}`;
+      const { error } = await supabase.rpc('create_profile_student_table', {
+        profile_id: userId,
+        profile_name: profileName
+      });
+      
+      if (error) {
+        console.warn('Error ensuring profile_student_table:', error);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      console.warn('Error in ensureProfileStudentTable:', error);
+      return false;
+    }
+  };
+
   const createProfileDirectly = async (userId: string, firstName: string, lastName: string, portalType: AuthPortalType) => {
     try {
       // Check if profile already exists
@@ -199,6 +218,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const createProfileStudentTableMapping = async (userId: string, firstName: string, lastName: string) => {
+    try {
+      const profileName = `${firstName}${lastName}`;
+      const tableName = (profileName.toLowerCase().replace(/[^a-z0-9]/g, '') || `profile${userId}`) + '_students';
+      
+      const { error } = await supabase
+        .from('profile_student_tables')
+        .insert({
+          profile_id: userId,
+          table_name: tableName
+        })
+        .onConflict('profile_id')
+        .merge();
+      
+      if (error) {
+        console.warn('Error updating profile_student_tables mapping:', error);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      console.warn('Error in createProfileStudentTableMapping:', error);
+      return false;
+    }
+  };
+
   const signUp = async (
     email: string, 
     password: string, 
@@ -250,7 +294,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       if (!profileCreated) {
         console.warn('Could not create profile, but auth user was created');
-        // Continue anyway - we'll try to recover later
       }
       
       // 3. If it's a staff user, create a staff profile directly
@@ -258,9 +301,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const staffProfileCreated = await createStaffProfileDirectly(data.user.id);
         if (!staffProfileCreated) {
           console.warn('Could not create staff profile, but auth user was created');
-          // Continue anyway - we'll try to recover later
         }
       }
+      
+      // 4. Create profile_student_tables mapping
+      await createProfileStudentTableMapping(data.user.id, firstName, lastName);
+      
+      // 5. Ensure the student table exists
+      await ensureProfileStudentTable(data.user.id, firstName, lastName);
 
       toast({
         title: "Account created",
