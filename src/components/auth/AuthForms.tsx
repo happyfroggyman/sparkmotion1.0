@@ -31,17 +31,28 @@ export function AuthForms({ onComplete, portalType = 'default' }: AuthFormsProps
   
   // Form validation states
   const [passwordError, setPasswordError] = useState('');
+  const [formError, setFormError] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await signIn(loginEmail, loginPassword, portalType);
-    if (success && onComplete) {
-      onComplete();
+    setFormError('');
+    
+    try {
+      console.log(`Attempting login with portal type: ${portalType}`);
+      const success = await signIn(loginEmail, loginPassword, portalType);
+      if (success && onComplete) {
+        onComplete();
+      }
+    } catch (error: any) {
+      console.error('Login error:', error);
+      setFormError(error.message || 'An error occurred during login');
     }
   };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPasswordError('');
+    setFormError('');
     
     // Basic validation
     if (registerPassword !== confirmPassword) {
@@ -54,10 +65,15 @@ export function AuthForms({ onComplete, portalType = 'default' }: AuthFormsProps
       return;
     }
     
-    setPasswordError('');
-    const success = await signUp(registerEmail, registerPassword, firstName, lastName, portalType);
-    if (success && onComplete) {
-      onComplete();
+    try {
+      console.log(`Attempting signup with portal type: ${portalType}`);
+      const success = await signUp(registerEmail, registerPassword, firstName, lastName, portalType);
+      if (success && onComplete) {
+        onComplete();
+      }
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      setFormError(error.message || 'An error occurred during registration');
     }
   };
 
@@ -95,6 +111,12 @@ export function AuthForms({ onComplete, portalType = 'default' }: AuthFormsProps
         <TabsTrigger value="login">Login</TabsTrigger>
         <TabsTrigger value="register">Sign Up</TabsTrigger>
       </TabsList>
+      
+      {formError && (
+        <div className="mt-4 p-3 bg-destructive/15 border border-destructive rounded text-destructive text-sm">
+          {formError}
+        </div>
+      )}
       
       <TabsContent value="login">
         <Card>
