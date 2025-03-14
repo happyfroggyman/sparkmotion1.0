@@ -120,6 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       setLoading(true);
       
+      // Sign up the user with portal_type in metadata
       const { data, error } = await supabase.auth.signUp({ 
         email, 
         password,
@@ -145,11 +146,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (data.user) {
         const { error: profileError } = await supabase
           .from('profiles')
-          .update({ portal_type: portalType })
+          .update({ 
+            portal_type: portalType,
+            first_name: firstName,
+            last_name: lastName
+          })
           .eq('id', data.user.id);
           
         if (profileError) {
           console.error('Error updating profile portal type:', profileError);
+        }
+        
+        // For staff profiles, our trigger will automatically create an entry in staff_profiles
+        // But we can check and create one manually if needed
+        if (portalType === 'staff') {
+          // Check if staff profile exists
+          const { data: staffProfileData, error: staffCheckError } = await supabase
+            .from('staff_profiles')
+            .select('id')
+            .eq('id', data.user.id)
+            .maybeSingle();
+            
+          if (staffCheckError) {
+            console.error('Error checking staff profile:', staffCheckError);
+          }
+          
+          // If staff profile doesn't exist, create it
+          if (!staffProfileData) {
+            const { error: createStaffError } = await supabase
+              .from('staff_profiles')
+              .insert({ id: data.user.id });
+              
+            if (createStaffError) {
+              console.error('Error creating staff profile:', createStaffError);
+            }
+          }
         }
       }
 
