@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
@@ -204,6 +205,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         title: "Logged in",
         description: `Welcome back to SparkMotion ${portalType !== 'default' ? portalType + ' portal' : ''}!`,
       });
+      
+      // Redirect staff users to staff portal right after login
+      if (portalType === 'staff') {
+        navigate('/staff-portal');
+      } else {
+        // For other users, redirect to dashboard
+        navigate('/dashboard');
+      }
       
       return true;
     } catch (error: any) {
