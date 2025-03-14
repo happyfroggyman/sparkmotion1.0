@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
@@ -102,6 +103,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const createProfileDirectly = async (userId: string, firstName: string, lastName: string, portalType: AuthPortalType) => {
     try {
+      console.log('Creating profile directly for:', userId, firstName, lastName, portalType);
+      
       // Check if profile already exists
       const { data: existingProfile, error: checkError } = await supabase
         .from('profiles')
@@ -168,6 +171,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   
   const createStaffProfileDirectly = async (userId: string) => {
     try {
+      console.log('Creating staff profile directly for:', userId);
+      
       // Check if staff profile already exists
       const { data: existingStaffProfile, error: checkError } = await supabase
         .from('staff_profiles')
@@ -200,6 +205,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const createProfileStudentTableMapping = async (userId: string, firstName: string, lastName: string) => {
     try {
+      console.log('Creating profile-student table mapping for:', userId);
+      
       const profileName = `${firstName}${lastName}`;
       const tableName = (profileName.toLowerCase().replace(/[^a-z0-9]/g, '') || `profile${userId}`) + '_students';
       
@@ -257,6 +264,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ) => {
     try {
       setLoading(true);
+      console.log('Starting signup process for:', email, firstName, lastName, portalType);
       
       // 1. Create the auth user first
       const { data, error } = await supabase.auth.signUp({ 
@@ -272,6 +280,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       
       if (error) {
+        console.error('Auth signup error:', error);
         toast({
           title: "Sign up failed",
           description: error.message,
@@ -281,6 +290,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (!data.user) {
+        console.error('No user data returned from auth signup');
         toast({
           title: "Sign up failed",
           description: "No user data returned",
@@ -288,6 +298,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         return false;
       }
+
+      console.log('User created successfully:', data.user.id);
 
       // 2. Create the profile directly - no reliance on triggers
       const profileCreated = await createProfileDirectly(
@@ -299,6 +311,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       if (!profileCreated) {
         console.warn('Could not create profile, but auth user was created');
+      } else {
+        console.log('Profile created successfully');
       }
       
       // 3. If it's a staff user, create a staff profile directly
@@ -306,11 +320,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const staffProfileCreated = await createStaffProfileDirectly(data.user.id);
         if (!staffProfileCreated) {
           console.warn('Could not create staff profile, but auth user was created');
+        } else {
+          console.log('Staff profile created successfully');
         }
       }
       
       // 4. Create profile_student_tables mapping
-      await createProfileStudentTableMapping(data.user.id, firstName, lastName);
+      const mappingCreated = await createProfileStudentTableMapping(data.user.id, firstName, lastName);
+      if (!mappingCreated) {
+        console.warn('Could not create profile_student_tables mapping');
+      } else {
+        console.log('Profile-student table mapping created successfully');
+      }
       
       toast({
         title: "Account created",
@@ -319,6 +340,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       return true;
     } catch (error: any) {
+      console.error('Unexpected error during signup:', error);
       toast({
         title: "Sign up failed",
         description: error.message || "An unexpected error occurred",
