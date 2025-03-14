@@ -1,23 +1,15 @@
+
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { AuthPortalType } from '@/types/auth';
-
-type Profile = {
-  id: string;
-  first_name: string;
-  last_name: string;
-  avatar_url: string | null;
-  role: string;
-  portal_type: AuthPortalType;
-};
+import { AuthPortalType, UserProfile } from '@/types/auth';
 
 type AuthContextType = {
   session: Session | null;
   user: User | null;
-  profile: Profile | null;
+  profile: UserProfile | null;
   loading: boolean;
   portalType: AuthPortalType;
   signUp: (email: string, password: string, firstName: string, lastName: string, portalType: AuthPortalType) => Promise<boolean>;
@@ -30,7 +22,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [portalType, setPortalType] = useState<AuthPortalType>('default');
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -71,10 +63,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .from('profiles')
         .select('*')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
       if (error) {
         console.error('Error fetching profile:', error);
+        return;
+      }
+
+      if (!data) {
+        console.error('No profile found for user:', userId);
         return;
       }
 
@@ -114,6 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       setLoading(true);
       
+      // 1. Create the auth user first
       const { data, error } = await supabase.auth.signUp({ 
         email, 
         password,
@@ -135,73 +133,67 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
-      if (data.user) {
-        try {
-          const { data: existingProfile, error: profileCheckError } = await supabase
+      if (!data.user) {
+        toast({
+          title: "Sign up failed",
+          description: "No user data returned",
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      // 2. Create the profile entry manually to avoid relying on triggers
+      try {
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .insert({ 
+            id: data.user.id,
+            first_name: firstName,
+            last_name: lastName,
+            portal_type: portalType,
+            role: 'user'
+          })
+          .select()
+          .single();
+          
+        if (profileError) {
+          // If profile insert failed, try update in case it was already created by a trigger
+          const { error: updateError } = await supabase
             .from('profiles')
-            .select('id')
-            .eq('id', data.user.id)
-            .maybeSingle();
+            .update({ 
+              first_name: firstName,
+              last_name: lastName,
+              portal_type: portalType
+            })
+            .eq('id', data.user.id);
             
-          if (profileCheckError && profileCheckError.code !== 'PGRST116') {
-            console.error('Error checking profile:', profileCheckError);
+          if (updateError) {
+            console.error('Error creating/updating profile:', updateError);
+            // We continue anyway since the auth user was created
           }
-          
-          if (!existingProfile) {
-            const { error: createProfileError } = await supabase
-              .from('profiles')
-              .insert({ 
-                id: data.user.id,
-                first_name: firstName,
-                last_name: lastName,
-                portal_type: portalType
-              });
-              
-            if (createProfileError) {
-              console.error('Error creating profile:', createProfileError);
-            }
-          } else {
-            const { error: updateProfileError } = await supabase
-              .from('profiles')
-              .update({ 
-                portal_type: portalType,
-                first_name: firstName,
-                last_name: lastName
-              })
-              .eq('id', data.user.id);
-              
-            if (updateProfileError) {
-              console.error('Error updating profile:', updateProfileError);
-            }
+        }
+        
+      } catch (profileError) {
+        console.error('Error handling profile:', profileError);
+        // Continue anyway - the auth user was created
+      }
+      
+      // 3. If it's a staff user, create a staff profile
+      if (portalType === 'staff') {
+        try {
+          const { error: staffError } = await supabase
+            .from('staff_profiles')
+            .insert({ 
+              id: data.user.id 
+            });
+            
+          if (staffError) {
+            console.error('Error creating staff profile:', staffError);
+            // Continue anyway - the auth user and profile were created
           }
-          
-          if (portalType === 'staff') {
-            try {
-              const { data: staffProfileData, error: staffCheckError } = await supabase
-                .from('staff_profiles')
-                .select('id')
-                .eq('id', data.user.id)
-                .maybeSingle();
-                
-              if (staffCheckError && staffCheckError.code !== 'PGRST116') {
-                console.error('Error checking staff profile:', staffCheckError);
-              }
-              
-              if (!staffProfileData) {
-                const { error: createStaffError } = await supabase
-                  .from('staff_profiles')
-                  .insert({ id: data.user.id });
-                  
-                if (createStaffError) {
-                  console.error('Error creating staff profile:', createStaffError);
-                }
-              }
-            } catch (staffError) {
-              console.error('Error handling staff profile:', staffError);
-            }
-          }
-        } catch (profileError) {
-          console.error('Error handling profile:', profileError);
+        } catch (staffError) {
+          console.error('Error handling staff profile:', staffError);
+          // Continue anyway - the auth user and profile were created
         }
       }
 
@@ -248,7 +240,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setPortalType(portalType);
 
       if (data.user) {
-        await fetchProfile(data.user.id);
+        // Update user's portal type if different from selected one
+        try {
+          const { data: profileData, error: profileError } = await supabase
+            .from('profiles')
+            .select('portal_type')
+            .eq('id', data.user.id)
+            .maybeSingle();
+
+          if (!profileError && profileData && profileData.portal_type !== portalType) {
+            const { error: updateError } = await supabase
+              .from('profiles')
+              .update({ portal_type: portalType })
+              .eq('id', data.user.id);
+              
+            if (updateError) {
+              console.error('Error updating portal type:', updateError);
+            }
+          }
+          
+          await fetchProfile(data.user.id);
+        } catch (error) {
+          console.error('Error handling profile in login:', error);
+        }
       }
 
       toast({
