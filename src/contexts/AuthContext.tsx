@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
@@ -191,6 +192,58 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const createProfileStudentTableMapping = async (userId: string, firstName: string, lastName: string) => {
+    try {
+      console.log('Creating profile-student table mapping for:', userId);
+      
+      const profileName = `${firstName}${lastName}`;
+      const tableName = (profileName.toLowerCase().replace(/[^a-z0-9]/g, '') || `profile${userId}`) + '_students';
+      
+      // Check if mapping already exists
+      const { data: existingMapping, error: checkError } = await supabase
+        .from('profile_student_tables')
+        .select('profile_id')
+        .eq('profile_id', userId)
+        .maybeSingle();
+      
+      if (checkError) {
+        console.warn('Error checking existing profile_student_tables mapping:', checkError);
+        return false;
+      }
+      
+      if (existingMapping) {
+        // Update existing mapping
+        const { error: updateError } = await supabase
+          .from('profile_student_tables')
+          .update({ table_name: tableName })
+          .eq('profile_id', userId);
+        
+        if (updateError) {
+          console.warn('Error updating profile_student_tables mapping:', updateError);
+          return false;
+        }
+      } else {
+        // Insert new mapping
+        const { error: insertError } = await supabase
+          .from('profile_student_tables')
+          .insert({
+            profile_id: userId,
+            table_name: tableName
+          });
+        
+        if (insertError) {
+          console.warn('Error inserting profile_student_tables mapping:', insertError);
+          return false;
+        }
+      }
+      
+      return true;
+    } catch (error) {
+      console.warn('Error in createProfileStudentTableMapping:', error);
+      return false;
+    }
+  };
+
   const signUp = async (
     email: string, 
     password: string, 
@@ -260,6 +313,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             } else {
               console.log('Staff profile created successfully');
             }
+          }
+          
+          // 3. Create profile_student_tables mapping
+          const mappingCreated = await createProfileStudentTableMapping(data.user.id, firstName, lastName);
+          if (!mappingCreated) {
+            console.warn('Could not create profile_student_tables mapping');
+          } else {
+            console.log('Profile-student table mapping created successfully');
           }
         }
       } catch (profileError: any) {
