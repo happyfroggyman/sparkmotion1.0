@@ -1,9 +1,10 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { AuthPortalType } from '@/types/auth';
 
 type Profile = {
   id: string;
@@ -11,6 +12,7 @@ type Profile = {
   last_name: string;
   avatar_url: string | null;
   role: string;
+  portal_type: AuthPortalType;
 };
 
 type AuthContextType = {
@@ -18,8 +20,9 @@ type AuthContextType = {
   user: User | null;
   profile: Profile | null;
   loading: boolean;
-  signUp: (email: string, password: string, firstName: string, lastName: string) => Promise<boolean>;
-  signIn: (email: string, password: string) => Promise<boolean>;
+  portalType: AuthPortalType;
+  signUp: (email: string, password: string, firstName: string, lastName: string, portalType: AuthPortalType) => Promise<boolean>;
+  signIn: (email: string, password: string, portalType: AuthPortalType) => Promise<boolean>;
   signOut: () => Promise<void>;
 };
 
@@ -29,8 +32,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [portalType, setPortalType] = useState<AuthPortalType>('default');
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -77,12 +82,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       setProfile(data);
+      setPortalType(data.portal_type || 'default');
+      
+      // Redirect based on portal type if needed
+      if (location.pathname === '/dashboard') {
+        if (data.portal_type === 'staff') {
+          navigate('/staff-portal');
+        }
+      }
     } catch (error) {
       console.error('Error fetching profile:', error);
     }
   };
 
-  const signUp = async (email: string, password: string, firstName: string, lastName: string) => {
+  const signUp = async (
+    email: string, 
+    password: string, 
+    firstName: string, 
+    lastName: string, 
+    portalType: AuthPortalType = 'default'
+  ) => {
     try {
       setLoading(true);
       
@@ -93,6 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           data: {
             first_name: firstName,
             last_name: lastName,
+            portal_type: portalType
           }
         }
       });
@@ -106,9 +126,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
+      // Update profile with portal type
+      if (data.user) {
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ portal_type: portalType })
+          .eq('id', data.user.id);
+          
+        if (profileError) {
+          console.error('Error updating profile portal type:', profileError);
+        }
+      }
+
       toast({
         title: "Account created",
-        description: "Welcome to SparkMotion!",
+        description: `Welcome to SparkMotion ${portalType !== 'default' ? portalType + ' portal' : ''}!`,
       });
       
       return true;
@@ -124,7 +156,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (
+    email: string, 
+    password: string, 
+    portalType: AuthPortalType = 'default'
+  ) => {
     try {
       setLoading(true);
       
@@ -142,9 +178,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
+      // Set the portal type for this session
+      setPortalType(portalType);
+
+      // Fetch profile to get actual portal type
+      if (data.user) {
+        await fetchProfile(data.user.id);
+      }
+
       toast({
         title: "Logged in",
-        description: "Welcome back to SparkMotion!",
+        description: `Welcome back to SparkMotion ${portalType !== 'default' ? portalType + ' portal' : ''}!`,
       });
       
       return true;
@@ -175,6 +219,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       
+      // Reset portal type on sign out
+      setPortalType('default');
       navigate('/');
     } catch (error: any) {
       toast({
@@ -194,6 +240,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         profile,
         loading,
+        portalType,
         signUp,
         signIn,
         signOut,

@@ -34,7 +34,7 @@ export function AuthForms({ onComplete, portalType = 'default' }: AuthFormsProps
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await signIn(loginEmail, loginPassword);
+    const success = await signIn(loginEmail, loginPassword, portalType);
     if (success && onComplete) {
       onComplete();
     }
@@ -55,7 +55,7 @@ export function AuthForms({ onComplete, portalType = 'default' }: AuthFormsProps
     }
     
     setPasswordError('');
-    const success = await signUp(registerEmail, registerPassword, firstName, lastName);
+    const success = await signUp(registerEmail, registerPassword, firstName, lastName, portalType);
     if (success && onComplete) {
       onComplete();
     }

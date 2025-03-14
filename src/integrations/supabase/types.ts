@@ -78,6 +78,7 @@ export type Database = {
           first_name: string | null
           id: string
           last_name: string | null
+          portal_type: string
           role: string
           updated_at: string
         }
@@ -87,6 +88,7 @@ export type Database = {
           first_name?: string | null
           id: string
           last_name?: string | null
+          portal_type?: string
           role?: string
           updated_at?: string
         }
@@ -96,10 +98,49 @@ export type Database = {
           first_name?: string | null
           id?: string
           last_name?: string | null
+          portal_type?: string
           role?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      staff_profiles: {
+        Row: {
+          certifications: string[] | null
+          created_at: string
+          department: string | null
+          hire_date: string | null
+          id: string
+          position: string | null
+          updated_at: string
+        }
+        Insert: {
+          certifications?: string[] | null
+          created_at?: string
+          department?: string | null
+          hire_date?: string | null
+          id: string
+          position?: string | null
+          updated_at?: string
+        }
+        Update: {
+          certifications?: string[] | null
+          created_at?: string
+          department?: string | null
+          hire_date?: string | null
+          id?: string
+          position?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_profiles_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       students: {
         Row: {
