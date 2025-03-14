@@ -223,19 +223,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const profileName = `${firstName}${lastName}`;
       const tableName = (profileName.toLowerCase().replace(/[^a-z0-9]/g, '') || `profile${userId}`) + '_students';
       
-      const { error } = await supabase
+      // Check if mapping already exists
+      const { data: existingMapping, error: checkError } = await supabase
         .from('profile_student_tables')
-        .insert({
-          profile_id: userId,
-          table_name: tableName
-        })
-        .onConflict('profile_id')
-        .merge();
+        .select('profile_id')
+        .eq('profile_id', userId)
+        .maybeSingle();
       
-      if (error) {
-        console.warn('Error updating profile_student_tables mapping:', error);
+      if (checkError) {
+        console.warn('Error checking existing profile_student_tables mapping:', checkError);
         return false;
       }
+      
+      if (existingMapping) {
+        // Update existing mapping
+        const { error: updateError } = await supabase
+          .from('profile_student_tables')
+          .update({ table_name: tableName })
+          .eq('profile_id', userId);
+        
+        if (updateError) {
+          console.warn('Error updating profile_student_tables mapping:', updateError);
+          return false;
+        }
+      } else {
+        // Insert new mapping
+        const { error: insertError } = await supabase
+          .from('profile_student_tables')
+          .insert({
+            profile_id: userId,
+            table_name: tableName
+          });
+        
+        if (insertError) {
+          console.warn('Error inserting profile_student_tables mapping:', insertError);
+          return false;
+        }
+      }
+      
       return true;
     } catch (error) {
       console.warn('Error in createProfileStudentTableMapping:', error);
