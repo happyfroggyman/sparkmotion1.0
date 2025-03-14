@@ -6,13 +6,15 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { AuthPortalType } from '@/types/auth';
 
 interface AuthFormsProps {
   onComplete?: () => void;
+  portalType?: AuthPortalType;
 }
 
-export function AuthForms({ onComplete }: AuthFormsProps) {
+export function AuthForms({ onComplete, portalType = 'default' }: AuthFormsProps) {
   const [activeTab, setActiveTab] = useState('login');
   const { signIn, signUp, loading } = useAuth();
   
@@ -59,8 +61,36 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     }
   };
 
+  // Get portal-specific title and description
+  const getPortalTitle = () => {
+    switch (portalType) {
+      case 'staff':
+        return "Staff Portal";
+      case 'parent':
+        return "Parent Portal";
+      default:
+        return "Admin Portal";
+    }
+  };
+
+  const getPortalDescription = () => {
+    switch (portalType) {
+      case 'staff':
+        return "Access for coaches and instructors";
+      case 'parent':
+        return "Access for parents and guardians";
+      default:
+        return "Access for gym administrators";
+    }
+  };
+
   return (
     <Tabs defaultValue="login" className="w-full max-w-md mx-auto" onValueChange={setActiveTab}>
+      <div className="mb-6 text-center">
+        <h2 className="text-2xl font-bold gym-gradient-text mb-1">{getPortalTitle()}</h2>
+        <p className="text-muted-foreground">{getPortalDescription()}</p>
+      </div>
+      
       <TabsList className="grid w-full grid-cols-2">
         <TabsTrigger value="login">Login</TabsTrigger>
         <TabsTrigger value="register">Sign Up</TabsTrigger>
@@ -72,7 +102,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
             <CardHeader>
               <CardTitle>Login to your account</CardTitle>
               <CardDescription>
-                Enter your email and password to access your account
+                Enter your email and password to access your {portalType} account
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -126,7 +156,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
             <CardHeader>
               <CardTitle>Create an account</CardTitle>
               <CardDescription>
-                Register for a new account to get started
+                Register for a new {portalType} account to get started
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
