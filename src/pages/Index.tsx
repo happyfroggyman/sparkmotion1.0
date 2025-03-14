@@ -1,6 +1,6 @@
 
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, ArrowRightCircle } from 'lucide-react';
 import { AuthForms } from '@/components/auth/AuthForms';
@@ -9,8 +9,19 @@ import { AuthPortalType } from '@/types/auth';
 
 const Index = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [showAuth, setShowAuth] = useState(false);
   const [portalType, setPortalType] = useState<AuthPortalType>('default');
+  
+  // Check for portal switching from sidebar
+  useEffect(() => {
+    if (location.state?.switchPortal) {
+      setPortalType(location.state.portalType);
+      setShowAuth(true);
+      // Clear the location state to prevent persisting
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
   
   const handleGetStarted = () => {
     setPortalType('default');

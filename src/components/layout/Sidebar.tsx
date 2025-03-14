@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { 
   Calendar, 
   Users, 
@@ -11,12 +11,16 @@ import {
   MessageSquare,
   Menu,
   X,
-  Home
+  Home,
+  UserCog,
+  Graduation
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AIChatbox } from '@/components/chat/AIChatbox';
+import { useAuth } from '@/contexts/AuthContext';
+import { AuthPortalType } from '@/types/auth';
 
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
@@ -34,6 +38,8 @@ export function Sidebar() {
   const [showChatbox, setShowChatbox] = useState(false);
   const isMobile = useIsMobile();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { signOut } = useAuth();
   
   const toggleSidebar = () => setExpanded(!expanded);
   const toggleChatbox = () => setShowChatbox(!showChatbox);
@@ -41,6 +47,10 @@ export function Sidebar() {
   // On mobile, always start with sidebar collapsed
   const showSidebar = isMobile ? expanded : true;
   const sidebarWidth = expanded ? 'w-64' : 'w-20';
+
+  const handleSwitchPortal = (portalType: AuthPortalType) => {
+    navigate('/', { state: { switchPortal: true, portalType } });
+  };
   
   return (
     <>
@@ -125,7 +135,41 @@ export function Sidebar() {
           </ul>
         </nav>
         
-        <div className="mt-auto p-4">
+        <div className="mt-auto p-4 space-y-2">
+          {/* Portal switching buttons */}
+          <div className="space-y-2 mb-4">
+            <h3 className={cn(
+              "text-xs font-semibold text-white/60 mb-2 px-2",
+              !expanded && !isMobile && "sr-only"
+            )}>
+              Switch Portal
+            </h3>
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white justify-start",
+                !expanded && !isMobile && "justify-center px-2"
+              )}
+              onClick={() => handleSwitchPortal('staff')}
+            >
+              <UserCog className="h-5 w-5 shrink-0" />
+              {(expanded || isMobile) && <span className="ml-2">Staff Portal</span>}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white justify-start",
+                !expanded && !isMobile && "justify-center px-2"
+              )}
+              onClick={() => handleSwitchPortal('parent')}
+            >
+              <Graduation className="h-5 w-5 shrink-0" />
+              {(expanded || isMobile) && <span className="ml-2">Parent Portal</span>}
+            </Button>
+          </div>
+          
           <Button
             variant="outline"
             className={cn(
