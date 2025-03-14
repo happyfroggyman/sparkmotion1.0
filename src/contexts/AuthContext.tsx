@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
@@ -99,25 +98,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return validTypes.includes(type as AuthPortalType) 
       ? (type as AuthPortalType) 
       : 'default';
-  };
-
-  const ensureProfileStudentTable = async (userId: string, firstName: string, lastName: string) => {
-    try {
-      const profileName = `${firstName}${lastName}`;
-      const { error } = await supabase.rpc('create_profile_student_table', {
-        profile_id: userId,
-        profile_name: profileName
-      });
-      
-      if (error) {
-        console.warn('Error ensuring profile_student_table:', error);
-        return false;
-      }
-      return true;
-    } catch (error) {
-      console.warn('Error in ensureProfileStudentTable:', error);
-      return false;
-    }
   };
 
   const createProfileDirectly = async (userId: string, firstName: string, lastName: string, portalType: AuthPortalType) => {
@@ -332,9 +312,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // 4. Create profile_student_tables mapping
       await createProfileStudentTableMapping(data.user.id, firstName, lastName);
       
-      // 5. Ensure the student table exists
-      await ensureProfileStudentTable(data.user.id, firstName, lastName);
-
       toast({
         title: "Account created",
         description: `Welcome to SparkMotion ${portalType !== 'default' ? portalType + ' portal' : ''}!`,
