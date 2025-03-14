@@ -164,4 +164,27 @@
   .layout-expanded .tabs-content {
     @apply p-6 space-y-6;
   }
+  
+  /* Extended animations */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  
+  .fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+  
+  /* Glass effect */
+  .glass-effect {
+    @apply backdrop-blur-sm bg-white/80 dark:bg-black/30 border border-white/20 dark:border-white/10;
+  }
+}
+
+/* Remove root div styles from App.css */
+#root {
+  max-width: unset;
+  margin: 0;
+  padding: 0;
+  text-align: left;
 }
