@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Session, User } from '@supabase/supabase-js';
@@ -130,21 +129,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           
         if (insertError) {
           console.error('Error inserting profile:', insertError);
-          // Try update as fallback
-          const { error: updateError } = await supabase
-            .from('profiles')
-            .update({
-              first_name: firstName,
-              last_name: lastName,
-              portal_type: portalType
-            })
-            .eq('id', userId);
-            
-          if (updateError) {
-            console.error('Error updating profile:', updateError);
-            return false;
-          }
+          return false;
         }
+        console.log('Profile created successfully via insert');
       } else {
         // Update existing profile
         const { error: updateError } = await supabase
@@ -160,6 +147,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.error('Error updating profile:', updateError);
           return false;
         }
+        console.log('Profile updated successfully');
       }
       
       return true;
@@ -266,7 +254,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(true);
       console.log('Starting signup process for:', email, firstName, lastName, portalType);
       
-      // 1. Create the auth user first
+      // Try a simplified signup approach first - just create the auth user
       const { data, error } = await supabase.auth.signUp({ 
         email, 
         password,
@@ -301,36 +289,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       console.log('User created successfully:', data.user.id);
 
-      // 2. Create the profile directly - no reliance on triggers
-      const profileCreated = await createProfileDirectly(
-        data.user.id, 
-        firstName, 
-        lastName, 
-        portalType
-      );
-      
-      if (!profileCreated) {
-        console.warn('Could not create profile, but auth user was created');
-      } else {
-        console.log('Profile created successfully');
-      }
-      
-      // 3. If it's a staff user, create a staff profile directly
-      if (portalType === 'staff') {
-        const staffProfileCreated = await createStaffProfileDirectly(data.user.id);
-        if (!staffProfileCreated) {
-          console.warn('Could not create staff profile, but auth user was created');
+      // Let's directly handle all profile creation here to bypass any potential trigger issues
+      try {
+        // 1. Create the profile directly
+        const profileCreated = await createProfileDirectly(
+          data.user.id, 
+          firstName, 
+          lastName, 
+          portalType
+        );
+        
+        if (!profileCreated) {
+          console.warn('Could not create profile, but auth user was created');
         } else {
-          console.log('Staff profile created successfully');
+          console.log('Profile created successfully');
+          
+          // 2. If it's a staff user, create a staff profile directly
+          if (portalType === 'staff') {
+            const staffProfileCreated = await createStaffProfileDirectly(data.user.id);
+            if (!staffProfileCreated) {
+              console.warn('Could not create staff profile, but auth user was created');
+            } else {
+              console.log('Staff profile created successfully');
+            }
+          }
+          
+          // 3. Create profile_student_tables mapping
+          const mappingCreated = await createProfileStudentTableMapping(data.user.id, firstName, lastName);
+          if (!mappingCreated) {
+            console.warn('Could not create profile_student_tables mapping');
+          } else {
+            console.log('Profile-student table mapping created successfully');
+          }
         }
-      }
-      
-      // 4. Create profile_student_tables mapping
-      const mappingCreated = await createProfileStudentTableMapping(data.user.id, firstName, lastName);
-      if (!mappingCreated) {
-        console.warn('Could not create profile_student_tables mapping');
-      } else {
-        console.log('Profile-student table mapping created successfully');
+      } catch (profileError: any) {
+        console.error('Error creating additional profile data:', profileError);
+        // We don't want to fail the signup if just the additional data fails
       }
       
       toast({
