@@ -101,6 +101,104 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       : 'default';
   };
 
+  const createProfileDirectly = async (userId: string, firstName: string, lastName: string, portalType: AuthPortalType) => {
+    try {
+      // Check if profile already exists
+      const { data: existingProfile, error: checkError } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', userId)
+        .maybeSingle();
+      
+      if (checkError) {
+        console.error('Error checking existing profile:', checkError);
+      }
+      
+      // Insert or update the profile
+      if (!existingProfile) {
+        const { error: insertError } = await supabase
+          .from('profiles')
+          .insert({
+            id: userId,
+            first_name: firstName,
+            last_name: lastName,
+            portal_type: portalType,
+            role: 'user'
+          });
+          
+        if (insertError) {
+          console.error('Error inserting profile:', insertError);
+          // Try update as fallback
+          const { error: updateError } = await supabase
+            .from('profiles')
+            .update({
+              first_name: firstName,
+              last_name: lastName,
+              portal_type: portalType
+            })
+            .eq('id', userId);
+            
+          if (updateError) {
+            console.error('Error updating profile:', updateError);
+            return false;
+          }
+        }
+      } else {
+        // Update existing profile
+        const { error: updateError } = await supabase
+          .from('profiles')
+          .update({
+            first_name: firstName,
+            last_name: lastName,
+            portal_type: portalType
+          })
+          .eq('id', userId);
+          
+        if (updateError) {
+          console.error('Error updating profile:', updateError);
+          return false;
+        }
+      }
+      
+      return true;
+    } catch (error) {
+      console.error('Error in createProfileDirectly:', error);
+      return false;
+    }
+  };
+  
+  const createStaffProfileDirectly = async (userId: string) => {
+    try {
+      // Check if staff profile already exists
+      const { data: existingStaffProfile, error: checkError } = await supabase
+        .from('staff_profiles')
+        .select('id')
+        .eq('id', userId)
+        .maybeSingle();
+        
+      if (checkError) {
+        console.error('Error checking existing staff profile:', checkError);
+      }
+      
+      // Only insert if it doesn't exist
+      if (!existingStaffProfile) {
+        const { error: insertError } = await supabase
+          .from('staff_profiles')
+          .insert({ id: userId });
+          
+        if (insertError) {
+          console.error('Error inserting staff profile:', insertError);
+          return false;
+        }
+      }
+      
+      return true;
+    } catch (error) {
+      console.error('Error in createStaffProfileDirectly:', error);
+      return false;
+    }
+  };
+
   const signUp = async (
     email: string, 
     password: string, 
@@ -142,58 +240,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
-      // 2. Create the profile entry manually to avoid relying on triggers
-      try {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .insert({ 
-            id: data.user.id,
-            first_name: firstName,
-            last_name: lastName,
-            portal_type: portalType,
-            role: 'user'
-          })
-          .select()
-          .single();
-          
-        if (profileError) {
-          // If profile insert failed, try update in case it was already created by a trigger
-          const { error: updateError } = await supabase
-            .from('profiles')
-            .update({ 
-              first_name: firstName,
-              last_name: lastName,
-              portal_type: portalType
-            })
-            .eq('id', data.user.id);
-            
-          if (updateError) {
-            console.error('Error creating/updating profile:', updateError);
-            // We continue anyway since the auth user was created
-          }
-        }
-        
-      } catch (profileError) {
-        console.error('Error handling profile:', profileError);
-        // Continue anyway - the auth user was created
+      // 2. Create the profile directly - no reliance on triggers
+      const profileCreated = await createProfileDirectly(
+        data.user.id, 
+        firstName, 
+        lastName, 
+        portalType
+      );
+      
+      if (!profileCreated) {
+        console.warn('Could not create profile, but auth user was created');
+        // Continue anyway - we'll try to recover later
       }
       
-      // 3. If it's a staff user, create a staff profile
+      // 3. If it's a staff user, create a staff profile directly
       if (portalType === 'staff') {
-        try {
-          const { error: staffError } = await supabase
-            .from('staff_profiles')
-            .insert({ 
-              id: data.user.id 
-            });
-            
-          if (staffError) {
-            console.error('Error creating staff profile:', staffError);
-            // Continue anyway - the auth user and profile were created
-          }
-        } catch (staffError) {
-          console.error('Error handling staff profile:', staffError);
-          // Continue anyway - the auth user and profile were created
+        const staffProfileCreated = await createStaffProfileDirectly(data.user.id);
+        if (!staffProfileCreated) {
+          console.warn('Could not create staff profile, but auth user was created');
+          // Continue anyway - we'll try to recover later
         }
       }
 
