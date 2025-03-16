@@ -1,5 +1,6 @@
+
 import { useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { 
   Calendar, 
   Users, 
@@ -10,16 +11,12 @@ import {
   MessageSquare,
   Menu,
   X,
-  Home,
-  UserCog,
-  GraduationCap
+  Home
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AIChatbox } from '@/components/chat/AIChatbox';
-import { useAuth } from '@/contexts/AuthContext';
-import { AuthPortalType } from '@/types/auth';
 
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
@@ -37,21 +34,17 @@ export function Sidebar() {
   const [showChatbox, setShowChatbox] = useState(false);
   const isMobile = useIsMobile();
   const location = useLocation();
-  const navigate = useNavigate();
-  const { signOut } = useAuth();
   
   const toggleSidebar = () => setExpanded(!expanded);
   const toggleChatbox = () => setShowChatbox(!showChatbox);
   
+  // On mobile, always start with sidebar collapsed
   const showSidebar = isMobile ? expanded : true;
   const sidebarWidth = expanded ? 'w-64' : 'w-20';
-
-  const handleSwitchPortal = (portalType: AuthPortalType) => {
-    navigate('/', { state: { switchPortal: true, portalType } });
-  };
   
   return (
     <>
+      {/* Mobile overlay */}
       {isMobile && expanded && (
         <div 
           className="fixed inset-0 bg-black/50 z-20" 
@@ -59,6 +52,7 @@ export function Sidebar() {
         />
       )}
     
+      {/* Toggle button for mobile */}
       <Button
         variant="ghost"
         size="icon"
@@ -71,6 +65,7 @@ export function Sidebar() {
         {expanded ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
       
+      {/* Sidebar */}
       <aside 
         className={cn(
           "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300",
@@ -130,40 +125,7 @@ export function Sidebar() {
           </ul>
         </nav>
         
-        <div className="mt-auto p-4 space-y-2">
-          <div className="space-y-2 mb-4">
-            <h3 className={cn(
-              "text-xs font-semibold text-white/60 mb-2 px-2",
-              !expanded && !isMobile && "sr-only"
-            )}>
-              Switch Portal
-            </h3>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white justify-start",
-                !expanded && !isMobile && "justify-center px-2"
-              )}
-              onClick={() => handleSwitchPortal('staff')}
-            >
-              <UserCog className="h-5 w-5 shrink-0" />
-              {(expanded || isMobile) && <span className="ml-2">Staff Portal</span>}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white justify-start",
-                !expanded && !isMobile && "justify-center px-2"
-              )}
-              onClick={() => handleSwitchPortal('parent')}
-            >
-              <GraduationCap className="h-5 w-5 shrink-0" />
-              {(expanded || isMobile) && <span className="ml-2">Parent Portal</span>}
-            </Button>
-          </div>
-          
+        <div className="mt-auto p-4">
           <Button
             variant="outline"
             className={cn(
@@ -178,6 +140,7 @@ export function Sidebar() {
         </div>
       </aside>
 
+      {/* AI Chatbox floating in corner */}
       {showChatbox && <AIChatbox onClose={toggleChatbox} />}
     </>
   );

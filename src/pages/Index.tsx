@@ -1,40 +1,16 @@
 
-import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ChevronRight, CheckCircle, ArrowRightCircle } from 'lucide-react';
+import { ChevronRight, CheckCircle } from 'lucide-react';
 import { AuthForms } from '@/components/auth/AuthForms';
 import { Card, CardContent } from '@/components/ui/card';
-import { AuthPortalType } from '@/types/auth';
 
 const Index = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const [showAuth, setShowAuth] = useState(false);
-  const [portalType, setPortalType] = useState<AuthPortalType>('default');
-  
-  // Check for portal switching from sidebar
-  useEffect(() => {
-    if (location.state?.switchPortal) {
-      setPortalType(location.state.portalType);
-      setShowAuth(true);
-      // Clear the location state to prevent persisting
-      window.history.replaceState({}, document.title);
-    }
-  }, [location.state]);
   
   const handleGetStarted = () => {
-    setPortalType('default');
-    setShowAuth(true);
-  };
-  
-  const handleStaffLogin = () => {
-    setPortalType('staff');
-    setShowAuth(true);
-  };
-  
-  const handleParentLogin = () => {
-    setPortalType('parent');
     setShowAuth(true);
   };
   
@@ -57,17 +33,9 @@ const Index = () => {
       <header className="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
         <div className="container mx-auto flex justify-between items-center p-4">
           <h2 className="text-xl font-bold gym-gradient-text">SparkMotion</h2>
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={handleParentLogin}>
-              Parent Portal
-            </Button>
-            <Button variant="ghost" onClick={handleStaffLogin}>
-              Staff Portal
-            </Button>
-            <Button variant="outline" onClick={handleGetStarted}>
-              Admin Login
-            </Button>
-          </div>
+          <Button variant="ghost" onClick={() => setShowAuth(true)}>
+            Log In
+          </Button>
         </div>
       </header>
       
@@ -111,69 +79,6 @@ const Index = () => {
               className="rounded-xl shadow-xl w-full max-w-md"
             />
           </div>
-        </div>
-      </section>
-      
-      {/* Portal Cards Section */}
-      <section className="py-16 px-6 container mx-auto">
-        <div className="text-center mb-10">
-          <h2 className="text-3xl font-bold mb-2">Access Portals</h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Dedicated access points for all stakeholders in your gymnastics business
-          </p>
-        </div>
-        
-        <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardContent className="pt-6 pb-6">
-              <div className="text-center space-y-4">
-                <div className="inline-flex p-3 rounded-full bg-primary/10 mb-2">
-                  <ArrowRightCircle className="h-8 w-8 text-primary" />
-                </div>
-                <h3 className="text-xl font-semibold">Admin Portal</h3>
-                <p className="text-muted-foreground">
-                  Complete access to all features for gym owners and administrators
-                </p>
-                <Button onClick={handleGetStarted} className="w-full">
-                  Login as Admin
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardContent className="pt-6 pb-6">
-              <div className="text-center space-y-4">
-                <div className="inline-flex p-3 rounded-full bg-primary/10 mb-2">
-                  <ArrowRightCircle className="h-8 w-8 text-primary" />
-                </div>
-                <h3 className="text-xl font-semibold">Staff Portal</h3>
-                <p className="text-muted-foreground">
-                  For coaches and staff to manage classes, students and track progress
-                </p>
-                <Button onClick={handleStaffLogin} className="w-full">
-                  Login as Staff
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardContent className="pt-6 pb-6">
-              <div className="text-center space-y-4">
-                <div className="inline-flex p-3 rounded-full bg-primary/10 mb-2">
-                  <ArrowRightCircle className="h-8 w-8 text-primary" />
-                </div>
-                <h3 className="text-xl font-semibold">Parent Portal</h3>
-                <p className="text-muted-foreground">
-                  For parents to view schedules, track payments and monitor progress
-                </p>
-                <Button onClick={handleParentLogin} className="w-full">
-                  Login as Parent
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </section>
       
@@ -272,7 +177,7 @@ const Index = () => {
             >
               ✕
             </Button>
-            <AuthForms portalType={portalType} onComplete={handleAuthComplete} />
+            <AuthForms onComplete={handleAuthComplete} />
           </div>
         </div>
       </div>

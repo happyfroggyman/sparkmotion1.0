@@ -17,7 +17,6 @@ import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import Support from "./pages/Support";
-import StaffPortal from "./pages/StaffPortal";
 
 const queryClient = new QueryClient();
 
@@ -42,7 +41,6 @@ const App = () => (
               <Route path="/reports" element={<Reports />} />
               <Route path="/support" element={<Support />} />
               <Route path="/settings" element={<Settings />} />
-              <Route path="/staff-portal" element={<StaffPortal />} />
             </Route>
             
             {/* Catch-all route */}
