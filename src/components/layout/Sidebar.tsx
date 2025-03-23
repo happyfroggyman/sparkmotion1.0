@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { 
@@ -13,7 +12,8 @@ import {
   X,
   Home,
   School,
-  DollarSign
+  DollarSign,
+  ClipboardList
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import { AIChatbox } from '@/components/chat/AIChatbox';
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
   { name: 'Calendar', href: '/calendar', icon: Calendar },
+  { name: 'Class Scheduling', href: '/class-scheduling', icon: ClipboardList },
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Staff', href: '/staff', icon: DollarSign },
   { name: 'Progress', href: '/progress', icon: Star },
@@ -42,13 +43,11 @@ export function Sidebar() {
   const toggleSidebar = () => setExpanded(!expanded);
   const toggleChatbox = () => setShowChatbox(!showChatbox);
   
-  // On mobile, always start with sidebar collapsed
   const showSidebar = isMobile ? expanded : true;
   const sidebarWidth = expanded ? 'w-64' : 'w-20';
   
   return (
     <>
-      {/* Mobile overlay */}
       {isMobile && expanded && (
         <div 
           className="fixed inset-0 bg-black/50 z-20" 
@@ -56,7 +55,6 @@ export function Sidebar() {
         />
       )}
     
-      {/* Toggle button for mobile */}
       <Button
         variant="ghost"
         size="icon"
@@ -69,7 +67,6 @@ export function Sidebar() {
         {expanded ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
       
-      {/* Sidebar */}
       <aside 
         className={cn(
           "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300",
@@ -144,7 +141,6 @@ export function Sidebar() {
         </div>
       </aside>
 
-      {/* AI Chatbox floating in corner */}
       {showChatbox && <AIChatbox onClose={toggleChatbox} />}
     </>
   );

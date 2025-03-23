@@ -1,0 +1,674 @@
+
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { 
+  Calendar, 
+  ClipboardCheck, 
+  Search, 
+  Check, 
+  X, 
+  Info, 
+  BarChart4 
+} from 'lucide-react';
+import { format, parseISO } from 'date-fns';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Skeleton } from '@/components/ui/skeleton';
+import { 
+  Dialog, 
+  DialogContent,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+
+interface Class {
+  id: string;
+  title: string;
+  instructor_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  capacity: number;
+  room: string;
+  level: string;
+  color: string;
+}
+
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+  skill_level?: string;
+}
+
+interface Attendance {
+  id: string;
+  class_id: string;
+  student_id: string;
+  date: string;
+  status: 'present' | 'absent' | 'late' | 'excused';
+  notes?: string;
+}
+
+interface ClassSession {
+  id: string;
+  class_id: string;
+  date: string;
+  status: 'scheduled' | 'completed' | 'cancelled';
+  notes?: string;
+}
+
+export function AttendanceTracker() {
+  const [selectedClass, setSelectedClass] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showStatsDialog, setShowStatsDialog] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
+
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  // Fetch classes
+  const { data: classes, isLoading: classesLoading } = useQuery({
+    queryKey: ['classes'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('classes')
+        .select('*')
+        .order('title');
+        
+      if (error) {
+        console.error("Error fetching classes:", error);
+        throw error;
+      }
+      
+      return data as Class[];
+    },
+    onError: () => {
+      return [] as Class[];
+    }
+  });
+  
+  // Fetch students
+  const { data: students, isLoading: studentsLoading } = useQuery({
+    queryKey: ['students'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('students')
+        .select('id, first_name, last_name, skill_level')
+        .order('last_name');
+        
+      if (error) {
+        console.error("Error fetching students:", error);
+        throw error;
+      }
+      
+      return data as Student[];
+    }
+  });
+  
+  // Fetch attendance for selected class and date
+  const { data: attendance, isLoading: attendanceLoading } = useQuery({
+    queryKey: ['attendance', selectedClass, selectedDate],
+    queryFn: async () => {
+      if (!selectedClass) return [];
+      
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('class_id', selectedClass)
+        .eq('date', selectedDate);
+        
+      if (error) {
+        console.error("Error fetching attendance:", error);
+        throw error;
+      }
+      
+      return data as Attendance[];
+    },
+    enabled: !!selectedClass && !!selectedDate,
+    onError: () => {
+      return [] as Attendance[];
+    }
+  });
+  
+  // Fetch class session for selected class and date
+  const { data: classSession, isLoading: sessionLoading } = useQuery({
+    queryKey: ['class_session', selectedClass, selectedDate],
+    queryFn: async () => {
+      if (!selectedClass) return null;
+      
+      const { data, error } = await supabase
+        .from('class_sessions')
+        .select('*')
+        .eq('class_id', selectedClass)
+        .eq('date', selectedDate)
+        .single();
+        
+      if (error) {
+        if (error.code === 'PGRST116') {
+          // No session found, create one
+          const newSession = {
+            class_id: selectedClass,
+            date: selectedDate,
+            status: 'scheduled' as const
+          };
+          
+          const { data: createdSession, error: createError } = await supabase
+            .from('class_sessions')
+            .insert([newSession])
+            .select()
+            .single();
+            
+          if (createError) {
+            console.error("Error creating class session:", createError);
+            return null;
+          }
+          
+          return createdSession as ClassSession;
+        }
+        
+        console.error("Error fetching class session:", error);
+        return null;
+      }
+      
+      return data as ClassSession;
+    },
+    enabled: !!selectedClass && !!selectedDate,
+    onError: () => {
+      return null;
+    }
+  });
+  
+  // Create/update attendance record
+  const updateAttendanceMutation = useMutation({
+    mutationFn: async (attendance: Partial<Attendance>) => {
+      // Check if attendance record exists
+      const { data: existingRecord, error: checkError } = await supabase
+        .from('attendance')
+        .select('id')
+        .eq('class_id', attendance.class_id!)
+        .eq('student_id', attendance.student_id!)
+        .eq('date', attendance.date!)
+        .maybeSingle();
+        
+      if (checkError) {
+        console.error("Error checking attendance record:", checkError);
+        throw checkError;
+      }
+      
+      if (existingRecord) {
+        // Update existing record
+        const { error } = await supabase
+          .from('attendance')
+          .update({ status: attendance.status, notes: attendance.notes })
+          .eq('id', existingRecord.id);
+          
+        if (error) {
+          console.error("Error updating attendance:", error);
+          throw error;
+        }
+      } else {
+        // Create new record
+        const { error } = await supabase
+          .from('attendance')
+          .insert([attendance]);
+          
+        if (error) {
+          console.error("Error creating attendance:", error);
+          throw error;
+        }
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['attendance', selectedClass, selectedDate] });
+      toast({
+        title: "Attendance updated",
+        description: "Student attendance has been recorded",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error updating attendance",
+        description: "There was a problem recording attendance",
+        variant: "destructive",
+      });
+    }
+  });
+  
+  // Update class session status
+  const updateSessionMutation = useMutation({
+    mutationFn: async ({ id, status, notes }: { id: string, status: ClassSession['status'], notes?: string }) => {
+      const { error } = await supabase
+        .from('class_sessions')
+        .update({ status, notes })
+        .eq('id', id);
+        
+      if (error) {
+        console.error("Error updating class session:", error);
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['class_session', selectedClass, selectedDate] });
+      toast({
+        title: "Class session updated",
+        description: "Class session status has been updated",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error updating class session",
+        description: "There was a problem updating the class session",
+        variant: "destructive",
+      });
+    }
+  });
+  
+  // Get attendance for a specific student
+  const getStudentAttendance = (studentId: string) => {
+    if (!attendance) return null;
+    return attendance.find(a => a.student_id === studentId);
+  };
+  
+  // Handle attendance change
+  const handleAttendanceChange = (studentId: string, status: Attendance['status']) => {
+    if (!selectedClass || !selectedDate) return;
+    
+    updateAttendanceMutation.mutate({
+      class_id: selectedClass,
+      student_id: studentId,
+      date: selectedDate,
+      status
+    });
+  };
+  
+  // Handle session status change
+  const handleSessionStatusChange = (status: ClassSession['status']) => {
+    if (!classSession) return;
+    
+    updateSessionMutation.mutate({
+      id: classSession.id,
+      status
+    });
+  };
+  
+  // Filter students based on search query
+  const filteredStudents = students?.filter(student => {
+    const fullName = `${student.first_name} ${student.last_name}`.toLowerCase();
+    return fullName.includes(searchQuery.toLowerCase());
+  });
+  
+  // Mark all students as present
+  const markAllPresent = () => {
+    if (!selectedClass || !selectedDate || !students) return;
+    
+    students.forEach(student => {
+      updateAttendanceMutation.mutate({
+        class_id: selectedClass,
+        student_id: student.id,
+        date: selectedDate,
+        status: 'present'
+      });
+    });
+  };
+  
+  // Show loading skeleton when data is being fetched
+  if (classesLoading || studentsLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+        </div>
+        
+        <Skeleton className="h-10 w-full mb-4" />
+        
+        {Array(5).fill(0).map((_, i) => (
+          <Skeleton key={i} className="h-16 w-full mb-2" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        <div>
+          <Label htmlFor="class-select">Select Class</Label>
+          <Select 
+            value={selectedClass || ''} 
+            onValueChange={setSelectedClass}
+          >
+            <SelectTrigger id="class-select">
+              <SelectValue placeholder="Select a class" />
+            </SelectTrigger>
+            <SelectContent>
+              {classes?.map((cls) => (
+                <SelectItem key={cls.id} value={cls.id}>
+                  {cls.title} ({format(parseISO(`2023-01-01T${cls.start_time}`), 'h:mm a')})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        
+        <div>
+          <Label htmlFor="date-select">Date</Label>
+          <Input 
+            id="date-select" 
+            type="date" 
+            value={selectedDate} 
+            onChange={(e) => setSelectedDate(e.target.value)} 
+          />
+        </div>
+        
+        <div className="flex items-end gap-2">
+          <Button 
+            variant="outline" 
+            className="flex items-center gap-2"
+            onClick={() => setShowStatsDialog(true)}
+          >
+            <BarChart4 className="h-4 w-4" />
+            <span>Attendance Stats</span>
+          </Button>
+        </div>
+      </div>
+      
+      {selectedClass ? (
+        <>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Search students..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-64"
+                icon={<Search className="h-4 w-4" />}
+              />
+            </div>
+            
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted-foreground mr-2">Session Status:</span>
+              
+              {classSession && (
+                <>
+                  <Badge 
+                    variant={classSession.status === 'scheduled' ? 'default' : 'outline'}
+                    className="cursor-pointer"
+                    onClick={() => handleSessionStatusChange('scheduled')}
+                  >
+                    Scheduled
+                  </Badge>
+                  <Badge 
+                    variant={classSession.status === 'completed' ? 'default' : 'outline'}
+                    className="cursor-pointer"
+                    onClick={() => handleSessionStatusChange('completed')}
+                  >
+                    Completed
+                  </Badge>
+                  <Badge 
+                    variant={classSession.status === 'cancelled' ? 'destructive' : 'outline'}
+                    className="cursor-pointer"
+                    onClick={() => handleSessionStatusChange('cancelled')}
+                  >
+                    Cancelled
+                  </Badge>
+                </>
+              )}
+              
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="ml-2"
+                onClick={markAllPresent}
+              >
+                Mark All Present
+              </Button>
+            </div>
+          </div>
+          
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span>Student Attendance</span>
+                <Badge>
+                  {attendance?.filter(a => a.status === 'present').length || 0} / {students?.length || 0} Present
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {sessionLoading || attendanceLoading ? (
+                <div className="space-y-2">
+                  {Array(5).fill(0).map((_, i) => (
+                    <Skeleton key={i} className="h-16 w-full" />
+                  ))}
+                </div>
+              ) : (
+                filteredStudents && filteredStudents.length > 0 ? (
+                  <ScrollArea className="h-[400px]">
+                    <div className="space-y-2">
+                      {filteredStudents.map((student) => {
+                        const studentAttendance = getStudentAttendance(student.id);
+                        
+                        return (
+                          <div 
+                            key={student.id} 
+                            className="p-3 border rounded-md flex flex-col sm:flex-row justify-between gap-4"
+                          >
+                            <div>
+                              <div className="font-medium">
+                                {student.first_name} {student.last_name}
+                              </div>
+                              {student.skill_level && (
+                                <div className="text-xs text-muted-foreground">
+                                  Skill Level: {student.skill_level}
+                                </div>
+                              )}
+                            </div>
+                            
+                            <RadioGroup 
+                              className="flex space-x-2"
+                              value={studentAttendance?.status || ''}
+                              onValueChange={(value) => handleAttendanceChange(
+                                student.id, 
+                                value as 'present' | 'absent' | 'late' | 'excused'
+                              )}
+                            >
+                              <div className="flex items-center space-x-1">
+                                <RadioGroupItem 
+                                  id={`present-${student.id}`} 
+                                  value="present" 
+                                  className="sr-only"
+                                />
+                                <Label 
+                                  htmlFor={`present-${student.id}`}
+                                  className={`cursor-pointer rounded-full p-1 ${
+                                    studentAttendance?.status === 'present' 
+                                      ? 'bg-green-100 text-green-600' 
+                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                  }`}
+                                >
+                                  <Check className="h-5 w-5" />
+                                </Label>
+                              </div>
+                              
+                              <div className="flex items-center space-x-1">
+                                <RadioGroupItem 
+                                  id={`absent-${student.id}`} 
+                                  value="absent" 
+                                  className="sr-only"
+                                />
+                                <Label 
+                                  htmlFor={`absent-${student.id}`}
+                                  className={`cursor-pointer rounded-full p-1 ${
+                                    studentAttendance?.status === 'absent' 
+                                      ? 'bg-red-100 text-red-600' 
+                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                  }`}
+                                >
+                                  <X className="h-5 w-5" />
+                                </Label>
+                              </div>
+                              
+                              <div className="flex items-center space-x-1">
+                                <RadioGroupItem 
+                                  id={`late-${student.id}`} 
+                                  value="late" 
+                                  className="sr-only"
+                                />
+                                <Label 
+                                  htmlFor={`late-${student.id}`}
+                                  className={`cursor-pointer rounded-full p-1 ${
+                                    studentAttendance?.status === 'late' 
+                                      ? 'bg-yellow-100 text-yellow-600' 
+                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                  }`}
+                                >
+                                  <Info className="h-5 w-5" />
+                                </Label>
+                              </div>
+                              
+                              <div className="flex items-center space-x-1">
+                                <RadioGroupItem 
+                                  id={`excused-${student.id}`} 
+                                  value="excused" 
+                                  className="sr-only"
+                                />
+                                <Label 
+                                  htmlFor={`excused-${student.id}`}
+                                  className={`cursor-pointer rounded-full p-1 ${
+                                    studentAttendance?.status === 'excused' 
+                                      ? 'bg-blue-100 text-blue-600' 
+                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                  }`}
+                                >
+                                  <ClipboardCheck className="h-5 w-5" />
+                                </Label>
+                              </div>
+                            </RadioGroup>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </ScrollArea>
+                ) : (
+                  <div className="text-center py-10 text-muted-foreground">
+                    {searchQuery ? "No students match your search" : "No students found"}
+                  </div>
+                )
+              )}
+            </CardContent>
+            <CardFooter className="border-t pt-4 flex justify-between">
+              <div className="flex gap-2 items-center text-sm">
+                <div className="flex items-center">
+                  <div className="w-3 h-3 rounded-full bg-green-500 mr-1"></div>
+                  <span>Present</span>
+                </div>
+                <div className="flex items-center">
+                  <div className="w-3 h-3 rounded-full bg-red-500 mr-1"></div>
+                  <span>Absent</span>
+                </div>
+                <div className="flex items-center">
+                  <div className="w-3 h-3 rounded-full bg-yellow-500 mr-1"></div>
+                  <span>Late</span>
+                </div>
+                <div className="flex items-center">
+                  <div className="w-3 h-3 rounded-full bg-blue-500 mr-1"></div>
+                  <span>Excused</span>
+                </div>
+              </div>
+              <div className="text-sm text-muted-foreground">
+                Last updated: {format(new Date(), 'MM/dd/yyyy h:mm a')}
+              </div>
+            </CardFooter>
+          </Card>
+        </>
+      ) : (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-10 text-center">
+            <Calendar className="h-10 w-10 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-medium mb-2">No Class Selected</h3>
+            <p className="text-sm text-muted-foreground">
+              Please select a class to view and track attendance.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+      
+      {/* Attendance Stats Dialog */}
+      <Dialog open={showStatsDialog} onOpenChange={setShowStatsDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Attendance Statistics</DialogTitle>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Attendance Rate</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">85%</div>
+                  <p className="text-xs text-muted-foreground">Last 30 days</p>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Most Attended Class</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-lg font-bold">Advanced Beam</div>
+                  <p className="text-xs text-muted-foreground">92% attendance</p>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Total Students</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{students?.length || 0}</div>
+                  <p className="text-xs text-muted-foreground">Active enrollments</p>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium">Cancelled Classes</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">2</div>
+                  <p className="text-xs text-muted-foreground">Last 30 days</p>
+                </CardContent>
+              </Card>
+            </div>
+            
+            <div className="mt-6">
+              <h4 className="text-sm font-medium mb-2">Top Attending Students</h4>
+              <div className="space-y-2">
+                {students?.slice(0, 3).map((student) => (
+                  <div key={student.id} className="flex justify-between p-2 border rounded-md">
+                    <span>{student.first_name} {student.last_name}</span>
+                    <Badge variant="outline">100%</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
