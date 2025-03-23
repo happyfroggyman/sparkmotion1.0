@@ -129,7 +129,15 @@ export function StaffList() {
         // Update existing staff
         const { error } = await supabase
           .from('staff')
-          .update(values)
+          .update({
+            first_name: values.first_name,
+            last_name: values.last_name,
+            email: values.email,
+            phone: values.phone || null,
+            role: values.role,
+            hourly_rate: values.hourly_rate,
+            weekly_hours: values.weekly_hours
+          })
           .eq('id', currentStaff.id);
         
         if (error) throw error;
@@ -139,10 +147,18 @@ export function StaffList() {
           description: `${values.first_name} ${values.last_name} has been updated.`,
         });
       } else {
-        // Add new staff
+        // Add new staff - ensure all required fields are provided
         const { error } = await supabase
           .from('staff')
-          .insert([values]);
+          .insert({
+            first_name: values.first_name,
+            last_name: values.last_name,
+            email: values.email,
+            phone: values.phone || null,
+            role: values.role,
+            hourly_rate: values.hourly_rate,
+            weekly_hours: values.weekly_hours
+          });
         
         if (error) throw error;
         
