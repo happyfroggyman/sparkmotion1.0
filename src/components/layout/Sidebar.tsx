@@ -12,7 +12,8 @@ import {
   Menu,
   X,
   Home,
-  School
+  School,
+  DollarSign
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
   { name: 'Calendar', href: '/calendar', icon: Calendar },
   { name: 'Students', href: '/students', icon: Users },
+  { name: 'Staff', href: '/staff', icon: DollarSign },
   { name: 'Progress', href: '/progress', icon: Star },
   { name: 'Parent Portal', href: '/parent-portal', icon: School },
   { name: 'Inventory', href: '/inventory', icon: ShoppingCart },

@@ -65,6 +65,56 @@ export type Database = {
           },
         ]
       }
+      payroll: {
+        Row: {
+          created_at: string
+          deductions: number
+          gross_amount: number
+          hours_worked: number
+          id: string
+          net_amount: number
+          pay_period_end: string
+          pay_period_start: string
+          payment_date: string | null
+          staff_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          deductions?: number
+          gross_amount?: number
+          hours_worked?: number
+          id?: string
+          net_amount?: number
+          pay_period_end: string
+          pay_period_start: string
+          payment_date?: string | null
+          staff_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          deductions?: number
+          gross_amount?: number
+          hours_worked?: number
+          id?: string
+          net_amount?: number
+          pay_period_end?: string
+          pay_period_start?: string
+          payment_date?: string | null
+          staff_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -88,6 +138,80 @@ export type Database = {
           role?: string | null
         }
         Relationships: []
+      }
+      staff: {
+        Row: {
+          created_at: string
+          email: string
+          first_name: string
+          hourly_rate: number
+          id: string
+          last_name: string
+          phone: string | null
+          role: string
+          weekly_hours: number
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          first_name: string
+          hourly_rate?: number
+          id?: string
+          last_name: string
+          phone?: string | null
+          role: string
+          weekly_hours?: number
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          first_name?: string
+          hourly_rate?: number
+          id?: string
+          last_name?: string
+          phone?: string | null
+          role?: string
+          weekly_hours?: number
+        }
+        Relationships: []
+      }
+      staff_schedules: {
+        Row: {
+          created_at: string
+          date: string
+          end_time: string
+          id: string
+          staff_id: string
+          start_time: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          end_time: string
+          id?: string
+          staff_id: string
+          start_time: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          end_time?: string
+          id?: string
+          staff_id?: string
+          start_time?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_schedules_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       students: {
         Row: {

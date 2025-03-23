@@ -16,6 +16,7 @@ import Inventory from "./pages/Inventory";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import ParentPortal from "./pages/ParentPortal";
+import StaffManagement from "./pages/StaffManagement";
 import NotFound from "./pages/NotFound";
 import Support from "./pages/Support";
 
@@ -39,6 +40,7 @@ const App = () => (
               <Route path="/students" element={<Students />} />
               <Route path="/progress" element={<Progress />} />
               <Route path="/inventory" element={<Inventory />} />
+              <Route path="/staff" element={<StaffManagement />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/support" element={<Support />} />
               <Route path="/settings" element={<Settings />} />
