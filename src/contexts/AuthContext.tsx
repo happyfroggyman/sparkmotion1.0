@@ -7,10 +7,10 @@ import { useToast } from '@/hooks/use-toast';
 
 type Profile = {
   id: string;
-  first_name: string;
-  last_name: string;
+  first_name: string | null;
+  last_name: string | null;
   avatar_url: string | null;
-  role: string;
+  role: string | null;
 };
 
 type AuthContextType = {
@@ -34,17 +34,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { toast } = useToast();
 
   useEffect(() => {
-    // Set initial session and user
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      }
-      setLoading(false);
-    });
-
-    // Listen for auth changes
+    // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         setSession(session);
@@ -57,6 +47,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setLoading(false);
       }
     );
+
+    // THEN check for existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        fetchProfile(session.user.id);
+      }
+      setLoading(false);
+    });
 
     return () => {
       subscription.unsubscribe();
@@ -106,12 +106,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
-      toast({
-        title: "Account created",
-        description: "Welcome to SparkMotion!",
-      });
+      // If the signup was successful
+      if (data.user) {
+        toast({
+          title: "Account created",
+          description: "Welcome to SparkMotion!",
+        });
+        
+        // For development: If email confirmation is disabled, user might be already signed in
+        if (data.session) {
+          navigate('/dashboard');
+        } else {
+          toast({
+            title: "Verification needed",
+            description: "Please check your email to verify your account.",
+          });
+        }
+        return true;
+      }
       
-      return true;
+      return false;
     } catch (error: any) {
       toast({
         title: "Sign up failed",
@@ -134,6 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       
       if (error) {
+        console.error('Login error:', error);
         toast({
           title: "Login failed",
           description: error.message,
@@ -149,6 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       return true;
     } catch (error: any) {
+      console.error('Login error:', error);
       toast({
         title: "Login failed",
         description: error.message,

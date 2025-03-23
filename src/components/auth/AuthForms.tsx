@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface AuthFormsProps {
   onComplete?: () => void;
@@ -19,6 +20,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   // Login form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
   
   // Register form state
   const [firstName, setFirstName] = useState('');
@@ -26,12 +28,20 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [registerError, setRegisterError] = useState('');
   
-  // Form validation states
+  // Form validation state
   const [passwordError, setPasswordError] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoginError('');
+    
+    if (!loginEmail || !loginPassword) {
+      setLoginError('Please fill in all fields');
+      return;
+    }
+    
     const success = await signIn(loginEmail, loginPassword);
     if (success && onComplete) {
       onComplete();
@@ -40,8 +50,15 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRegisterError('');
+    setPasswordError('');
     
     // Basic validation
+    if (!firstName || !lastName || !registerEmail || !registerPassword || !confirmPassword) {
+      setRegisterError('Please fill in all fields');
+      return;
+    }
+    
     if (registerPassword !== confirmPassword) {
       setPasswordError('Passwords do not match');
       return;
@@ -52,7 +69,6 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       return;
     }
     
-    setPasswordError('');
     const success = await signUp(registerEmail, registerPassword, firstName, lastName);
     if (success && onComplete) {
       onComplete();
@@ -60,7 +76,12 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   };
 
   return (
-    <Tabs defaultValue="login" className="w-full max-w-md mx-auto" onValueChange={setActiveTab}>
+    <Tabs defaultValue="login" className="w-full max-w-md mx-auto" onValueChange={(value) => {
+      setActiveTab(value);
+      setLoginError('');
+      setRegisterError('');
+      setPasswordError('');
+    }}>
       <TabsList className="grid w-full grid-cols-2">
         <TabsTrigger value="login">Login</TabsTrigger>
         <TabsTrigger value="register">Sign Up</TabsTrigger>
@@ -76,6 +97,12 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {loginError && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{loginError}</AlertDescription>
+                </Alert>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input 
@@ -130,6 +157,12 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {registerError && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{registerError}</AlertDescription>
+                </Alert>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="firstName">First name</Label>

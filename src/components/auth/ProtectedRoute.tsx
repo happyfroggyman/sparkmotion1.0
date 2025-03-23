@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 export const ProtectedRoute = () => {
   const { user, loading } = useAuth();
 
-  // While checking authentication state, show nothing
+  // While checking authentication state, show loading spinner
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
