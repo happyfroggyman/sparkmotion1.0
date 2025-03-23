@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -39,10 +38,10 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section */}
+      {/* Hero Section - Removed picture slot */}
       <section className="pt-16 pb-20 px-6 md:px-12 lg:px-20 container mx-auto">
-        <div className="grid md:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6">
+        <div className="flex flex-col items-center text-center">
+          <div className="space-y-6 max-w-3xl mx-auto">
             <h1 className="text-5xl md:text-6xl font-bold tracking-tight gym-gradient-text">
               SparkMotion
             </h1>
@@ -53,7 +52,7 @@ const Index = () => {
               The all-in-one platform for gymnastics schools to manage classes, students, 
               staff, and revenue with elegant simplicity and powerful AI assistance.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 pt-4">
+            <div className="flex flex-col sm:flex-row gap-4 pt-4 justify-center">
               <Button 
                 size="lg" 
                 onClick={handleGetStarted}
@@ -70,14 +69,6 @@ const Index = () => {
                 View Demo
               </Button>
             </div>
-          </div>
-          
-          <div className="hidden md:flex justify-center">
-            <img
-              src="/placeholder.svg"
-              alt="Gymnastics Class Management"
-              className="rounded-xl shadow-xl w-full max-w-md"
-            />
           </div>
         </div>
       </section>
