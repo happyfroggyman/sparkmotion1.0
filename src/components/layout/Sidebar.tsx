@@ -11,7 +11,8 @@ import {
   MessageSquare,
   Menu,
   X,
-  Home
+  Home,
+  School
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ const navItems = [
   { name: 'Calendar', href: '/calendar', icon: Calendar },
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Progress', href: '/progress', icon: Star },
+  { name: 'Parent Portal', href: '/parent-portal', icon: School },
   { name: 'Inventory', href: '/inventory', icon: ShoppingCart },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Support', href: '/support', icon: MessageSquare },

@@ -15,6 +15,7 @@ import Progress from "./pages/Progress";
 import Inventory from "./pages/Inventory";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import ParentPortal from "./pages/ParentPortal";
 import NotFound from "./pages/NotFound";
 import Support from "./pages/Support";
 
@@ -41,6 +42,7 @@ const App = () => (
               <Route path="/reports" element={<Reports />} />
               <Route path="/support" element={<Support />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/parent-portal" element={<ParentPortal />} />
             </Route>
             
             {/* Catch-all route */}
