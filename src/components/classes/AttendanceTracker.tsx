@@ -40,6 +40,7 @@ interface Class {
   room: string;
   level: string;
   color: string;
+  created_at?: string;
 }
 
 interface Student {
@@ -56,6 +57,7 @@ interface Attendance {
   date: string;
   status: 'present' | 'absent' | 'late' | 'excused';
   notes?: string;
+  created_at?: string;
 }
 
 interface ClassSession {
@@ -64,6 +66,7 @@ interface ClassSession {
   date: string;
   status: 'scheduled' | 'completed' | 'cancelled';
   notes?: string;
+  created_at?: string;
 }
 
 export function AttendanceTracker() {
@@ -91,9 +94,6 @@ export function AttendanceTracker() {
       }
       
       return data as Class[];
-    },
-    onError: () => {
-      return [] as Class[];
     }
   });
   
@@ -134,10 +134,7 @@ export function AttendanceTracker() {
       
       return data as Attendance[];
     },
-    enabled: !!selectedClass && !!selectedDate,
-    onError: () => {
-      return [] as Attendance[];
-    }
+    enabled: !!selectedClass && !!selectedDate
   });
   
   // Fetch class session for selected class and date
@@ -151,41 +148,38 @@ export function AttendanceTracker() {
         .select('*')
         .eq('class_id', selectedClass)
         .eq('date', selectedDate)
-        .single();
+        .maybeSingle();
         
       if (error) {
-        if (error.code === 'PGRST116') {
-          // No session found, create one
-          const newSession = {
-            class_id: selectedClass,
-            date: selectedDate,
-            status: 'scheduled' as const
-          };
-          
-          const { data: createdSession, error: createError } = await supabase
-            .from('class_sessions')
-            .insert([newSession])
-            .select()
-            .single();
-            
-          if (createError) {
-            console.error("Error creating class session:", createError);
-            return null;
-          }
-          
-          return createdSession as ClassSession;
-        }
-        
         console.error("Error fetching class session:", error);
         return null;
       }
       
+      if (!data) {
+        // No session found, create one
+        const newSession = {
+          class_id: selectedClass,
+          date: selectedDate,
+          status: 'scheduled' as const
+        };
+        
+        const { data: createdSession, error: createError } = await supabase
+          .from('class_sessions')
+          .insert([newSession])
+          .select()
+          .single();
+          
+        if (createError) {
+          console.error("Error creating class session:", createError);
+          return null;
+        }
+        
+        return createdSession as ClassSession;
+      }
+      
       return data as ClassSession;
     },
-    enabled: !!selectedClass && !!selectedDate,
-    onError: () => {
-      return null;
-    }
+    enabled: !!selectedClass && !!selectedDate
   });
   
   // Create/update attendance record
@@ -393,7 +387,7 @@ export function AttendanceTracker() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-64"
-                icon={<Search className="h-4 w-4" />}
+                startIcon={<Search className="h-4 w-4" />}
               />
             </div>
             

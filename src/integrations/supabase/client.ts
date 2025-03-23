@@ -135,6 +135,128 @@ interface Database extends GeneratedDatabase {
           created_at?: string;
         };
       };
+      gym_settings: {
+        Row: {
+          id: string;
+          class_types: any;
+          pricing_options: any;
+          policies: any;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          class_types?: any;
+          pricing_options?: any;
+          policies?: any;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          class_types?: any;
+          pricing_options?: any;
+          policies?: any;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
+      classes: {
+        Row: {
+          id: string;
+          title: string;
+          instructor_id: string;
+          day_of_week: number;
+          start_time: string;
+          end_time: string;
+          capacity: number;
+          room: string;
+          level: string;
+          color: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          instructor_id: string;
+          day_of_week: number;
+          start_time: string;
+          end_time: string;
+          capacity?: number;
+          room: string;
+          level: string;
+          color?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          instructor_id?: string;
+          day_of_week?: number;
+          start_time?: string;
+          end_time?: string;
+          capacity?: number;
+          room?: string;
+          level?: string;
+          color?: string;
+          created_at?: string;
+        };
+      };
+      class_sessions: {
+        Row: {
+          id: string;
+          class_id: string;
+          date: string;
+          status: string;
+          notes?: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          class_id: string;
+          date: string;
+          status?: string;
+          notes?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          class_id?: string;
+          date?: string;
+          status?: string;
+          notes?: string;
+          created_at?: string;
+        };
+      };
+      attendance: {
+        Row: {
+          id: string;
+          class_id: string;
+          student_id: string;
+          date: string;
+          status: string;
+          notes?: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          class_id: string;
+          student_id: string;
+          date: string;
+          status: string;
+          notes?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          class_id?: string;
+          student_id?: string;
+          date?: string;
+          status?: string;
+          notes?: string;
+          created_at?: string;
+        };
+      };
     } & GeneratedDatabase["public"]["Tables"];
     Views: GeneratedDatabase["public"]["Views"];
     Functions: GeneratedDatabase["public"]["Functions"];

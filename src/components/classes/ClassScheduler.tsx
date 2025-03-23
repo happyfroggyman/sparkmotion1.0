@@ -1,19 +1,45 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Calendar, Zap, Loader2, PlusCircle, Trash2 } from 'lucide-react';
-import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { 
+  Calendar, 
+  Plus,
+  Trash2,
+  RotateCw,
+  Brain,
+  AlertCircle
+} from 'lucide-react';
+import { format } from 'date-fns';
+import { 
+  Card, 
+  CardContent, 
+  CardFooter
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { 
+  Dialog, 
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
+} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { 
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 
 interface Class {
   id: string;
@@ -26,34 +52,48 @@ interface Class {
   room: string;
   level: string;
   color: string;
+  created_at?: string;
 }
 
 interface Instructor {
   id: string;
   first_name: string;
   last_name: string;
+  role: string;
 }
 
+const DAYS_OF_WEEK = [
+  'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
+];
+
+const COLORS = [
+  { value: 'bg-gym-blue', label: 'Blue' },
+  { value: 'bg-gym-purple', label: 'Purple' },
+  { value: 'bg-gym-coral', label: 'Coral' },
+  { value: 'bg-green-500', label: 'Green' },
+  { value: 'bg-amber-500', label: 'Amber' },
+  { value: 'bg-rose-500', label: 'Rose' },
+];
+
 export function ClassScheduler() {
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [showNewClassDialog, setShowNewClassDialog] = useState(false);
-  const [newClass, setNewClass] = useState<Partial<Class>>({
+  const [isAddingClass, setIsAddingClass] = useState(false);
+  const [selectedClass, setSelectedClass] = useState<Class | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [optimizing, setOptimizing] = useState(false);
+  const [newClass, setNewClass] = useState({
     title: '',
     instructor_id: '',
-    day_of_week: 1,
+    day_of_week: '1',
     start_time: '09:00',
     end_time: '10:00',
-    capacity: 10,
-    room: 'Main Studio',
+    capacity: '10',
+    room: 'Main Gym',
     level: 'Beginner',
-    color: 'bg-gym-blue',
+    color: 'bg-gym-blue'
   });
-  const [optimizing, setOptimizing] = useState(false);
+  
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
-  const startDate = startOfWeek(currentDate, { weekStartsOn: 1 }); // Start from Monday
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(startDate, i));
   
   // Fetch classes
   const { data: classes, isLoading: classesLoading } = useQuery({
@@ -62,7 +102,7 @@ export function ClassScheduler() {
       const { data, error } = await supabase
         .from('classes')
         .select('*')
-        .order('start_time');
+        .order('day_of_week', { ascending: true });
         
       if (error) {
         console.error("Error fetching classes:", error);
@@ -70,65 +110,63 @@ export function ClassScheduler() {
       }
       
       return data as Class[];
-    },
-    // If table doesn't exist yet, handle gracefully
-    retry: false,
-    onError: () => {
-      return [] as Class[];
     }
   });
   
-  // Fetch instructors (staff with instructor role)
+  // Fetch instructors (staff with roles 'instructor' or 'coach')
   const { data: instructors, isLoading: instructorsLoading } = useQuery({
     queryKey: ['instructors'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('staff')
-        .select('id, first_name, last_name')
-        .eq('role', 'Instructor')
+        .select('id, first_name, last_name, role')
+        .or('role.eq.instructor,role.eq.coach')
         .order('last_name');
         
       if (error) {
         console.error("Error fetching instructors:", error);
-        throw error;
+        return [];
       }
       
       return data as Instructor[];
-    },
-    // If no instructors found, return empty array
-    onError: () => {
-      return [] as Instructor[];
     }
   });
   
   // Add class mutation
   const addClassMutation = useMutation({
-    mutationFn: async (newClass: Partial<Class>) => {
-      const { data, error } = await supabase
+    mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
+      const { error } = await supabase
         .from('classes')
-        .insert([newClass])
-        .select();
+        .insert([classData]);
         
       if (error) {
         console.error("Error adding class:", error);
         throw error;
       }
-      
-      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['classes'] });
+      setIsAddingClass(false);
+      setNewClass({
+        title: '',
+        instructor_id: '',
+        day_of_week: '1',
+        start_time: '09:00',
+        end_time: '10:00',
+        capacity: '10',
+        room: 'Main Gym',
+        level: 'Beginner',
+        color: 'bg-gym-blue'
+      });
       toast({
         title: "Class added",
-        description: "New class has been scheduled successfully",
+        description: "New class has been added to the schedule",
       });
-      setShowNewClassDialog(false);
-      resetNewClassForm();
     },
     onError: () => {
       toast({
         title: "Error adding class",
-        description: "There was a problem scheduling the class",
+        description: "There was a problem adding the class",
         variant: "destructive",
       });
     }
@@ -149,387 +187,389 @@ export function ClassScheduler() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['classes'] });
+      setSelectedClass(null);
+      setShowDeleteDialog(false);
       toast({
         title: "Class deleted",
-        description: "Class has been removed from the schedule",
+        description: "The class has been removed from the schedule",
       });
     },
     onError: () => {
       toast({
         title: "Error deleting class",
-        description: "There was a problem removing the class",
+        description: "There was a problem deleting the class",
         variant: "destructive",
       });
     }
   });
   
-  // Get classes for a specific day
-  const getClassesForDay = (dayIndex: number) => {
-    if (!classes) return [];
-    return classes.filter(cls => cls.day_of_week === dayIndex);
-  };
-
-  // Reset the new class form
-  const resetNewClassForm = () => {
-    setNewClass({
-      title: '',
-      instructor_id: '',
-      day_of_week: 1,
-      start_time: '09:00',
-      end_time: '10:00',
-      capacity: 10,
-      room: 'Main Studio',
-      level: 'Beginner',
-      color: 'bg-gym-blue',
-    });
-  };
-  
-  // Handle form submission for new class
-  const handleAddClass = () => {
-    if (!newClass.title || !newClass.instructor_id) {
-      toast({
-        title: "Missing information",
-        description: "Please fill in all required fields",
-        variant: "destructive",
-      });
-      return;
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
     
-    addClassMutation.mutate(newClass);
+    const formattedClass = {
+      title: newClass.title,
+      instructor_id: newClass.instructor_id,
+      day_of_week: parseInt(newClass.day_of_week),
+      start_time: newClass.start_time,
+      end_time: newClass.end_time,
+      capacity: parseInt(newClass.capacity),
+      room: newClass.room,
+      level: newClass.level,
+      color: newClass.color
+    };
+    
+    addClassMutation.mutate(formattedClass);
   };
   
-  // Handle class deletion
-  const handleDeleteClass = (classId: string) => {
-    deleteClassMutation.mutate(classId);
+  const handleDelete = () => {
+    if (selectedClass) {
+      deleteClassMutation.mutate(selectedClass.id);
+    }
   };
   
-  // AI optimization function
-  const optimizeSchedule = async () => {
+  const handleOptimize = () => {
     setOptimizing(true);
     
-    // In a real application, this would call an AI service
-    // For demo purposes, we'll simulate optimization with setTimeout
+    // Simulate AI optimization with a timeout
     setTimeout(() => {
       toast({
-        title: "Schedule optimized",
-        description: "AI has optimized your class schedule for maximum efficiency",
+        title: "Schedule Optimized",
+        description: "AI has optimized the schedule for better resource utilization",
       });
       setOptimizing(false);
     }, 2000);
   };
-
-  // Previous week
-  const goToPreviousWeek = () => {
-    setCurrentDate(prev => addDays(prev, -7));
+  
+  const getInstructorName = (instructorId: string) => {
+    const instructor = instructors?.find(i => i.id === instructorId);
+    return instructor ? `${instructor.first_name} ${instructor.last_name}` : 'Unknown';
   };
   
-  // Next week
-  const goToNextWeek = () => {
-    setCurrentDate(prev => addDays(prev, 7));
-  };
+  // Group classes by day of week
+  const classesByDay = classes ? DAYS_OF_WEEK.map((day, index) => {
+    return {
+      day,
+      classes: classes.filter(cls => cls.day_of_week === index)
+    };
+  }) : [];
   
-  // Show loading skeleton when data is being fetched
   if (classesLoading || instructorsLoading) {
     return (
-      <div className="space-y-4">
-        <div className="flex justify-between mb-6">
-          <Skeleton className="h-10 w-32" />
-          <div className="flex gap-2">
-            <Skeleton className="h-10 w-10" />
-            <Skeleton className="h-10 w-40" />
-            <Skeleton className="h-10 w-10" />
+      <div className="space-y-6">
+        {Array(7).fill(0).map((_, i) => (
+          <div key={i}>
+            <Skeleton className="h-8 w-32 mb-2" />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <Skeleton className="h-24" />
+              <Skeleton className="h-24" />
+            </div>
           </div>
-        </div>
-        
-        <div className="grid grid-cols-7 gap-2">
-          {Array(7).fill(0).map((_, i) => (
-            <Skeleton key={i} className="h-10" />
-          ))}
-        </div>
-        
-        <div className="grid grid-cols-7 gap-2">
-          {Array(7).fill(0).map((_, i) => (
-            <Skeleton key={i} className="h-64" />
-          ))}
-        </div>
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
-        <div className="flex items-center gap-2">
-          <Calendar className="h-5 w-5" />
-          <span className="text-lg font-medium">
-            Week of {format(startDate, 'MMM d')} - {format(addDays(startDate, 6), 'MMM d, yyyy')}
-          </span>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between gap-4 mb-6">
+        <Button
+          onClick={() => setIsAddingClass(true)}
+          className="flex items-center gap-2"
+        >
+          <Plus className="h-4 w-4" />
+          Add New Class
+        </Button>
+        <Button
+          variant="outline"
+          onClick={handleOptimize}
+          disabled={optimizing}
+          className="flex items-center gap-2"
+        >
+          {optimizing ? (
+            <RotateCw className="h-4 w-4 animate-spin" />
+          ) : (
+            <Brain className="h-4 w-4" />
+          )}
+          <span>Optimize Schedule</span>
+        </Button>
+      </div>
+      
+      {classesByDay.map(({ day, classes: dayClasses }) => (
+        <div key={day} className="mb-8">
+          <h3 className="font-medium text-lg mb-4">{day}</h3>
+          {dayClasses.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {dayClasses.map(cls => (
+                <Card 
+                  key={cls.id}
+                  className={`border-l-4 ${cls.color} cursor-pointer hover:shadow-md transition-shadow`}
+                  onClick={() => setSelectedClass(cls)}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <h4 className="font-bold text-lg">{cls.title}</h4>
+                        <p className="text-sm text-muted-foreground">
+                          {format(new Date(`2023-01-01T${cls.start_time}`), 'h:mm a')} - 
+                          {format(new Date(`2023-01-01T${cls.end_time}`), 'h:mm a')}
+                        </p>
+                      </div>
+                      <Badge>{cls.level}</Badge>
+                    </div>
+                    <div className="mt-2 text-sm">
+                      <p>Instructor: {getInstructorName(cls.instructor_id)}</p>
+                      <p>Room: {cls.room}</p>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
+                    Capacity: {cls.capacity} students
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-muted/30 rounded-lg p-6 text-center">
+              <Calendar className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+              <p className="text-muted-foreground">No classes scheduled for {day}</p>
+            </div>
+          )}
         </div>
-        
-        <div className="flex gap-2">
-          <Button 
-            variant="outline" 
-            size="icon"
-            onClick={goToPreviousWeek}
-            title="Previous week"
-          >
-            &lt;
-          </Button>
+      ))}
+      
+      {/* Add Class Dialog */}
+      <Dialog open={isAddingClass} onOpenChange={setIsAddingClass}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add New Class</DialogTitle>
+          </DialogHeader>
           
-          <Dialog open={showNewClassDialog} onOpenChange={setShowNewClassDialog}>
-            <DialogTrigger asChild>
-              <Button className="flex items-center gap-2">
-                <PlusCircle className="h-4 w-4" />
-                Add Class
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Schedule a New Class</DialogTitle>
-              </DialogHeader>
+          <form onSubmit={handleSubmit}>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="title">Class Title</Label>
+                <Input
+                  id="title"
+                  value={newClass.title}
+                  onChange={(e) => setNewClass({ ...newClass, title: e.target.value })}
+                  required
+                />
+              </div>
               
-              <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="instructor">Instructor</Label>
+                <Select 
+                  value={newClass.instructor_id} 
+                  onValueChange={(value) => setNewClass({ ...newClass, instructor_id: value })}
+                  required
+                >
+                  <SelectTrigger id="instructor">
+                    <SelectValue placeholder="Select an instructor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {instructors?.map((instructor) => (
+                      <SelectItem key={instructor.id} value={instructor.id}>
+                        {instructor.first_name} {instructor.last_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="grid gap-2">
+                <Label htmlFor="day_of_week">Day of Week</Label>
+                <Select 
+                  value={newClass.day_of_week} 
+                  onValueChange={(value) => setNewClass({ ...newClass, day_of_week: value })}
+                >
+                  <SelectTrigger id="day_of_week">
+                    <SelectValue placeholder="Select day" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DAYS_OF_WEEK.map((day, index) => (
+                      <SelectItem key={day} value={index.toString()}>
+                        {day}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="title">Class Title</Label>
-                  <Input 
-                    id="title" 
-                    value={newClass.title} 
-                    onChange={(e) => setNewClass({...newClass, title: e.target.value})}
-                    placeholder="e.g. Beginner Gymnastics"
+                  <Label htmlFor="start_time">Start Time</Label>
+                  <Input
+                    id="start_time"
+                    type="time"
+                    value={newClass.start_time}
+                    onChange={(e) => setNewClass({ ...newClass, start_time: e.target.value })}
+                    required
                   />
                 </div>
                 
                 <div className="grid gap-2">
-                  <Label htmlFor="instructor">Instructor</Label>
+                  <Label htmlFor="end_time">End Time</Label>
+                  <Input
+                    id="end_time"
+                    type="time"
+                    value={newClass.end_time}
+                    onChange={(e) => setNewClass({ ...newClass, end_time: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="room">Room</Label>
+                  <Input
+                    id="room"
+                    value={newClass.room}
+                    onChange={(e) => setNewClass({ ...newClass, room: e.target.value })}
+                    required
+                  />
+                </div>
+                
+                <div className="grid gap-2">
+                  <Label htmlFor="capacity">Capacity</Label>
+                  <Input
+                    id="capacity"
+                    type="number"
+                    min="1"
+                    value={newClass.capacity}
+                    onChange={(e) => setNewClass({ ...newClass, capacity: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="level">Level</Label>
                   <Select 
-                    value={newClass.instructor_id} 
-                    onValueChange={(value) => setNewClass({...newClass, instructor_id: value})}
+                    value={newClass.level} 
+                    onValueChange={(value) => setNewClass({ ...newClass, level: value })}
                   >
-                    <SelectTrigger id="instructor">
-                      <SelectValue placeholder="Select an instructor" />
+                    <SelectTrigger id="level">
+                      <SelectValue placeholder="Select level" />
                     </SelectTrigger>
                     <SelectContent>
-                      {instructors && instructors.map((instructor) => (
-                        <SelectItem key={instructor.id} value={instructor.id}>
-                          {instructor.first_name} {instructor.last_name}
-                        </SelectItem>
-                      ))}
+                      <SelectItem value="Beginner">Beginner</SelectItem>
+                      <SelectItem value="Intermediate">Intermediate</SelectItem>
+                      <SelectItem value="Advanced">Advanced</SelectItem>
+                      <SelectItem value="All Levels">All Levels</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="day">Day of Week</Label>
-                    <Select 
-                      value={String(newClass.day_of_week)} 
-                      onValueChange={(value) => setNewClass({...newClass, day_of_week: parseInt(value)})}
-                    >
-                      <SelectTrigger id="day">
-                        <SelectValue placeholder="Select day" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">Monday</SelectItem>
-                        <SelectItem value="2">Tuesday</SelectItem>
-                        <SelectItem value="3">Wednesday</SelectItem>
-                        <SelectItem value="4">Thursday</SelectItem>
-                        <SelectItem value="5">Friday</SelectItem>
-                        <SelectItem value="6">Saturday</SelectItem>
-                        <SelectItem value="0">Sunday</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div className="grid gap-2">
-                    <Label htmlFor="level">Level</Label>
-                    <Select 
-                      value={newClass.level} 
-                      onValueChange={(value) => setNewClass({...newClass, level: value})}
-                    >
-                      <SelectTrigger id="level">
-                        <SelectValue placeholder="Select level" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Beginner">Beginner</SelectItem>
-                        <SelectItem value="Intermediate">Intermediate</SelectItem>
-                        <SelectItem value="Advanced">Advanced</SelectItem>
-                        <SelectItem value="All Levels">All Levels</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="start_time">Start Time</Label>
-                    <Input 
-                      id="start_time" 
-                      type="time" 
-                      value={newClass.start_time} 
-                      onChange={(e) => setNewClass({...newClass, start_time: e.target.value})}
-                    />
-                  </div>
-                  
-                  <div className="grid gap-2">
-                    <Label htmlFor="end_time">End Time</Label>
-                    <Input 
-                      id="end_time" 
-                      type="time" 
-                      value={newClass.end_time} 
-                      onChange={(e) => setNewClass({...newClass, end_time: e.target.value})}
-                    />
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="room">Room</Label>
-                    <Input 
-                      id="room" 
-                      value={newClass.room} 
-                      onChange={(e) => setNewClass({...newClass, room: e.target.value})}
-                      placeholder="e.g. Main Studio"
-                    />
-                  </div>
-                  
-                  <div className="grid gap-2">
-                    <Label htmlFor="capacity">Capacity</Label>
-                    <Input 
-                      id="capacity" 
-                      type="number" 
-                      value={newClass.capacity} 
-                      onChange={(e) => setNewClass({...newClass, capacity: parseInt(e.target.value)})}
-                    />
-                  </div>
                 </div>
                 
                 <div className="grid gap-2">
                   <Label htmlFor="color">Color</Label>
                   <Select 
                     value={newClass.color} 
-                    onValueChange={(value) => setNewClass({...newClass, color: value})}
+                    onValueChange={(value) => setNewClass({ ...newClass, color: value })}
                   >
                     <SelectTrigger id="color">
-                      <SelectValue placeholder="Select a color" />
+                      <SelectValue placeholder="Select color" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="bg-gym-blue">Blue</SelectItem>
-                      <SelectItem value="bg-gym-purple">Purple</SelectItem>
-                      <SelectItem value="bg-gym-coral">Coral</SelectItem>
-                      <SelectItem value="bg-gym-teal">Teal</SelectItem>
-                      <SelectItem value="bg-gym-yellow">Yellow</SelectItem>
+                      {COLORS.map((color) => (
+                        <SelectItem key={color.value} value={color.value}>
+                          {color.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
-              
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setShowNewClassDialog(false)}>Cancel</Button>
-                <Button onClick={handleAddClass}>Add Class</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-          
-          <Button 
-            variant="outline" 
-            className="flex items-center gap-2"
-            onClick={optimizeSchedule}
-            disabled={optimizing}
-          >
-            {optimizing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Zap className="h-4 w-4" />
-            )}
-            <span>Optimize</span>
-          </Button>
-          
-          <Button 
-            variant="outline" 
-            size="icon"
-            onClick={goToNextWeek}
-            title="Next week"
-          >
-            &gt;
-          </Button>
-        </div>
-      </div>
-      
-      {/* Week day headers */}
-      <div className="grid grid-cols-7 gap-2 mb-4">
-        {weekDays.map((day, index) => (
-          <div 
-            key={index} 
-            className={`text-center py-2 font-medium rounded-md text-sm ${
-              isSameDay(day, new Date()) ? 'bg-primary/10 text-primary' : ''
-            }`}
-          >
-            <div>{format(day, 'EEE')}</div>
-            <div className="text-xl">{format(day, 'd')}</div>
-          </div>
-        ))}
-      </div>
-      
-      {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-2">
-        {weekDays.map((day, dayIndex) => {
-          const dayClasses = getClassesForDay(day.getDay());
-          
-          return (
-            <div 
-              key={dayIndex}
-              className="min-h-[300px] border rounded-md p-2 flex flex-col gap-2"
-            >
-              {dayClasses.length > 0 ? (
-                dayClasses.map((cls) => (
-                  <div 
-                    key={cls.id}
-                    className={`${cls.color} rounded-md p-2 text-white cursor-pointer hover:opacity-90 relative group`}
-                  >
-                    <div className="font-medium">{cls.title}</div>
-                    <div className="text-xs opacity-90">{cls.start_time} - {cls.end_time}</div>
-                    <div className="text-xs mt-1">Capacity: {cls.capacity}</div>
-                    
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 bg-black/20 hover:bg-black/30 text-white h-6 w-6 p-1"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-60" align="end">
-                        <div className="space-y-2">
-                          <p className="text-sm font-medium">Delete this class?</p>
-                          <p className="text-sm text-muted-foreground">
-                            This will permanently remove {cls.title} from the schedule.
-                          </p>
-                          <div className="flex justify-end gap-2 pt-2">
-                            <Button variant="ghost" size="sm">Cancel</Button>
-                            <Button 
-                              variant="destructive" 
-                              size="sm"
-                              onClick={() => handleDeleteClass(cls.id)}
-                            >
-                              Delete
-                            </Button>
-                          </div>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                ))
-              ) : (
-                <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-                  No classes scheduled
-                </div>
-              )}
             </div>
-          );
-        })}
-      </div>
+            
+            <DialogFooter>
+              <Button type="submit">Save Class</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Class Details Dialog */}
+      <Dialog open={!!selectedClass} onOpenChange={(open) => !open && setSelectedClass(null)}>
+        {selectedClass && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{selectedClass.title}</DialogTitle>
+            </DialogHeader>
+            
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <h4 className="text-sm font-medium mb-1">Day</h4>
+                  <p>{DAYS_OF_WEEK[selectedClass.day_of_week]}</p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium mb-1">Time</h4>
+                  <p>
+                    {format(new Date(`2023-01-01T${selectedClass.start_time}`), 'h:mm a')} - 
+                    {format(new Date(`2023-01-01T${selectedClass.end_time}`), 'h:mm a')}
+                  </p>
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <h4 className="text-sm font-medium mb-1">Instructor</h4>
+                  <p>{getInstructorName(selectedClass.instructor_id)}</p>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium mb-1">Room</h4>
+                  <p>{selectedClass.room}</p>
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <h4 className="text-sm font-medium mb-1">Level</h4>
+                  <Badge>{selectedClass.level}</Badge>
+                </div>
+                <div>
+                  <h4 className="text-sm font-medium mb-1">Capacity</h4>
+                  <p>{selectedClass.capacity} students</p>
+                </div>
+              </div>
+            </div>
+            
+            <DialogFooter>
+              <Button 
+                variant="destructive" 
+                onClick={() => setShowDeleteDialog(true)}
+                className="flex items-center gap-2"
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete Class
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+      
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this class from the schedule.
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
