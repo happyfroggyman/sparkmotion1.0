@@ -4,7 +4,8 @@ import { ProfileSettings } from "./ProfileSettings";
 import { NotificationSettings } from "./NotificationSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { User, Bell, Palette, Shield } from "lucide-react";
+import { CustomizationSettings } from "./CustomizationSettings";
+import { User, Bell, Palette, Shield, Settings } from "lucide-react";
 
 export function SettingsTabs() {
   return (
@@ -41,6 +42,14 @@ export function SettingsTabs() {
           <Shield className="h-4 w-4" />
           <span>Security</span>
         </TabsTrigger>
+
+        <TabsTrigger 
+          value="customization" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Settings className="h-4 w-4" />
+          <span>Customization</span>
+        </TabsTrigger>
       </TabsList>
       
       <TabsContent value="profile" className="p-6">
@@ -57,6 +66,10 @@ export function SettingsTabs() {
       
       <TabsContent value="security" className="p-6">
         <SecuritySettings />
+      </TabsContent>
+
+      <TabsContent value="customization" className="p-6">
+        <CustomizationSettings />
       </TabsContent>
     </Tabs>
   );
