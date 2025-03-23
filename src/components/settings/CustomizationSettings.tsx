@@ -8,6 +8,16 @@ import { ClassTypesSettings } from "./customization/ClassTypesSettings";
 import { PricingSettings } from "./customization/PricingSettings";
 import { PolicySettings } from "./customization/PolicySettings";
 
+// Define proper types for the gym settings data
+interface GymSettings {
+  id: string;
+  class_types: any[];
+  pricing_options: any[];
+  policies: any[];
+  created_at: string;
+  updated_at: string;
+}
+
 export function CustomizationSettings() {
   const [activeTab, setActiveTab] = useState("class-types");
   const { toast } = useToast();
@@ -23,28 +33,22 @@ export function CustomizationSettings() {
         .single();
       
       if (error) {
-        // If no settings exist yet, return default values
-        if (error.code === "PGRST116") {
-          return {
-            class_types: [],
-            pricing_options: [],
-            policies: []
-          };
-        }
         console.error("Error fetching settings:", error);
         throw error;
       }
       
-      return data;
+      return data as GymSettings;
     },
   });
 
   // Save settings mutation
   const saveSettingsMutation = useMutation({
-    mutationFn: async (updatedSettings: any) => {
+    mutationFn: async (updatedSettings: Partial<GymSettings>) => {
       const { data, error } = await supabase
         .from("gym_settings")
-        .upsert(updatedSettings, { onConflict: "id" });
+        .update(updatedSettings)
+        .eq("id", settings?.id)
+        .select();
       
       if (error) {
         console.error("Error saving settings:", error);
@@ -91,7 +95,6 @@ export function CustomizationSettings() {
             isLoading={isLoading}
             onSave={(classTypes) => {
               saveSettingsMutation.mutate({
-                ...settings,
                 class_types: classTypes,
               });
             }}
@@ -104,7 +107,6 @@ export function CustomizationSettings() {
             isLoading={isLoading}
             onSave={(pricingOptions) => {
               saveSettingsMutation.mutate({
-                ...settings,
                 pricing_options: pricingOptions,
               });
             }}
@@ -117,7 +119,6 @@ export function CustomizationSettings() {
             isLoading={isLoading}
             onSave={(policies) => {
               saveSettingsMutation.mutate({
-                ...settings,
                 policies: policies,
               });
             }}

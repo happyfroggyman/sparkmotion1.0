@@ -9,6 +9,33 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      gym_settings: {
+        Row: {
+          class_types: Json
+          created_at: string
+          id: string
+          policies: Json
+          pricing_options: Json
+          updated_at: string
+        }
+        Insert: {
+          class_types?: Json
+          created_at?: string
+          id?: string
+          policies?: Json
+          pricing_options?: Json
+          updated_at?: string
+        }
+        Update: {
+          class_types?: Json
+          created_at?: string
+          id?: string
+          policies?: Json
+          pricing_options?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       inventory_categories: {
         Row: {
           created_at: string | null
