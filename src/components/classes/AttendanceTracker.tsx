@@ -183,14 +183,20 @@ export function AttendanceTracker() {
   
   // Create/update attendance record
   const updateAttendanceMutation = useMutation({
-    mutationFn: async (attendance: Partial<Attendance>) => {
+    mutationFn: async (attendance: {
+      class_id: string;
+      student_id: string;
+      date: string;
+      status: 'present' | 'absent' | 'late' | 'excused';
+      notes?: string;
+    }) => {
       // Check if attendance record exists
       const { data: existingRecord, error: checkError } = await supabase
         .from('attendance')
         .select('id')
-        .eq('class_id', attendance.class_id!)
-        .eq('student_id', attendance.student_id!)
-        .eq('date', attendance.date!)
+        .eq('class_id', attendance.class_id)
+        .eq('student_id', attendance.student_id)
+        .eq('date', attendance.date)
         .maybeSingle();
         
       if (checkError) {
@@ -210,10 +216,16 @@ export function AttendanceTracker() {
           throw error;
         }
       } else {
-        // Create new record - Fix here: use array for insert
+        // Create new record - Fix here: ensure we're passing ALL required fields
         const { error } = await supabase
           .from('attendance')
-          .insert([attendance]); // Insert an array with a single object
+          .insert([{
+            class_id: attendance.class_id,
+            student_id: attendance.student_id,
+            date: attendance.date,
+            status: attendance.status,
+            notes: attendance.notes
+          }]);
           
         if (error) {
           console.error("Error creating attendance:", error);
