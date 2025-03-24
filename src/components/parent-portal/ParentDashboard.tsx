@@ -1,7 +1,6 @@
-
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, CreditCard, Gift, NotificationAlert, CalendarCheck, Bell } from "lucide-react";
+import { Calendar, CreditCard, Gift, Bell, CalendarCheck, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 
@@ -30,7 +29,7 @@ export function ParentDashboard() {
     { title: "Enroll in Class", icon: CalendarCheck, action: "/parent-portal?tab=enrollment" },
     { title: "Make a Payment", icon: CreditCard, action: "/parent-portal?tab=payments" },
     { title: "View Skill Progress", icon: Gift, action: "/parent-portal?tab=progress" },
-    { title: "Edit Profile", icon: NotificationAlert, action: "/parent-portal?tab=profile" },
+    { title: "Edit Profile", icon: User, action: "/parent-portal?tab=profile" },
   ];
 
   return (
