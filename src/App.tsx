@@ -18,6 +18,7 @@ import Settings from "./pages/Settings";
 import StaffManagement from "./pages/StaffManagement";
 import ClassScheduling from "./pages/ClassScheduling";
 import StaffPortal from "./pages/StaffPortal";
+import ParentPortal from "./pages/ParentPortal";
 import NotFound from "./pages/NotFound";
 import Support from "./pages/Support";
 
@@ -46,6 +47,7 @@ const App = () => (
               <Route path="/reports" element={<Reports />} />
               <Route path="/support" element={<Support />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/parent-portal" element={<ParentPortal />} />
               <Route path="/class-scheduling" element={<ClassScheduling />} />
             </Route>
             
