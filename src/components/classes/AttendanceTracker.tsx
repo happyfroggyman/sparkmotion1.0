@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -211,10 +210,10 @@ export function AttendanceTracker() {
           throw error;
         }
       } else {
-        // Create new record
+        // Create new record - Fix here: use array for insert
         const { error } = await supabase
           .from('attendance')
-          .insert([attendance]);
+          .insert([attendance]); // Insert an array with a single object
           
         if (error) {
           console.error("Error creating attendance:", error);
