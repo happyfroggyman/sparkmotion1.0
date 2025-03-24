@@ -402,7 +402,7 @@ export function StaffTimeClock() {
           <DialogHeader>
             <DialogTitle>Clock In</DialogTitle>
             <DialogDescription>
-              You are clocking in at {format(new Date(), 'h:mm a on EEEE, MMMM d, yyyy')}
+              You are clocking in at {format(new Date(), 'h:mm a')} on {format(new Date(), 'EEEE, MMMM d, yyyy')}
             </DialogDescription>
           </DialogHeader>
           
@@ -438,7 +438,7 @@ export function StaffTimeClock() {
           <DialogHeader>
             <DialogTitle>Clock Out</DialogTitle>
             <DialogDescription>
-              You are clocking out at {format(new Date(), 'h:mm a on EEEE, MMMM d, yyyy')}
+              You are clocking out at {format(new Date(), 'h:mm a')} on {format(new Date(), 'EEEE, MMMM d, yyyy')}
             </DialogDescription>
           </DialogHeader>
           
