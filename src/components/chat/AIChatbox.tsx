@@ -1,9 +1,8 @@
-
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Send, Bot, User, X } from 'lucide-react';
+import { Send, Flame, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChatMessage {
@@ -78,8 +77,8 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
       <CardHeader className="p-3 border-b">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base flex items-center">
-            <Bot className="h-5 w-5 mr-2 text-primary" />
-            AI Assistant
+            <Flame className="h-5 w-5 mr-2 text-red-500" />
+            Sparky
           </CardTitle>
           <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
             <X className="h-4 w-4" />
@@ -100,7 +99,7 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
             >
               <div className="flex items-center gap-2">
                 {message.role === 'assistant' ? (
-                  <Bot className="h-4 w-4" />
+                  <Flame className="h-4 w-4" />
                 ) : (
                   <User className="h-4 w-4" />
                 )}

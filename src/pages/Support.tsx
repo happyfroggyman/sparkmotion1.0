@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AIChatbot } from "@/components/chat/AIChatbot";
+import { Flame } from "lucide-react";
 
 const Support = () => {
   useEffect(() => {
@@ -12,9 +13,12 @@ const Support = () => {
     <DashboardLayout>
       <div className="container py-6 space-y-6">
         <div className="flex flex-col gap-2">
-          <h1>AI Support Assistant</h1>
+          <h1 className="flex items-center">
+            <Flame className="h-8 w-8 mr-2 text-red-500" />
+            Sparky Support
+          </h1>
           <p className="text-muted-foreground">
-            Get help with any questions about SparkMotion - our AI assistant is here to help
+            Get help with any questions about SparkMotion - Sparky is here to help
           </p>
         </div>
         

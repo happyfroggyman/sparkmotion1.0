@@ -1,10 +1,9 @@
-
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Send, Bot, User } from 'lucide-react';
+import { Send, Flame, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChatMessage {
@@ -29,7 +28,6 @@ export function AIChatbot() {
   const handleSendMessage = () => {
     if (!input.trim()) return;
 
-    // Add user message
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       role: 'user',
@@ -41,7 +39,6 @@ export function AIChatbot() {
     setInput('');
     setIsLoading(true);
     
-    // Simulate AI response
     setTimeout(() => {
       const responses = [
         "I can help you with that! Let me check our system.",
@@ -74,8 +71,8 @@ export function AIChatbot() {
     <Card className="flex flex-col h-[600px] max-h-[80vh]">
       <CardHeader className="flex-none">
         <CardTitle className="text-xl flex items-center">
-          <Bot className="h-5 w-5 mr-2 text-primary" />
-          AI Assistant
+          <Flame className="h-5 w-5 mr-2 text-red-500" />
+          Sparky
         </CardTitle>
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4">
