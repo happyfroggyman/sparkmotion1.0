@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { 
@@ -27,7 +28,6 @@ const navItems = [
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Staff', href: '/staff', icon: DollarSign },
   { name: 'Progress', href: '/progress', icon: Star },
-  { name: 'Parent Portal', href: '/parent-portal', icon: School },
   { name: 'Inventory', href: '/inventory', icon: ShoppingCart },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Support', href: '/support', icon: MessageSquare },

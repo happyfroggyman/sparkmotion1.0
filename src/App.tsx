@@ -15,10 +15,9 @@ import Progress from "./pages/Progress";
 import Inventory from "./pages/Inventory";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
-import ParentPortal from "./pages/ParentPortal";
 import StaffManagement from "./pages/StaffManagement";
 import ClassScheduling from "./pages/ClassScheduling";
-import StaffPortal from "./pages/StaffPortal"; // Added import
+import StaffPortal from "./pages/StaffPortal";
 import NotFound from "./pages/NotFound";
 import Support from "./pages/Support";
 
@@ -34,7 +33,7 @@ const App = () => (
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
-            <Route path="/staff-portal" element={<StaffPortal />} /> {/* Added Staff Portal route */}
+            <Route path="/staff-portal" element={<StaffPortal />} />
             
             {/* Protected routes */}
             <Route element={<ProtectedRoute />}>
@@ -47,7 +46,6 @@ const App = () => (
               <Route path="/reports" element={<Reports />} />
               <Route path="/support" element={<Support />} />
               <Route path="/settings" element={<Settings />} />
-              <Route path="/parent-portal" element={<ParentPortal />} />
               <Route path="/class-scheduling" element={<ClassScheduling />} />
             </Route>
             
