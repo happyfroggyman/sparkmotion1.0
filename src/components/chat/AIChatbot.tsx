@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -89,12 +90,12 @@ export function AIChatbot() {
             >
               <div className="flex items-center gap-2">
                 {message.role === 'assistant' ? (
-                  <Bot className="h-4 w-4" />
+                  <Flame className="h-4 w-4" />
                 ) : (
                   <User className="h-4 w-4" />
                 )}
                 <span className="font-semibold">
-                  {message.role === 'user' ? 'You' : 'Assistant'}
+                  {message.role === 'user' ? 'You' : 'Sparky'}
                 </span>
               </div>
               <div className="whitespace-pre-wrap">{message.content}</div>

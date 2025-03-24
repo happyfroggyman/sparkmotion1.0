@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,7 +32,6 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
   const handleSendMessage = () => {
     if (!input.trim()) return;
 
-    // Add user message
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       role: 'user',
@@ -43,7 +43,6 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
     setInput('');
     setIsLoading(true);
     
-    // Simulate AI response
     setTimeout(() => {
       const responses = [
         "I can help you with that! Let me check our system.",
@@ -104,7 +103,7 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
                   <User className="h-4 w-4" />
                 )}
                 <span className="font-semibold">
-                  {message.role === 'user' ? 'You' : 'Assistant'}
+                  {message.role === 'user' ? 'You' : 'Sparky'}
                 </span>
               </div>
               <div className="whitespace-pre-wrap">{message.content}</div>

@@ -14,7 +14,8 @@ import {
   Home,
   School,
   DollarSign,
-  ClipboardList
+  ClipboardList,
+  Flame
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -136,8 +137,8 @@ export function Sidebar() {
             )}
             onClick={toggleChatbox}
           >
-            <MessageSquare className="h-5 w-5 shrink-0" />
-            {(expanded || isMobile) && <span className="ml-2">AI Assistant</span>}
+            <Flame className="h-5 w-5 shrink-0 text-red-500" />
+            {(expanded || isMobile) && <span className="ml-2">Sparky</span>}
           </Button>
         </div>
       </aside>
