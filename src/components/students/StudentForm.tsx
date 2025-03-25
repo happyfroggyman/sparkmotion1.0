@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +19,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { Student } from '@/types/supabase';
 
 interface StudentFormProps {
   onSuccess?: () => void;
@@ -26,7 +28,7 @@ interface StudentFormProps {
 
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { toast } = useToast();
-  const { user, gymData } = useAuth();
+  const { user, gymData, profile } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Form state
@@ -68,22 +70,50 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       return;
     }
     
+    if (!gymData?.id) {
+      toast({
+        title: 'Gym information missing',
+        description: 'Gym information is required to add a student',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
     setIsSubmitting(true);
 
+    // Map form data to match the students table schema
     const studentData = {
-      ...formData,
-      gym_id: gymData?.id,
+      gym_id: gymData.id,
+      parent_id: user.id, // Use the authenticated user's ID as parent_id
+      first_name: formData.first_name,
+      last_name: formData.last_name,
+      date_of_birth: formData.date_of_birth || null,
+      gender: formData.gender || null,
+      skill_level: formData.skill_level || null,
+      medical_info: formData.medical_info || null,
+      // Store other contact info as well
+      parent_name: formData.parent_name || null,
+      relationship: formData.relationship || null,
+      phone: formData.phone || null,
+      email: formData.email || null,
+      address: formData.address || null,
+      city: formData.city || null,
+      state: formData.state || null,
+      zip: formData.zip || null
     };
 
     try {
       // Insert student into Supabase
-      // The owner_id will be automatically set to the current user's ID
-      // thanks to the DEFAULT auth.uid() in the database and RLS policies
       const { error } = await supabase
         .from('students')
-        .insert([studentData]);
+        .insert(studentData);
 
       if (error) throw error;
+
+      toast({
+        title: 'Student registered successfully',
+        description: `${formData.first_name} ${formData.last_name} has been added to your account.`,
+      });
 
       // Call onSuccess callback if provided
       if (onSuccess) onSuccess();

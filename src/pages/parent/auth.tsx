@@ -131,22 +131,19 @@ const ParentAuth = () => {
     setIsLoading(true);
     try {
       // Call the Supabase Edge Function to create the parent user
-      const response = await fetch(`${supabase.supabaseUrl}/functions/v1/create_user`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabase.supabaseKey}`,
-        },
-        body: JSON.stringify({
+      const { data, error } = await supabase.functions.invoke('create_user', {
+        body: {
           ...values,
           role: 'parent'
-        }),
+        },
       });
 
-      const result = await response.json();
+      if (error) {
+        throw new Error(error.message || 'Failed to create parent account');
+      }
 
-      if (!response.ok) {
-        throw new Error(result.error || 'Failed to create parent account');
+      if (!data || data.error) {
+        throw new Error(data?.error || 'Failed to create parent account');
       }
 
       // Login with the newly created account

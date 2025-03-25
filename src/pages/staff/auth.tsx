@@ -131,22 +131,19 @@ const StaffAuth = () => {
     setIsLoading(true);
     try {
       // Call the Supabase Edge Function to create the staff user
-      const response = await fetch(`${supabase.supabaseUrl}/functions/v1/create_user`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabase.supabaseKey}`,
-        },
-        body: JSON.stringify({
+      const { data, error } = await supabase.functions.invoke('create_user', {
+        body: {
           ...values,
           role: 'staff'
-        }),
+        },
       });
 
-      const result = await response.json();
+      if (error) {
+        throw new Error(error.message || 'Failed to create staff account');
+      }
 
-      if (!response.ok) {
-        throw new Error(result.error || 'Failed to create staff account');
+      if (!data || data.error) {
+        throw new Error(data?.error || 'Failed to create staff account');
       }
 
       // Login with the newly created account
