@@ -1,34 +1,45 @@
-
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 
-type Profile = {
+// Define types for user profile and authentication context
+interface UserProfile {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  avatar_url: string | null;
   role: string | null;
-};
+  avatar_url: string | null;
+}
 
-type AuthContextType = {
-  session: Session | null;
+interface AuthContextType {
   user: User | null;
-  profile: Profile | null;
+  profile: UserProfile | null;
+  gymData: { id: string; name: string } | null;
   loading: boolean;
-  signUp: (email: string, password: string, firstName: string, lastName: string) => Promise<boolean>;
-  signIn: (email: string, password: string) => Promise<boolean>;
+  signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signUp: (email: string, password: string, userData: { first_name: string; last_name: string }) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
-};
+  refreshProfile: () => Promise<void>;
+}
 
+// Create authentication context
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [session, setSession] = useState<Session | null>(null);
+// Custom hook to use authentication context
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
+
+export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [gymData, setGymData] = useState<{ id: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -36,183 +47,145 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setSession(session);
+      async (event, session) => {
         setUser(session?.user ?? null);
+        setLoading(false);
+
         if (session?.user) {
-          fetchProfile(session.user.id);
+          await fetchUserProfile(session.user.id);
         } else {
           setProfile(null);
+          setGymData(null);
         }
-        setLoading(false);
       }
     );
 
     // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
+    const initializeAuth = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        setUser(session?.user ?? null);
+        
+        if (session?.user) {
+          await fetchUserProfile(session.user.id);
+        }
+      } catch (error) {
+        console.error('Error initializing auth:', error);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
-    });
+    };
+
+    initializeAuth();
 
     return () => {
       subscription.unsubscribe();
     };
   }, []);
 
-  const fetchProfile = async (userId: string) => {
+  const fetchUserProfile = async (userId: string) => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
+      // Fetch user profile data
+      const { data: userData, error: userError } = await supabase
+        .from('users')
         .select('*')
         .eq('id', userId)
         .single();
 
-      if (error) {
-        console.error('Error fetching profile:', error);
-        return;
-      }
+      if (userError) throw userError;
 
-      setProfile(data);
+      setProfile({
+        id: userData.id,
+        first_name: userData.first_name,
+        last_name: userData.last_name,
+        role: userData.role,
+        avatar_url: null // Add this field if needed
+      });
+
+      // If user has a gym, fetch the gym data
+      if (userData.gym_id) {
+        const { data: gymData, error: gymError } = await supabase
+          .from('gyms')
+          .select('id, name')
+          .eq('id', userData.gym_id)
+          .single();
+
+        if (gymError) throw gymError;
+        setGymData(gymData);
+      }
     } catch (error) {
-      console.error('Error fetching profile:', error);
-    }
-  };
-
-  const signUp = async (email: string, password: string, firstName: string, lastName: string) => {
-    try {
-      setLoading(true);
-      
-      const { data, error } = await supabase.auth.signUp({ 
-        email, 
-        password,
-        options: {
-          data: {
-            first_name: firstName,
-            last_name: lastName,
-          }
-        }
-      });
-      
-      if (error) {
-        toast({
-          title: "Sign up failed",
-          description: error.message,
-          variant: "destructive",
-        });
-        return false;
-      }
-
-      // If the signup was successful
-      if (data.user) {
-        toast({
-          title: "Account created",
-          description: "Welcome to SparkMotion!",
-        });
-        
-        // For development: If email confirmation is disabled, user might be already signed in
-        if (data.session) {
-          navigate('/dashboard');
-        } else {
-          toast({
-            title: "Verification needed",
-            description: "Please check your email to verify your account.",
-          });
-        }
-        return true;
-      }
-      
-      return false;
-    } catch (error: any) {
-      toast({
-        title: "Sign up failed",
-        description: error.message,
-        variant: "destructive",
-      });
-      return false;
-    } finally {
-      setLoading(false);
+      console.error('Error fetching user profile:', error);
+      setProfile(null);
+      setGymData(null);
     }
   };
 
   const signIn = async (email: string, password: string) => {
     try {
-      setLoading(true);
-      
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
+
+      if (error) throw error;
       
-      if (error) {
-        console.error('Login error:', error);
-        toast({
-          title: "Login failed",
-          description: error.message,
-          variant: "destructive",
-        });
-        return false;
-      }
+      return { success: true };
+    } catch (error: any) {
+      console.error('Error signing in:', error.message);
+      return { 
+        success: false, 
+        error: error.message 
+      };
+    }
+  };
+
+  const signUp = async (email: string, password: string, userData: { first_name: string; last_name: string }) => {
+    try {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: userData,
+        },
+      });
+
+      if (error) throw error;
 
       toast({
-        title: "Logged in",
-        description: "Welcome back to SparkMotion!",
+        title: 'Account created',
+        description: 'Please check your email to verify your account',
       });
       
-      return true;
+      return { success: true };
     } catch (error: any) {
-      console.error('Login error:', error);
-      toast({
-        title: "Login failed",
-        description: error.message,
-        variant: "destructive",
-      });
-      return false;
-    } finally {
-      setLoading(false);
+      console.error('Error signing up:', error.message);
+      return { 
+        success: false, 
+        error: error.message 
+      };
     }
   };
 
   const signOut = async () => {
     try {
-      setLoading(true);
-      
-      const { error } = await supabase.auth.signOut();
-      
-      if (error) {
-        toast({
-          title: "Error",
-          description: error.message,
-          variant: "destructive",
-        });
-        return;
-      }
-      
+      await supabase.auth.signOut();
       navigate('/');
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
+    } catch (error) {
+      console.error('Error signing out:', error);
     }
   };
 
   return (
     <AuthContext.Provider
       value={{
-        session,
         user,
         profile,
+        gymData,
         loading,
-        signUp,
         signIn,
+        signUp,
         signOut,
+        refreshProfile: () => user && fetchUserProfile(user.id),
       }}
     >
       {children}
@@ -220,10 +193,4 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
+export default AuthContext;

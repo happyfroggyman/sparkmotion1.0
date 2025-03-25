@@ -12,10 +12,10 @@ const Index = () => {
   };
   
   const features = [
-    { title: "Class Management", description: "Schedule and organize classes with ease" },
+    { title: "Multi-Gym Management", description: "Manage multiple locations from one dashboard" },
     { title: "Student Tracking", description: "Monitor progress and attendance in real-time" },
-    { title: "Payment Processing", description: "Secure and automated billing system" },
-    { title: "Performance Analytics", description: "Data-driven insights to grow your business" },
+    { title: "Class Scheduling", description: "Organize classes with powerful calendar tools" },
+    { title: "Parent Portal", description: "Give parents access to their children's information" },
     { title: "Equipment Inventory", description: "Track gym equipment and supplies" },
     { title: "Communication Tools", description: "Stay connected with students and parents" },
   ];
