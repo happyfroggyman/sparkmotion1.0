@@ -8,6 +8,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { MessageProvider } from "@/contexts/MessageContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import Index from "./pages/Index";
+import AdminAuth from "./pages/AdminAuth";
 import Dashboard from "./pages/Dashboard";
 import Calendar from "./pages/Calendar";
 import Students from "./pages/Students";
@@ -34,6 +35,7 @@ const App = () => (
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
+            <Route path="/admin-auth" element={<AdminAuth />} />
             <Route path="/staff-portal" element={<StaffPortal />} />
             
             {/* Protected routes */}

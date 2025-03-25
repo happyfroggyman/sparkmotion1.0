@@ -76,24 +76,24 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   };
 
   return (
-    <Tabs defaultValue="login" className="w-full max-w-md mx-auto" onValueChange={(value) => {
+    <Tabs defaultValue="login" className="w-full" onValueChange={(value) => {
       setActiveTab(value);
       setLoginError('');
       setRegisterError('');
       setPasswordError('');
     }}>
       <TabsList className="grid w-full grid-cols-2">
-        <TabsTrigger value="login">Login</TabsTrigger>
-        <TabsTrigger value="register">Sign Up</TabsTrigger>
+        <TabsTrigger value="login">Admin Login</TabsTrigger>
+        <TabsTrigger value="register">Admin Sign Up</TabsTrigger>
       </TabsList>
       
       <TabsContent value="login">
         <Card>
           <form onSubmit={handleLogin}>
             <CardHeader>
-              <CardTitle>Login to your account</CardTitle>
+              <CardTitle>Login to Admin Portal</CardTitle>
               <CardDescription>
-                Enter your email and password to access your account
+                Enter your credentials to access the admin dashboard
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -139,7 +139,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
                     Logging in...
                   </>
                 ) : (
-                  'Login'
+                  'Login to Admin'
                 )}
               </Button>
             </CardFooter>
@@ -151,9 +151,9 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
         <Card>
           <form onSubmit={handleRegister}>
             <CardHeader>
-              <CardTitle>Create an account</CardTitle>
+              <CardTitle>Create Admin Account</CardTitle>
               <CardDescription>
-                Register for a new account to get started
+                Register for a new admin account to manage your gym
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -233,10 +233,10 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
                 {loading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Creating account...
+                    Creating admin account...
                   </>
                 ) : (
-                  'Sign Up'
+                  'Create Admin Account'
                 )}
               </Button>
             </CardFooter>

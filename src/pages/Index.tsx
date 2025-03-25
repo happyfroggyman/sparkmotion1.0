@@ -1,20 +1,14 @@
-import { useState } from 'react';
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle } from 'lucide-react';
-import { AuthForms } from '@/components/auth/AuthForms';
 import { Card, CardContent } from '@/components/ui/card';
 
 const Index = () => {
   const navigate = useNavigate();
-  const [showAuth, setShowAuth] = useState(false);
   
   const handleGetStarted = () => {
-    setShowAuth(true);
-  };
-  
-  const handleAuthComplete = () => {
-    navigate('/dashboard');
+    navigate('/admin-auth');
   };
   
   const features = [
@@ -32,13 +26,13 @@ const Index = () => {
       <header className="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
         <div className="container mx-auto flex justify-between items-center p-4">
           <h2 className="text-xl font-bold gym-gradient-text">SparkMotion</h2>
-          <Button variant="ghost" onClick={() => setShowAuth(true)}>
-            Log In
+          <Button variant="ghost" onClick={() => navigate('/admin-auth')}>
+            Admin Login
           </Button>
         </div>
       </header>
       
-      {/* Hero Section - Removed picture slot */}
+      {/* Hero Section */}
       <section className="pt-16 pb-20 px-6 md:px-12 lg:px-20 container mx-auto">
         <div className="flex flex-col items-center text-center">
           <div className="space-y-6 max-w-3xl mx-auto">
@@ -152,26 +146,6 @@ const Index = () => {
           </div>
         </div>
       </footer>
-      
-      {/* Slide-in Auth Panel */}
-      <div 
-        className={`fixed top-0 right-0 h-full w-full md:w-1/3 lg:w-1/4 bg-card shadow-xl transform transition-transform duration-300 ease-in-out z-20 ${
-          showAuth ? 'translate-x-0' : 'translate-x-full'
-        }`}
-      >
-        <div className="w-full h-full flex items-center justify-center p-6">
-          <div className="w-full max-w-md">
-            <Button 
-              variant="ghost" 
-              className="absolute top-4 right-4" 
-              onClick={() => setShowAuth(false)}
-            >
-              ✕
-            </Button>
-            <AuthForms onComplete={handleAuthComplete} />
-          </div>
-        </div>
-      </div>
     </div>
   );
 };
