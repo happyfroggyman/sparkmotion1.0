@@ -226,47 +226,6 @@ interface Database extends GeneratedDatabase {
           updated_at?: string;
         };
       };
-      classes: {
-        Row: {
-          id: string;
-          title: string;
-          instructor_id: string;
-          day_of_week: number;
-          start_time: string;
-          end_time: string;
-          capacity: number;
-          room: string;
-          level: string;
-          color: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          title: string;
-          instructor_id: string;
-          day_of_week: number;
-          start_time: string;
-          end_time: string;
-          capacity?: number;
-          room: string;
-          level: string;
-          color?: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          title?: string;
-          instructor_id?: string;
-          day_of_week?: number;
-          start_time?: string;
-          end_time?: string;
-          capacity?: number;
-          room?: string;
-          level?: string;
-          color?: string;
-          created_at?: string;
-        };
-      };
       class_sessions: {
         Row: {
           id: string;

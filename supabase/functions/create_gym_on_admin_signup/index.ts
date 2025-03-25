@@ -1,0 +1,101 @@
+
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
+
+// Set up CORS headers for browser requests
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+serve(async (req) => {
+  // Handle CORS preflight requests
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    // Get request body
+    const { user_id, email, first_name, last_name } = await req.json();
+
+    if (!user_id || !email) {
+      throw new Error("Missing required user information");
+    }
+
+    console.log(`Processing admin signup for user: ${user_id}, email: ${email}`);
+
+    // Get Supabase URL and service role key from environment variables
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl || !supabaseServiceKey) {
+      throw new Error("Missing Supabase environment variables");
+    }
+
+    // Initialize Supabase client with service role key (admin privileges)
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Create a new gym with the user's email in the name
+    const gymName = `${email}'s Gym`;
+    
+    console.log(`Creating gym: ${gymName}`);
+    
+    const { data: gym, error: gymError } = await supabase
+      .from("gyms")
+      .insert({ name: gymName })
+      .select()
+      .single();
+
+    if (gymError) {
+      throw gymError;
+    }
+
+    console.log(`Gym created with ID: ${gym.id}`);
+
+    // Update the user record with the new gym_id and set role to admin
+    const { error: userError } = await supabase
+      .from("users")
+      .update({ 
+        gym_id: gym.id,
+        role: "admin" 
+      })
+      .eq("id", user_id);
+
+    if (userError) {
+      throw userError;
+    }
+
+    console.log(`User ${user_id} updated with gym_id ${gym.id} and role admin`);
+
+    // Return success response
+    return new Response(
+      JSON.stringify({ 
+        success: true, 
+        message: "Gym created and user updated successfully",
+        gym_id: gym.id
+      }),
+      { 
+        headers: { 
+          ...corsHeaders,
+          "Content-Type": "application/json" 
+        } 
+      }
+    );
+  } catch (error) {
+    console.error("Error in create_gym_on_admin_signup function:", error);
+    
+    return new Response(
+      JSON.stringify({ 
+        success: false, 
+        error: error.message 
+      }),
+      { 
+        status: 400,
+        headers: { 
+          ...corsHeaders,
+          "Content-Type": "application/json" 
+        } 
+      }
+    );
+  }
+});

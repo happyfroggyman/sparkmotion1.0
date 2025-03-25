@@ -42,3 +42,9 @@ export interface Enrollment {
   gym_id: string;
   created_at: string;
 }
+
+// JWT claims interface
+export interface JWTClaims {
+  role: UserRole;
+  gym_id: string | null;
+}
