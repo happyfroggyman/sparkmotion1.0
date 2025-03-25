@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,8 +41,10 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       return;
     }
     
-    const success = await signIn(loginEmail, loginPassword);
-    if (success && onComplete) {
+    const { success, error } = await signIn(loginEmail, loginPassword);
+    if (!success && error) {
+      setLoginError(error);
+    } else if (success && onComplete) {
       onComplete();
     }
   };
@@ -69,8 +70,15 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       return;
     }
     
-    const success = await signUp(registerEmail, registerPassword, firstName, lastName);
-    if (success && onComplete) {
+    const { success, error } = await signUp(
+      registerEmail, 
+      registerPassword, 
+      { first_name: firstName, last_name: lastName }
+    );
+    
+    if (!success && error) {
+      setRegisterError(error);
+    } else if (success && onComplete) {
       onComplete();
     }
   };

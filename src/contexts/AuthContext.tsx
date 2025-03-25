@@ -1,15 +1,17 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
+import { User as AppUser, Gym, UserRole } from '@/types/supabase';
 
 // Define types for user profile and authentication context
 interface UserProfile {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  role: string | null;
+  role: UserRole | null;
   avatar_url: string | null;
 }
 
@@ -99,7 +101,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         first_name: userData.first_name,
         last_name: userData.last_name,
         role: userData.role,
-        avatar_url: null // Add this field if needed
+        avatar_url: null // This field isn't in your schema but kept for compatibility
       });
 
       // If user has a gym, fetch the gym data
@@ -111,7 +113,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           .single();
 
         if (gymError) throw gymError;
-        setGymData(gymData);
+        
+        setGymData({
+          id: gymData.id,
+          name: gymData.name
+        });
       }
     } catch (error) {
       console.error('Error fetching user profile:', error);
