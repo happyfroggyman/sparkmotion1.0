@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -42,13 +41,7 @@ const AdminAuth = () => {
 
   const signupForm = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
-    defaultValues: { 
-      email: '', 
-      password: '', 
-      first_name: '', 
-      last_name: '', 
-      gym_name: '' 
-    },
+    defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
   });
 
   const handleLogin = async (values: LoginFormValues) => {
@@ -58,12 +51,10 @@ const AdminAuth = () => {
         email: values.email,
         password: values.password,
       });
-      
       if (error) throw error;
 
       const { data: { session } } = await supabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
-      
       if (userRole !== 'admin') {
         await supabase.auth.signOut();
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
@@ -81,15 +72,16 @@ const AdminAuth = () => {
   const handleSignup = async (values: SignupFormValues) => {
     setIsLoading(true);
     try {
-      // Create the user with Supabase Auth
+      // Create the user with Supabase Auth and set role to admin in metadata
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: values.email,
         password: values.password,
-        options: {
-          data: {
-            first_name: values.first_name,
+        options: { 
+          data: { 
+            first_name: values.first_name, 
             last_name: values.last_name,
-          },
+            role: 'admin' // Set role in user metadata
+          }
         },
       });
       
@@ -136,11 +128,8 @@ const AdminAuth = () => {
   };
 
   const onSubmit = (values: LoginFormValues | SignupFormValues) => {
-    if (activeTab === 'login') {
-      handleLogin(values as LoginFormValues);
-    } else {
-      handleSignup(values as SignupFormValues);
-    }
+    if (activeTab === 'login') handleLogin(values as LoginFormValues);
+    else handleSignup(values as SignupFormValues);
   };
 
   return (
