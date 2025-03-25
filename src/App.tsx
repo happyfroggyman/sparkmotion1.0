@@ -22,6 +22,8 @@ import StaffPortal from "./pages/StaffPortal";
 import ParentPortal from "./pages/ParentPortal";
 import NotFound from "./pages/NotFound";
 import Support from "./pages/Support";
+import StaffAuth from "./pages/staff/auth";
+import ParentAuth from "./pages/parent/auth";
 
 const queryClient = new QueryClient();
 
@@ -36,6 +38,8 @@ const App = () => (
             {/* Public routes */}
             <Route path="/" element={<Index />} />
             <Route path="/admin-auth" element={<AdminAuth />} />
+            <Route path="/staff/auth" element={<StaffAuth />} />
+            <Route path="/parent/auth" element={<ParentAuth />} />
             <Route path="/staff-portal" element={<StaffPortal />} />
             
             {/* Protected routes */}

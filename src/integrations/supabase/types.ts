@@ -96,6 +96,7 @@ export type Database = {
           created_at: string
           day_of_week: number
           end_time: string
+          gym_id: string
           id: string
           instructor_id: string | null
           level: string
@@ -109,6 +110,7 @@ export type Database = {
           created_at?: string
           day_of_week: number
           end_time: string
+          gym_id: string
           id?: string
           instructor_id?: string | null
           level: string
@@ -122,6 +124,7 @@ export type Database = {
           created_at?: string
           day_of_week?: number
           end_time?: string
+          gym_id?: string
           id?: string
           instructor_id?: string | null
           level?: string
@@ -130,6 +133,13 @@ export type Database = {
           title?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "classes_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "classes_instructor_id_fkey"
             columns: ["instructor_id"]
@@ -443,9 +453,11 @@ export type Database = {
           email: string | null
           first_name: string
           gender: string | null
+          gym_id: string
           id: string
           last_name: string
           medical_info: string | null
+          parent_id: string
           parent_name: string | null
           phone: string | null
           relationship: string | null
@@ -461,9 +473,11 @@ export type Database = {
           email?: string | null
           first_name: string
           gender?: string | null
+          gym_id: string
           id?: string
           last_name: string
           medical_info?: string | null
+          parent_id: string
           parent_name?: string | null
           phone?: string | null
           relationship?: string | null
@@ -479,9 +493,11 @@ export type Database = {
           email?: string | null
           first_name?: string
           gender?: string | null
+          gym_id?: string
           id?: string
           last_name?: string
           medical_info?: string | null
+          parent_id?: string
           parent_name?: string | null
           phone?: string | null
           relationship?: string | null
@@ -489,7 +505,15 @@ export type Database = {
           state?: string | null
           zip?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "students_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       users: {
         Row: {
