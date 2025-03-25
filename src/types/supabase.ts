@@ -25,6 +25,19 @@ export interface Student {
   last_name: string;
   dob: string | null;
   created_at: string;
+  // Additional properties from the database
+  date_of_birth?: string | null;
+  gender?: string | null;
+  skill_level?: string | null;
+  medical_info?: string | null;
+  parent_name?: string | null;
+  relationship?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
 }
 
 export interface Class {
@@ -33,6 +46,16 @@ export interface Class {
   name: string;
   schedule: string;
   created_at: string;
+  // Additional properties from the database schema
+  day_of_week?: number;
+  instructor_id?: string;
+  start_time?: string;
+  end_time?: string;
+  capacity?: number;
+  room?: string;
+  level?: string;
+  color?: string;
+  title?: string;
 }
 
 export interface Enrollment {

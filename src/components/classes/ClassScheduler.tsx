@@ -40,6 +40,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Class {
   id: string;
@@ -53,6 +54,24 @@ interface Class {
   level: string;
   color: string;
   created_at?: string;
+}
+
+interface DatabaseClass {
+  id: string;
+  name: string;
+  schedule: string;
+  gym_id: string;
+  created_at: string;
+  // Fields from the classes table
+  day_of_week: number;
+  instructor_id: string;
+  capacity: number;
+  room: string;
+  color: string;
+  title: string;
+  level: string;
+  start_time: string;
+  end_time: string;
 }
 
 interface Instructor {
@@ -94,6 +113,7 @@ export function ClassScheduler() {
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { gymData } = useAuth();
   
   // Fetch classes
   const { data: classes, isLoading: classesLoading } = useQuery({
@@ -135,9 +155,29 @@ export function ClassScheduler() {
   // Add class mutation
   const addClassMutation = useMutation({
     mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
+      if (!gymData) {
+        throw new Error("No gym data available");
+      }
+      
+      // Create database-compatible format
+      const dbClassData = {
+        title: classData.title,
+        name: classData.title, // For the database schema
+        schedule: `${DAYS_OF_WEEK[classData.day_of_week]} ${classData.start_time}-${classData.end_time}`, // For the database schema
+        gym_id: gymData.id,
+        instructor_id: classData.instructor_id,
+        day_of_week: classData.day_of_week,
+        start_time: classData.start_time,
+        end_time: classData.end_time,
+        capacity: classData.capacity,
+        room: classData.room,
+        level: classData.level,
+        color: classData.color
+      };
+      
       const { error } = await supabase
         .from('classes')
-        .insert([classData]);
+        .insert([dbClassData]);
         
       if (error) {
         console.error("Error adding class:", error);
