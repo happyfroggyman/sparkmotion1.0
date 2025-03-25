@@ -47,8 +47,6 @@ import { Loader2 } from 'lucide-react';
 const authFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
-  first_name: z.string().min(1, { message: 'First name is required' }),
-  last_name: z.string().min(1, { message: 'Last name is required' }),
   gym_id: z.string().uuid({ message: 'Please select a gym' }),
 });
 
@@ -81,8 +79,6 @@ const StaffAuth = () => {
     defaultValues: {
       email: '',
       password: '',
-      first_name: '',
-      last_name: '',
       gym_id: '',
     },
   });
@@ -131,10 +127,11 @@ const StaffAuth = () => {
     setIsLoading(true);
     try {
       // Call the Supabase Edge Function to create the staff user
-      const { data, error } = await supabase.functions.invoke('create_user', {
+      const { data, error } = await supabase.functions.invoke('create_staff_user', {
         body: {
-          ...values,
-          role: 'staff'
+          email: values.email,
+          password: values.password,
+          gym_id: values.gym_id
         },
       });
 
@@ -228,68 +225,36 @@ const StaffAuth = () => {
                 />
 
                 {activeTab === 'signup' && (
-                  <>
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="first_name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>First Name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="John" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="last_name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Last Name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Doe" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <FormField
-                      control={form.control}
-                      name="gym_id"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Select Gym</FormLabel>
-                          <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select a gym" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {gymsLoading ? (
-                                <div className="flex justify-center p-2">
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                </div>
-                              ) : (
-                                gyms?.map((gym) => (
-                                  <SelectItem key={gym.id} value={gym.id}>
-                                    {gym.name}
-                                  </SelectItem>
-                                ))
-                              )}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </>
+                  <FormField
+                    control={form.control}
+                    name="gym_id"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Select Gym</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a gym" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {gymsLoading ? (
+                              <div className="flex justify-center p-2">
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              </div>
+                            ) : (
+                              gyms?.map((gym) => (
+                                <SelectItem key={gym.id} value={gym.id}>
+                                  {gym.name}
+                                </SelectItem>
+                              ))
+                            )}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 )}
 
                 <Button type="submit" className="w-full" disabled={isLoading}>

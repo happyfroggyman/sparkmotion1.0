@@ -26,9 +26,20 @@ interface StudentFormProps {
   onCancel?: () => void;
 }
 
+interface StudentData {
+  gym_id: string;
+  parent_id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | null;
+  gender: string | null;
+  skill_level: string | null;
+  medical_info: string | null;
+}
+
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { toast } = useToast();
-  const { user, gymData, profile } = useAuth();
+  const { user, gymData } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Form state
@@ -38,15 +49,7 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
     date_of_birth: '',
     gender: '',
     skill_level: '',
-    medical_info: '',
-    parent_name: '',
-    relationship: '',
-    phone: '',
-    email: '',
-    address: '',
-    city: '',
-    state: '',
-    zip: ''
+    medical_info: ''
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -82,7 +85,7 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
     setIsSubmitting(true);
 
     // Map form data to match the students table schema
-    const studentData = {
+    const studentData: StudentData = {
       gym_id: gymData.id,
       parent_id: user.id, // Use the authenticated user's ID as parent_id
       first_name: formData.first_name,
@@ -90,16 +93,7 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       date_of_birth: formData.date_of_birth || null,
       gender: formData.gender || null,
       skill_level: formData.skill_level || null,
-      medical_info: formData.medical_info || null,
-      // Store other contact info as well
-      parent_name: formData.parent_name || null,
-      relationship: formData.relationship || null,
-      phone: formData.phone || null,
-      email: formData.email || null,
-      address: formData.address || null,
-      city: formData.city || null,
-      state: formData.state || null,
-      zip: formData.zip || null
+      medical_info: formData.medical_info || null
     };
 
     try {
@@ -209,98 +203,6 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
                 value={formData.medical_info}
                 onChange={handleChange}
               />
-            </div>
-          </div>
-          
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium">Parent/Guardian Information</h3>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="parent_name">Parent/Guardian Name</Label>
-                <Input 
-                  id="parent_name" 
-                  placeholder="Enter full name" 
-                  value={formData.parent_name}
-                  onChange={handleChange}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="relationship">Relationship</Label>
-                <Input 
-                  id="relationship" 
-                  placeholder="E.g. Mother, Father, Guardian" 
-                  value={formData.relationship}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
-                <Input 
-                  id="phone" 
-                  type="tel" 
-                  placeholder="(123) 456-7890" 
-                  value={formData.phone}
-                  onChange={handleChange}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
-                <Input 
-                  id="email" 
-                  type="email" 
-                  placeholder="Enter email address" 
-                  value={formData.email}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <Input 
-                id="address" 
-                placeholder="Street address" 
-                value={formData.address}
-                onChange={handleChange}
-              />
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="city">City</Label>
-                <Input 
-                  id="city" 
-                  placeholder="City" 
-                  value={formData.city}
-                  onChange={handleChange}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="state">State</Label>
-                <Input 
-                  id="state" 
-                  placeholder="State" 
-                  value={formData.state}
-                  onChange={handleChange}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="zip">ZIP Code</Label>
-                <Input 
-                  id="zip" 
-                  placeholder="ZIP code" 
-                  value={formData.zip}
-                  onChange={handleChange}
-                />
-              </div>
             </div>
           </div>
         </CardContent>
