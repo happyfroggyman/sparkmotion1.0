@@ -16,7 +16,7 @@ serve(async (req) => {
 
   try {
     // Get request body
-    const { user_id, email, first_name, last_name } = await req.json();
+    const { user_id, email, first_name, last_name, gym_name } = await req.json();
 
     if (!user_id || !email) {
       throw new Error("Missing required user information");
@@ -35,14 +35,14 @@ serve(async (req) => {
     // Initialize Supabase client with service role key (admin privileges)
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Create a new gym with the user's email in the name
-    const gymName = `${email}'s Gym`;
+    // Create a new gym with the provided or default name
+    const gymNameToUse = gym_name || `${email}'s Gym`;
     
-    console.log(`Creating gym: ${gymName}`);
+    console.log(`Creating gym: ${gymNameToUse}`);
     
     const { data: gym, error: gymError } = await supabase
       .from("gyms")
-      .insert({ name: gymName })
+      .insert({ name: gymNameToUse })
       .select()
       .single();
 
