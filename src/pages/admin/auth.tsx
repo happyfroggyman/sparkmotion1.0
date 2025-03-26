@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -98,10 +98,11 @@ const AdminAuth = () => {
     }
   };
 
-  // Debug: Watch email value in real-time
-  signupForm.watch('email', (value) => {
-    console.log('Email value changed in form state:', value);
-  });
+  // Debug: Log email value changes
+  const emailValue = signupForm.watch('email');
+  useEffect(() => {
+    console.log('Email value changed in form state:', emailValue);
+  }, [emailValue]);
 
   return (
     <div className="flex justify-center items-center min-h-screen bg-gray-50 p-4">
