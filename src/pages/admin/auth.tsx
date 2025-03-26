@@ -116,11 +116,11 @@ const AdminAuth = () => {
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
-	e.preventDefault(); // Prevent default to debug
+	e.preventDefault();
 	console.log('Form submit event triggered');
-	const currentValues = signupForm.getValues(); // Get current form values
+	const currentValues = signupForm.getValues();
 	console.log('Current form values before submission:', currentValues);
-	const isValid = await signupForm.trigger(); // Trigger validation
+	const isValid = await signupForm.trigger();
 	console.log('Form is valid:', isValid);
 	if (isValid) {
   	signupForm.handleSubmit(onSubmit)(e);
@@ -155,7 +155,7 @@ const AdminAuth = () => {
                   	<FormItem>
                     	<FormLabel>Email</FormLabel>
                     	<FormControl>
-                      	<Input placeholder="you@example.com" {...field} />
+                      	<Input placeholder="you@example.com" type="email" {...field} />
                     	</FormControl>
                     	<FormMessage />
                   	</FormItem>
@@ -224,7 +224,15 @@ const AdminAuth = () => {
                   	<FormItem>
                     	<FormLabel>Email</FormLabel>
                     	<FormControl>
-                      	<Input placeholder="you@example.com" type="email" {...field} />
+                      	<Input
+                        	placeholder="you@example.com"
+                        	type="email"
+                        	value={field.value}
+                        	onChange={(e) => {
+                          	console.log('Email input changed to:', e.target.value); // Debug: Log every change
+                          	field.onChange(e.target.value); // Explicitly update form state
+                        	}}
+                      	/>
                     	</FormControl>
                     	<FormMessage />
                   	</FormItem>
