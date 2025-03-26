@@ -20,10 +20,6 @@ const loginFormSchema = z.object({
 
 const signupFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
-  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
-  first_name: z.string().min(1, { message: 'First name is required' }),
-  last_name: z.string().min(1, { message: 'Last name is required' }),
-  gym_name: z.string().min(3, { message: 'Gym name must be at least 3 characters' }),
 });
 
 type LoginFormValues = z.infer<typeof loginFormSchema>;
@@ -42,7 +38,7 @@ const AdminAuth = () => {
 
   const signupForm = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
-    defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
+    defaultValues: { email: '' },
   });
 
   const handleLogin = async (values: LoginFormValues) => {
@@ -74,34 +70,8 @@ const AdminAuth = () => {
     console.log('handleSignup called with values:', values);
     setIsLoading(true);
     try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: values.email,
-        password: values.password,
-        options: {
-          data: {
-            first_name: values.first_name,
-            last_name: values.last_name,
-            role: 'admin'
-          }
-        },
-      });
-      if (authError) throw authError;
-      if (!authData.user) throw new Error('Failed to create user account');
-
-      const { data, error } = await supabase.functions.invoke('create_gym_on_admin_signup', {
-        body: { user_id: authData.user.id, gym_name: values.gym_name },
-      });
-      if (error) throw new Error(error.message || 'Failed to create gym');
-      if (!data || !data.gym_id) throw new Error('Failed to create gym');
-
-      const { error: loginError } = await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
-      });
-      if (loginError) throw loginError;
-
-      toast({ title: 'Account created successfully', description: `Your gym "${values.gym_name}" has been created!` });
-      navigate('/dashboard');
+      // Simplified for testing - just log and toast
+      toast({ title: 'Signup test', description: `Email: ${values.email}` });
     } catch (error: any) {
       toast({ title: 'Registration failed', description: error.message, variant: 'destructive' });
     } finally {
@@ -189,34 +159,6 @@ const AdminAuth = () => {
             ) : (
               <Form {...signupForm}>
                 <form onSubmit={handleFormSubmit} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={signupForm.control}
-                      name="first_name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>First Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="John" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={signupForm.control}
-                      name="last_name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Last Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Doe" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
                   <FormField
                     control={signupForm.control}
                     name="email"
@@ -224,33 +166,16 @@ const AdminAuth = () => {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input placeholder="you@example.com" type="email" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={signupForm.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <Input type="password" placeholder="••••••••" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={signupForm.control}
-                    name="gym_name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Gym Name</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Enter your gym name" {...field} />
+                          <input
+                            placeholder="you@example.com"
+                            type="email"
+                            {...field}
+                            onChange={(e) => {
+                              console.log('Email input changed to:', e.target.value);
+                              field.onChange(e);
+                              console.log('Form value after change:', signupForm.getValues('email'));
+                            }}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
