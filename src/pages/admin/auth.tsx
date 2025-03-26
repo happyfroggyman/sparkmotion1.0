@@ -224,15 +224,7 @@ const AdminAuth = () => {
                   	<FormItem>
                     	<FormLabel>Email</FormLabel>
                     	<FormControl>
-                      	<Input
-                        	placeholder="you@example.com"
-                        	type="email"
-                        	{...field}
-                        	onChange={(e) => {
-                          	console.log('Email input changed to:', e.target.value); // Debug: Log every change
-                          	field.onChange(e); // Pass the event as expected by react-hook-form
-                        	}}
-                      	/>
+                      	<Input placeholder="you@example.com" type="email" {...field} />
                     	</FormControl>
                     	<FormMessage />
                   	</FormItem>
