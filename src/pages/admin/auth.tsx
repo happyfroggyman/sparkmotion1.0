@@ -98,6 +98,11 @@ const AdminAuth = () => {
     }
   };
 
+  // Debug: Watch email value in real-time
+  signupForm.watch('email', (value) => {
+    console.log('Email value changed in form state:', value);
+  });
+
   return (
     <div className="flex justify-center items-center min-h-screen bg-gray-50 p-4">
       <Card className="w-full max-w-md">
@@ -158,23 +163,20 @@ const AdminAuth = () => {
             ) : (
               <Form {...signupForm}>
                 <form onSubmit={handleFormSubmit} className="space-y-4">
-                  <FormField
-                    control={signupForm.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input 
-                            placeholder="you@example.com" 
-                            type="email" 
-                            {...field} 
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div>
+                    <label htmlFor="email">Email</label>
+                    <input
+                      id="email"
+                      placeholder="you@example.com"
+                      type="email"
+                      value={signupForm.watch('email') || ''}
+                      onChange={(e) => {
+                        console.log('Raw input change:', e.target.value);
+                        signupForm.setValue('email', e.target.value);
+                      }}
+                    />
+                    <FormMessage>{signupForm.formState.errors.email?.message}</FormMessage>
+                  </div>
                   <Button
                     type="submit"
                     className="w-full"
