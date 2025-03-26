@@ -70,7 +70,6 @@ const AdminAuth = () => {
     console.log('handleSignup called with values:', values);
     setIsLoading(true);
     try {
-      // Simplified for testing - just log and toast
       toast({ title: 'Signup test', description: `Email: ${values.email}` });
     } catch (error: any) {
       toast({ title: 'Registration failed', description: error.message, variant: 'destructive' });
@@ -166,15 +165,10 @@ const AdminAuth = () => {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <input
-                            placeholder="you@example.com"
-                            type="email"
-                            {...field}
-                            onChange={(e) => {
-                              console.log('Email input changed to:', e.target.value);
-                              field.onChange(e);
-                              console.log('Form value after change:', signupForm.getValues('email'));
-                            }}
+                          <Input 
+                            placeholder="you@example.com" 
+                            type="email" 
+                            {...field} 
                           />
                         </FormControl>
                         <FormMessage />
