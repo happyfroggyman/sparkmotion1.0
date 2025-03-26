@@ -71,7 +71,7 @@ const AdminAuth = () => {
   };
 
   const handleSignup = async (values: SignupFormValues) => {
-	console.log('handleSignup called with values:', values); // Debug: Confirm this runs
+	console.log('handleSignup called with values:', values);
 	setIsLoading(true);
 	try {
   	const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -110,15 +110,23 @@ const AdminAuth = () => {
   };
 
   const onSubmit = (values: LoginFormValues | SignupFormValues) => {
-	console.log('onSubmit called with values:', values); // Debug: Confirm this runs
+	console.log('onSubmit called with values:', values);
 	if (activeTab === 'login') handleLogin(values as LoginFormValues);
 	else handleSignup(values as SignupFormValues);
   };
 
-  // Debug: Log form state changes
-  const handleFormSubmit = (e: React.FormEvent) => {
-	console.log('Form submit event triggered'); // Debug: Confirm form submission
-	signupForm.handleSubmit(onSubmit)(e);
+  const handleFormSubmit = async (e: React.FormEvent) => {
+	e.preventDefault(); // Prevent default to debug
+	console.log('Form submit event triggered');
+	const currentValues = signupForm.getValues(); // Get current form values
+	console.log('Current form values before submission:', currentValues);
+	const isValid = await signupForm.trigger(); // Trigger validation
+	console.log('Form is valid:', isValid);
+	if (isValid) {
+  	signupForm.handleSubmit(onSubmit)(e);
+	} else {
+  	console.log('Validation errors:', signupForm.formState.errors);
+	}
   };
 
   return (
@@ -252,7 +260,7 @@ const AdminAuth = () => {
                 	type="submit"
                 	className="w-full"
                 	disabled={isLoading}
-                	onClick={() => console.log('Button clicked')} // Debug: Confirm button click
+                	onClick={() => console.log('Button clicked')}
               	>
                 	{isLoading ? (
                   	<>
