@@ -8,7 +8,7 @@ const Index = () => {
   const navigate = useNavigate();
   
   const handleGetStarted = () => {
-    navigate('/admin-auth');
+    navigate('/admin/auth');
   };
   
   const features = [
@@ -26,7 +26,7 @@ const Index = () => {
       <header className="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
         <div className="container mx-auto flex justify-between items-center p-4">
           <h2 className="text-xl font-bold gym-gradient-text">SparkMotion</h2>
-          <Button variant="ghost" onClick={() => navigate('/admin-auth')}>
+          <Button variant="ghost" onClick={() => navigate('/admin/auth')}>
             Admin Login
           </Button>
         </div>
