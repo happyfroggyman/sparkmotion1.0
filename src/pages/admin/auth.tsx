@@ -224,7 +224,15 @@ const AdminAuth = () => {
                   	<FormItem>
                     	<FormLabel>Email</FormLabel>
                     	<FormControl>
-                      	<Input placeholder="you@example.com" type="email" {...field} />
+                      	<Input
+                        	placeholder="you@example.com"
+                        	type="text" // Changed to type="text" to rule out browser email behavior
+                        	{...field}
+                        	onChange={(e) => {
+                          	console.log('Email input change:', e.target.value);
+                          	field.onChange(e);
+                        	}}
+                      	/>
                     	</FormControl>
                     	<FormMessage />
                   	</FormItem>
