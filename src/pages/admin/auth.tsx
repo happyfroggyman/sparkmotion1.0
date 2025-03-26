@@ -223,11 +223,9 @@ const AdminAuth = () => {
                 	render={({ field }) => (
                   	<FormItem>
                     	<FormLabel>Email</FormLabel>
-                    	<input
-                      	placeholder="you@example.com"
-                      	type="email"
-                      	{...field}
-                    	/>
+                    	<FormControl>
+                      	<Input placeholder="you@example.com" type="email" {...field} />
+                    	</FormControl>
                     	<FormMessage />
                   	</FormItem>
                 	)}
