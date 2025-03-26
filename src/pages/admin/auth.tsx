@@ -217,27 +217,20 @@ const AdminAuth = () => {
                   	)}
                 	/>
               	</div>
-              	<FormField
-                	control={signupForm.control}
-                	name="email"
-                	render={({ field }) => (
-                  	<FormItem>
-                    	<FormLabel>Email</FormLabel>
-                    	<FormControl>
-                      	<Input
-                        	placeholder="you@example.com"
-                        	type="text" // Changed to type="text" to rule out browser email behavior
-                        	{...field}
-                        	onChange={(e) => {
-                          	console.log('Email input change:', e.target.value);
-                          	field.onChange(e);
-                        	}}
-                      	/>
-                    	</FormControl>
-                    	<FormMessage />
-                  	</FormItem>
-                	)}
-              	/>
+              	<div>
+                	<label htmlFor="email">Email</label>
+                	<input
+                  	id="email"
+                  	placeholder="you@example.com"
+                  	type="email"
+                  	value={signupForm.watch('email') || ''}
+                  	onChange={(e) => {
+                    	console.log('Email input change:', e.target.value);
+                    	signupForm.setValue('email', e.target.value);
+                  	}}
+                	/>
+                	<FormMessage>{signupForm.formState.errors.email?.message}</FormMessage>
+              	</div>
               	<FormField
                 	control={signupForm.control}
                 	name="password"
