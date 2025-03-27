@@ -77,16 +77,11 @@ const AdminAuth = () => {
   	const { data: authData, error: authError } = await supabase.auth.signUp({
     	email: values.email,
     	password: values.password,
-    	options: {
-      	data: {
-        	first_name: values.first_name,
-        	last_name: values.last_name,
-        	role: 'admin'
-      	}
-    	},
   	});
   	if (authError) throw authError;
   	if (!authData.user) throw new Error('Failed to create user account');
+
+  	console.log('User created:', authData.user);
 
   	const { data, error } = await supabase.functions.invoke('create_gym_on_admin_signup', {
     	body: { user_id: authData.user.id, gym_name: values.gym_name },
@@ -103,6 +98,7 @@ const AdminAuth = () => {
   	toast({ title: 'Account created successfully', description: `Your gym "${values.gym_name}" has been created!` });
   	navigate('/dashboard');
 	} catch (error: any) {
+  	console.error('Signup error:', error);
   	toast({ title: 'Registration failed', description: error.message, variant: 'destructive' });
 	} finally {
   	setIsLoading(false);
@@ -217,21 +213,20 @@ const AdminAuth = () => {
                   	)}
                 	/>
               	</div>
-              	<FormField
-                	control={signupForm.control}
-                	name="email"
-                	render={({ field }) => (
-                  	<FormItem>
-                    	<FormLabel>Email</FormLabel>
-                    	<input
-                      	placeholder="you@example.com"
-                      	type="email"
-                      	{...field}
-                    	/>
-                    	<FormMessage />
-                  	</FormItem>
-                	)}
-              	/>
+              	<div>
+                	<label htmlFor="email">Email</label>
+                	<input
+                  	id="email"
+                  	placeholder="you@example.com"
+                  	type="email"
+                  	value={signupForm.watch('email') || ''}
+                  	onChange={(e) => {
+                    	console.log('Email input change:', e.target.value);
+                    	signupForm.setValue('email', e.target.value);
+                  	}}
+                	/>
+                	<FormMessage>{signupForm.formState.errors.email?.message}</FormMessage>
+              	</div>
               	<FormField
                 	control={signupForm.control}
                 	name="password"
