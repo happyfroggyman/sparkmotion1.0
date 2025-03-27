@@ -43,22 +43,41 @@ export function UserMenu() {
   const handleSignOut = async () => {
     console.log('Logout initiated');
     setIsLoggingOut(true);
+    
+    // Create a timeout promise to prevent hanging
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Logout timed out after 10 seconds')), 10000);
+    });
+    
     try {
-      await signOut();
+      // Race between the signOut call and the timeout
+      await Promise.race([
+        signOut(),
+        timeoutPromise
+      ]);
+      
       console.log('Logout completed, redirecting to admin auth page');
       toast({ 
         title: 'Logged out successfully',
         description: 'You have been logged out of your account'
       });
       setOpen(false);
-      navigate('/admin/auth');
-    } catch (error) {
+      
+      // Force navigation to auth page
+      window.location.href = '/admin/auth';
+    } catch (error: any) {
       console.error('Error during logout:', error);
       toast({ 
         title: 'Logout failed', 
-        description: 'There was a problem logging you out. Please try again.',
+        description: error.message || 'There was a problem logging you out. Please try again.',
         variant: 'destructive'
       });
+      
+      // If it's a timeout error, we should still navigate to auth page
+      if (error.message?.includes('timed out')) {
+        console.log('Logout timed out, forcing redirect to auth page');
+        window.location.href = '/admin/auth';
+      }
     } finally {
       setIsLoggingOut(false);
     }

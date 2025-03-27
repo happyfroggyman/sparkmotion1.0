@@ -177,24 +177,33 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signOut = async () => {
     console.log('Signing out user');
     try {
-      const { error } = await supabase.auth.signOut();
-      
-      if (error) {
-        console.error('Error signing out:', error);
-        throw error;
-      }
-      
-      console.log('User signed out successfully');
-      // Clear local state
+      // First, clear local state before calling supabase.auth.signOut()
+      // This ensures UI is updated even if network call hangs
       setUser(null);
       setProfile(null);
       setGymData(null);
       
-      // We'll let the component handle navigation instead of doing it here
-      // to avoid multiple redirects
+      // Set a timeout for the signOut request
+      const signOutPromise = supabase.auth.signOut();
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Sign out request timed out')), 5000);
+      });
+      
+      try {
+        // Use Promise.race to prevent hanging
+        await Promise.race([signOutPromise, timeoutPromise]);
+        console.log('User signed out successfully from Supabase');
+      } catch (timeoutError) {
+        // If signOut times out, log it but continue execution
+        // We've already cleared local state, so UI should update correctly
+        console.warn('Supabase signOut timed out, but local state was cleared:', timeoutError);
+      }
+      
+      // No navigation here - component will handle navigation
       return;
     } catch (error) {
       console.error('Error in signOut function:', error);
+      // Re-throw the error for the component to handle
       throw error;
     }
   };
