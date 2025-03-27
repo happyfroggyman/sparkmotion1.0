@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -111,6 +112,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchUserProfile = async (userId: string, retries = 3, delay = 1000) => {
     try {
+      // Add an initial delay to ensure database operations are complete
+      console.log('Adding initial delay before fetching user profile...');
+      await new Promise(resolve => setTimeout(resolve, 2000)); // 2-second initial delay
+
       // Try to fetch user profile with retries
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {

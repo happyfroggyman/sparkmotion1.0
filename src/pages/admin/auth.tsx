@@ -55,19 +55,21 @@ const AdminAuth = () => {
     try {
       console.log(`Checking if user exists: ${email}`);
 
-      // Step 1: Check public.users table
-      console.log("Checking public.users table...");
-      const publicUsersResult = await Promise.race([
-        freshSupabase.from('users').select('id').eq('email', email).single(),
+      // Step 1: Check public.users table via Edge Function
+      console.log("Checking public.users table via Edge Function...");
+      const { data: publicCheckData, error: publicCheckError } = await Promise.race([
+        freshSupabase.functions.invoke('check_user_in_public_users', {
+          body: { email },
+        }),
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error('Check public.users timed out after 5 seconds')), 5000)
         ),
       ]);
-      if (publicUsersResult.error && publicUsersResult.error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
-        console.error("Error checking public.users:", publicUsersResult.error);
+      if (publicCheckError) {
+        console.error("Error checking public.users:", publicCheckError);
         return false;
       }
-      const existsInPublicUsers = !!publicUsersResult.data;
+      const existsInPublicUsers = publicCheckData?.exists || false;
       console.log(`User exists in public.users: ${existsInPublicUsers}`);
       if (existsInPublicUsers) return true;
 
