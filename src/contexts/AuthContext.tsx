@@ -199,6 +199,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.warn('Supabase signOut timed out, but local state was cleared:', timeoutError);
       }
       
+      // Verify session was actually cleared
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        console.warn('Session still exists after signOut!', data.session);
+      } else {
+        console.log('Session successfully cleared confirmed');
+      }
+      
       // No navigation here - component will handle navigation
       return;
     } catch (error) {

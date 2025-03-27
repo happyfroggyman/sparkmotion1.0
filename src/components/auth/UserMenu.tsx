@@ -14,6 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { LogOut, User, Settings } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
 export function UserMenu() {
   const { user, profile, signOut } = useAuth();
@@ -55,6 +56,14 @@ export function UserMenu() {
         signOut(),
         timeoutPromise
       ]);
+      
+      // Verify the session is cleared
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        console.warn('Session still exists after signOut! Forcing logout.');
+        // Force clear by setting to null in localStorage
+        localStorage.removeItem('supabase.auth.token');
+      }
       
       console.log('Logout completed, redirecting to admin auth page');
       toast({ 
