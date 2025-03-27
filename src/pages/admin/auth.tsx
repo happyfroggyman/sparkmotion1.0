@@ -48,134 +48,142 @@ const AdminAuth = () => {
   const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
     try {
+      console.log("Starting login process...");
       const { error } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
-      if (error) throw error;
+      
+      if (error) {
+        console.error("Login error:", error);
+        throw error;
+      }
 
+      console.log("Login successful, checking user role...");
       const { data: { session } } = await supabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
+      
       if (userRole !== 'admin') {
+        console.log("User is not an admin, signing out...");
         await supabase.auth.signOut();
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 
+      console.log("Admin role verified, redirecting to dashboard...");
       toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
       navigate('/dashboard');
     } catch (error: any) {
+      console.error("Login process failed:", error);
       toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
     } finally {
       setIsLoading(false);
+      console.log("Login process completed");
+    }
+  };
+
+  const checkUserExists = async (email: string): Promise<boolean> => {
+    try {
+      const { data, error } = await supabase.from('users').select('id').eq('email', email).single();
+      
+      if (error && error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
+        console.error("Error checking if user exists:", error);
+        return false;
+      }
+      
+      return !!data;
+    } catch (error) {
+      console.error("Error in checkUserExists:", error);
+      return false;
     }
   };
 
   const handleSignup = async (values: SignupFormValues) => {
-    console.log('handleSignup called with values:', values);
+    console.log("handleSignup called with values:", values);
     setIsLoading(true);
     
-    // Create a timeout promise to prevent UI from hanging
-    const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Signup request timed out after 15 seconds')), 15000);
-    });
-    
     try {
-      console.log('Starting signup process...');
+      console.log("Checking if user already exists...");
+      const userExists = await checkUserExists(values.email);
       
-      // Attempt signup with timeout
-      const authPromise = supabase.auth.signUp({
-        email: values.email,
-        password: values.password,
-        options: {
-          data: {
-            first_name: values.first_name,
-            last_name: values.last_name,
-            role: 'admin'
-          }
-        },
-      });
+      if (userExists) {
+        throw new Error("An account with this email already exists. Please use login instead.");
+      }
       
-      // Race between the auth call and the timeout
+      console.log("Starting signup process...");
+      
+      // First create the auth user
+      console.log("Creating auth user...");
       const { data: authData, error: authError } = await Promise.race([
-        authPromise,
-        timeoutPromise.then(() => {
-          throw new Error('Signup request timed out');
-        })
+        supabase.auth.signUp({
+          email: values.email,
+          password: values.password,
+          options: {
+            data: {
+              first_name: values.first_name,
+              last_name: values.last_name,
+              role: 'admin'
+            }
+          },
+        }),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error("Auth signup timed out after 10 seconds")), 10000)
+        )
       ]);
       
-      console.log('Auth signup completed, result:', authData ? 'Success' : 'Failed');
-      
       if (authError) {
-        console.error('Auth error details:', authError);
+        console.error("Auth error details:", authError);
         throw authError;
       }
       
-      if (!authData.user) {
-        console.error('No user data returned from signup');
-        throw new Error('Failed to create user account');
+      if (!authData?.user) {
+        throw new Error("Failed to create user account");
       }
 
-      console.log('User created successfully:', authData.user.id);
+      console.log("User created successfully with ID:", authData.user.id);
       
-      // Create a timeout promise for the function call
-      const functionTimeoutPromise = new Promise((_, reject) => {
-        setTimeout(() => reject(new Error('Create gym function timed out after 10 seconds')), 10000);
-      });
-
-      console.log('Calling edge function to create gym...');
-      
-      // Call the edge function with timeout
-      const functionPromise = supabase.functions.invoke('create_gym_on_admin_signup', {
-        body: { user_id: authData.user.id, gym_name: values.gym_name },
-      });
-      
-      const { data, error } = await Promise.race([
-        functionPromise,
-        functionTimeoutPromise.then(() => {
-          throw new Error('Create gym function timed out');
-        })
+      // Now call the edge function to create the gym and update the user
+      console.log("Calling edge function to create gym...");
+      const { data: gymData, error: functionError } = await Promise.race([
+        supabase.functions.invoke('create_gym_on_admin_signup', {
+          body: { 
+            user_id: authData.user.id, 
+            email: values.email,
+            first_name: values.first_name,
+            last_name: values.last_name,
+            gym_name: values.gym_name 
+          },
+        }),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error("Create gym function timed out after 8 seconds")), 8000)
+        )
       ]);
       
-      console.log('Edge function completed, result:', data ? 'Success' : 'Failed');
-      
-      if (error) {
-        console.error('Edge function error:', error);
-        throw new Error(error.message || 'Failed to create gym');
+      if (functionError || !gymData || !gymData.success) {
+        const errorMessage = functionError?.message || gymData?.error || "Failed to create gym";
+        console.error("Edge function error:", errorMessage);
+        throw new Error(errorMessage);
       }
       
-      if (!data || !data.gym_id) {
-        console.error('No gym data returned from function');
-        throw new Error('Failed to create gym');
-      }
-      
-      console.log('Gym created successfully with ID:', data.gym_id);
+      console.log("Gym created successfully with ID:", gymData.gym_id);
 
-      // Create another timeout promise for signin
-      const signinTimeoutPromise = new Promise((_, reject) => {
-        setTimeout(() => reject(new Error('Login after signup timed out after 10 seconds')), 10000);
-      });
-      
-      console.log('Signing in with new account...');
-      
-      // Attempt login with timeout
-      const loginPromise = supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
-      });
-      
+      // Sign in the user
+      console.log("Signing in with new account...");
       const { error: loginError } = await Promise.race([
-        loginPromise,
-        signinTimeoutPromise.then(() => {
-          throw new Error('Login after signup timed out');
-        })
+        supabase.auth.signInWithPassword({
+          email: values.email,
+          password: values.password,
+        }),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error("Login after signup timed out after 8 seconds")), 8000)
+        )
       ]);
       
       if (loginError) {
-        console.error('Login error:', loginError);
+        console.error("Login error:", loginError);
         throw loginError;
       }
       
-      console.log('Login successful, redirecting to dashboard');
+      console.log("Login successful, redirecting to dashboard");
       
       toast({ 
         title: 'Account created successfully', 
@@ -184,21 +192,20 @@ const AdminAuth = () => {
       
       navigate('/dashboard');
     } catch (error: any) {
-      console.error('Signup error:', error);
-      // If user was created but other steps failed, provide more specific message
+      console.error("Signup error:", error);
       toast({ 
         title: 'Registration failed', 
         description: error.message || 'There was a problem creating your account.', 
         variant: 'destructive' 
       });
     } finally {
-      console.log('Signup process completed, resetting loading state');
+      console.log("Signup process completed, resetting loading state");
       setIsLoading(false);
     }
   };
 
   const onSubmit = (values: LoginFormValues | SignupFormValues) => {
-    console.log('onSubmit called with values:', values);
+    console.log("onSubmit called with values:", values);
     if (activeTab === 'login') handleLogin(values as LoginFormValues);
     else handleSignup(values as SignupFormValues);
   };

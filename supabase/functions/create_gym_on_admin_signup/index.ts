@@ -15,11 +15,15 @@ serve(async (req) => {
   }
 
   try {
-    // Get request body
-    const { user_id, email, first_name, last_name, gym_name } = await req.json();
+    // Get request body and log it for debugging
+    const requestData = await req.json();
+    console.log("Received request data:", JSON.stringify(requestData));
+
+    const { user_id, email, first_name, last_name, gym_name } = requestData;
 
     if (!user_id) {
-      throw new Error("Missing required user information");
+      console.error("Missing required user_id");
+      throw new Error("Missing required user ID");
     }
 
     console.log(`Processing admin signup for user: ${user_id}`);
@@ -29,11 +33,27 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!supabaseUrl || !supabaseServiceKey) {
+      console.error("Missing Supabase environment variables");
       throw new Error("Missing Supabase environment variables");
     }
 
     // Initialize Supabase client with service role key (admin privileges)
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Check if the user exists in auth.users
+    const { data: authUser, error: authUserError } = await supabase.auth.admin.getUserById(user_id);
+    
+    if (authUserError) {
+      console.error("Error fetching user from auth:", authUserError);
+      throw new Error(`User not found in auth system: ${authUserError.message}`);
+    }
+    
+    if (!authUser || !authUser.user) {
+      console.error("User not found in auth system");
+      throw new Error("User not found in auth system");
+    }
+    
+    console.log(`Verified user exists in auth: ${user_id}`);
 
     // Create a new gym with the provided or default name
     const gymNameToUse = gym_name || `New Gym`;
