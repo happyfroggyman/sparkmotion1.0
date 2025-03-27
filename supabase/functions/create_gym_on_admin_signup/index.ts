@@ -18,11 +18,11 @@ serve(async (req) => {
     // Get request body
     const { user_id, email, first_name, last_name, gym_name } = await req.json();
 
-    if (!user_id || !email) {
+    if (!user_id) {
       throw new Error("Missing required user information");
     }
 
-    console.log(`Processing admin signup for user: ${user_id}, email: ${email}`);
+    console.log(`Processing admin signup for user: ${user_id}`);
 
     // Get Supabase URL and service role key from environment variables
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -36,7 +36,7 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Create a new gym with the provided or default name
-    const gymNameToUse = gym_name || `${email}'s Gym`;
+    const gymNameToUse = gym_name || `New Gym`;
     
     console.log(`Creating gym: ${gymNameToUse}`);
     
@@ -47,6 +47,7 @@ serve(async (req) => {
       .single();
 
     if (gymError) {
+      console.error("Error creating gym:", gymError);
       throw gymError;
     }
 
@@ -62,6 +63,7 @@ serve(async (req) => {
       .eq("id", user_id);
 
     if (userError) {
+      console.error("Error updating user:", userError);
       throw userError;
     }
 

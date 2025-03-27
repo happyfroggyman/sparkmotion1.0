@@ -73,9 +73,17 @@ const AdminAuth = () => {
   const handleSignup = async (values: SignupFormValues) => {
     console.log('handleSignup called with values:', values);
     setIsLoading(true);
+    
+    // Create a timeout promise to prevent UI from hanging
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Signup request timed out after 15 seconds')), 15000);
+    });
+    
     try {
-      // Here's the updated signUp call with proper metadata
-      const { data: authData, error: authError } = await supabase.auth.signUp({
+      console.log('Starting signup process...');
+      
+      // Attempt signup with timeout
+      const authPromise = supabase.auth.signUp({
         email: values.email,
         password: values.password,
         options: {
@@ -87,32 +95,104 @@ const AdminAuth = () => {
         },
       });
       
+      // Race between the auth call and the timeout
+      const { data: authData, error: authError } = await Promise.race([
+        authPromise,
+        timeoutPromise.then(() => {
+          throw new Error('Signup request timed out');
+        })
+      ]);
+      
+      console.log('Auth signup completed, result:', authData ? 'Success' : 'Failed');
+      
       if (authError) {
         console.error('Auth error details:', authError);
         throw authError;
       }
-      if (!authData.user) throw new Error('Failed to create user account');
+      
+      if (!authData.user) {
+        console.error('No user data returned from signup');
+        throw new Error('Failed to create user account');
+      }
 
-      console.log('User created:', authData.user);
+      console.log('User created successfully:', authData.user.id);
+      
+      // Create a timeout promise for the function call
+      const functionTimeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Create gym function timed out after 10 seconds')), 10000);
+      });
 
-      const { data, error } = await supabase.functions.invoke('create_gym_on_admin_signup', {
+      console.log('Calling edge function to create gym...');
+      
+      // Call the edge function with timeout
+      const functionPromise = supabase.functions.invoke('create_gym_on_admin_signup', {
         body: { user_id: authData.user.id, gym_name: values.gym_name },
       });
-      if (error) throw new Error(error.message || 'Failed to create gym');
-      if (!data || !data.gym_id) throw new Error('Failed to create gym');
+      
+      const { data, error } = await Promise.race([
+        functionPromise,
+        functionTimeoutPromise.then(() => {
+          throw new Error('Create gym function timed out');
+        })
+      ]);
+      
+      console.log('Edge function completed, result:', data ? 'Success' : 'Failed');
+      
+      if (error) {
+        console.error('Edge function error:', error);
+        throw new Error(error.message || 'Failed to create gym');
+      }
+      
+      if (!data || !data.gym_id) {
+        console.error('No gym data returned from function');
+        throw new Error('Failed to create gym');
+      }
+      
+      console.log('Gym created successfully with ID:', data.gym_id);
 
-      const { error: loginError } = await supabase.auth.signInWithPassword({
+      // Create another timeout promise for signin
+      const signinTimeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Login after signup timed out after 10 seconds')), 10000);
+      });
+      
+      console.log('Signing in with new account...');
+      
+      // Attempt login with timeout
+      const loginPromise = supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
-      if (loginError) throw loginError;
-
-      toast({ title: 'Account created successfully', description: `Your gym "${values.gym_name}" has been created!` });
+      
+      const { error: loginError } = await Promise.race([
+        loginPromise,
+        signinTimeoutPromise.then(() => {
+          throw new Error('Login after signup timed out');
+        })
+      ]);
+      
+      if (loginError) {
+        console.error('Login error:', loginError);
+        throw loginError;
+      }
+      
+      console.log('Login successful, redirecting to dashboard');
+      
+      toast({ 
+        title: 'Account created successfully', 
+        description: `Your gym "${values.gym_name}" has been created!` 
+      });
+      
       navigate('/dashboard');
     } catch (error: any) {
       console.error('Signup error:', error);
-      toast({ title: 'Registration failed', description: error.message, variant: 'destructive' });
+      // If user was created but other steps failed, provide more specific message
+      toast({ 
+        title: 'Registration failed', 
+        description: error.message || 'There was a problem creating your account.', 
+        variant: 'destructive' 
+      });
     } finally {
+      console.log('Signup process completed, resetting loading state');
       setIsLoading(false);
     }
   };
