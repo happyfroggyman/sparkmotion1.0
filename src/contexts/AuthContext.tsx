@@ -43,10 +43,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [gymData, setGymData] = useState<{ id: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [initialized, setInitialized] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   useEffect(() => {
+    // Initial state check for debugging
+    console.log('AuthProvider mounted, loading state:', loading);
+    
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
@@ -66,6 +70,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // THEN check for existing session
     const initializeAuth = async () => {
       try {
+        // Set initialized flag to prevent unnecessary re-renders
+        if (initialized) return;
+        
         const { data: { session } } = await supabase.auth.getSession();
         console.log('Initial session check:', session?.user?.id || 'No session');
         setUser(session?.user ?? null);
@@ -77,13 +84,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.error('Error initializing auth:', error);
       } finally {
         setLoading(false);
+        setInitialized(true);
       }
     };
+
+    // Set a timeout to prevent getting stuck in loading state
+    const loadingTimeout = setTimeout(() => {
+      if (loading) {
+        console.warn('Auth loading state timed out after 5s, forcing loading to false');
+        setLoading(false);
+      }
+    }, 5000);
 
     initializeAuth();
 
     return () => {
       subscription.unsubscribe();
+      clearTimeout(loadingTimeout);
     };
   }, []);
 
@@ -203,6 +220,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { data } = await supabase.auth.getSession();
       if (data.session) {
         console.warn('Session still exists after signOut!', data.session);
+        
+        // Try a more aggressive approach by removing token directly
+        try {
+          localStorage.removeItem('supabase.auth.token');
+          console.log('Forcefully removed auth token from localStorage');
+        } catch (e) {
+          console.error('Failed to remove auth token from localStorage:', e);
+        }
       } else {
         console.log('Session successfully cleared confirmed');
       }

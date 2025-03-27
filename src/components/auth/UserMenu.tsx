@@ -72,7 +72,7 @@ export function UserMenu() {
       });
       setOpen(false);
       
-      // Force navigation to auth page
+      // Force navigation to auth page using window.location for a clean reload
       window.location.href = '/admin/auth';
     } catch (error: any) {
       console.error('Error during logout:', error);
@@ -88,6 +88,7 @@ export function UserMenu() {
         window.location.href = '/admin/auth';
       }
     } finally {
+      // Always make sure to clear the logging out state
       setIsLoggingOut(false);
     }
   };

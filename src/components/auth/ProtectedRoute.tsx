@@ -25,15 +25,25 @@ export const ProtectedRoute = () => {
       }
     };
 
+    // Set a timeout to prevent getting stuck in loading state
+    const sessionTimeout = setTimeout(() => {
+      console.log('ProtectedRoute: Session check timed out');
+      setCheckingSession(false);
+      setHasSession(false); // Assume no session if the check times out
+    }, 3000); // 3 second timeout
+    
     verifySession();
+    
+    return () => clearTimeout(sessionTimeout);
   }, [location.pathname]);
 
   useEffect(() => {
-    console.log('ProtectedRoute: User authenticated:', !!user, 'Loading:', loading, 'Has direct session:', hasSession);
-  }, [user, loading, hasSession]);
+    console.log('ProtectedRoute: User authenticated:', !!user, 'Loading:', loading, 'Has direct session:', hasSession, 'Checking session:', checkingSession);
+  }, [user, loading, hasSession, checkingSession]);
 
   // While checking authentication state, show loading spinner
-  if (loading || checkingSession) {
+  // Added a short-circuit: if loading takes too long but we know user isn't authenticated, redirect
+  if ((loading || checkingSession) && !((!user && !hasSession) && !loading)) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
