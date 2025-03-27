@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,6 +17,7 @@ interface UserProfile {
 interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
+  session: Session | null;
   gymData: { id: string; name: string } | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
@@ -41,6 +41,7 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [gymData, setGymData] = useState<{ id: string; name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
@@ -55,11 +56,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         console.log('Auth state changed:', event, session?.user?.id || 'No session');
+        setSession(session);
         setUser(session?.user ?? null);
-        setLoading(false);
 
         if (session?.user) {
-          await fetchUserProfile(session.user.id);
+          // Use setTimeout to avoid potential deadlocks
+          setTimeout(async () => {
+            await fetchUserProfile(session.user.id);
+          }, 0);
         } else {
           setProfile(null);
           setGymData(null);
@@ -75,6 +79,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         const { data: { session } } = await supabase.auth.getSession();
         console.log('Initial session check:', session?.user?.id || 'No session');
+        setSession(session);
         setUser(session?.user ?? null);
         
         if (session?.user) {
@@ -104,44 +109,71 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  const fetchUserProfile = async (userId: string) => {
+  const fetchUserProfile = async (userId: string, retries = 3, delay = 1000) => {
     try {
-      // Fetch user profile data
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', userId)
-        .single();
+      // Try to fetch user profile with retries
+      for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+          console.log(`Fetching user profile, attempt ${attempt} of ${retries}`);
+          
+          // Fetch user profile data
+          const { data: userData, error: userError } = await supabase
+            .from('users')
+            .select('*')
+            .eq('id', userId)
+            .single();
 
-      if (userError) throw userError;
+          if (userError) {
+            if (userError.code === 'PGRST116' && attempt < retries) {
+              // No results found, but we still have retries left
+              console.log(`User profile not found on attempt ${attempt}, retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            
+            throw userError;
+          }
 
-      setProfile({
-        id: userData.id,
-        first_name: userData.first_name,
-        last_name: userData.last_name,
-        role: userData.role,
-        avatar_url: null // This field isn't in your schema but kept for compatibility
-      });
+          setProfile({
+            id: userData.id,
+            first_name: userData.first_name,
+            last_name: userData.last_name,
+            role: userData.role,
+            avatar_url: null // This field isn't in your schema but kept for compatibility
+          });
 
-      // If user has a gym, fetch the gym data
-      if (userData.gym_id) {
-        const { data: gymData, error: gymError } = await supabase
-          .from('gyms')
-          .select('id, name')
-          .eq('id', userData.gym_id)
-          .single();
+          // If user has a gym, fetch the gym data
+          if (userData.gym_id) {
+            const { data: gymData, error: gymError } = await supabase
+              .from('gyms')
+              .select('id, name')
+              .eq('id', userData.gym_id)
+              .single();
 
-        if (gymError) throw gymError;
-        
-        setGymData({
-          id: gymData.id,
-          name: gymData.name
-        });
+            if (gymError) throw gymError;
+            
+            setGymData({
+              id: gymData.id,
+              name: gymData.name
+            });
+          }
+          
+          // Successfully fetched the profile, no need for more retries
+          return;
+        } catch (error) {
+          console.error(`Error fetching user profile on attempt ${attempt}:`, error);
+          if (attempt === retries) {
+            // This was our last attempt
+            throw error;
+          }
+          // Increase delay with each retry using exponential backoff
+          await new Promise(resolve => setTimeout(resolve, delay * attempt));
+        }
       }
     } catch (error) {
-      console.error('Error fetching user profile:', error);
-      setProfile(null);
-      setGymData(null);
+      console.error('Error fetching user profile after all retries:', error);
+      // Don't clear the profile state here, as we want to keep the user
+      // authenticated even if we can't fetch their profile
     }
   };
 
@@ -199,6 +231,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setUser(null);
       setProfile(null);
       setGymData(null);
+      setSession(null);
       
       // Set a timeout for the signOut request
       const signOutPromise = supabase.auth.signOut();
@@ -246,6 +279,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       value={{
         user,
         profile,
+        session,
         gymData,
         loading,
         signIn,

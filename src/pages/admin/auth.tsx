@@ -232,7 +232,10 @@ const AdminAuth = () => {
         throw loginError;
       }
       
-      console.log("Login successful, redirecting to dashboard");
+      console.log("Login successful, waiting before redirecting to dashboard...");
+      
+      // Add a 1-second delay to ensure database operations are complete
+      await new Promise(resolve => setTimeout(resolve, 1000));
       
       toast({ 
         title: 'Account created successfully', 

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 export const ProtectedRoute = () => {
-  const { user, loading } = useAuth();
+  const { user, session, loading } = useAuth();
   const location = useLocation();
   const [checkingSession, setCheckingSession] = useState(true);
   const [hasSession, setHasSession] = useState(false);
@@ -38,12 +38,12 @@ export const ProtectedRoute = () => {
   }, [location.pathname]);
 
   useEffect(() => {
-    console.log('ProtectedRoute: User authenticated:', !!user, 'Loading:', loading, 'Has direct session:', hasSession, 'Checking session:', checkingSession);
-  }, [user, loading, hasSession, checkingSession]);
+    console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading, 'Has direct session:', hasSession, 'Checking session:', checkingSession);
+  }, [user, session, loading, hasSession, checkingSession]);
 
   // While checking authentication state, show loading spinner
   // Added a short-circuit: if loading takes too long but we know user isn't authenticated, redirect
-  if ((loading || checkingSession) && !((!user && !hasSession) && !loading)) {
+  if ((loading || checkingSession) && !(((!user && !session) || !hasSession) && !loading)) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
@@ -51,8 +51,9 @@ export const ProtectedRoute = () => {
     );
   }
 
-  // If not authenticated by EITHER check, redirect to admin login page
-  if (!user || !hasSession) {
+  // If not authenticated by ANY check, redirect to admin login page
+  // Use session as the primary check, with user and hasSession as fallbacks
+  if ((!session && !hasSession) || (!user && !hasSession)) {
     console.log('User not authenticated, redirecting to /admin/auth from', location.pathname);
     return <Navigate to="/admin/auth" replace state={{ from: location }} />;
   }
