@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { supabase } from '@/integrations/supabase/client';
+import { createClient } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,17 +44,24 @@ const AdminAuth = () => {
     defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
   });
 
+  const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
+  const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
+  const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
+
   const checkUserExists = async (email: string): Promise<boolean> => {
     try {
       console.log(`Checking if user exists: ${email}`);
-      const { data, error } = await supabase.from('users').select('id').eq('email', email).single();
-      
-      if (error && error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
-        console.error("Error checking if user exists:", error);
+      const result = await Promise.race([
+        freshSupabase.from('users').select('id').eq('email', email).single(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Check user exists timed out after 5 seconds')), 5000)
+        ),
+      ]);
+      if (result.error && result.error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
+        console.error("Error checking if user exists:", result.error);
         return false;
       }
-      
-      const exists = !!data;
+      const exists = !!result.data;
       console.log(`User exists check result: ${exists}`);
       return exists;
     } catch (error) {
@@ -67,7 +74,7 @@ const AdminAuth = () => {
     setIsLoading(true);
     try {
       console.log("Starting login process...");
-      const { error } = await supabase.auth.signInWithPassword({
+      const { error } = await freshSupabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -78,12 +85,12 @@ const AdminAuth = () => {
       }
 
       console.log("Login successful, checking user role...");
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await freshSupabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
       
       if (userRole !== 'admin') {
         console.log("User is not an admin, signing out...");
-        await supabase.auth.signOut();
+        await freshSupabase.auth.signOut();
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 
@@ -112,9 +119,6 @@ const AdminAuth = () => {
       }
       
       console.log("Starting signup process...");
-
-      const freshSupabase = supabase;
-      
       console.log("Creating auth user...");
       
       const startTime = Date.now();
