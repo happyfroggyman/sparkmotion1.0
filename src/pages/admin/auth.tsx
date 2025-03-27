@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -7,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
@@ -73,6 +74,7 @@ const AdminAuth = () => {
     console.log('handleSignup called with values:', values);
     setIsLoading(true);
     try {
+      // Here's the updated signUp call with proper metadata
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: values.email,
         password: values.password,
@@ -121,20 +123,6 @@ const AdminAuth = () => {
     else handleSignup(values as SignupFormValues);
   };
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('Form submit event triggered');
-    const currentValues = signupForm.getValues();
-    console.log('Current form values before submission:', currentValues);
-    const isValid = await signupForm.trigger();
-    console.log('Form is valid:', isValid);
-    if (isValid) {
-      signupForm.handleSubmit(onSubmit)(e);
-    } else {
-      console.log('Validation errors:', signupForm.formState.errors);
-    }
-  };
-
   return (
     <div className="flex justify-center items-center min-h-screen bg-gray-50 p-4">
       <Card className="w-full max-w-md">
@@ -151,7 +139,7 @@ const AdminAuth = () => {
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
 
-            {activeTab === 'login' ? (
+            <TabsContent value="login">
               <Form {...loginForm}>
                 <form onSubmit={loginForm.handleSubmit(onSubmit)} className="space-y-4">
                   <FormField
@@ -192,9 +180,11 @@ const AdminAuth = () => {
                   </Button>
                 </form>
               </Form>
-            ) : (
+            </TabsContent>
+
+            <TabsContent value="signup">
               <Form {...signupForm}>
-                <form onSubmit={handleFormSubmit} className="space-y-4">
+                <form onSubmit={signupForm.handleSubmit(onSubmit)} className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <FormField
                       control={signupForm.control}
@@ -223,20 +213,19 @@ const AdminAuth = () => {
                       )}
                     />
                   </div>
-                  <div>
-                    <label htmlFor="email">Email</label>
-                    <input
-                      id="email"
-                      placeholder="you@example.com"
-                      type="email"
-                      value={signupForm.watch('email') || ''}
-                      onChange={(e) => {
-                        console.log('Email input change:', e.target.value);
-                        signupForm.setValue('email', e.target.value);
-                      }}
-                    />
-                    <FormMessage>{signupForm.formState.errors.email?.message}</FormMessage>
-                  </div>
+                  <FormField
+                    control={signupForm.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input placeholder="you@example.com" type="email" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <FormField
                     control={signupForm.control}
                     name="password"
@@ -267,7 +256,6 @@ const AdminAuth = () => {
                     type="submit"
                     className="w-full"
                     disabled={isLoading}
-                    onClick={() => console.log('Button clicked')}
                   >
                     {isLoading ? (
                       <>
@@ -278,12 +266,9 @@ const AdminAuth = () => {
                       <>Create Account</>
                     )}
                   </Button>
-                  {Object.keys(signupForm.formState.errors).length > 0 && (
-                    <pre>{JSON.stringify(signupForm.formState.errors, null, 2)}</pre>
-                  )}
                 </form>
               </Form>
-            )}
+            </TabsContent>
           </Tabs>
         </CardContent>
         <CardFooter className="justify-center">
