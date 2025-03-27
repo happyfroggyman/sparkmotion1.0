@@ -1,5 +1,6 @@
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { 
   DropdownMenu, 
@@ -11,10 +12,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { LogOut, User, Settings } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
 
 export function UserMenu() {
   const { user, profile, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const navigate = useNavigate();
+  const { toast } = useToast();
 
   if (!user) return null;
 
@@ -32,6 +38,30 @@ export function UserMenu() {
       return `${profile.first_name} ${profile.last_name}`;
     }
     return user.email || 'User';
+  };
+
+  const handleSignOut = async () => {
+    console.log('Logout initiated');
+    setIsLoggingOut(true);
+    try {
+      await signOut();
+      console.log('Logout completed, redirecting to admin auth page');
+      toast({ 
+        title: 'Logged out successfully',
+        description: 'You have been logged out of your account'
+      });
+      setOpen(false);
+      navigate('/admin/auth');
+    } catch (error) {
+      console.error('Error during logout:', error);
+      toast({ 
+        title: 'Logout failed', 
+        description: 'There was a problem logging you out. Please try again.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -61,9 +91,22 @@ export function UserMenu() {
           <span>Settings</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => signOut()}>
-          <LogOut className="mr-2 h-4 w-4" />
-          <span>Log out</span>
+        <DropdownMenuItem 
+          onClick={handleSignOut}
+          disabled={isLoggingOut}
+          className="text-red-500 focus:text-red-500"
+        >
+          {isLoggingOut ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <span>Logging out...</span>
+            </>
+          ) : (
+            <>
+              <LogOut className="mr-2 h-4 w-4" />
+              <span>Log out</span>
+            </>
+          )}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1,9 +1,15 @@
 
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useEffect } from 'react';
 
 export const ProtectedRoute = () => {
   const { user, loading } = useAuth();
+  const location = useLocation();
+
+  useEffect(() => {
+    console.log('ProtectedRoute: User authenticated:', !!user, 'Loading:', loading);
+  }, [user, loading]);
 
   // While checking authentication state, show loading spinner
   if (loading) {
@@ -14,9 +20,10 @@ export const ProtectedRoute = () => {
     );
   }
 
-  // If not authenticated, redirect to login page
+  // If not authenticated, redirect to admin login page
   if (!user) {
-    return <Navigate to="/" replace />;
+    console.log('User not authenticated, redirecting to /admin/auth from', location.pathname);
+    return <Navigate to="/admin/auth" replace state={{ from: location }} />;
   }
 
   // If authenticated, show the protected route
