@@ -174,28 +174,10 @@ const AdminAuth = () => {
       
       console.log("Proceeding to create gym...");
       
-      try {
-        console.log("Manually inserting user into public.users table...");
-        const { error: userInsertError } = await freshSupabase
-          .from('users')
-          .insert({
-            id: authData.user.id,
-            email: values.email,
-            role: 'admin',
-            first_name: values.first_name,
-            last_name: values.last_name
-          });
-          
-        if (userInsertError) {
-          console.log("Manual user insert error (might be OK if trigger worked):", userInsertError);
-        } else {
-          console.log("User manually inserted into public.users");
-        }
-      } catch (insertError) {
-        console.log("Error in manual user insert (non-critical):", insertError);
-      }
+      // Removed manual insertion into public.users table since it was causing hanging issues
+      // The handle_new_user trigger and Edge Function will handle this operation
       
-      console.log("Calling edge function to create gym...");
+      console.log("Calling edge function to create gym and handle user insertion...");
       const { data: gymData, error: functionError } = await Promise.race([
         freshSupabase.functions.invoke('create_gym_on_admin_signup', {
           body: { 
