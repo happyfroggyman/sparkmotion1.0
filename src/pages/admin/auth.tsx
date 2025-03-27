@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 
+// Define schemas
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
@@ -44,6 +46,7 @@ const AdminAuth = () => {
     defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
   });
 
+  // Reinitialize Supabase client with correct URL and anon key
   const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
   const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
   const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
@@ -166,18 +169,10 @@ const AdminAuth = () => {
 
       console.log("User created successfully with ID:", authData.user.id);
       
-      console.log("Verifying user was created in auth system...");
+      // Removed the auth.admin.getUserById verification step since the client-side anon key doesn't have permission
+      // The Edge Function will handle user verification with the service role key
       
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      const { data: verifyUser, error: verifyError } = await freshSupabase.auth.admin.getUserById(authData.user.id);
-      
-      if (verifyError || !verifyUser?.user) {
-        console.error("User verification error:", verifyError);
-        throw new Error("User created but couldn't be verified. Please try logging in with your credentials.");
-      }
-      
-      console.log("User verified in auth system. Proceeding to create gym...");
+      console.log("Proceeding to create gym...");
       
       try {
         console.log("Manually inserting user into public.users table...");
