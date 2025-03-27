@@ -40,6 +40,9 @@ serve(async (req) => {
     // Initialize Supabase client with service role key (admin privileges)
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+    // Add a delay to ensure any database operations from auth signup are complete
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
     // Check if the user exists in auth.users
     const { data: authUser, error: authUserError } = await supabase.auth.admin.getUserById(user_id);
     
@@ -54,6 +57,42 @@ serve(async (req) => {
     }
     
     console.log(`Verified user exists in auth: ${user_id}`);
+
+    // Now check if the user exists in the public.users table
+    const { data: publicUser, error: publicUserError } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", user_id)
+      .single();
+      
+    if (publicUserError && publicUserError.code !== "PGRST116") { // PGRST116 is "No rows returned"
+      console.error("Error checking for user in public.users:", publicUserError);
+      // Continue execution - we'll create the user if needed
+    }
+    
+    // If user doesn't exist in public.users table, create them
+    if (!publicUser) {
+      console.log(`User ${user_id} not found in public.users table, creating...`);
+      
+      const { error: createUserError } = await supabase
+        .from("users")
+        .insert({
+          id: user_id,
+          email: email,
+          role: "admin",
+          first_name: first_name || "",
+          last_name: last_name || ""
+        });
+        
+      if (createUserError) {
+        console.error("Error creating user in public.users table:", createUserError);
+        throw new Error(`Failed to create user in database: ${createUserError.message}`);
+      }
+      
+      console.log(`User ${user_id} created in public.users table`);
+    } else {
+      console.log(`User ${user_id} already exists in public.users table`);
+    }
 
     // Create a new gym with the provided or default name
     const gymNameToUse = gym_name || `New Gym`;

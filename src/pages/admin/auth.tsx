@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -45,6 +44,25 @@ const AdminAuth = () => {
     defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
   });
 
+  const checkUserExists = async (email: string): Promise<boolean> => {
+    try {
+      console.log(`Checking if user exists: ${email}`);
+      const { data, error } = await supabase.from('users').select('id').eq('email', email).single();
+      
+      if (error && error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
+        console.error("Error checking if user exists:", error);
+        return false;
+      }
+      
+      const exists = !!data;
+      console.log(`User exists check result: ${exists}`);
+      return exists;
+    } catch (error) {
+      console.error("Error in checkUserExists:", error);
+      return false;
+    }
+  };
+
   const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
     try {
@@ -81,22 +99,6 @@ const AdminAuth = () => {
     }
   };
 
-  const checkUserExists = async (email: string): Promise<boolean> => {
-    try {
-      const { data, error } = await supabase.from('users').select('id').eq('email', email).single();
-      
-      if (error && error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
-        console.error("Error checking if user exists:", error);
-        return false;
-      }
-      
-      return !!data;
-    } catch (error) {
-      console.error("Error in checkUserExists:", error);
-      return false;
-    }
-  };
-
   const handleSignup = async (values: SignupFormValues) => {
     console.log("handleSignup called with values:", values);
     setIsLoading(true);
@@ -110,41 +112,93 @@ const AdminAuth = () => {
       }
       
       console.log("Starting signup process...");
+
+      const freshSupabase = supabase;
       
-      // First create the auth user
       console.log("Creating auth user...");
-      const { data: authData, error: authError } = await Promise.race([
-        supabase.auth.signUp({
-          email: values.email,
-          password: values.password,
-          options: {
-            data: {
-              first_name: values.first_name,
-              last_name: values.last_name,
-              role: 'admin'
-            }
-          },
-        }),
-        new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Auth signup timed out after 10 seconds")), 10000)
-        )
-      ]);
+      
+      const startTime = Date.now();
+      
+      let signupCompleted = false;
+      let authData: any = null;
+      let authError: any = null;
+      
+      try {
+        const result = await Promise.race([
+          freshSupabase.auth.signUp({
+            email: values.email,
+            password: values.password,
+            options: {
+              data: {
+                first_name: values.first_name,
+                last_name: values.last_name,
+                role: 'admin'
+              }
+            },
+          }),
+          new Promise<never>((_, reject) => 
+            setTimeout(() => reject(new Error("Auth signup timed out after 15 seconds")), 15000)
+          )
+        ]);
+        
+        authData = result.data;
+        authError = result.error;
+        signupCompleted = true;
+        
+        console.log("Auth signup completed in", (Date.now() - startTime) / 1000, "seconds");
+      } catch (error: any) {
+        console.error("Auth signup error:", error);
+        authError = error;
+      }
       
       if (authError) {
         console.error("Auth error details:", authError);
         throw authError;
       }
       
-      if (!authData?.user) {
+      if (!signupCompleted || !authData?.user) {
         throw new Error("Failed to create user account");
       }
 
       console.log("User created successfully with ID:", authData.user.id);
       
-      // Now call the edge function to create the gym and update the user
+      console.log("Verifying user was created in auth system...");
+      
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      const { data: verifyUser, error: verifyError } = await freshSupabase.auth.admin.getUserById(authData.user.id);
+      
+      if (verifyError || !verifyUser?.user) {
+        console.error("User verification error:", verifyError);
+        throw new Error("User created but couldn't be verified. Please try logging in with your credentials.");
+      }
+      
+      console.log("User verified in auth system. Proceeding to create gym...");
+      
+      try {
+        console.log("Manually inserting user into public.users table...");
+        const { error: userInsertError } = await freshSupabase
+          .from('users')
+          .insert({
+            id: authData.user.id,
+            email: values.email,
+            role: 'admin',
+            first_name: values.first_name,
+            last_name: values.last_name
+          });
+          
+        if (userInsertError) {
+          console.log("Manual user insert error (might be OK if trigger worked):", userInsertError);
+        } else {
+          console.log("User manually inserted into public.users");
+        }
+      } catch (insertError) {
+        console.log("Error in manual user insert (non-critical):", insertError);
+      }
+      
       console.log("Calling edge function to create gym...");
       const { data: gymData, error: functionError } = await Promise.race([
-        supabase.functions.invoke('create_gym_on_admin_signup', {
+        freshSupabase.functions.invoke('create_gym_on_admin_signup', {
           body: { 
             user_id: authData.user.id, 
             email: values.email,
@@ -154,7 +208,7 @@ const AdminAuth = () => {
           },
         }),
         new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Create gym function timed out after 8 seconds")), 8000)
+          setTimeout(() => reject(new Error("Create gym function timed out after 10 seconds")), 10000)
         )
       ]);
       
@@ -166,15 +220,14 @@ const AdminAuth = () => {
       
       console.log("Gym created successfully with ID:", gymData.gym_id);
 
-      // Sign in the user
       console.log("Signing in with new account...");
       const { error: loginError } = await Promise.race([
-        supabase.auth.signInWithPassword({
+        freshSupabase.auth.signInWithPassword({
           email: values.email,
           password: values.password,
         }),
         new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Login after signup timed out after 8 seconds")), 8000)
+          setTimeout(() => reject(new Error("Login after signup timed out after 10 seconds")), 10000)
         )
       ]);
       
