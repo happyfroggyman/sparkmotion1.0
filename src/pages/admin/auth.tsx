@@ -13,6 +13,11 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 
+// Singleton Supabase client to avoid multiple GoTrueClient instances
+const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
+const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
+
 // Define schemas
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -46,27 +51,43 @@ const AdminAuth = () => {
     defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
   });
 
-  // Reinitialize Supabase client with correct URL and anon key
-  const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
-  const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
-  const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
-
   const checkUserExists = async (email: string): Promise<boolean> => {
     try {
       console.log(`Checking if user exists: ${email}`);
-      const result = await Promise.race([
+
+      // Step 1: Check public.users table
+      console.log("Checking public.users table...");
+      const publicUsersResult = await Promise.race([
         freshSupabase.from('users').select('id').eq('email', email).single(),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Check user exists timed out after 5 seconds')), 5000)
+          setTimeout(() => reject(new Error('Check public.users timed out after 5 seconds')), 5000)
         ),
       ]);
-      if (result.error && result.error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
-        console.error("Error checking if user exists:", result.error);
+      if (publicUsersResult.error && publicUsersResult.error.code !== 'PGRST116') { // PGRST116 is "No rows returned"
+        console.error("Error checking public.users:", publicUsersResult.error);
         return false;
       }
-      const exists = !!result.data;
-      console.log(`User exists check result: ${exists}`);
-      return exists;
+      const existsInPublicUsers = !!publicUsersResult.data;
+      console.log(`User exists in public.users: ${existsInPublicUsers}`);
+      if (existsInPublicUsers) return true;
+
+      // Step 2: Check auth.users table via Edge Function
+      console.log("Checking auth.users table via Edge Function...");
+      const { data: authCheckData, error: authCheckError } = await Promise.race([
+        freshSupabase.functions.invoke('check_user_in_auth', {
+          body: { email },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Check auth.users timed out after 5 seconds')), 5000)
+        ),
+      ]);
+      if (authCheckError) {
+        console.error("Error checking auth.users:", authCheckError);
+        return false;
+      }
+      const existsInAuthUsers = authCheckData?.exists || false;
+      console.log(`User exists in auth.users: ${existsInAuthUsers}`);
+      return existsInAuthUsers;
     } catch (error) {
       console.error("Error in checkUserExists:", error);
       return false;
@@ -169,15 +190,9 @@ const AdminAuth = () => {
 
       console.log("User created successfully with ID:", authData.user.id);
       
-      // Removed the auth.admin.getUserById verification step since the client-side anon key doesn't have permission
-      // The Edge Function will handle user verification with the service role key
-      
       console.log("Proceeding to create gym...");
-      
-      // Removed manual insertion into public.users table since it was causing hanging issues
-      // The handle_new_user trigger and Edge Function will handle this operation
-      
       console.log("Calling edge function to create gym and handle user insertion...");
+      
       const { data: gymData, error: functionError } = await Promise.race([
         freshSupabase.functions.invoke('create_gym_on_admin_signup', {
           body: { 
@@ -189,7 +204,7 @@ const AdminAuth = () => {
           },
         }),
         new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Create gym function timed out after 10 seconds")), 10000)
+          setTimeout(() => reject(new Error("Create gym function timed out after 20 seconds")), 20000)
         )
       ]);
       

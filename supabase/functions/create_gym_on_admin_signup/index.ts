@@ -41,9 +41,11 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Add a delay to ensure any database operations from auth signup are complete
+    console.log("Adding delay to ensure auth signup operations are complete...");
     await new Promise(resolve => setTimeout(resolve, 1000));
 
     // Check if the user exists in auth.users
+    console.log("Fetching user from auth.users...");
     const { data: authUser, error: authUserError } = await supabase.auth.admin.getUserById(user_id);
     
     if (authUserError) {
@@ -59,6 +61,7 @@ serve(async (req) => {
     console.log(`Verified user exists in auth: ${user_id}`);
 
     // Now check if the user exists in the public.users table
+    console.log("Checking if user exists in public.users...");
     const { data: publicUser, error: publicUserError } = await supabase
       .from("users")
       .select("*")
@@ -67,7 +70,7 @@ serve(async (req) => {
       
     if (publicUserError && publicUserError.code !== "PGRST116") { // PGRST116 is "No rows returned"
       console.error("Error checking for user in public.users:", publicUserError);
-      // Continue execution - we'll create the user if needed
+      throw new Error(`Failed to check user in public.users: ${publicUserError.message}`);
     }
     
     // If user doesn't exist in public.users table, create them
@@ -113,6 +116,7 @@ serve(async (req) => {
     console.log(`Gym created with ID: ${gym.id}`);
 
     // Update the user record with the new gym_id and set role to admin
+    console.log("Updating user with gym_id and role...");
     const { error: userError } = await supabase
       .from("users")
       .update({ 
