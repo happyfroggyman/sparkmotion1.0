@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -6,7 +5,6 @@ import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { User as AppUser, Gym, UserRole } from '@/types/supabase';
 
-// Define types for user profile and authentication context
 interface UserProfile {
   id: string;
   first_name: string | null;
@@ -27,10 +25,8 @@ interface AuthContextType {
   refreshProfile: () => Promise<void>;
 }
 
-// Create authentication context
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Custom hook to use authentication context
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -50,10 +46,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const { toast } = useToast();
 
   useEffect(() => {
-    // Initial state check for debugging
     console.log('AuthProvider mounted, loading state:', loading);
     
-    // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         console.log('Auth state changed:', event, session?.user?.id || 'No session');
@@ -61,7 +55,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUser(session?.user ?? null);
 
         if (session?.user) {
-          // Use setTimeout to avoid potential deadlocks
           setTimeout(async () => {
             await fetchUserProfile(session.user.id);
           }, 0);
@@ -72,10 +65,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     );
 
-    // THEN check for existing session
     const initializeAuth = async () => {
       try {
-        // Set initialized flag to prevent unnecessary re-renders
         if (initialized) return;
         
         const { data: { session } } = await supabase.auth.getSession();
@@ -94,7 +85,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     };
 
-    // Set a timeout to prevent getting stuck in loading state
     const loadingTimeout = setTimeout(() => {
       if (loading) {
         console.warn('Auth loading state timed out after 5s, forcing loading to false');
@@ -112,33 +102,38 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchUserProfile = async (userId: string, retries = 3, delay = 1000) => {
     try {
-      // Add an initial delay to ensure database operations are complete
       console.log('Adding initial delay before fetching user profile...');
-      await new Promise(resolve => setTimeout(resolve, 2000)); // 2-second initial delay
+      await new Promise(resolve => setTimeout(resolve, 5000)); // 5-second initial delay
 
-      // Try to fetch user profile with retries
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
-          console.log(`Fetching user profile, attempt ${attempt} of ${retries}`);
+          console.log(`Fetching user profile, attempt ${attempt} of ${retries} for user ID: ${userId}`);
           
-          // Fetch user profile data
-          const { data: userData, error: userError } = await supabase
+          const fetchPromise = supabase
             .from('users')
             .select('*')
             .eq('id', userId)
             .single();
 
+          const { data: userData, error: userError } = await Promise.race([
+            fetchPromise,
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('Fetch user profile timed out after 5 seconds')), 5000)
+            ),
+          ]);
+
           if (userError) {
+            console.log(`User fetch error on attempt ${attempt}:`, userError);
             if (userError.code === 'PGRST116' && attempt < retries) {
-              // No results found, but we still have retries left
               console.log(`User profile not found on attempt ${attempt}, retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
-            
+           
             throw userError;
           }
 
+          console.log('User profile fetched successfully:', userData);
           setProfile({
             id: userData.id,
             first_name: userData.first_name,
@@ -147,38 +142,48 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             avatar_url: null // This field isn't in your schema but kept for compatibility
           });
 
-          // If user has a gym, fetch the gym data
           if (userData.gym_id) {
-            const { data: gymData, error: gymError } = await supabase
+            console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);
+            const gymFetchPromise = supabase
               .from('gyms')
               .select('id, name')
               .eq('id', userData.gym_id)
               .single();
 
-            if (gymError) throw gymError;
-            
+            const { data: gymData, error: gymError } = await Promise.race([
+              gymFetchPromise,
+              new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new Error('Fetch gym data timed out after 5 seconds')), 5000)
+              ),
+            ]);
+
+            if (gymError) {
+              console.error('Error fetching gym data:', gymError);
+              throw gymError;
+            }
+           
+            console.log('Gym data fetched successfully:', gymData);
             setGymData({
               id: gymData.id,
               name: gymData.name
             });
+          } else {
+            console.log('No gym_id associated with user, skipping gym data fetch.');
           }
-          
-          // Successfully fetched the profile, no need for more retries
+         
           return;
         } catch (error) {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
           if (attempt === retries) {
-            // This was our last attempt
+            console.error('All retries exhausted, throwing error:', error);
             throw error;
           }
-          // Increase delay with each retry using exponential backoff
+          console.log(`Retrying after ${delay * attempt}ms...`);
           await new Promise(resolve => setTimeout(resolve, delay * attempt));
         }
       }
     } catch (error) {
       console.error('Error fetching user profile after all retries:', error);
-      // Don't clear the profile state here, as we want to keep the user
-      // authenticated even if we can't fetch their profile
     }
   };
 
@@ -231,35 +236,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signOut = async () => {
     console.log('Signing out user');
     try {
-      // First, clear local state before calling supabase.auth.signOut()
-      // This ensures UI is updated even if network call hangs
       setUser(null);
       setProfile(null);
       setGymData(null);
       setSession(null);
       
-      // Set a timeout for the signOut request
       const signOutPromise = supabase.auth.signOut();
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(() => reject(new Error('Sign out request timed out')), 5000);
       });
       
       try {
-        // Use Promise.race to prevent hanging
         await Promise.race([signOutPromise, timeoutPromise]);
         console.log('User signed out successfully from Supabase');
       } catch (timeoutError) {
-        // If signOut times out, log it but continue execution
-        // We've already cleared local state, so UI should update correctly
         console.warn('Supabase signOut timed out, but local state was cleared:', timeoutError);
       }
       
-      // Verify session was actually cleared
       const { data } = await supabase.auth.getSession();
       if (data.session) {
         console.warn('Session still exists after signOut!', data.session);
         
-        // Try a more aggressive approach by removing token directly
         try {
           localStorage.removeItem('supabase.auth.token');
           console.log('Forcefully removed auth token from localStorage');
@@ -270,11 +267,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.log('Session successfully cleared confirmed');
       }
       
-      // No navigation here - component will handle navigation
       return;
     } catch (error) {
       console.error('Error in signOut function:', error);
-      // Re-throw the error for the component to handle
       throw error;
     }
   };
