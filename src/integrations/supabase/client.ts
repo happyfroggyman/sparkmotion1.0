@@ -295,9 +295,10 @@ let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
 let initCount = 0;
 
 const getSupabaseClient = () => {
+  const timestamp = new Date().toISOString();
   if (!supabaseClient) {
     initCount++;
-    console.log(`Initializing Supabase client... (init count: ${initCount})`);
+    console.log(`[${timestamp}] Initializing Supabase client... (init count: ${initCount})`);
     supabaseClient = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: {
         autoRefreshToken: true,
@@ -306,7 +307,7 @@ const getSupabaseClient = () => {
       },
     });
   } else {
-    console.log('Reusing existing Supabase client instance.');
+    console.log(`[${timestamp}] Reusing existing Supabase client instance (init count: ${initCount}).`);
   }
   return supabaseClient;
 };
