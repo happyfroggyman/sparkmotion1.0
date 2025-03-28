@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -78,7 +77,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           try {
             // Use setTimeout to avoid potential deadlocks
             await new Promise(resolve => setTimeout(resolve, 0));
-            await fetchUserProfile(session.user.id);
+            await fetchUserProfile(session.user);
             lastFetchedUserIdRef.current = session.user.id;
           } finally {
             isFetchingRef.current = false;
@@ -104,7 +103,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (session?.user && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
           isFetchingRef.current = true;
           try {
-            await fetchUserProfile(session.user.id);
+            await fetchUserProfile(session.user);
             lastFetchedUserIdRef.current = session.user.id;
           } finally {
             isFetchingRef.current = false;
@@ -133,25 +132,48 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  const fetchUserProfile = async (userId: string, retries = 3, delay = 1000) => {
+  const fetchUserProfile = async (user: User, retries = 3, delay = 1000) => {
     try {
       console.log('Adding initial delay before fetching user profile...');
-      await new Promise(resolve => setTimeout(resolve, 5000)); // 5-second initial delay
+      await new Promise(resolve => setTimeout(resolve, 1000)); // Reduced initial delay to 1 second
+
+      // First, try to get gym data directly from user metadata if available
+      if (user.user_metadata?.gym_id) {
+        const gymId = user.user_metadata.gym_id;
+        console.log(`Trying to fetch gym data directly using metadata gym_id: ${gymId}`);
+        
+        try {
+          const { data: gymData, error: gymError } = await supabase
+            .from('gyms')
+            .select('id, name, code')
+            .eq('id', gymId)
+            .single();
+
+          if (!gymError && gymData) {
+            console.log('Gym data fetched successfully from metadata:', gymData);
+            setGymData(gymData);
+          } else {
+            console.log('Could not fetch gym data from metadata directly:', gymError);
+          }
+        } catch (err) {
+          console.error('Error fetching gym data from metadata:', err);
+        }
+      }
 
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
-          console.log(`Fetching user profile, attempt ${attempt} of ${retries} for user ID: ${userId}`);
+          console.log(`Fetching user profile, attempt ${attempt} of ${retries} for user ID: ${user.id}`);
           
           const fetchPromise = supabase
             .from('users')
             .select('*')
-            .eq('id', userId)
+            .eq('id', user.id)
             .single();
 
           const { data: userData, error: userError } = await Promise.race([
             fetchPromise,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Fetch user profile timed out after 10 seconds')), 10000)
+              setTimeout(() => reject(new Error('Fetch user profile timed out after 20 seconds')), 20000)
             ),
           ]);
 
@@ -193,7 +215,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             const { data: gymData, error: gymError } = await Promise.race([
               gymFetchPromise,
               new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Fetch gym data timed out after 10 seconds')), 10000)
+                setTimeout(() => reject(new Error('Fetch gym data timed out after 20 seconds')), 20000)
               ),
             ]);
 
@@ -214,22 +236,73 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               code: gymData.code
             });
           } else {
-            console.log('No gym_id associated with user, skipping gym data fetch.');
+            console.log('No gym_id associated with user, checking user metadata...');
+            // Fallback to user metadata if no gym_id in profile
+            if (user.user_metadata?.gym_id) {
+              const gymId = user.user_metadata.gym_id;
+              console.log(`Falling back to user metadata gym_id: ${gymId}`);
+              
+              const { data: gymData, error: gymError } = await supabase
+                .from('gyms')
+                .select('id, name, code')
+                .eq('id', gymId)
+                .single();
+                
+              if (gymError) {
+                console.error('Error fetching gym data from metadata:', gymError);
+              } else {
+                console.log('Gym data fetched successfully from metadata:', gymData);
+                setGymData({
+                  id: gymData.id,
+                  name: gymData.name,
+                  code: gymData.code
+                });
+              }
+            }
           }
          
           return;
         } catch (error) {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
           if (attempt === retries) {
-            console.error('All retries exhausted, throwing error:', error);
-            throw error;
+            console.error('All retries exhausted, falling back to metadata...');
+            
+            // Fallback to user metadata if all retries are exhausted
+            if (user.user_metadata?.gym_id && !gymData) {
+              const gymId = user.user_metadata.gym_id;
+              console.log(`Final fallback to user metadata gym_id: ${gymId}`);
+              
+              try {
+                const { data: gymData, error: gymError } = await supabase
+                  .from('gyms')
+                  .select('id, name, code')
+                  .eq('id', gymId)
+                  .single();
+                  
+                if (gymError) {
+                  console.error('Error fetching gym data from metadata fallback:', gymError);
+                } else {
+                  console.log('Gym data fetched successfully from metadata fallback:', gymData);
+                  setGymData({
+                    id: gymData.id,
+                    name: gymData.name,
+                    code: gymData.code
+                  });
+                }
+              } catch (err) {
+                console.error('Final error fetching gym data:', err);
+              }
+            }
+          } else {
+            console.log(`Retrying after ${delay * attempt}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay * attempt));
           }
-          console.log(`Retrying after ${delay * attempt}ms...`);
-          await new Promise(resolve => setTimeout(resolve, delay * attempt));
         }
       }
     } catch (error) {
       console.error('Error fetching user profile after all retries:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -331,7 +404,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         signIn,
         signUp,
         signOut,
-        refreshProfile: () => user && fetchUserProfile(user.id),
+        refreshProfile: () => user && fetchUserProfile(user),
       }}
     >
       {children}
