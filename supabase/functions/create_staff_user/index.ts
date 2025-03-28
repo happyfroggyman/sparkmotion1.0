@@ -93,21 +93,65 @@ serve(async (req) => {
       );
     }
     
-    // Wait for DB trigger to create user
-    console.log("Waiting for DB trigger to create user in public.users table...");
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Verify the user was created in the public.users table and has the right gym_id
-    console.log(`Ensuring user ${authData.user.id} has correct gym_id...`);
-    const { error: updateError } = await supabase
+    // Explicitly insert user into the public.users table
+    console.log(`Explicitly inserting user ${authData.user.id} into public.users table...`);
+    const { error: insertError } = await supabase
       .from("users")
-      .update({ gym_id: gymData.id, role: "staff" })
-      .eq("id", authData.user.id);
+      .insert({
+        id: authData.user.id,
+        email: email,
+        first_name: first_name,
+        last_name: last_name,
+        role: "staff",
+        gym_id: gymData.id
+      });
       
-    if (updateError) {
-      console.error("Error updating user with gym_id:", updateError);
-      // We don't want to fail the process if this happens, as the trigger might have worked correctly
-      console.log("Continuing despite update error - user may already have correct data");
+    if (insertError) {
+      console.error("Error inserting user into public.users:", insertError);
+      
+      // If insert fails, log the error but don't fail the process yet
+      // We'll still check if the user was created by the trigger
+      console.log("Checking if user was created by trigger...");
+      
+      // Wait a moment for potential triggers to complete
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Check if the user record exists
+      const { data: existingUser, error: checkError } = await supabase
+        .from("users")
+        .select("*")
+        .eq("id", authData.user.id)
+        .single();
+        
+      if (checkError || !existingUser) {
+        console.error("User not found in public.users table after auth creation:", checkError || "No user found");
+        return new Response(
+          JSON.stringify({ error: "Failed to create user in database: " + (insertError.message || "Unknown error") }),
+          { 
+            headers: { ...corsHeaders, "Content-Type": "application/json" }, 
+            status: 500 
+          }
+        );
+      } else {
+        console.log("User appears to have been created by a trigger:", existingUser);
+        
+        // Update the user with gym_id and role if they were created by a trigger but missing these fields
+        if (!existingUser.gym_id || existingUser.role !== "staff") {
+          console.log("Updating user with correct gym_id and role...");
+          const { error: updateError } = await supabase
+            .from("users")
+            .update({ gym_id: gymData.id, role: "staff" })
+            .eq("id", authData.user.id);
+            
+          if (updateError) {
+            console.error("Error updating user with gym_id and role:", updateError);
+            // Continue despite update error
+            console.log("Continuing despite update error - user account was created");
+          }
+        }
+      }
+    } else {
+      console.log("Successfully inserted user into public.users table");
     }
     
     console.log(`Staff user created successfully: ${authData.user.id} for gym ${gymData.id}`);
