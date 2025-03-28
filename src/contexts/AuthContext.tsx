@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Session, User } from '@supabase/supabase-js';
@@ -45,12 +45,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [initialized, setInitialized] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  
+  // Use refs to track the last fetched user ID and whether a fetch is in progress
+  const lastFetchedUserIdRef = useRef<string | null>(null);
+  const isFetchingRef = useRef(false);
 
   useEffect(() => {
     console.log('AuthProvider mounted, loading state:', loading);
-    
-    // Track the last user ID for which we fetched the profile
-    let lastFetchedUserId: string | null = null;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
@@ -59,20 +60,28 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUser(session?.user ?? null);
 
         if (session?.user) {
-          // Only fetch the profile if we haven't already fetched it for this user
-          if (lastFetchedUserId !== session.user.id) {
+          // Check if we've already fetched the profile for this user or if a fetch is in progress
+          if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
+            console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
+            return;
+          }
+
+          // Mark that a fetch is in progress
+          isFetchingRef.current = true;
+
+          try {
             // Use setTimeout to avoid potential deadlocks
-            setTimeout(async () => {
-              await fetchUserProfile(session.user.id);
-              lastFetchedUserId = session.user.id;
-            }, 0);
-          } else {
-            console.log(`Profile already fetched for user ${session.user.id}, skipping fetch.`);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            await fetchUserProfile(session.user.id);
+            lastFetchedUserIdRef.current = session.user.id;
+          } finally {
+            isFetchingRef.current = false;
           }
         } else {
           setProfile(null);
           setGymData(null);
-          lastFetchedUserId = null;
+          lastFetchedUserIdRef.current = null;
+          isFetchingRef.current = false;
         }
       }
     );
@@ -86,9 +95,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
         
-        if (session?.user) {
-          await fetchUserProfile(session.user.id);
-          lastFetchedUserId = session.user.id;
+        if (session?.user && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
+          isFetchingRef.current = true;
+          try {
+            await fetchUserProfile(session.user.id);
+            lastFetchedUserIdRef.current = session.user.id;
+          } finally {
+            isFetchingRef.current = false;
+          }
         }
       } catch (error) {
         console.error('Error initializing auth:', error);

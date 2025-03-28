@@ -30,7 +30,7 @@ export const ProtectedRoute = () => {
       console.log('ProtectedRoute: Session check timed out');
       setCheckingSession(false);
       setHasSession(false); // Assume no session if the check times out
-    }, 5000); // Increased to 5 seconds from the previous 3 seconds
+    }, 10000); // Increased to 10 seconds from the previous 5 seconds
     
     verifySession();
     
