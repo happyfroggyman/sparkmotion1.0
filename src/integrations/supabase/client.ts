@@ -3,13 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database as GeneratedDatabase } from './types';
 import { UserRole } from '@/types/supabase';
 
-// Log to confirm that the module is being evaluated
-console.log(`[${new Date().toISOString()}] Evaluating src/integrations/supabase/client.ts`);
-
-const SUPABASE_URL = "https://iaxqiebomkbwebxhzqcb.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA";
-
-// Define extended database types to include our tables
+// Database type definition
 interface Database extends GeneratedDatabase {
   public: {
     Tables: {
@@ -292,25 +286,18 @@ interface Database extends GeneratedDatabase {
   };
 }
 
-// Singleton pattern - store the Supabase client instance
-let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
+// Constants
+const SUPABASE_URL = "https://iaxqiebomkbwebxhzqcb.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA";
 
-const getSupabaseClient = () => {
-  const timestamp = new Date().toISOString();
-  if (!supabaseClient) {
-    console.log(`[${timestamp}] Initializing Supabase client...`);
-    supabaseClient = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: {
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: true,
-      },
-    });
-  } else {
-    console.log(`[${timestamp}] Reusing existing Supabase client instance.`);
+// Create a single instance of the Supabase client
+export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true
   }
-  return supabaseClient;
-};
+});
 
-// Export the singleton instance for direct imports
-export const supabase = getSupabaseClient();
+// Export a function that always returns the same instance
+export const getSupabaseClient = () => supabase;
