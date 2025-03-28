@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -10,6 +9,7 @@ import { StaffSkillTracking } from '@/components/staff-portal/StaffSkillTracking
 import { StaffTimeClock } from '@/components/staff-portal/StaffTimeClock';
 import { StaffAccount } from '@/components/staff-portal/StaffAccount';
 import { StaffSearch } from '@/components/staff-portal/StaffSearch';
+import { UserMenu } from '@/components/auth/UserMenu';
 import { 
   UserRound, 
   ClockIcon, 
@@ -42,9 +42,7 @@ export default function StaffPortal() {
               <MessageSquareText className="h-4 w-4 mr-2" />
               AI Help
             </Button>
-            <span className="text-sm text-muted-foreground">
-              {profile?.first_name} {profile?.last_name}
-            </span>
+            <UserMenu />
           </div>
         </div>
       </header>
