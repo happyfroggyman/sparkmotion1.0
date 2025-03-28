@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +25,11 @@ export default function StaffPortal() {
   const { user, profile, gymData } = useAuth();
   const [showAIChat, setShowAIChat] = useState(false);
   
+  // Debug logging
+  useEffect(() => {
+    console.log("StaffPortal gymData:", gymData);
+  }, [gymData]);
+  
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-10 border-b bg-background">
@@ -34,11 +39,9 @@ export default function StaffPortal() {
               <UserRound className="h-6 w-6 text-primary" />
               <h1 className="text-xl font-bold">Staff Portal</h1>
             </div>
-            {gymData && (
-              <p className="text-sm text-muted-foreground ml-8">
-                {gymData.name}
-              </p>
-            )}
+            <p className="text-sm text-gray-600 ml-8">
+              {gymData?.name || 'Loading gym...'}
+            </p>
           </div>
           
           <div className="flex items-center gap-2">
