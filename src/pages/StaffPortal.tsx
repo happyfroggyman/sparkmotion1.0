@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -21,16 +22,23 @@ import {
 } from 'lucide-react';
 
 export default function StaffPortal() {
-  const { user, profile } = useAuth();
+  const { user, profile, gymData } = useAuth();
   const [showAIChat, setShowAIChat] = useState(false);
   
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-10 border-b bg-background">
         <div className="container flex h-16 items-center justify-between py-4">
-          <div className="flex items-center gap-2">
-            <UserRound className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold">Staff Portal</h1>
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <UserRound className="h-6 w-6 text-primary" />
+              <h1 className="text-xl font-bold">Staff Portal</h1>
+            </div>
+            {gymData && (
+              <p className="text-sm text-muted-foreground ml-8">
+                {gymData.name}
+              </p>
+            )}
           </div>
           
           <div className="flex items-center gap-2">
