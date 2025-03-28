@@ -173,17 +173,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         console.log(`Gym data fetched successfully (attempt ${attempt}):`, gymData);
         return { data: gymData, error: null };
-      } catch (err) {
+      } catch (err: any) {
         console.error(`Error fetching gym data (attempt ${attempt}):`, err);
+        if (err.message.includes('timed out')) {
+          console.error(`Gym data fetch timed out after 30 seconds (attempt ${attempt})`);
+        } else if (err.message.includes('NetworkError') || err.message.includes('Failed to fetch')) {
+          console.error(`Network error detected during gym data fetch (attempt ${attempt}):`, err.message);
+        } else {
+          console.error(`Unexpected error during gym data fetch (attempt ${attempt}):`, err.message);
+        }
+        
         if (attempt === retries) {
           console.error('All retries exhausted for gym data fetch');
-          return { data: null, error: err };
+          return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: err };
         }
         console.log(`Retrying gym data fetch after ${delay}ms...`);
         await new Promise(resolve => setTimeout(resolve, delay));
       }
     }
-    return { data: null, error: new Error('Failed to fetch gym data after all retries') };
+    return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: new Error('Failed to fetch gym data after all retries') };
   };
 
   const fetchUserProfile = async (user: User, retries = 3, delay = 1000) => {
@@ -205,7 +213,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
         if (gymError) {
           console.error('Failed to fetch gym data from metadata after all retries:', gymError);
-          // If this is a known gym, set a fallback value even if we can't fetch it
+          // Even with an error, we'll set a fallback gym data
           setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
           console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
         } else if (gymData) {
@@ -234,8 +242,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           ]);
 
           if (userError) {
-            console.log(`User fetch error on attempt ${attempt}:`, userError);
-            console.error('Error details:', {
+            console.log(`User fetch error on attempt ${attempt}:`, {
               code: userError.code,
               message: userError.message,
               details: userError.details
@@ -272,7 +279,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             const { data: gymData, error: gymError } = await fetchGymDataWithRetry(userData.gym_id);
             if (gymError) {
               console.error('Failed to fetch gym data after all retries:', gymError);
-              // Set fallback if this is a known gym
+              // Even with an error, set a fallback gym data
               setGymData({ id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
               console.log('Set fallback gym data:', { id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
             } else if (gymData) {
@@ -290,7 +297,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
               if (gymError) {
                 console.error('Failed to fetch gym data from metadata after all retries:', gymError);
-                // Set fallback if this is a known gym
+                // Even with an error, set a fallback gym data
                 setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
                 console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
               } else if (gymData) {
@@ -317,7 +324,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
               if (gymError) {
                 console.error('Failed to fetch gym data from metadata fallback after all retries:', gymError);
-                // Set fallback if this is a known gym
+                // Even with an error, set a fallback gym data
                 setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
                 console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
               } else if (gymData) {
