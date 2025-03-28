@@ -145,7 +145,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const { data: userData, error: userError } = await Promise.race([
             fetchPromise,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Fetch user profile timed out after 5 seconds')), 5000)
+              setTimeout(() => reject(new Error('Fetch user profile timed out after 10 seconds')), 10000)
             ),
           ]);
 
@@ -187,7 +187,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             const { data: gymData, error: gymError } = await Promise.race([
               gymFetchPromise,
               new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Fetch gym data timed out after 5 seconds')), 5000)
+                setTimeout(() => reject(new Error('Fetch gym data timed out after 10 seconds')), 10000)
               ),
             ]);
 
