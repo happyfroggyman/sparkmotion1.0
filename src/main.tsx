@@ -9,7 +9,8 @@ import { LayoutProvider } from './contexts/LayoutContext';
 import { Toaster } from './components/ui/toaster';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
+  // Disabling StrictMode to prevent duplicate mounting and potential duplicate Supabase clients
+  // <React.StrictMode>
     <BrowserRouter>
       <ThemeProvider>
         <LayoutProvider>
@@ -17,5 +18,5 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </LayoutProvider>
       </ThemeProvider>
     </BrowserRouter>
-  </React.StrictMode>,
+  // </React.StrictMode>,
 );
