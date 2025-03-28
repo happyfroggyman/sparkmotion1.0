@@ -37,7 +37,7 @@ export default function StaffPortal() {
   const getGymDisplayText = () => {
     if (loading) return 'Loading gym...';
     if (gymData?.name) return gymData.name;
-    return 'Failed to load gym data';
+    return `Failed to load gym data ${user?.user_metadata?.gym_id ? `(gym_id: ${user.user_metadata.gym_id})` : ''}`;
   };
   
   return (
