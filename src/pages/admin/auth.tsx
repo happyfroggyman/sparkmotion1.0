@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -54,56 +55,38 @@ const AdminAuth = () => {
     try {
       console.log(`Checking if user exists: ${email}`);
 
-      // Step 1: Check public.users table via Edge Function (using proxy in development)
+      // Step 1: Check public.users table via Edge Function
       console.log("Checking public.users table via Edge Function...");
-      const publicCheckResponse = await Promise.race([
-        fetch('/api/functions/check_user_in_public_users', {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabaseAnonKey}`
-          },
-          body: JSON.stringify({ email }),
+      const { data: publicCheckData, error: publicCheckError } = await Promise.race([
+        freshSupabase.functions.invoke('check_user_in_public_users', {
+          body: { email },
         }),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Check public.users timed out after 10 seconds')), 10000)
+          setTimeout(() => reject(new Error('Check public.users timed out after 5 seconds')), 5000)
         ),
       ]);
-      
-      if (!publicCheckResponse.ok) {
-        const errorText = await publicCheckResponse.text();
-        console.error("Error checking public.users:", errorText);
+      if (publicCheckError) {
+        console.error("Error checking public.users:", publicCheckError);
         return false;
       }
-      
-      const publicCheckData = await publicCheckResponse.json();
       const existsInPublicUsers = publicCheckData?.exists || false;
       console.log(`User exists in public.users: ${existsInPublicUsers}`);
       if (existsInPublicUsers) return true;
 
-      // Step 2: Check auth.users table via Edge Function (using proxy in development)
+      // Step 2: Check auth.users table via Edge Function
       console.log("Checking auth.users table via Edge Function...");
-      const authCheckResponse = await Promise.race([
-        fetch('/api/functions/check_user_in_auth', {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabaseAnonKey}`
-          },
-          body: JSON.stringify({ email }),
+      const { data: authCheckData, error: authCheckError } = await Promise.race([
+        freshSupabase.functions.invoke('check_user_in_auth', {
+          body: { email },
         }),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Check auth.users timed out after 10 seconds')), 10000)
+          setTimeout(() => reject(new Error('Check auth.users timed out after 5 seconds')), 5000)
         ),
       ]);
-      
-      if (!authCheckResponse.ok) {
-        const errorText = await authCheckResponse.text();
-        console.error("Error checking auth.users:", errorText);
+      if (authCheckError) {
+        console.error("Error checking auth.users:", authCheckError);
         return false;
       }
-      
-      const authCheckData = await authCheckResponse.json();
       const existsInAuthUsers = authCheckData?.exists || false;
       console.log(`User exists in auth.users: ${existsInAuthUsers}`);
       return existsInAuthUsers;
@@ -184,7 +167,7 @@ const AdminAuth = () => {
             },
           }),
           new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error("Auth signup timed out after 30 seconds")), 30000) // Increased to 30 seconds
+            setTimeout(() => reject(new Error("Auth signup timed out after 15 seconds")), 15000)
           )
         ]);
         
@@ -212,30 +195,23 @@ const AdminAuth = () => {
       console.log("Proceeding to create gym...");
       console.log("Calling edge function to create gym and handle user insertion...");
       
-      const gymResponse = await fetch('/api/functions/create_gym_on_admin_signup', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabaseAnonKey}`
-        },
-        body: JSON.stringify({ 
-          user_id: authData.user.id, 
-          email: values.email,
-          first_name: values.first_name,
-          last_name: values.last_name,
-          gym_name: values.gym_name 
+      const { data: gymData, error: functionError } = await Promise.race([
+        freshSupabase.functions.invoke('create_gym_on_admin_signup', {
+          body: { 
+            user_id: authData.user.id, 
+            email: values.email,
+            first_name: values.first_name,
+            last_name: values.last_name,
+            gym_name: values.gym_name 
+          },
         }),
-      });
-
-      if (!gymResponse.ok) {
-        const errorText = await gymResponse.text();
-        console.error("Edge function error:", errorText);
-        throw new Error("Failed to create gym");
-      }
-
-      const gymData = await gymResponse.json();
-      if (!gymData || !gymData.success) {
-        const errorMessage = gymData?.error || "Failed to create gym";
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error("Create gym function timed out after 20 seconds")), 20000)
+        )
+      ]);
+      
+      if (functionError || !gymData || !gymData.success) {
+        const errorMessage = functionError?.message || gymData?.error || "Failed to create gym";
         console.error("Edge function error:", errorMessage);
         throw new Error(errorMessage);
       }
@@ -249,7 +225,7 @@ const AdminAuth = () => {
           password: values.password,
         }),
         new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Login after signup timed out after 20 seconds")), 20000) // Increased to 20 seconds
+          setTimeout(() => reject(new Error("Login after signup timed out after 10 seconds")), 10000)
         )
       ]);
       
