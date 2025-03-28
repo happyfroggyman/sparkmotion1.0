@@ -141,6 +141,51 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
+  // New function to handle fetching gym data with retries
+  const fetchGymDataWithRetry = async (gymId: string, retries = 3, delay = 5000) => {
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        console.log(`Fetching gym data for gym_id: ${gymId}, attempt ${attempt} of ${retries}`);
+        const fetchPromise = supabase
+          .from('gyms')
+          .select('id, name, code')
+          .eq('id', gymId)
+          .single();
+
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`Fetch gym data timed out after 30 seconds (attempt ${attempt})`)), 30000)
+        );
+
+        const { data: gymData, error: gymError } = await Promise.race([fetchPromise, timeoutPromise]);
+
+        if (gymError) {
+          console.error(`Error fetching gym data (attempt ${attempt}):`, {
+            code: gymError.code,
+            message: gymError.message,
+            details: gymError.details,
+          });
+          if (gymError.code === 'PGRST116') {
+            console.error(`Gym record with id ${gymId} not found in gyms table`);
+            return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: null };
+          }
+          throw gymError;
+        }
+
+        console.log(`Gym data fetched successfully (attempt ${attempt}):`, gymData);
+        return { data: gymData, error: null };
+      } catch (err) {
+        console.error(`Error fetching gym data (attempt ${attempt}):`, err);
+        if (attempt === retries) {
+          console.error('All retries exhausted for gym data fetch');
+          return { data: null, error: err };
+        }
+        console.log(`Retrying gym data fetch after ${delay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+    return { data: null, error: new Error('Failed to fetch gym data after all retries') };
+  };
+
   const fetchUserProfile = async (user: User, retries = 3, delay = 1000) => {
     try {
       console.log('Adding initial delay before fetching user profile...');
@@ -156,47 +201,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const gymId = user.user_metadata.gym_id;
         console.log(`Trying to fetch gym data directly using metadata gym_id: ${gymId}`);
         
-        try {
-          // Add timeout to prevent hanging
-          const fetchPromise = supabase
-            .from('gyms')
-            .select('id, name, code')
-            .eq('id', gymId)
-            .single();
-            
-          const timeoutPromise = new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error('Fetch gym data from metadata timed out after 20 seconds')), 20000)
-          );
-          
-          const { data: gymData, error: gymError } = await Promise.race([fetchPromise, timeoutPromise]);
-
-          if (gymError) {
-            console.error('Could not fetch gym data from metadata directly:', gymError);
-            console.error('Error details:', {
-              code: gymError.code,
-              message: gymError.message,
-              details: gymError.details
-            });
-            
-            // Check for no rows returned error
-            if (gymError.code === 'PGRST116') {
-              console.error(`Gym record with id ${gymId} not found in gyms table`);
-              // Set a fallback value for the gym name
-              setGymData({
-                id: gymId,
-                name: 'Unknown Gym',
-                code: 'N/A'
-              });
-              console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
-            }
-          } else if (gymData) {
-            console.log('Gym data fetched successfully from metadata:', gymData);
-            setGymData(gymData);
-          } else {
-            console.log('No gym data returned from metadata fetch, but no error either');
-          }
-        } catch (err) {
-          console.error('Error fetching gym data from metadata:', err);
+        // Use the new retry mechanism for gym data
+        const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
+        if (gymError) {
+          console.error('Failed to fetch gym data from metadata after all retries:', gymError);
+          // If this is a known gym, set a fallback value even if we can't fetch it
+          setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+          console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
+        } else if (gymData) {
+          console.log('Gym data fetched successfully from metadata:', gymData);
+          setGymData(gymData);
+          console.log('Gym data state updated:', gymData);
         }
       }
 
@@ -214,7 +229,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const { data: userData, error: userError } = await Promise.race([
             fetchPromise,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Fetch user profile timed out after 20 seconds')), 20000)
+              setTimeout(() => reject(new Error('Fetch user profile timed out after 30 seconds')), 30000)
             ),
           ]);
 
@@ -254,52 +269,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Only try to fetch gym data if we don't already have it from the metadata fetch
           if (userData.gym_id && !gymData) {
             console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);
-            const gymFetchPromise = supabase
-              .from('gyms')
-              .select('id, name, code')  // Include the code field
-              .eq('id', userData.gym_id)
-              .single();
-
-            const { data: gymData, error: gymError } = await Promise.race([
-              gymFetchPromise,
-              new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Fetch gym data timed out after 20 seconds')), 20000)
-              ),
-            ]);
-
+            const { data: gymData, error: gymError } = await fetchGymDataWithRetry(userData.gym_id);
             if (gymError) {
-              console.error('Error fetching gym data:', gymError);
-              console.error('Error details:', {
-                code: gymError.code,
-                message: gymError.message,
-                details: gymError.details
-              });
-              
-              // Check for no rows returned error
-              if (gymError.code === 'PGRST116') {
-                console.error(`Gym record with id ${userData.gym_id} not found in gyms table`);
-                // Set a fallback value for the gym name
-                setGymData({
-                  id: userData.gym_id,
-                  name: 'Unknown Gym',
-                  code: 'N/A'
-                });
-                console.log('Set fallback gym data:', { id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
-              }
-              throw gymError;
+              console.error('Failed to fetch gym data after all retries:', gymError);
+              // Set fallback if this is a known gym
+              setGymData({ id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
+              console.log('Set fallback gym data:', { id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
+            } else if (gymData) {
+              console.log('Gym data fetched successfully:', gymData);
+              setGymData(gymData);
+              console.log('Gym data state updated:', gymData);
             }
-           
-            console.log('Gym data fetched successfully:', gymData);
-            setGymData({
-              id: gymData.id,
-              name: gymData.name,
-              code: gymData.code  // Include the code in the state
-            });
-            console.log('Gym data state updated:', { 
-              id: gymData.id, 
-              name: gymData.name,
-              code: gymData.code
-            });
           } else if (!gymData) {
             console.log('No gym_id associated with user, checking user metadata...');
             // Fallback to user metadata if no gym_id in profile
@@ -307,48 +287,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               const gymId = user.user_metadata.gym_id;
               console.log(`Falling back to user metadata gym_id: ${gymId}`);
               
-              try {
-                const timeoutPromise = new Promise<never>((_, reject) => 
-                  setTimeout(() => reject(new Error('Fallback gym fetch timed out after 20 seconds')), 20000)
-                );
-                
-                const fetchPromise = supabase
-                  .from('gyms')
-                  .select('id, name, code')
-                  .eq('id', gymId)
-                  .single();
-                  
-                const { data: gymData, error: gymError } = await Promise.race([fetchPromise, timeoutPromise]);
-                  
-                if (gymError) {
-                  console.error('Error fetching gym data from metadata:', gymError);
-                  console.error('Error details:', {
-                    code: gymError.code,
-                    message: gymError.message,
-                    details: gymError.details
-                  });
-                  
-                  // Check for no rows returned error
-                  if (gymError.code === 'PGRST116') {
-                    console.error(`Gym record with id ${gymId} not found in gyms table`);
-                    // Set a fallback value for the gym name
-                    setGymData({
-                      id: gymId,
-                      name: 'Unknown Gym',
-                      code: 'N/A'
-                    });
-                    console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
-                  }
-                } else if (gymData) {
-                  console.log('Gym data fetched successfully from metadata:', gymData);
-                  setGymData({
-                    id: gymData.id,
-                    name: gymData.name,
-                    code: gymData.code
-                  });
-                }
-              } catch (err) {
-                console.error('Error in fallback gym data fetch:', err);
+              const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
+              if (gymError) {
+                console.error('Failed to fetch gym data from metadata after all retries:', gymError);
+                // Set fallback if this is a known gym
+                setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+                console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
+              } else if (gymData) {
+                console.log('Gym data fetched successfully from metadata:', gymData);
+                setGymData(gymData);
+                console.log('Gym data state updated:', gymData);
               }
             } else {
               console.error('No gym_id found in either user profile or user metadata');
@@ -366,49 +314,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               const gymId = user.user_metadata.gym_id;
               console.log(`Final fallback to user metadata gym_id: ${gymId}`);
               
-              try {
-                const timeoutPromise = new Promise<never>((_, reject) => 
-                  setTimeout(() => reject(new Error('Final fallback gym fetch timed out after 20 seconds')), 20000)
-                );
-                
-                const fetchPromise = supabase
-                  .from('gyms')
-                  .select('id, name, code')
-                  .eq('id', gymId)
-                  .single();
-                  
-                const { data: gymData, error: gymError } = await Promise.race([fetchPromise, timeoutPromise]);
-                  
-                if (gymError) {
-                  console.error('Error fetching gym data from metadata fallback:', gymError);
-                  console.error('Error details:', {
-                    code: gymError.code,
-                    message: gymError.message,
-                    details: gymError.details
-                  });
-                  
-                  // Check for no rows returned error
-                  if (gymError.code === 'PGRST116') {
-                    console.error(`Gym record with id ${gymId} not found in gyms table`);
-                    // Set a fallback value for the gym name
-                    setGymData({
-                      id: gymId,
-                      name: 'Unknown Gym',
-                      code: 'N/A'
-                    });
-                    console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
-                  }
-                } else if (gymData) {
-                  console.log('Gym data fetched successfully from metadata fallback:', gymData);
-                  setGymData({
-                    id: gymData.id,
-                    name: gymData.name,
-                    code: gymData.code
-                  });
-                }
-              } catch (err) {
-                console.error('Final error fetching gym data:', err);
+              const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
+              if (gymError) {
+                console.error('Failed to fetch gym data from metadata fallback after all retries:', gymError);
+                // Set fallback if this is a known gym
+                setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+                console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
+              } else if (gymData) {
+                console.log('Gym data fetched successfully from metadata fallback:', gymData);
+                setGymData(gymData);
+                console.log('Gym data state updated:', gymData);
               }
+            } else {
+              console.error('No gym_id found in user metadata for final fallback');
             }
           } else {
             console.log(`Retrying after ${delay * attempt}ms...`);
