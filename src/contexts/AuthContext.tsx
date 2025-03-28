@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -48,6 +49,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     console.log('AuthProvider mounted, loading state:', loading);
     
+    // Track the last user ID for which we fetched the profile
+    let lastFetchedUserId: string | null = null;
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         console.log('Auth state changed:', event, session?.user?.id || 'No session');
@@ -55,12 +59,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUser(session?.user ?? null);
 
         if (session?.user) {
-          setTimeout(async () => {
-            await fetchUserProfile(session.user.id);
-          }, 0);
+          // Only fetch the profile if we haven't already fetched it for this user
+          if (lastFetchedUserId !== session.user.id) {
+            // Use setTimeout to avoid potential deadlocks
+            setTimeout(async () => {
+              await fetchUserProfile(session.user.id);
+              lastFetchedUserId = session.user.id;
+            }, 0);
+          } else {
+            console.log(`Profile already fetched for user ${session.user.id}, skipping fetch.`);
+          }
         } else {
           setProfile(null);
           setGymData(null);
+          lastFetchedUserId = null;
         }
       }
     );
@@ -76,6 +88,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         if (session?.user) {
           await fetchUserProfile(session.user.id);
+          lastFetchedUserId = session.user.id;
         }
       } catch (error) {
         console.error('Error initializing auth:', error);
@@ -141,6 +154,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             role: userData.role,
             avatar_url: null // This field isn't in your schema but kept for compatibility
           });
+          console.log('Profile state updated:', {
+            id: userData.id,
+            first_name: userData.first_name,
+            last_name: userData.last_name,
+            role: userData.role,
+            avatar_url: null
+          });
 
           if (userData.gym_id) {
             console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);
@@ -167,6 +187,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               id: gymData.id,
               name: gymData.name
             });
+            console.log('Gym data state updated:', { id: gymData.id, name: gymData.name });
           } else {
             console.log('No gym_id associated with user, skipping gym data fetch.');
           }
