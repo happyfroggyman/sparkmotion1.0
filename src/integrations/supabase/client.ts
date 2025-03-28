@@ -292,9 +292,12 @@ interface Database extends GeneratedDatabase {
 
 // Create a singleton instance of the Supabase client
 let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
+let clientInitCount = 0;
 
 const getSupabaseClient = () => {
   if (!supabaseClient) {
+    clientInitCount++;
+    console.log(`Initializing Supabase client... (initialization count: ${clientInitCount})`);
     supabaseClient = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: {
         autoRefreshToken: true,
@@ -302,6 +305,8 @@ const getSupabaseClient = () => {
         detectSessionInUrl: true,
       },
     });
+  } else {
+    console.log('Reusing existing Supabase client instance.');
   }
   return supabaseClient;
 };

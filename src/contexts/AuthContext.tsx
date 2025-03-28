@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -46,7 +45,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const navigate = useNavigate();
   const { toast } = useToast();
   
-  // Use refs to track the last fetched user ID and whether a fetch is in progress
   const lastFetchedUserIdRef = useRef<string | null>(null);
   const isFetchingRef = useRef(false);
 
@@ -60,17 +58,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUser(session?.user ?? null);
 
         if (session?.user) {
-          // Check if we've already fetched the profile for this user or if a fetch is in progress
           if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
             console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
             return;
           }
 
-          // Mark that a fetch is in progress
           isFetchingRef.current = true;
 
           try {
-            // Use setTimeout to avoid potential deadlocks
             await new Promise(resolve => setTimeout(resolve, 0));
             await fetchUserProfile(session.user.id);
             lastFetchedUserIdRef.current = session.user.id;
@@ -130,7 +125,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const fetchUserProfile = async (userId: string, retries = 3, delay = 1000) => {
     try {
       console.log('Adding initial delay before fetching user profile...');
-      await new Promise(resolve => setTimeout(resolve, 5000)); // 5-second initial delay
+      await new Promise(resolve => setTimeout(resolve, 5000));
 
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
@@ -145,7 +140,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const { data: userData, error: userError } = await Promise.race([
             fetchPromise,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Fetch user profile timed out after 5 seconds')), 5000)
+              setTimeout(() => reject(new Error('Fetch user profile timed out after 10 seconds')), 10000)
             ),
           ]);
 
@@ -166,7 +161,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             first_name: userData.first_name,
             last_name: userData.last_name,
             role: userData.role,
-            avatar_url: null // This field isn't in your schema but kept for compatibility
+            avatar_url: null
           });
           console.log('Profile state updated:', {
             id: userData.id,
@@ -187,7 +182,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             const { data: gymData, error: gymError } = await Promise.race([
               gymFetchPromise,
               new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Fetch gym data timed out after 5 seconds')), 5000)
+                setTimeout(() => reject(new Error('Fetch gym data timed out after 10 seconds')), 10000)
               ),
             ]);
 

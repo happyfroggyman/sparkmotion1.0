@@ -1,21 +1,13 @@
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
-import { BrowserRouter } from 'react-router-dom';
-import { ThemeProvider } from './contexts/ThemeContext';
-import { LayoutProvider } from './contexts/LayoutContext';
-import { Toaster } from './components/ui/toaster';
+import App from './App';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <ThemeProvider>
-        <LayoutProvider>
-          <App />
-        </LayoutProvider>
-      </ThemeProvider>
-    </BrowserRouter>
-  </React.StrictMode>,
+const root = ReactDOM.createRoot(document.getElementById('root')!);
+root.render(
+  // Temporarily disable StrictMode to prevent double-mounting components
+  // <React.StrictMode>
+    <App />
+  // </React.StrictMode>
 );
