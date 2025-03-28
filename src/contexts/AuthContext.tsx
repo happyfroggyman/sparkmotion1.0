@@ -62,6 +62,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         console.log('Auth state changed:', event, session?.user?.id || 'No session');
+        if (session?.user?.user_metadata) {
+          console.log('User metadata in auth state change:', JSON.stringify(session.user.user_metadata));
+        }
+        
         setSession(session);
         setUser(session?.user ?? null);
 
@@ -98,6 +102,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         const { data: { session } } = await supabase.auth.getSession();
         console.log('Initial session check:', session?.user?.id || 'No session');
+        if (session?.user?.user_metadata) {
+          console.log('User metadata in initial session:', JSON.stringify(session.user.user_metadata));
+        }
+        
         setSession(session);
         setUser(session?.user ?? null);
         
@@ -139,7 +147,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       await new Promise(resolve => setTimeout(resolve, 1000)); // Reduced initial delay to 1 second
 
       // First, try to get gym data directly from user metadata if available
-      if (user.user_metadata?.gym_id) {
+      if (!user.user_metadata) {
+        console.error('No user metadata available for user:', user.id);
+      } else if (!user.user_metadata.gym_id) {
+        console.error('No gym_id found in user metadata for user:', user.id);
+        console.log('Available user metadata:', JSON.stringify(user.user_metadata));
+      } else {
         const gymId = user.user_metadata.gym_id;
         console.log(`Trying to fetch gym data directly using metadata gym_id: ${gymId}`);
         
@@ -159,6 +172,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
           if (gymError) {
             console.error('Could not fetch gym data from metadata directly:', gymError);
+            console.error('Error details:', {
+              code: gymError.code,
+              message: gymError.message,
+              details: gymError.details
+            });
+            
             // Check for no rows returned error
             if (gymError.code === 'PGRST116') {
               console.error(`Gym record with id ${gymId} not found in gyms table`);
@@ -201,6 +220,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
           if (userError) {
             console.log(`User fetch error on attempt ${attempt}:`, userError);
+            console.error('Error details:', {
+              code: userError.code,
+              message: userError.message,
+              details: userError.details
+            });
+            
             if (userError.code === 'PGRST116' && attempt < retries) {
               console.log(`User profile not found on attempt ${attempt}, retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
@@ -244,6 +269,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
             if (gymError) {
               console.error('Error fetching gym data:', gymError);
+              console.error('Error details:', {
+                code: gymError.code,
+                message: gymError.message,
+                details: gymError.details
+              });
+              
               // Check for no rows returned error
               if (gymError.code === 'PGRST116') {
                 console.error(`Gym record with id ${userData.gym_id} not found in gyms table`);
@@ -291,6 +322,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                   
                 if (gymError) {
                   console.error('Error fetching gym data from metadata:', gymError);
+                  console.error('Error details:', {
+                    code: gymError.code,
+                    message: gymError.message,
+                    details: gymError.details
+                  });
+                  
                   // Check for no rows returned error
                   if (gymError.code === 'PGRST116') {
                     console.error(`Gym record with id ${gymId} not found in gyms table`);
@@ -313,6 +350,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               } catch (err) {
                 console.error('Error in fallback gym data fetch:', err);
               }
+            } else {
+              console.error('No gym_id found in either user profile or user metadata');
             }
           }
          
@@ -342,6 +381,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                   
                 if (gymError) {
                   console.error('Error fetching gym data from metadata fallback:', gymError);
+                  console.error('Error details:', {
+                    code: gymError.code,
+                    message: gymError.message,
+                    details: gymError.details
+                  });
+                  
                   // Check for no rows returned error
                   if (gymError.code === 'PGRST116') {
                     console.error(`Gym record with id ${gymId} not found in gyms table`);
