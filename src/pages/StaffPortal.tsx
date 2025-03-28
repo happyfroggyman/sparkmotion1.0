@@ -22,13 +22,23 @@ import {
 } from 'lucide-react';
 
 export default function StaffPortal() {
-  const { user, profile, gymData } = useAuth();
+  const { user, profile, gymData, loading } = useAuth();
   const [showAIChat, setShowAIChat] = useState(false);
   
   // Debug logging
   useEffect(() => {
     console.log("StaffPortal gymData:", gymData);
-  }, [gymData]);
+    console.log("StaffPortal loading state:", loading);
+    if (user && user.user_metadata) {
+      console.log("User metadata gym_id:", user.user_metadata.gym_id);
+    }
+  }, [gymData, loading, user]);
+  
+  const getGymDisplayText = () => {
+    if (loading) return 'Loading gym...';
+    if (gymData?.name) return gymData.name;
+    return 'Failed to load gym data';
+  };
   
   return (
     <div className="flex min-h-screen flex-col">
@@ -40,7 +50,7 @@ export default function StaffPortal() {
               <h1 className="text-xl font-bold">Staff Portal</h1>
             </div>
             <p className="text-sm text-gray-600 ml-8">
-              {gymData?.name || 'Loading gym...'}
+              {getGymDisplayText()}
             </p>
           </div>
           
