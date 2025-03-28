@@ -5,6 +5,7 @@ export interface Gym {
   id: string;
   name: string;
   created_at: string;
+  code?: string;
 }
 
 export interface User {

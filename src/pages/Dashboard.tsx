@@ -1,18 +1,22 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { QuickActions } from '@/components/dashboard/QuickActions';
 import { ClassCalendar } from '@/components/calendar/ClassCalendar';
-import { Users, Calendar, CreditCard, TrendingUp, BarChart } from 'lucide-react';
+import { Users, Calendar, CreditCard, TrendingUp, BarChart, Link as LinkIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StudentForm } from '@/components/students/StudentForm';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { Button } from '@/components/ui/button';
 
 const Dashboard = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const { toast } = useToast();
+  const { profile, gymData } = useAuth();
+  const [copied, setCopied] = useState(false);
 
   const handleAddStudent = () => {
     setIsAddingStudent(true);
@@ -26,18 +30,62 @@ const Dashboard = () => {
     });
   };
 
+  const copyGymCode = () => {
+    if (gymData?.code) {
+      navigator.clipboard.writeText(gymData.code);
+      setCopied(true);
+      toast({
+        title: 'Copied to clipboard',
+        description: 'You can now share this code with your staff members'
+      });
+
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
   return (
     <DashboardLayout>
       {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-2">
         <div>
           <h1 className="text-3xl font-bold">Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, Admin</p>
+          <p className="text-muted-foreground">Welcome back, {profile?.first_name || 'Admin'}</p>
         </div>
         <p className="text-sm text-muted-foreground mt-2 md:mt-0">
           Last updated: {new Date().toLocaleDateString()} at {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
+      
+      {/* Admin Gym Code Card */}
+      {profile?.role === 'admin' && gymData?.code && (
+        <Card className="mb-6 bg-muted/50 border-dashed">
+          <CardContent className="pt-6">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+              <div>
+                <h3 className="text-lg font-medium flex items-center gap-2">
+                  <LinkIcon className="h-4 w-4" />
+                  Staff Invitation Code
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Share this code with your staff members so they can join your gym
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <code className="px-4 py-2 bg-background rounded-md font-mono text-lg">
+                  {gymData.code}
+                </code>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={copyGymCode}
+                >
+                  {copied ? 'Copied!' : 'Copy'}
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       
       {/* Stats Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

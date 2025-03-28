@@ -6,8 +6,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { useQuery } from '@tanstack/react-query';
-import { Gym } from '@/types/supabase';
 
 // UI Components
 import {
@@ -32,25 +30,26 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 
-// Form schema
-const authFormSchema = z.object({
+// Form schemas
+const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
-  gym_id: z.string().uuid({ message: 'Please select a gym' }),
 });
 
-type AuthFormValues = z.infer<typeof authFormSchema>;
+const signupFormSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email address' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+  first_name: z.string().min(1, { message: 'First name is required' }),
+  last_name: z.string().min(1, { message: 'Last name is required' }),
+  gym_code: z.string().min(4, { message: 'Please enter a valid gym code' }),
+});
+
+type LoginFormValues = z.infer<typeof loginFormSchema>;
+type SignupFormValues = z.infer<typeof signupFormSchema>;
 
 const StaffAuth = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -58,57 +57,52 @@ const StaffAuth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Fetch gyms for dropdown with improved debugging
-  const { data: gyms, isLoading: gymsLoading } = useQuery({
-    queryKey: ['gyms'],
-    queryFn: async () => {
-      console.log('Staff Auth: Fetching gyms from the gyms table...');
-      const { data, error } = await supabase
-        .from('gyms')
-        .select('id, name');
-
-      if (error) {
-        console.error('Staff Auth: Error fetching gyms:', error);
-        throw new Error(error.message);
-      }
-
-      console.log('Staff Auth: Gyms fetched successfully:', data);
-      return data as Gym[];
+  // Initialize forms
+  const loginForm = useForm<LoginFormValues>({
+    resolver: zodResolver(loginFormSchema),
+    defaultValues: { 
+      email: '', 
+      password: '' 
     },
   });
 
-  // Initialize form
-  const form = useForm<AuthFormValues>({
-    resolver: zodResolver(authFormSchema),
-    defaultValues: {
-      email: '',
-      password: '',
-      gym_id: '',
+  const signupForm = useForm<SignupFormValues>({
+    resolver: zodResolver(signupFormSchema),
+    defaultValues: { 
+      email: '', 
+      password: '', 
+      first_name: '', 
+      last_name: '', 
+      gym_code: '' 
     },
   });
 
   // Handle staff login
-  const handleLogin = async (values: Partial<AuthFormValues>) => {
+  const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
     try {
+      console.log("Starting login process...");
       const { error } = await supabase.auth.signInWithPassword({
-        email: values.email!,
-        password: values.password!,
+        email: values.email,
+        password: values.password,
       });
-
+      
       if (error) {
+        console.error("Login error:", error);
         throw error;
       }
 
-      // Check user role
+      console.log("Login successful, checking user role...");
       const { data: { session } } = await supabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
-
+      
       if (userRole !== 'staff') {
+        console.log("User is not a staff member, signing out...");
         await supabase.auth.signOut();
-        throw new Error('You do not have staff permissions. Please contact an administrator.');
+        throw new Error('You do not have staff permissions. Please use the appropriate login page.');
       }
 
+      console.log("Staff role verified, redirecting to staff portal...");
       toast({
         title: 'Login successful',
         description: 'Redirecting to staff portal...',
@@ -116,36 +110,46 @@ const StaffAuth = () => {
 
       navigate('/staff-portal');
     } catch (error: any) {
-      toast({
-        title: 'Login failed',
-        description: error.message,
-        variant: 'destructive',
+      console.error("Login process failed:", error);
+      toast({ 
+        title: 'Login failed', 
+        description: error.message, 
+        variant: 'destructive' 
       });
     } finally {
       setIsLoading(false);
+      console.log("Login process completed");
     }
   };
 
   // Handle staff signup
-  const handleSignup = async (values: AuthFormValues) => {
+  const handleSignup = async (values: SignupFormValues) => {
     setIsLoading(true);
     try {
-      // Call the Supabase Edge Function to create the staff user
+      console.log("Starting staff signup process with values:", values);
+
+      // Call the Supabase Edge Function to create the staff user with the gym code
       const { data, error } = await supabase.functions.invoke('create_staff_user', {
         body: {
           email: values.email,
           password: values.password,
-          gym_id: values.gym_id
+          first_name: values.first_name,
+          last_name: values.last_name,
+          gym_code: values.gym_code
         },
       });
 
       if (error) {
+        console.error("Edge function error:", error);
         throw new Error(error.message || 'Failed to create staff account');
       }
 
       if (!data || data.error) {
+        console.error("Data error:", data?.error);
         throw new Error(data?.error || 'Failed to create staff account');
       }
+
+      console.log("Staff account created successfully:", data);
 
       // Login with the newly created account
       const { error: loginError } = await supabase.auth.signInWithPassword({
@@ -154,6 +158,7 @@ const StaffAuth = () => {
       });
 
       if (loginError) {
+        console.error("Login error after signup:", loginError);
         throw loginError;
       }
 
@@ -164,6 +169,7 @@ const StaffAuth = () => {
 
       navigate('/staff-portal');
     } catch (error: any) {
+      console.error("Signup error:", error);
       toast({
         title: 'Registration failed',
         description: error.message,
@@ -174,15 +180,13 @@ const StaffAuth = () => {
     }
   };
 
-  const onSubmit = (values: AuthFormValues) => {
+  const onSubmit = (values: LoginFormValues | SignupFormValues) => {
     if (activeTab === 'login') {
-      handleLogin(values);
+      handleLogin(values as LoginFormValues);
     } else {
-      handleSignup(values);
+      handleSignup(values as SignupFormValues);
     }
   };
-
-  console.log('Staff Auth: Current gyms in state:', gyms);
 
   return (
     <div className="flex justify-center items-center min-h-screen bg-gray-50 p-4">
@@ -200,94 +204,144 @@ const StaffAuth = () => {
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
 
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input placeholder="you@example.com" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Password</FormLabel>
-                      <FormControl>
-                        <Input type="password" placeholder="••••••••" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {activeTab === 'signup' && (
+            <TabsContent value="login">
+              <Form {...loginForm}>
+                <form onSubmit={loginForm.handleSubmit(onSubmit)} className="space-y-4">
                   <FormField
-                    control={form.control}
-                    name="gym_id"
+                    control={loginForm.control}
+                    name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Select Gym</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select a gym" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {gymsLoading ? (
-                              <div className="flex justify-center p-2">
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              </div>
-                            ) : gyms && gyms.length > 0 ? (
-                              gyms.map((gym) => {
-                                console.log('Staff Auth: Rendering gym option:', gym);
-                                return (
-                                  <SelectItem key={gym.id} value={gym.id}>
-                                    {gym.name}
-                                  </SelectItem>
-                                );
-                              })
-                            ) : (
-                              <div className="p-2 text-center text-sm text-gray-500">
-                                No gyms found. Please contact an administrator.
-                              </div>
-                            )}
-                          </SelectContent>
-                        </Select>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input placeholder="you@example.com" type="email" {...field} />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                )}
+                  <FormField
+                    control={loginForm.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="••••••••" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Logging in...
+                      </>
+                    ) : (
+                      <>Login</>
+                    )}
+                  </Button>
+                </form>
+              </Form>
+            </TabsContent>
 
-                <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {activeTab === 'login' ? 'Logging in...' : 'Creating account...'}
-                    </>
-                  ) : (
-                    <>{activeTab === 'login' ? 'Login' : 'Create Account'}</>
-                  )}
-                </Button>
-              </form>
-            </Form>
+            <TabsContent value="signup">
+              <Form {...signupForm}>
+                <form onSubmit={signupForm.handleSubmit(onSubmit)} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={signupForm.control}
+                      name="first_name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>First Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="John" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={signupForm.control}
+                      name="last_name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Last Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Doe" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <FormField
+                    control={signupForm.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input placeholder="you@example.com" type="email" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={signupForm.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="••••••••" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={signupForm.control}
+                    name="gym_code"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Gym Code</FormLabel>
+                        <FormControl>
+                          <Input 
+                            placeholder="Enter the gym code you received from your admin" 
+                            {...field}
+                            className="uppercase"
+                            onChange={(e) => {
+                              // Convert to uppercase for consistent code format
+                              field.onChange(e.target.value.toUpperCase())
+                            }}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Creating account...
+                      </>
+                    ) : (
+                      <>Create Account</>
+                    )}
+                  </Button>
+                </form>
+              </Form>
+            </TabsContent>
           </Tabs>
         </CardContent>
         <CardFooter className="justify-center">
-          <Button variant="link" onClick={() => navigate('/')}>
-            Back to Home
-          </Button>
+          <Button variant="link" onClick={() => navigate('/')}>Back to Home</Button>
         </CardFooter>
       </Card>
     </div>

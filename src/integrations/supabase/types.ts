@@ -224,16 +224,19 @@ export type Database = {
       }
       gyms: {
         Row: {
+          code: string | null
           created_at: string
           id: string
           name: string
         }
         Insert: {
+          code?: string | null
           created_at?: string
           id?: string
           name: string
         }
         Update: {
+          code?: string | null
           created_at?: string
           id?: string
           name?: string

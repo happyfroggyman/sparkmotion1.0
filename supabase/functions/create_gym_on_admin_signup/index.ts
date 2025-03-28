@@ -8,6 +8,16 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Generate a random 8-character alphanumeric code for gyms
+const generateGymCode = () => {
+  const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let code = '';
+  for (let i = 0; i < 8; i++) {
+    code += characters.charAt(Math.floor(Math.random() * characters.length));
+  }
+  return code;
+};
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
@@ -97,14 +107,49 @@ serve(async (req) => {
       console.log(`User ${user_id} already exists in public.users table`);
     }
 
-    // Create a new gym with the provided or default name
+    // Generate a unique gym code
+    let gymCode = '';
+    let isUnique = false;
+    let attempts = 0;
+    const MAX_ATTEMPTS = 10;
+
+    while (!isUnique && attempts < MAX_ATTEMPTS) {
+      attempts++;
+      gymCode = generateGymCode();
+      console.log(`Attempt ${attempts}: Generated gym code: ${gymCode}`);
+      
+      const { data: existingGym, error: codeCheckError } = await supabase
+        .from("gyms")
+        .select("id")
+        .eq("code", gymCode)
+        .single();
+      
+      if (codeCheckError && codeCheckError.code === "PGRST116") {
+        // PGRST116 means "No rows returned" which is what we want (code is unique)
+        isUnique = true;
+        console.log(`Confirmed gym code ${gymCode} is unique`);
+      } else if (codeCheckError) {
+        console.error(`Error checking if gym code ${gymCode} exists:`, codeCheckError);
+      } else {
+        console.log(`Gym code ${gymCode} already exists, trying another one`);
+      }
+    }
+
+    if (!isUnique) {
+      throw new Error("Failed to generate a unique gym code after multiple attempts");
+    }
+
+    // Create a new gym with the provided name and generated code
     const gymNameToUse = gym_name || `New Gym`;
     
-    console.log(`Creating gym: ${gymNameToUse}`);
+    console.log(`Creating gym: ${gymNameToUse} with code: ${gymCode}`);
     
     const { data: gym, error: gymError } = await supabase
       .from("gyms")
-      .insert({ name: gymNameToUse })
+      .insert({ 
+        name: gymNameToUse,
+        code: gymCode
+      })
       .select()
       .single();
 
@@ -113,7 +158,7 @@ serve(async (req) => {
       throw gymError;
     }
 
-    console.log(`Gym created with ID: ${gym.id}`);
+    console.log(`Gym created with ID: ${gym.id} and code: ${gymCode}`);
 
     // Update the user record with the new gym_id and set role to admin
     console.log("Updating user with gym_id and role...");
@@ -137,7 +182,8 @@ serve(async (req) => {
       JSON.stringify({ 
         success: true, 
         message: "Gym created and user updated successfully",
-        gym_id: gym.id
+        gym_id: gym.id,
+        gym_code: gymCode
       }),
       { 
         headers: { 

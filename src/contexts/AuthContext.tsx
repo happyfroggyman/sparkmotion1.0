@@ -14,11 +14,17 @@ interface UserProfile {
   avatar_url: string | null;
 }
 
+interface GymData {
+  id: string;
+  name: string;
+  code?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   session: Session | null;
-  gymData: { id: string; name: string } | null;
+  gymData: GymData | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signUp: (email: string, password: string, userData: { first_name: string; last_name: string }) => Promise<{ success: boolean; error?: string }>;
@@ -40,7 +46,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [gymData, setGymData] = useState<{ id: string; name: string } | null>(null);
+  const [gymData, setGymData] = useState<GymData | null>(null);
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
   const navigate = useNavigate();
@@ -180,7 +186,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);
             const gymFetchPromise = supabase
               .from('gyms')
-              .select('id, name')
+              .select('id, name, code')  // Include the code field
               .eq('id', userData.gym_id)
               .single();
 
@@ -199,9 +205,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             console.log('Gym data fetched successfully:', gymData);
             setGymData({
               id: gymData.id,
-              name: gymData.name
+              name: gymData.name,
+              code: gymData.code  // Include the code in the state
             });
-            console.log('Gym data state updated:', { id: gymData.id, name: gymData.name });
+            console.log('Gym data state updated:', { 
+              id: gymData.id, 
+              name: gymData.name,
+              code: gymData.code
+            });
           } else {
             console.log('No gym_id associated with user, skipping gym data fetch.');
           }
