@@ -4,6 +4,9 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database as GeneratedDatabase } from './types';
 import { UserRole } from '@/types/supabase';
 
+// Log to confirm that the module is being evaluated
+console.log(`[${new Date().toISOString()}] Evaluating src/integrations/supabase/client.ts`);
+
 const SUPABASE_URL = "https://iaxqiebomkbwebxhzqcb.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA";
 
@@ -290,9 +293,13 @@ interface Database extends GeneratedDatabase {
   };
 }
 
-// Create a singleton instance of the Supabase client
 let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
 let initCount = 0;
+
+// Force re-initialization for debugging purposes
+console.log(`[${new Date().toISOString()}] Forcing Supabase client re-initialization for debugging`);
+supabaseClient = null;
+initCount = 0;
 
 const getSupabaseClient = () => {
   const timestamp = new Date().toISOString();
