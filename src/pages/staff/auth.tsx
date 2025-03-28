@@ -58,17 +58,21 @@ const StaffAuth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Fetch gyms for dropdown
+  // Fetch gyms for dropdown with improved debugging
   const { data: gyms, isLoading: gymsLoading } = useQuery({
     queryKey: ['gyms'],
     queryFn: async () => {
+      console.log('Staff Auth: Fetching gyms from the gyms table...');
       const { data, error } = await supabase
         .from('gyms')
         .select('id, name');
 
       if (error) {
+        console.error('Staff Auth: Error fetching gyms:', error);
         throw new Error(error.message);
       }
+
+      console.log('Staff Auth: Gyms fetched successfully:', data);
       return data as Gym[];
     },
   });
@@ -178,6 +182,8 @@ const StaffAuth = () => {
     }
   };
 
+  console.log('Staff Auth: Current gyms in state:', gyms);
+
   return (
     <div className="flex justify-center items-center min-h-screen bg-gray-50 p-4">
       <Card className="w-full max-w-md">
@@ -242,12 +248,19 @@ const StaffAuth = () => {
                               <div className="flex justify-center p-2">
                                 <Loader2 className="h-4 w-4 animate-spin" />
                               </div>
+                            ) : gyms && gyms.length > 0 ? (
+                              gyms.map((gym) => {
+                                console.log('Staff Auth: Rendering gym option:', gym);
+                                return (
+                                  <SelectItem key={gym.id} value={gym.id}>
+                                    {gym.name}
+                                  </SelectItem>
+                                );
+                              })
                             ) : (
-                              gyms?.map((gym) => (
-                                <SelectItem key={gym.id} value={gym.id}>
-                                  {gym.name}
-                                </SelectItem>
-                              ))
+                              <div className="p-2 text-center text-sm text-gray-500">
+                                No gyms found. Please contact an administrator.
+                              </div>
                             )}
                           </SelectContent>
                         </Select>
