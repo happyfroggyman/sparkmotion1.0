@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -355,6 +354,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  const refreshProfile = useCallback(async () => {
+    console.log('Manually refreshing profile data');
+    if (user) {
+      await fetchUserProfile(user);
+      console.log('Profile data refreshed');
+    } else {
+      console.log('Cannot refresh profile: No authenticated user');
+    }
+  }, [user]);
+
   const signIn = async (email: string, password: string) => {
     try {
       const { error } = await supabase.auth.signInWithPassword({
@@ -453,7 +462,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         signIn,
         signUp,
         signOut,
-        refreshProfile: () => user && fetchUserProfile(user),
+        refreshProfile,
       }}
     >
       {children}

@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StatCard } from '@/components/dashboard/StatCard';
@@ -17,7 +18,7 @@ import { Gym } from '@/types/supabase';
 const Dashboard = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const { toast } = useToast();
-  const { profile, gymData } = useAuth();
+  const { profile, gymData, refreshProfile } = useAuth();
   const [copied, setCopied] = useState(false);
   const [gym, setGym] = useState<Gym | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -47,6 +48,13 @@ const Dashboard = () => {
       setTimeout(() => setCopied(false), 2000);
     }
   };
+
+  useEffect(() => {
+    // Ensure profile data is refreshed when component mounts
+    if (profile?.role === 'admin') {
+      refreshProfile();
+    }
+  }, [profile?.role, refreshProfile]);
 
   useEffect(() => {
     const fetchGym = async () => {
@@ -93,7 +101,14 @@ const Dashboard = () => {
       }
     };
     
-    fetchGym();
+    // Only fetch gym data once profile has been loaded
+    if (profile && profile.gym_id) {
+      console.log('Profile has gym_id, fetching gym data:', profile.gym_id);
+      fetchGym();
+    } else if (profile) {
+      console.log('Profile loaded but no gym_id found:', profile);
+      setIsLoading(false);
+    }
   }, [profile, gymData, toast]);
   
   const copySignupLink = (signupLink: string, gymName: string) => {
@@ -193,9 +208,14 @@ const Dashboard = () => {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-muted-foreground">
-                    No signup link available. Please make sure a parent signup code is set.
-                  </p>
+                  <div>
+                    <p className="text-amber-500 mb-4">
+                      No parent signup code is set for {gym.name}. Please update the gym settings to enable parent signup.
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                      Contact support to set up your parent signup code if you don't have access to do this yourself.
+                    </p>
+                  </div>
                 )}
               </div>
             ) : (
