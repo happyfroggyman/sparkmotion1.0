@@ -228,18 +228,21 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          signup_code: string | null
         }
         Insert: {
           code?: string | null
           created_at?: string
           id?: string
           name: string
+          signup_code?: string | null
         }
         Update: {
           code?: string | null
           created_at?: string
           id?: string
           name?: string
+          signup_code?: string | null
         }
         Relationships: []
       }

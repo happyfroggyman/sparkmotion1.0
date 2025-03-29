@@ -24,6 +24,8 @@ import NotFound from "./pages/NotFound";
 import Support from "./pages/Support";
 import StaffAuth from "./pages/staff/auth";
 import ParentAuth from "./pages/parent/auth";
+import ParentSignup from "./pages/parent-signup";
+import ParentSignupSuccess from "./pages/parent-signup/success";
 
 const queryClient = new QueryClient();
 
@@ -41,6 +43,8 @@ const App = () => (
             <Route path="/staff/auth" element={<StaffAuth />} />
             <Route path="/parent/auth" element={<ParentAuth />} />
             <Route path="/staff-portal" element={<StaffPortal />} />
+            <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
+            <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
             
             {/* Protected routes */}
             <Route element={<ProtectedRoute />}>

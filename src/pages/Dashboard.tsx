@@ -4,19 +4,24 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { QuickActions } from '@/components/dashboard/QuickActions';
 import { ClassCalendar } from '@/components/calendar/ClassCalendar';
-import { Users, Calendar, CreditCard, TrendingUp, BarChart, Link as LinkIcon } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Users, Calendar, CreditCard, TrendingUp, BarChart, Link as LinkIcon, QrCode } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StudentForm } from '@/components/students/StudentForm';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import { QRCodeCanvas } from 'qrcode.react';
+import { supabase } from '@/integrations/supabase/client';
+import { Gym } from '@/types/supabase';
 
 const Dashboard = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const { toast } = useToast();
   const { profile, gymData } = useAuth();
   const [copied, setCopied] = useState(false);
+  const [gyms, setGyms] = useState<Gym[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const handleAddStudent = () => {
     setIsAddingStudent(true);
@@ -41,6 +46,45 @@ const Dashboard = () => {
 
       setTimeout(() => setCopied(false), 2000);
     }
+  };
+
+  // Get list of gyms for admin
+  useEffect(() => {
+    const fetchGyms = async () => {
+      if (profile?.role === 'admin') {
+        setIsLoading(true);
+        try {
+          const { data, error } = await supabase
+            .from('gyms')
+            .select('id, name, code, signup_code');
+            
+          if (error) {
+            throw error;
+          }
+          
+          setGyms(data || []);
+        } catch (error: any) {
+          console.error('Error fetching gyms:', error.message);
+          toast({
+            title: 'Error',
+            description: 'Failed to load gym data',
+            variant: 'destructive',
+          });
+        } finally {
+          setIsLoading(false);
+        }
+      }
+    };
+    
+    fetchGyms();
+  }, [profile, toast]);
+  
+  const copySignupLink = (signupLink: string, gymName: string) => {
+    navigator.clipboard.writeText(signupLink);
+    toast({
+      title: 'Copied to clipboard',
+      description: `Signup link for ${gymName} copied to clipboard`,
+    });
   };
 
   return (
@@ -82,6 +126,65 @@ const Dashboard = () => {
                   {copied ? 'Copied!' : 'Copy'}
                 </Button>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+      
+      {/* Parent Signup Links */}
+      {profile?.role === 'admin' && gyms.length > 0 && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5" />
+              Parent Signup Links
+            </CardTitle>
+            <CardDescription>Share these links and QR codes with parents to sign up for your gym</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-6">
+              {gyms.map((gym) => {
+                const signupLink = gym.signup_code 
+                  ? `${window.location.origin}/parent-signup/${gym.signup_code}` 
+                  : null;
+                  
+                return (
+                  <div key={gym.id} className="border p-4 rounded-lg">
+                    <h3 className="text-lg font-medium mb-2">{gym.name}</h3>
+                    {signupLink ? (
+                      <div className="grid md:grid-cols-2 gap-6">
+                        <div>
+                          <p className="mb-2 text-sm text-muted-foreground">
+                            Share this link with parents to allow them to sign up:
+                          </p>
+                          <div className="flex gap-2 mb-4">
+                            <code className="flex-1 px-3 py-2 bg-muted rounded text-sm break-all">
+                              {signupLink}
+                            </code>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => copySignupLink(signupLink, gym.name)}
+                            >
+                              Copy
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-center justify-center">
+                          <p className="mb-2 text-sm text-muted-foreground">Scan QR code to sign up:</p>
+                          <div className="bg-white p-2 rounded-lg">
+                            <QRCodeCanvas value={signupLink} size={150} />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        No signup link available. Please make sure a signup code is set.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </CardContent>
         </Card>
