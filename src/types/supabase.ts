@@ -1,9 +1,10 @@
+
 export type UserRole = 'admin' | 'staff' | 'parent';
 
 export interface Gym {
   id: string;
   name: string;
-  created_at: string;
+  created_at?: string;
   code?: string;
   signup_code?: string;
 }
