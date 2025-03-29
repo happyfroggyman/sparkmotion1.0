@@ -228,6 +228,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          parent_signup_code: string | null
           signup_code: string | null
         }
         Insert: {
@@ -235,6 +236,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          parent_signup_code?: string | null
           signup_code?: string | null
         }
         Update: {
@@ -242,6 +244,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          parent_signup_code?: string | null
           signup_code?: string | null
         }
         Relationships: []

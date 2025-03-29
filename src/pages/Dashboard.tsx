@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StatCard } from '@/components/dashboard/StatCard';
@@ -56,7 +55,7 @@ const Dashboard = () => {
         try {
           const { data, error } = await supabase
             .from('gyms')
-            .select('id, name, code, signup_code');
+            .select('id, name, code, signup_code, parent_signup_code');
             
           if (error) {
             throw error;
@@ -144,8 +143,8 @@ const Dashboard = () => {
           <CardContent>
             <div className="space-y-6">
               {gyms.map((gym) => {
-                const signupLink = gym.signup_code 
-                  ? `${window.location.origin}/parent-signup/${gym.signup_code}` 
+                const signupLink = gym.parent_signup_code 
+                  ? `${window.location.origin}/parent-signup/${gym.parent_signup_code}` 
                   : null;
                   
                 return (
@@ -179,7 +178,7 @@ const Dashboard = () => {
                       </div>
                     ) : (
                       <p className="text-muted-foreground">
-                        No signup link available. Please make sure a signup code is set.
+                        No signup link available. Please make sure a parent signup code is set.
                       </p>
                     )}
                   </div>

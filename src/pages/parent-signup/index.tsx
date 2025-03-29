@@ -22,17 +22,17 @@ export default function ParentSignup() {
   const [loading, setLoading] = useState(false);
   const [fetchingGym, setFetchingGym] = useState(true);
 
-  // Fetch gym data based on signup_code
+  // Fetch gym data based on parent_signup_code
   useEffect(() => {
     const fetchGym = async () => {
       setFetchingGym(true);
-      console.log(`Fetching gym data by signup code: ${gymCode}`);
+      console.log(`Fetching gym data by parent_signup_code: ${gymCode}`);
       
       try {
         const { data, error, count } = await supabase
           .from('gyms')
           .select('id, name, code')
-          .eq('signup_code', gymCode)
+          .eq('parent_signup_code', gymCode)
           .maybeSingle();
 
         if (error) {
@@ -42,13 +42,13 @@ export default function ParentSignup() {
         }
 
         if (!data) {
-          console.log(`No gym found for signup_code: ${gymCode}`);
+          console.log(`No gym found for parent_signup_code: ${gymCode}`);
           setError('Invalid gym code. No gym found with this code.');
           return;
         }
 
         if (count && count > 1) {
-          console.error(`Multiple gyms found for signup_code: ${gymCode}, count: ${count}`);
+          console.error(`Multiple gyms found for parent_signup_code: ${gymCode}, count: ${count}`);
           setError('Invalid gym code. Multiple gyms found with this code.');
           return;
         }
