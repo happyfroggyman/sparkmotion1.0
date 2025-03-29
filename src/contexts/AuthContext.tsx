@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -52,7 +51,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const navigate = useNavigate();
   const { toast } = useToast();
   
-  // Use refs to track the last fetched user ID and whether a fetch is in progress
   const lastFetchedUserIdRef = useRef<string | null>(null);
   const isFetchingRef = useRef(false);
 
@@ -70,17 +68,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUser(session?.user ?? null);
 
         if (session?.user) {
-          // Check if we've already fetched the profile for this user or if a fetch is in progress
           if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
             console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
             return;
           }
 
-          // Mark that a fetch is in progress
           isFetchingRef.current = true;
 
           try {
-            // Use setTimeout to avoid potential deadlocks
             await new Promise(resolve => setTimeout(resolve, 0));
             await fetchUserProfile(session.user);
             lastFetchedUserIdRef.current = session.user.id;
@@ -141,7 +136,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  // New function to handle fetching gym data with retries
   const fetchGymDataWithRetry = async (gymId: string, retries = 3, delay = 5000) => {
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
@@ -153,7 +147,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           .single();
 
         const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(`Fetch gym data timed out after 30 seconds (attempt ${attempt})`)), 30000)
+          setTimeout(() => reject(new Error(`Fetch gym data timed out after 60 seconds (attempt ${attempt})`)), 60000)
         );
 
         const { data: gymData, error: gymError } = await Promise.race([fetchPromise, timeoutPromise]);
@@ -176,7 +170,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (err: any) {
         console.error(`Error fetching gym data (attempt ${attempt}):`, err);
         if (err.message.includes('timed out')) {
-          console.error(`Gym data fetch timed out after 30 seconds (attempt ${attempt})`);
+          console.error(`Gym data fetch timed out after 60 seconds (attempt ${attempt})`);
         } else if (err.message.includes('NetworkError') || err.message.includes('Failed to fetch')) {
           console.error(`Network error detected during gym data fetch (attempt ${attempt}):`, err.message);
         } else {
@@ -199,7 +193,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.log('Adding initial delay before fetching user profile...');
       await new Promise(resolve => setTimeout(resolve, 1000)); // Reduced initial delay to 1 second
 
-      // First, try to get gym data directly from user metadata if available
       if (!user.user_metadata) {
         console.error('No user metadata available for user:', user.id);
       } else if (!user.user_metadata.gym_id) {
@@ -209,11 +202,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const gymId = user.user_metadata.gym_id;
         console.log(`Trying to fetch gym data directly using metadata gym_id: ${gymId}`);
         
-        // Use the new retry mechanism for gym data
         const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
         if (gymError) {
           console.error('Failed to fetch gym data from metadata after all retries:', gymError);
-          // Even with an error, we'll set a fallback gym data
           setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
           console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
         } else if (gymData) {
@@ -223,7 +214,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
       }
 
-      // Continue with user profile fetch regardless of whether gym data fetch succeeded
+      console.log('Adding delay before fetching user profile to avoid rate limiting...');
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
           console.log(`Fetching user profile, attempt ${attempt} of ${retries} for user ID: ${user.id}`);
@@ -237,7 +230,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const { data: userData, error: userError } = await Promise.race([
             fetchPromise,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Fetch user profile timed out after 30 seconds')), 30000)
+              setTimeout(() => reject(new Error('Fetch user profile timed out after 60 seconds')), 60000)
             ),
           ]);
 
@@ -273,13 +266,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             avatar_url: null
           });
 
-          // Only try to fetch gym data if we don't already have it from the metadata fetch
           if (userData.gym_id && !gymData) {
             console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);
             const { data: gymData, error: gymError } = await fetchGymDataWithRetry(userData.gym_id);
             if (gymError) {
               console.error('Failed to fetch gym data after all retries:', gymError);
-              // Even with an error, set a fallback gym data
               setGymData({ id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
               console.log('Set fallback gym data:', { id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
             } else if (gymData) {
@@ -289,7 +280,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
           } else if (!gymData) {
             console.log('No gym_id associated with user, checking user metadata...');
-            // Fallback to user metadata if no gym_id in profile
             if (user.user_metadata?.gym_id) {
               const gymId = user.user_metadata.gym_id;
               console.log(`Falling back to user metadata gym_id: ${gymId}`);
@@ -297,7 +287,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
               if (gymError) {
                 console.error('Failed to fetch gym data from metadata after all retries:', gymError);
-                // Even with an error, set a fallback gym data
                 setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
                 console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
               } else if (gymData) {
@@ -314,9 +303,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } catch (error) {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
           if (attempt === retries) {
-            console.error('All retries exhausted, falling back to metadata...');
+            console.error('All retries exhausted for user profile fetch, falling back to user metadata...');
+            if (user.user_metadata) {
+              setProfile({
+                id: user.id,
+                first_name: user.user_metadata.first_name || 'Unknown',
+                last_name: user.user_metadata.last_name || 'User',
+                role: user.user_metadata.role || null,
+                avatar_url: null
+              });
+              console.log('Set fallback profile from user metadata:', {
+                id: user.id,
+                first_name: user.user_metadata.first_name || 'Unknown',
+                last_name: user.user_metadata.last_name || 'User',
+                role: user.user_metadata.role || null,
+                avatar_url: null
+              });
+            } else {
+              console.error('No user metadata available for fallback');
+              setProfile(null);
+            }
             
-            // Fallback to user metadata if all retries are exhausted and we still don't have gym data
             if (user.user_metadata?.gym_id && !gymData) {
               const gymId = user.user_metadata.gym_id;
               console.log(`Final fallback to user metadata gym_id: ${gymId}`);
@@ -324,7 +331,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
               if (gymError) {
                 console.error('Failed to fetch gym data from metadata fallback after all retries:', gymError);
-                // Even with an error, set a fallback gym data
                 setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
                 console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
               } else if (gymData) {
