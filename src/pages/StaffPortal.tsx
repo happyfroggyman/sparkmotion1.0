@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +25,24 @@ import {
 export default function StaffPortal() {
   const { user, profile, gymData, loading } = useAuth();
   const [showAIChat, setShowAIChat] = useState(false);
+  const navigate = useNavigate();
+  
+  // Check authentication and role on mount
+  useEffect(() => {
+    if (!loading) {
+      if (!user || user.user_metadata?.role !== 'staff') {
+        console.log('User not authenticated or not a staff member, redirecting to /staff/auth');
+        navigate('/staff/auth', { replace: true });
+      } else {
+        console.log('Staff role verified, rendering Staff Portal');
+      }
+    }
+  }, [user, loading, navigate]);
+
+  // Wait for loading to complete and ensure user is authenticated before rendering
+  if (loading || !user || user.user_metadata?.role !== 'staff') {
+    return null; // Prevent flash of content while loading or redirecting
+  }
   
   // Debug logging
   useEffect(() => {
