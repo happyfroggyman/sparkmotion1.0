@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StatCard } from '@/components/dashboard/StatCard';
@@ -49,27 +48,24 @@ const Dashboard = () => {
     }
   };
 
-  // Fetch the admin's gym data
   useEffect(() => {
     const fetchGym = async () => {
       if (profile?.role === 'admin') {
         setIsLoading(true);
         try {
-          // If we have gymData from the AuthContext, use that
           if (gymData) {
             console.log('Using gym data from AuthContext:', gymData);
             setGym({
               id: gymData.id,
               name: gymData.name,
               code: gymData.code,
-              parent_signup_code: gymData.parent_signup_code // This is now valid since we added it to GymData
+              parent_signup_code: gymData.parent_signup_code
             });
             setFetchError(null);
             setIsLoading(false);
             return;
           }
 
-          // Otherwise fetch it from the database
           console.log('Fetching gym data for admin user');
           const { data, error } = await supabase
             .from('gyms')
@@ -110,7 +106,6 @@ const Dashboard = () => {
 
   return (
     <DashboardLayout>
-      {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-2">
         <div>
           <h1 className="text-3xl font-bold">Dashboard</h1>
@@ -121,7 +116,6 @@ const Dashboard = () => {
         </p>
       </div>
       
-      {/* Admin Gym Code Card */}
       {profile?.role === 'admin' && gymData?.code && (
         <Card className="mb-6 bg-muted/50 border-dashed">
           <CardContent className="pt-6">
@@ -152,7 +146,6 @@ const Dashboard = () => {
         </Card>
       )}
       
-      {/* Parent Signup Link */}
       {profile?.role === 'admin' && (
         <Card className="mb-6">
           <CardHeader>
@@ -212,7 +205,6 @@ const Dashboard = () => {
         </Card>
       )}
       
-      {/* Stats Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard 
           title="Total Students" 
@@ -239,19 +231,15 @@ const Dashboard = () => {
         />
       </div>
       
-      {/* Quick Actions */}
       <div className="mb-6">
         <QuickActions onNewStudent={handleAddStudent} />
       </div>
       
-      {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        {/* Calendar */}
         <div className="lg:col-span-2">
           <ClassCalendar />
         </div>
         
-        {/* Revenue Chart */}
         <Card className="h-full">
           <CardHeader>
             <CardTitle className="flex items-center">
@@ -300,7 +288,6 @@ const Dashboard = () => {
         </Card>
       </div>
       
-      {/* New Student Dialog */}
       <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>

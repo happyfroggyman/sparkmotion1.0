@@ -12,12 +12,14 @@ interface UserProfile {
   last_name: string | null;
   role: UserRole | null;
   avatar_url: string | null;
+  gym_id?: string; // Added gym_id field
 }
 
 interface GymData {
   id: string;
   name: string;
   code?: string;
+  parent_signup_code?: string; // Added parent_signup_code field
 }
 
 interface AuthContextType {
