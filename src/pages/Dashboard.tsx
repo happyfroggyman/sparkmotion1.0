@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StatCard } from '@/components/dashboard/StatCard';
@@ -61,7 +62,7 @@ const Dashboard = () => {
               id: gymData.id,
               name: gymData.name,
               code: gymData.code,
-              parent_signup_code: gymData.parent_signup_code
+              parent_signup_code: gymData.parent_signup_code // This is now valid since we added it to GymData
             });
             setFetchError(null);
             setIsLoading(false);
