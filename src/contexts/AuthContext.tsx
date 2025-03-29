@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -133,7 +134,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.log(`Fetching gym data for gym_id: ${gymId}, attempt ${attempt} of ${retries}`);
         const fetchPromise = supabase
           .from('gyms')
-          .select('id, name, code')
+          .select('id, name, code, parent_signup_code')
           .eq('id', gymId)
           .single();
 
@@ -253,14 +254,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             first_name: userData.first_name,
             last_name: userData.last_name,
             role: userData.role,
-            avatar_url: null // This field isn't in your schema but kept for compatibility
+            avatar_url: null, // This field isn't in your schema but kept for compatibility
+            gym_id: userData.gym_id // Make sure to include gym_id in the profile
           });
           console.log('Profile state updated:', {
             id: userData.id,
             first_name: userData.first_name,
             last_name: userData.last_name,
             role: userData.role,
-            avatar_url: null
+            avatar_url: null,
+            gym_id: userData.gym_id
           });
 
           if (userData.gym_id && !gymData) {
@@ -308,14 +311,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 first_name: user.user_metadata.first_name || 'Unknown',
                 last_name: user.user_metadata.last_name || 'User',
                 role: user.user_metadata.role || null,
-                avatar_url: null
+                avatar_url: null,
+                gym_id: user.user_metadata.gym_id // Include gym_id from metadata in the fallback
               });
               console.log('Set fallback profile from user metadata:', {
                 id: user.id,
                 first_name: user.user_metadata.first_name || 'Unknown',
                 last_name: user.user_metadata.last_name || 'User',
                 role: user.user_metadata.role || null,
-                avatar_url: null
+                avatar_url: null,
+                gym_id: user.user_metadata.gym_id
               });
             } else {
               console.error('No user metadata available for fallback');

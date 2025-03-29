@@ -52,6 +52,7 @@ const Dashboard = () => {
   useEffect(() => {
     // Ensure profile data is refreshed when component mounts
     if (profile?.role === 'admin') {
+      console.log('Refreshing profile on mount');
       refreshProfile();
     }
   }, [profile?.role, refreshProfile]);
@@ -74,11 +75,18 @@ const Dashboard = () => {
             return;
           }
 
-          console.log('Fetching gym data for admin user');
+          if (!profile.gym_id) {
+            console.log('No gym_id found in profile:', profile);
+            setFetchError('No associated gym found. Please contact support.');
+            setIsLoading(false);
+            return;
+          }
+
+          console.log('Fetching gym data for admin user with gym_id:', profile.gym_id);
           const { data, error } = await supabase
             .from('gyms')
             .select('id, name, code, signup_code, parent_signup_code')
-            .eq('id', profile.gym_id || '')
+            .eq('id', profile.gym_id)
             .maybeSingle();
             
           if (error) {
