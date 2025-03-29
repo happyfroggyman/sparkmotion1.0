@@ -29,18 +29,31 @@ export default function ParentSignup() {
       console.log(`Fetching gym data by signup code: ${gymCode}`);
       
       try {
-        const { data, error } = await supabase
+        const { data, error, count } = await supabase
           .from('gyms')
           .select('id, name, code')
           .eq('signup_code', gymCode)
-          .single();
+          .maybeSingle();
 
-        if (error || !data) {
-          console.error('Error fetching gym data:', error?.message || 'Gym not found');
-          setError('Invalid gym code. Please check the link and try again.');
+        if (error) {
+          console.error('Error fetching gym data:', error.message, error.details);
+          setError('Failed to fetch gym data. Please try again later.');
           return;
         }
 
+        if (!data) {
+          console.log(`No gym found for signup_code: ${gymCode}`);
+          setError('Invalid gym code. No gym found with this code.');
+          return;
+        }
+
+        if (count && count > 1) {
+          console.error(`Multiple gyms found for signup_code: ${gymCode}, count: ${count}`);
+          setError('Invalid gym code. Multiple gyms found with this code.');
+          return;
+        }
+
+        console.log('Gym data fetched successfully:', data);
         setGym(data);
       } catch (err: any) {
         console.error('Error:', err.message);
