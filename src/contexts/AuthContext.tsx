@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Session, User } from '@supabase/supabase-js';
@@ -67,21 +68,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
 
+        // Set loading to false after basic auth state is updated, but before profile fetch
+        setLoading(false);
+
         if (session?.user) {
           if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
             console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
             return;
           }
 
-          isFetchingRef.current = true;
-
-          try {
-            await new Promise(resolve => setTimeout(resolve, 0));
-            await fetchUserProfile(session.user);
-            lastFetchedUserIdRef.current = session.user.id;
-          } finally {
-            isFetchingRef.current = false;
-          }
+          // Fetch profile in the background without blocking UI
+          setTimeout(() => {
+            fetchUserProfile(session.user);
+          }, 0);
         } else {
           setProfile(null);
           setGymData(null);
@@ -104,35 +103,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
         
+        // Set loading to false after basic auth state is updated
+        setLoading(false);
+        
         if (session?.user && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
-          isFetchingRef.current = true;
-          try {
-            await fetchUserProfile(session.user);
-            lastFetchedUserIdRef.current = session.user.id;
-          } finally {
-            isFetchingRef.current = false;
-          }
+          // Fetch profile in the background without blocking UI
+          setTimeout(() => {
+            fetchUserProfile(session.user);
+          }, 0);
         }
       } catch (error) {
         console.error('Error initializing auth:', error);
       } finally {
-        setLoading(false);
         setInitialized(true);
       }
     };
-
-    const loadingTimeout = setTimeout(() => {
-      if (loading) {
-        console.warn('Auth loading state timed out after 5s, forcing loading to false');
-        setLoading(false);
-      }
-    }, 5000);
 
     initializeAuth();
 
     return () => {
       subscription.unsubscribe();
-      clearTimeout(loadingTimeout);
     };
   }, []);
 
@@ -190,6 +180,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchUserProfile = async (user: User, retries = 3, delay = 1000) => {
     try {
+      if (isFetchingRef.current) {
+        console.log(`Profile fetch already in progress for user ${user.id}, waiting for it to complete.`);
+        return;
+      }
+
+      isFetchingRef.current = true;
       console.log('Adding initial delay before fetching user profile...');
       await new Promise(resolve => setTimeout(resolve, 1000)); // Reduced initial delay to 1 second
 
@@ -299,6 +295,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
           }
          
+          lastFetchedUserIdRef.current = user.id;
           return;
         } catch (error) {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
@@ -341,6 +338,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
               console.error('No gym_id found in user metadata for final fallback');
             }
+            
+            lastFetchedUserIdRef.current = user.id;
           } else {
             console.log(`Retrying after ${delay * attempt}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay * attempt));
@@ -350,7 +349,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch (error) {
       console.error('Error fetching user profile after all retries:', error);
     } finally {
-      setLoading(false);
+      isFetchingRef.current = false;
     }
   };
 

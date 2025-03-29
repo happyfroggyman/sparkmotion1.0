@@ -108,6 +108,7 @@ const StaffAuth = () => {
         description: 'Redirecting to staff portal...',
       });
 
+      // Immediate redirect to staff portal
       navigate('/staff-portal');
     } catch (error: any) {
       console.error("Login process failed:", error);
@@ -116,9 +117,7 @@ const StaffAuth = () => {
         description: error.message, 
         variant: 'destructive' 
       });
-    } finally {
       setIsLoading(false);
-      console.log("Login process completed");
     }
   };
 
@@ -167,6 +166,7 @@ const StaffAuth = () => {
         description: 'Welcome to the staff portal!',
       });
 
+      // Immediate redirect to staff portal
       navigate('/staff-portal');
     } catch (error: any) {
       console.error("Signup error:", error);
@@ -175,7 +175,6 @@ const StaffAuth = () => {
         description: error.message,
         variant: 'destructive',
       });
-    } finally {
       setIsLoading(false);
     }
   };
