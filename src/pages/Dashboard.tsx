@@ -19,8 +19,9 @@ const Dashboard = () => {
   const { toast } = useToast();
   const { profile, gymData } = useAuth();
   const [copied, setCopied] = useState(false);
-  const [gyms, setGyms] = useState<Gym[]>([]);
+  const [gym, setGym] = useState<Gym | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const handleAddStudent = () => {
     setIsAddingStudent(true);
@@ -47,36 +48,56 @@ const Dashboard = () => {
     }
   };
 
-  // Get list of gyms for admin
+  // Fetch the admin's gym data
   useEffect(() => {
-    const fetchGyms = async () => {
+    const fetchGym = async () => {
       if (profile?.role === 'admin') {
         setIsLoading(true);
         try {
+          // If we have gymData from the AuthContext, use that
+          if (gymData) {
+            console.log('Using gym data from AuthContext:', gymData);
+            setGym({
+              id: gymData.id,
+              name: gymData.name,
+              code: gymData.code,
+              parent_signup_code: gymData.parent_signup_code
+            });
+            setFetchError(null);
+            setIsLoading(false);
+            return;
+          }
+
+          // Otherwise fetch it from the database
+          console.log('Fetching gym data for admin user');
           const { data, error } = await supabase
             .from('gyms')
-            .select('id, name, code, signup_code, parent_signup_code');
+            .select('id, name, code, signup_code, parent_signup_code')
+            .eq('id', profile.gym_id || '')
+            .maybeSingle();
             
           if (error) {
-            throw error;
+            console.error('Error fetching gym data:', error.message);
+            setFetchError('Failed to load gym data. Please try again later.');
+          } else if (!data) {
+            console.log('No gym found for this admin');
+            setFetchError('No gym found for this admin. Please contact support.');
+          } else {
+            console.log('Gym data fetched successfully:', data);
+            setGym(data);
+            setFetchError(null);
           }
-          
-          setGyms(data || []);
         } catch (error: any) {
-          console.error('Error fetching gyms:', error.message);
-          toast({
-            title: 'Error',
-            description: 'Failed to load gym data',
-            variant: 'destructive',
-          });
+          console.error('Error fetching gym:', error.message);
+          setFetchError('Failed to load gym data. Please try again later.');
         } finally {
           setIsLoading(false);
         }
       }
     };
     
-    fetchGyms();
-  }, [profile, toast]);
+    fetchGym();
+  }, [profile, gymData, toast]);
   
   const copySignupLink = (signupLink: string, gymName: string) => {
     navigator.clipboard.writeText(signupLink);
@@ -130,61 +151,62 @@ const Dashboard = () => {
         </Card>
       )}
       
-      {/* Parent Signup Links */}
-      {profile?.role === 'admin' && gyms.length > 0 && (
+      {/* Parent Signup Link */}
+      {profile?.role === 'admin' && (
         <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <QrCode className="h-5 w-5" />
-              Parent Signup Links
+              Parent Signup Link
             </CardTitle>
-            <CardDescription>Share these links and QR codes with parents to sign up for your gym</CardDescription>
+            <CardDescription>Share this link and QR code with parents to sign up for your gym</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-6">
-              {gyms.map((gym) => {
-                const signupLink = gym.parent_signup_code 
-                  ? `${window.location.origin}/parent-signup/${gym.parent_signup_code}` 
-                  : null;
-                  
-                return (
-                  <div key={gym.id} className="border p-4 rounded-lg">
-                    <h3 className="text-lg font-medium mb-2">{gym.name}</h3>
-                    {signupLink ? (
-                      <div className="grid md:grid-cols-2 gap-6">
-                        <div>
-                          <p className="mb-2 text-sm text-muted-foreground">
-                            Share this link with parents to allow them to sign up:
-                          </p>
-                          <div className="flex gap-2 mb-4">
-                            <code className="flex-1 px-3 py-2 bg-muted rounded text-sm break-all">
-                              {signupLink}
-                            </code>
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              onClick={() => copySignupLink(signupLink, gym.name)}
-                            >
-                              Copy
-                            </Button>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-center justify-center">
-                          <p className="mb-2 text-sm text-muted-foreground">Scan QR code to sign up:</p>
-                          <div className="bg-white p-2 rounded-lg">
-                            <QRCodeCanvas value={signupLink} size={150} />
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-muted-foreground">
-                        No signup link available. Please make sure a parent signup code is set.
+            {isLoading ? (
+              <div className="text-center py-6">Loading gym data...</div>
+            ) : fetchError ? (
+              <div className="text-red-500 py-6">{fetchError}</div>
+            ) : gym ? (
+              <div className="border p-4 rounded-lg">
+                <h3 className="text-lg font-medium mb-2">{gym.name}</h3>
+                {gym.parent_signup_code ? (
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div>
+                      <p className="mb-2 text-sm text-muted-foreground">
+                        Share this link with parents to allow them to sign up:
                       </p>
-                    )}
+                      <div className="flex gap-2 mb-4">
+                        <code className="flex-1 px-3 py-2 bg-muted rounded text-sm break-all">
+                          {`${window.location.origin}/parent-signup/${gym.parent_signup_code}`}
+                        </code>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => copySignupLink(`${window.location.origin}/parent-signup/${gym.parent_signup_code}`, gym.name)}
+                        >
+                          Copy
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-center justify-center">
+                      <p className="mb-2 text-sm text-muted-foreground">Scan QR code to sign up:</p>
+                      <div className="bg-white p-2 rounded-lg">
+                        <QRCodeCanvas 
+                          value={`${window.location.origin}/parent-signup/${gym.parent_signup_code}`} 
+                          size={150} 
+                        />
+                      </div>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
+                ) : (
+                  <p className="text-muted-foreground">
+                    No signup link available. Please make sure a parent signup code is set.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-6">No gym data found</div>
+            )}
           </CardContent>
         </Card>
       )}
