@@ -22,41 +22,44 @@ import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { MessageProvider } from '@/contexts/MessageContext';
 
 function App() {
   return (
     <AuthProvider>
-      <Routes>
-        {/* Public routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
-        <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
-        <Route path="/admin/auth" element={<AdminAuth />} />
-        <Route path="/parent/auth" element={<ParentAuth />} />
-        <Route path="/staff/auth" element={<StaffAuth />} />
+      <MessageProvider>
+        <Routes>
+          {/* Public routes */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
+          <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
+          <Route path="/admin/auth" element={<AdminAuth />} />
+          <Route path="/parent/auth" element={<ParentAuth />} />
+          <Route path="/staff/auth" element={<StaffAuth />} />
 
-        {/* Protected routes */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/calendar" element={<Calendar />} />
-          <Route path="/students" element={<Students />} />
-          <Route path="/classes" element={<ClassScheduling />} />
-          <Route path="/progress" element={<Progress />} />
-          <Route path="/inventory" element={<Inventory />} />
-          <Route path="/reports" element={<Reports />} />
-          <Route path="/staff" element={<StaffManagement />} />
-          <Route path="/settings/*" element={<Settings />} />
-          <Route path="/support" element={<Support />} />
-          <Route path="/staff-portal" element={<StaffPortal />} />
-          
-          {/* Parent portal routes */}
-          <Route path="/parent-portal" element={<ParentPortal />} />
-        </Route>
+          {/* Protected routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/students" element={<Students />} />
+            <Route path="/classes" element={<ClassScheduling />} />
+            <Route path="/progress" element={<Progress />} />
+            <Route path="/inventory" element={<Inventory />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/staff" element={<StaffManagement />} />
+            <Route path="/settings/*" element={<Settings />} />
+            <Route path="/support" element={<Support />} />
+            <Route path="/staff-portal" element={<StaffPortal />} />
+            
+            {/* Parent portal routes */}
+            <Route path="/parent-portal" element={<ParentPortal />} />
+          </Route>
 
-        {/* 404 page */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+          {/* 404 page */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </MessageProvider>
     </AuthProvider>
   );
 }
