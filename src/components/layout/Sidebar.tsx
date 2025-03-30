@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { 
@@ -23,7 +24,7 @@ import { AIChatbox } from '@/components/chat/AIChatbox';
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
   { name: 'Calendar', href: '/calendar', icon: Calendar },
-  { name: 'Class Scheduling', href: '/class-scheduling', icon: ClipboardList },
+  { name: 'Class Scheduling', href: '/classes', icon: ClipboardList },
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Staff', href: '/staff', icon: DollarSign },
   { name: 'Progress', href: '/progress', icon: Star },
