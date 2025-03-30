@@ -22,7 +22,10 @@ export default function Login() {
     setError(null);
 
     try {
+      console.log('Starting login process...');
       console.log('Attempting login with email:', email);
+      console.log('Password length:', password.length); // For security, only log the length
+      
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -34,6 +37,9 @@ export default function Login() {
       }
 
       console.log('Login successful:', data);
+      console.log('User ID:', data.user?.id);
+      console.log('User metadata:', data.user?.user_metadata);
+      console.log('Session present:', !!data.session);
       
       // Get the user's role
       const { data: userData, error: userError } = await supabase
@@ -44,10 +50,12 @@ export default function Login() {
         
       if (userError) {
         console.error('Error fetching user role:', userError.message);
+      } else {
+        console.log('User role from database:', userData?.role);
       }
       
       const role = userData?.role || data.user.user_metadata?.role;
-      console.log('User role:', role);
+      console.log('Final determined user role:', role);
 
       toast({
         title: 'Login Successful',
@@ -73,6 +81,7 @@ export default function Login() {
       });
     } finally {
       setLoading(false);
+      console.log('Login process completed');
     }
   };
 
