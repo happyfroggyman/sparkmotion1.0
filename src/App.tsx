@@ -1,7 +1,6 @@
 
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import Login from '@/pages/login';
 import Dashboard from '@/pages/Dashboard';
 import Calendar from '@/pages/Calendar';
 import Students from '@/pages/Students';
@@ -20,6 +19,7 @@ import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
 import AdminAuth from '@/pages/AdminAuth';
 import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
+import AuthSelection from '@/pages/auth';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MessageProvider } from '@/contexts/MessageContext';
@@ -30,7 +30,7 @@ function App() {
       <MessageProvider>
         <Routes>
           {/* Public routes */}
-          <Route path="/login" element={<Login />} />
+          <Route path="/auth" element={<AuthSelection />} />
           <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
           <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
           <Route path="/admin/auth" element={<AdminAuth />} />

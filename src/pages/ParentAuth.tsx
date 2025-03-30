@@ -163,9 +163,9 @@ const ParentAuth = () => {
     }
   };
 
-  const goToMainLogin = () => {
-    console.log('ParentAuth: Redirecting to main login page');
-    navigate('/login');
+  const goToRoleSelection = () => {
+    console.log('ParentAuth: Redirecting to role selection page');
+    navigate('/auth');
   };
 
   return (
@@ -193,13 +193,6 @@ const ParentAuth = () => {
                   disabled={isLoading}
                 >
                   {isLoading ? 'Logging out...' : 'Logout Current User'}
-                </Button>
-                <Button 
-                  onClick={goToMainLogin}
-                  variant="outline" 
-                  className="w-full"
-                >
-                  Go to Main Login Page
                 </Button>
               </div>
             </div>
@@ -249,8 +242,8 @@ const ParentAuth = () => {
           </Form>
         </CardContent>
         <CardFooter className="justify-center flex flex-col space-y-2">
-          <Button variant="link" onClick={goToMainLogin}>
-            Go to Main Login Page
+          <Button variant="link" onClick={goToRoleSelection}>
+            Back to Role Selection
           </Button>
           <Button variant="link" onClick={() => navigate('/')}>
             Back to Home

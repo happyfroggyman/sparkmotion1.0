@@ -14,9 +14,9 @@ export const ProtectedRoute = () => {
     console.log('ProtectedRoute: Current path:', location.pathname);
   }, [user, session, loading, profile?.role, location.pathname, user?.user_metadata?.role]);
 
-  // Always allow access to login page, even when authenticated
-  if (location.pathname === '/login') {
-    console.log('ProtectedRoute: On /login page, allowing access regardless of auth state');
+  // Allow access to auth pages regardless of authentication state
+  if (location.pathname === '/admin/auth' || location.pathname === '/parent/auth' || location.pathname === '/staff/auth' || location.pathname === '/auth') {
+    console.log('ProtectedRoute: On auth page, allowing access regardless of auth state');
     return <Outlet />;
   }
 
@@ -29,10 +29,10 @@ export const ProtectedRoute = () => {
     );
   }
 
-  // If not authenticated, redirect to login page
+  // If not authenticated, redirect to auth selection page
   if (!session || !user) {
-    console.log('User not authenticated, redirecting to /login from', location.pathname);
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    console.log('User not authenticated, redirecting to /auth from', location.pathname);
+    return <Navigate to="/auth" replace state={{ from: location }} />;
   }
 
   // Determine the user role: prefer profile.role, fall back to user.user_metadata.role
@@ -51,13 +51,13 @@ export const ProtectedRoute = () => {
 
   // If authenticated as parent, redirect to parent portal
   if (userRole === 'parent' && !location.pathname.startsWith('/parent-portal')) {
-    console.log('Parent user detected, redirecting to parent portal');
+    console.log('ProtectedRoute: Parent user detected, redirecting to parent portal');
     return <Navigate to="/parent-portal" replace />;
   }
 
   // If authenticated as admin or staff, but trying to access parent portal, redirect to dashboard
   if (userRole !== 'parent' && location.pathname.startsWith('/parent-portal')) {
-    console.log('Non-parent user trying to access parent portal, redirecting to dashboard');
+    console.log('ProtectedRoute: Non-parent user trying to access parent portal, redirecting to dashboard');
     return <Navigate to="/dashboard" replace />;
   }
 
