@@ -99,7 +99,30 @@ export default function ParentSignup() {
         throw error;
       }
 
+      if (!data.user) {
+        throw new Error('User creation failed');
+      }
+
       console.log(`Parent signup successful for gym_id: ${gym.id}`, data);
+
+      // Insert the user into the `users` table
+      const { error: insertError } = await supabase
+        .from('users')
+        .insert({
+          id: data.user.id,
+          email,
+          role: 'parent',
+          gym_id: gym.id,
+          first_name: firstName,
+          last_name: lastName,
+          created_at: new Date().toISOString(),
+        });
+
+      if (insertError) {
+        console.error('Error inserting user into users table:', insertError.message);
+        throw new Error('Failed to complete registration. Please contact support.');
+      }
+
       toast({
         title: 'Account created successfully',
         description: 'Please check your email to verify your account.',
