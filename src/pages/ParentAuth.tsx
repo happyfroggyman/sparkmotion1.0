@@ -62,6 +62,7 @@ const ParentAuth = () => {
   // Check if user is already logged in
   useEffect(() => {
     const checkSession = async () => {
+      console.log('ParentAuth: Checking current session');
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
         console.log('ParentAuth: User already signed in:', session.user.id);

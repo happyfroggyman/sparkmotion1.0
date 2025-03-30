@@ -9,9 +9,10 @@ export const ProtectedRoute = () => {
 
   useEffect(() => {
     console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading);
-    console.log('ProtectedRoute: User role:', profile?.role);
+    console.log('ProtectedRoute: User role from profile:', profile?.role);
+    console.log('ProtectedRoute: User role from metadata:', user?.user_metadata?.role);
     console.log('ProtectedRoute: Current path:', location.pathname);
-  }, [user, session, loading, profile?.role, location.pathname]);
+  }, [user, session, loading, profile?.role, location.pathname, user?.user_metadata?.role]);
 
   // Always allow access to login page, even when authenticated
   if (location.pathname === '/login') {
@@ -34,14 +35,28 @@ export const ProtectedRoute = () => {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
+  // Determine the user role: prefer profile.role, fall back to user.user_metadata.role
+  const userRole = profile?.role || user.user_metadata?.role;
+  console.log('ProtectedRoute: Determined user role:', userRole);
+
+  // If role is still undefined, wait (show loading) to avoid incorrect redirects
+  if (!userRole) {
+    console.log('ProtectedRoute: User role not yet determined, waiting...');
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
   // If authenticated as parent, redirect to parent portal
-  if (profile?.role === 'parent' && !location.pathname.startsWith('/parent-portal')) {
+  if (userRole === 'parent' && !location.pathname.startsWith('/parent-portal')) {
     console.log('Parent user detected, redirecting to parent portal');
     return <Navigate to="/parent-portal" replace />;
   }
 
   // If authenticated as admin or staff, but trying to access parent portal, redirect to dashboard
-  if (profile?.role !== 'parent' && location.pathname.startsWith('/parent-portal')) {
+  if (userRole !== 'parent' && location.pathname.startsWith('/parent-portal')) {
     console.log('Non-parent user trying to access parent portal, redirecting to dashboard');
     return <Navigate to="/dashboard" replace />;
   }
