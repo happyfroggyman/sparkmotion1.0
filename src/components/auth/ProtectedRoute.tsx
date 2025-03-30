@@ -10,7 +10,14 @@ export const ProtectedRoute = () => {
   useEffect(() => {
     console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading);
     console.log('ProtectedRoute: User role:', profile?.role);
-  }, [user, session, loading, profile?.role]);
+    console.log('ProtectedRoute: Current path:', location.pathname);
+  }, [user, session, loading, profile?.role, location.pathname]);
+
+  // Always allow access to login page, even when authenticated
+  if (location.pathname === '/login') {
+    console.log('ProtectedRoute: On /login page, allowing access regardless of auth state');
+    return <Outlet />;
+  }
 
   // While checking authentication state, show loading spinner
   if (loading) {
