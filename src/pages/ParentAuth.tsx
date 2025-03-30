@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -55,8 +55,35 @@ type AuthFormValues = z.infer<typeof authFormSchema>;
 const ParentAuth = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login');
+  const [currentUser, setCurrentUser] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Check if user is already logged in
+  useEffect(() => {
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        console.log('ParentAuth: User already signed in:', session.user.id);
+        console.log('Current user email:', session.user.email);
+        setCurrentUser(session.user.email);
+        
+        // Check user role from metadata
+        const userRole = session?.user?.user_metadata?.role;
+        console.log('ParentAuth: Current user role:', userRole);
+        
+        // If user is already a parent, redirect to parent portal
+        if (userRole === 'parent') {
+          console.log('ParentAuth: Parent user detected, redirecting to parent portal');
+          navigate('/parent-portal');
+        }
+      } else {
+        console.log('ParentAuth: No user signed in');
+        setCurrentUser(null);
+      }
+    };
+    checkSession();
+  }, [navigate]);
 
   // Fetch gyms for dropdown with improved debugging
   const { data: gyms, isLoading: gymsLoading } = useQuery({
@@ -87,24 +114,59 @@ const ParentAuth = () => {
     },
   });
 
+  const handleLogout = async () => {
+    console.log('ParentAuth: Logging out current user...');
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error('ParentAuth: Error logging out:', error.message);
+        toast({
+          title: 'Logout Failed',
+          description: error.message || 'An error occurred during logout.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      console.log('ParentAuth: User logged out successfully');
+      setCurrentUser(null);
+      toast({
+        title: 'Logged Out',
+        description: 'You have been logged out successfully.',
+      });
+    } catch (err: any) {
+      console.error('ParentAuth: Logout error:', err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Handle parent login
   const handleLogin = async (values: Partial<AuthFormValues>) => {
     setIsLoading(true);
     try {
+      console.log('ParentAuth: Starting login process...');
+      console.log('ParentAuth: Attempting login with email:', values.email);
+      
       const { error } = await supabase.auth.signInWithPassword({
         email: values.email!,
         password: values.password!,
       });
 
       if (error) {
+        console.error('ParentAuth: Login error:', error.message);
         throw error;
       }
 
+      console.log('ParentAuth: Login successful, checking user role');
+      
       // Check user role
       const { data: { session } } = await supabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
+      console.log('ParentAuth: User role from metadata:', userRole);
 
       if (userRole !== 'parent') {
+        console.error('ParentAuth: Non-parent user detected, logging out');
         await supabase.auth.signOut();
         throw new Error('You do not have parent permissions. Please use the appropriate login page.');
       }
@@ -116,6 +178,7 @@ const ParentAuth = () => {
 
       navigate('/parent-portal');
     } catch (error: any) {
+      console.error('ParentAuth: Login failed:', error.message);
       toast({
         title: 'Login failed',
         description: error.message,
@@ -123,6 +186,7 @@ const ParentAuth = () => {
       });
     } finally {
       setIsLoading(false);
+      console.log('ParentAuth: Login process completed');
     }
   };
 
@@ -130,6 +194,9 @@ const ParentAuth = () => {
   const handleSignup = async (values: AuthFormValues) => {
     setIsLoading(true);
     try {
+      console.log('ParentAuth: Starting signup process...');
+      console.log('ParentAuth: Creating parent user with email:', values.email);
+      
       // Call the Supabase Edge Function to create the parent user
       const { data, error } = await supabase.functions.invoke('create_parent_user', {
         body: {
@@ -140,13 +207,17 @@ const ParentAuth = () => {
       });
 
       if (error) {
+        console.error('ParentAuth: Signup error from edge function:', error);
         throw new Error(error.message || 'Failed to create parent account');
       }
 
       if (!data || data.error) {
+        console.error('ParentAuth: Signup data error:', data?.error);
         throw new Error(data?.error || 'Failed to create parent account');
       }
 
+      console.log('ParentAuth: Signup successful, logging in with new account');
+      
       // Login with the newly created account
       const { error: loginError } = await supabase.auth.signInWithPassword({
         email: values.email,
@@ -154,6 +225,7 @@ const ParentAuth = () => {
       });
 
       if (loginError) {
+        console.error('ParentAuth: Login after signup error:', loginError);
         throw loginError;
       }
 
@@ -164,6 +236,7 @@ const ParentAuth = () => {
 
       navigate('/parent-portal');
     } catch (error: any) {
+      console.error('ParentAuth: Registration failed:', error.message);
       toast({
         title: 'Registration failed',
         description: error.message,
@@ -171,15 +244,22 @@ const ParentAuth = () => {
       });
     } finally {
       setIsLoading(false);
+      console.log('ParentAuth: Signup process completed');
     }
   };
 
   const onSubmit = (values: AuthFormValues) => {
+    console.log('ParentAuth: Form submitted for', activeTab);
     if (activeTab === 'login') {
       handleLogin(values);
     } else {
       handleSignup(values);
     }
+  };
+
+  const goToMainLogin = () => {
+    console.log('ParentAuth: Redirecting to main login page');
+    navigate('/login');
   };
 
   console.log('Parent Auth: Current gyms in state:', gyms);
@@ -194,6 +274,33 @@ const ParentAuth = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {currentUser && (
+            <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
+              <p className="text-sm text-yellow-700">
+                A user is currently logged in: <strong>{currentUser}</strong>
+              </p>
+              <p className="text-xs text-yellow-600 mt-1">
+                This might not be a parent account. You can:
+              </p>
+              <div className="mt-2 space-y-2">
+                <Button 
+                  onClick={handleLogout} 
+                  className="w-full bg-red-500 hover:bg-red-600 text-white"
+                  disabled={isLoading}
+                >
+                  {isLoading ? 'Logging out...' : 'Logout Current User'}
+                </Button>
+                <Button 
+                  onClick={goToMainLogin}
+                  variant="outline" 
+                  className="w-full"
+                >
+                  Go to Main Login Page
+                </Button>
+              </div>
+            </div>
+          )}
+          
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'login' | 'signup')}>
             <TabsList className="grid w-full grid-cols-2 mb-6">
               <TabsTrigger value="login">Login</TabsTrigger>
@@ -284,7 +391,10 @@ const ParentAuth = () => {
             </Form>
           </Tabs>
         </CardContent>
-        <CardFooter className="justify-center">
+        <CardFooter className="justify-center flex flex-col space-y-2">
+          <Button variant="link" onClick={goToMainLogin}>
+            Go to Main Login Page
+          </Button>
           <Button variant="link" onClick={() => navigate('/')}>
             Back to Home
           </Button>

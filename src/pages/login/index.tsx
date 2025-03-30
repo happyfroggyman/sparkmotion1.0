@@ -1,10 +1,10 @@
 
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Helmet } from 'react-helmet';
 
@@ -186,6 +186,14 @@ export default function Login() {
             </Button>
           </form>
         </CardContent>
+        <CardFooter className="flex flex-col space-y-2">
+          <div className="text-sm text-center text-gray-600">
+            Are you a parent? <Link to="/parent/auth" className="text-blue-600 hover:underline">Go to Parent Login</Link>
+          </div>
+          <div className="text-sm text-center text-gray-500">
+            Don't have an account? Contact your administrator.
+          </div>
+        </CardFooter>
       </Card>
     </div>
   );
