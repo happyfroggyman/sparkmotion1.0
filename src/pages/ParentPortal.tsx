@@ -10,10 +10,35 @@ import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import { useState } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ParentPortal() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const handleLogout = async () => {
+    try {
+      await supabase.auth.signOut();
+      toast({
+        title: "Logged out",
+        description: "You have been successfully logged out",
+      });
+      navigate("/login");
+    } catch (error) {
+      console.error("Error logging out:", error);
+      toast({
+        title: "Error",
+        description: "Failed to log out. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -22,11 +47,17 @@ export default function ParentPortal() {
       </Helmet>
       
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
-          <p className="text-muted-foreground mt-2">
-            Manage enrollments, track progress, and handle payments for your children.
-          </p>
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
+            <p className="text-muted-foreground mt-2">
+              Manage enrollments, track progress, and handle payments for your children.
+            </p>
+          </div>
+          <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
+            <LogOut size={16} />
+            <span>Logout</span>
+          </Button>
         </div>
 
         <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
