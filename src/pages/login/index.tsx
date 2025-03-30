@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,50 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<string | null>(null);
+
+  // Check if a user is already signed in
+  useEffect(() => {
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        console.log('Login page: User already signed in:', session.user.id);
+        console.log('Current user email:', session.user.email);
+        setCurrentUser(session.user.email);
+      } else {
+        console.log('Login page: No user signed in');
+        setCurrentUser(null);
+      }
+    };
+    checkSession();
+  }, []);
+
+  const handleLogout = async () => {
+    console.log('Logging out current user...');
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error('Error logging out:', error.message);
+        toast({
+          title: 'Logout Failed',
+          description: error.message || 'An error occurred during logout.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      console.log('User logged out successfully');
+      setCurrentUser(null);
+      toast({
+        title: 'Logged Out',
+        description: 'You have been logged out successfully.',
+      });
+    } catch (err: any) {
+      console.error('Logout error:', err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,6 +141,20 @@ export default function Login() {
           <CardDescription>Enter your credentials to access your account.</CardDescription>
         </CardHeader>
         <CardContent>
+          {currentUser && (
+            <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
+              <p className="text-sm text-yellow-700">
+                A user is currently logged in: <strong>{currentUser}</strong>
+              </p>
+              <Button 
+                onClick={handleLogout} 
+                className="mt-2 w-full bg-red-500 hover:bg-red-600 text-white"
+                disabled={loading}
+              >
+                {loading ? 'Logging out...' : 'Logout Current User'}
+              </Button>
+            </div>
+          )}
           {error && <div className="text-red-500 mb-4">{error}</div>}
           <form onSubmit={handleLogin} className="space-y-4">
             <div>

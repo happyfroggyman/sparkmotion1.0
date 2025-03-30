@@ -1,7 +1,7 @@
 
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
 import { useEffect } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 
 export const ProtectedRoute = () => {
   const { user, session, profile, loading } = useAuth();
