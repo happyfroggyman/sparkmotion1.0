@@ -163,11 +163,6 @@ const ParentAuth = () => {
     }
   };
 
-  const goToRoleSelection = () => {
-    console.log('ParentAuth: Redirecting to role selection page');
-    navigate('/auth');
-  };
-
   return (
     <div className="flex justify-center items-center min-h-screen bg-gray-50 p-4">
       <Card className="w-full max-w-md">
@@ -242,9 +237,6 @@ const ParentAuth = () => {
           </Form>
         </CardContent>
         <CardFooter className="justify-center flex flex-col space-y-2">
-          <Button variant="link" onClick={goToRoleSelection}>
-            Back to Role Selection
-          </Button>
           <Button variant="link" onClick={() => navigate('/')}>
             Back to Home
           </Button>
