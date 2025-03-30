@@ -4,12 +4,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useEffect } from 'react';
 
 export const ProtectedRoute = () => {
-  const { user, session, loading } = useAuth();
+  const { user, session, profile, loading } = useAuth();
   const location = useLocation();
 
   useEffect(() => {
     console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading);
-  }, [user, session, loading]);
+    console.log('ProtectedRoute: User role:', profile?.role);
+  }, [user, session, loading, profile?.role]);
 
   // While checking authentication state, show loading spinner
   if (loading) {
@@ -20,10 +21,22 @@ export const ProtectedRoute = () => {
     );
   }
 
-  // If not authenticated, redirect to admin login page
+  // If not authenticated, redirect to login page
   if (!session || !user) {
-    console.log('User not authenticated, redirecting to /admin/auth from', location.pathname);
-    return <Navigate to="/admin/auth" replace state={{ from: location }} />;
+    console.log('User not authenticated, redirecting to /login from', location.pathname);
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+
+  // If authenticated as parent, redirect to parent portal
+  if (profile?.role === 'parent' && !location.pathname.startsWith('/parent-portal')) {
+    console.log('Parent user detected, redirecting to parent portal');
+    return <Navigate to="/parent-portal" replace />;
+  }
+
+  // If authenticated as admin or staff, but trying to access parent portal, redirect to dashboard
+  if (profile?.role !== 'parent' && location.pathname.startsWith('/parent-portal')) {
+    console.log('Non-parent user trying to access parent portal, redirecting to dashboard');
+    return <Navigate to="/dashboard" replace />;
   }
 
   // If authenticated, show the protected route

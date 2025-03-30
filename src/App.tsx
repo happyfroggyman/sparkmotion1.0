@@ -1,73 +1,63 @@
+import React from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Login from '@/pages/login';
+import Dashboard from '@/pages/Dashboard';
+import Calendar from '@/pages/Calendar';
+import Students from '@/pages/Students';
+import ClassScheduling from '@/pages/ClassScheduling';
+import Progress from '@/pages/Progress';
+import Inventory from '@/pages/Inventory';
+import Reports from '@/pages/Reports';
+import StaffManagement from '@/pages/StaffManagement';
+import Settings from '@/pages/Settings';
+import Support from '@/pages/Support';
+import StaffPortal from '@/pages/StaffPortal';
+import ParentPortal from '@/pages/ParentPortal';
+import NotFound from '@/pages/NotFound';
+import ParentSignup from '@/pages/parent-signup';
+import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
+import AdminAuth from '@/pages/AdminAuth';
+import ParentAuth from '@/pages/ParentAuth';
+import StaffAuth from '@/pages/StaffAuth';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Routes, Route } from "react-router-dom";
-import { AuthProvider } from "@/contexts/AuthContext";
-import { MessageProvider } from "@/contexts/MessageContext";
-import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import Index from "./pages/Index";
-import AdminAuth from "./pages/admin/auth";
-import Dashboard from "./pages/Dashboard";
-import Calendar from "./pages/Calendar";
-import Students from "./pages/Students";
-import Progress from "./pages/Progress";
-import Inventory from "./pages/Inventory";
-import Reports from "./pages/Reports";
-import Settings from "./pages/Settings";
-import StaffManagement from "./pages/StaffManagement";
-import ClassScheduling from "./pages/ClassScheduling";
-import StaffPortal from "./pages/StaffPortal";
-import ParentPortal from "./pages/ParentPortal";
-import NotFound from "./pages/NotFound";
-import Support from "./pages/Support";
-import StaffAuth from "./pages/staff/auth";
-import ParentAuth from "./pages/parent/auth";
-import ParentSignup from "./pages/parent-signup";
-import ParentSignupSuccess from "./pages/parent-signup/success";
+function App() {
+  return (
+    <AuthProvider>
+      <Routes>
+        {/* Public routes */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
+        <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
+        <Route path="/admin/auth" element={<AdminAuth />} />
+        <Route path="/parent/auth" element={<ParentAuth />} />
+        <Route path="/staff/auth" element={<StaffAuth />} />
 
-const queryClient = new QueryClient();
+        {/* Protected routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/students" element={<Students />} />
+          <Route path="/classes" element={<ClassScheduling />} />
+          <Route path="/progress" element={<Progress />} />
+          <Route path="/inventory" element={<Inventory />} />
+          <Route path="/reports" element={<Reports />} />
+          <Route path="/staff" element={<StaffManagement />} />
+          <Route path="/settings/*" element={<Settings />} />
+          <Route path="/support" element={<Support />} />
+          <Route path="/staff-portal" element={<StaffPortal />} />
+          
+          {/* Parent portal routes */}
+          <Route path="/parent-portal" element={<ParentPortal />} />
+        </Route>
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <AuthProvider>
-        <MessageProvider>
-          <Toaster />
-          <Sonner />
-          <Routes>
-            {/* Public routes */}
-            <Route path="/" element={<Index />} />
-            <Route path="/admin/auth" element={<AdminAuth />} />
-            <Route path="/staff/auth" element={<StaffAuth />} />
-            <Route path="/parent/auth" element={<ParentAuth />} />
-            <Route path="/staff-portal" element={<StaffPortal />} />
-            <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
-            <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
-            
-            {/* Protected routes */}
-            <Route element={<ProtectedRoute />}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/calendar" element={<Calendar />} />
-              <Route path="/students" element={<Students />} />
-              <Route path="/progress" element={<Progress />} />
-              <Route path="/inventory" element={<Inventory />} />
-              <Route path="/staff" element={<StaffManagement />} />
-              <Route path="/reports" element={<Reports />} />
-              <Route path="/support" element={<Support />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/parent-portal" element={<ParentPortal />} />
-              <Route path="/class-scheduling" element={<ClassScheduling />} />
-            </Route>
-            
-            {/* Catch-all route */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </MessageProvider>
-      </AuthProvider>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+        {/* 404 page */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </AuthProvider>
+  );
+}
 
 export default App;
