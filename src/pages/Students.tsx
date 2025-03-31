@@ -16,8 +16,8 @@ const Students = () => {
   const { toast } = useToast();
   const { user, profile } = useAuth();
 
-  // Fetch students from Supabase - the RLS policies will automatically
-  // filter to show only students owned by the current user's gym
+  // Fetch students from Supabase - RLS policies will filter by gym_id, 
+  // but we also add an explicit filter as a fallback
   const { data: students, isLoading, refetch } = useQuery({
     queryKey: ['students', user?.id, profile?.gym_id],
     queryFn: async () => {
@@ -32,6 +32,7 @@ const Students = () => {
       const { data, error } = await supabase
         .from('students')
         .select('*')
+        .eq('gym_id', profile.gym_id) // Explicit filter as a fallback
         .order('last_name', { ascending: true });
 
       if (error) {
