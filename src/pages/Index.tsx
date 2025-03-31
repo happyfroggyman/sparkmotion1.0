@@ -53,7 +53,7 @@ const Index = () => {
                 onClick={handleGetStarted}
                 className="text-lg font-medium gym-gradient-bg hover:opacity-90 transition-opacity"
               >
-                Start Free Trial
+                Get Started
                 <ChevronRight className="ml-2 h-5 w-5" />
               </Button>
               <Button 
