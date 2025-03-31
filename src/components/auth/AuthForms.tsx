@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,12 +17,10 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   const [activeTab, setActiveTab] = useState('login');
   const { signIn, signUp, loading } = useAuth();
   
-  // Login form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   
-  // Register form state
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
@@ -32,10 +29,8 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   const [gymName, setGymName] = useState('');
   const [registerError, setRegisterError] = useState('');
   
-  // Form validation state
   const [passwordError, setPasswordError] = useState('');
 
-  // Function to generate random gym code
   const generateRandomCode = (length: number): string => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     let result = '';
@@ -67,7 +62,6 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     setRegisterError('');
     setPasswordError('');
     
-    // Basic validation
     if (!firstName || !lastName || !registerEmail || !registerPassword || !confirmPassword || !gymName) {
       setRegisterError('Please fill in all fields');
       return;
@@ -83,7 +77,6 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       return;
     }
     
-    // First sign up the user
     const { success, error } = await signUp(
       registerEmail, 
       registerPassword, 
@@ -96,7 +89,6 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     }
     
     try {
-      // Get the current user after signup
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session || !session.user) {
@@ -105,8 +97,6 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       
       const userId = session.user.id;
       
-      // Create the user record in public.users table if it doesn't exist
-      // This is crucial for the RLS policy to work
       const { data: existingUser, error: userCheckError } = await supabase
         .from('users')
         .select('id')
@@ -135,15 +125,22 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
         }
       }
       
-      // Create the gym for the new admin with a gym code and parent signup code
       const gymCode = generateRandomCode(8);
+      const staffSignupCode = generateRandomCode(6);
       const parentSignupCode = generateRandomCode(6);
+      
+      console.log('Generated codes:', {
+        gymCode,
+        staffSignupCode,
+        parentSignupCode
+      });
       
       const { data: gym, error: gymError } = await supabase
         .from('gyms')
         .insert([{ 
           name: gymName,
           code: gymCode,
+          signup_code: staffSignupCode,
           parent_signup_code: parentSignupCode,
           created_by: userId 
         }])
@@ -155,7 +152,20 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
         throw gymError;
       }
       
-      // Update the user record with gym_id and admin role
+      console.log('Gym created successfully:', gym);
+      
+      const { data: gymCheck, error: gymCheckError } = await supabase
+        .from('gyms')
+        .select('code, signup_code, parent_signup_code')
+        .eq('id', gym.id)
+        .single();
+        
+      if (gymCheckError) {
+        console.error('Error verifying gym codes:', gymCheckError);
+      } else {
+        console.log('Gym codes in database:', gymCheck);
+      }
+      
       const { error: userError } = await supabase
         .from('users')
         .update({ 
@@ -169,13 +179,12 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
         throw userError;
       }
       
-      // Call onComplete callback to trigger redirect to dashboard
       if (onComplete) {
         onComplete();
       }
     } catch (err: any) {
       console.error('Error during admin signup process:', err);
-      setRegisterError('Account created but failed to setup gym. Please try again.');
+      setRegisterError(err.message || 'Account created but failed to setup gym. Please try again.');
     }
   };
 

@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -390,21 +389,32 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const signUp = async (email: string, password: string, userData: { first_name: string; last_name: string }) => {
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: userData,
+          data: {
+            ...userData,
+            role: 'admin', // Default role for signup through this function
+          },
         },
       });
 
       if (error) throw error;
-
-      toast({
-        title: 'Account created',
-        description: 'Please check your email to verify your account',
-      });
       
+      console.log('Signup response:', data);
+      
+      // If email confirmation is disabled, user should be immediately signed in
+      if (!data.session) {
+        console.log('No session returned after signup. Email confirmation might be enabled.');
+        
+        // We'll return success anyway since the account was created
+        // The UI will handle showing appropriate messages
+        return { success: true };
+      }
+      
+      // User is signed in, we can proceed
+      console.log('User signed up and authenticated successfully');
       return { success: true };
     } catch (error: any) {
       console.error('Error signing up:', error.message);
