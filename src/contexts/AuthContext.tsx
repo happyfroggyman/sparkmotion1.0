@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -305,18 +306,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const refreshProfile = useCallback(async () => {
     console.log('Manually refreshing profile data');
-    if (user) {
-      isFetchingRef.current = true;
-      try {
-        await fetchUserProfile(user);
-        console.log('Profile data refreshed');
-      } catch (error) {
-        console.error('Error refreshing profile:', error);
-      } finally {
-        isFetchingRef.current = false;
-      }
-    } else {
+    if (!user) {
       console.log('Cannot refresh profile: No authenticated user');
+      return;
+    }
+    
+    if (isFetchingRef.current) {
+      console.log('Profile fetch already in progress, waiting for it to complete');
+      return;
+    }
+    
+    isFetchingRef.current = true;
+    try {
+      await fetchUserProfile(user);
+      console.log('Profile data refreshed');
+    } catch (error) {
+      console.error('Error refreshing profile:', error);
+    } finally {
+      isFetchingRef.current = false;
     }
   }, [user]);
 
@@ -332,6 +339,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return { success: true };
     } catch (error: any) {
       console.error('Error signing in:', error.message);
+      toast({
+        variant: 'destructive',
+        title: 'Sign In Failed',
+        description: error.message || 'An error occurred during sign in. Please try again.',
+      });
       return { 
         success: false, 
         error: error.message 
@@ -396,6 +408,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           
         if (createUserError) {
           console.error('Error creating user record:', createUserError);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to create user record. Please try again.',
+          });
           throw createUserError;
         }
         
@@ -428,6 +445,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         if (gymError) {
           console.error('Error creating gym:', gymError);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to create your gym. Please try again.',
+          });
           throw gymError;
         }
         
@@ -471,6 +493,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               console.log(`Waiting before retry ${updateAttempts + 1}...`);
               await new Promise(resolve => setTimeout(resolve, 2000 * updateAttempts));
             } else {
+              toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to associate your account with the gym. Please try again.',
+              });
               throw userError;
             }
           } else {
@@ -489,21 +516,30 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
         }
         
+        // Final profile refresh to ensure we have the latest data including gym_id
         await refreshProfile();
       }
       
-      setIsSigningUp(false);
-      console.log('Signup process complete, isSigningUp set to false');
+      toast({
+        title: 'Sign Up Successful',
+        description: 'Your account has been created successfully.',
+      });
       
       return { success: true };
     } catch (error: any) {
       console.error('Error signing up:', error.message);
-      setIsSigningUp(false);
-      console.log('Signup process failed, isSigningUp set to false');
+      toast({
+        variant: 'destructive',
+        title: 'Sign Up Failed',
+        description: error.message || 'An error occurred during sign up. Please try again.',
+      });
       return { 
         success: false, 
         error: error.message 
       };
+    } finally {
+      setIsSigningUp(false);
+      console.log('Signup process complete, isSigningUp set to false');
     }
   };
 
@@ -527,23 +563,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.warn('Supabase signOut timed out, but local state was cleared:', timeoutError);
       }
       
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
-        console.warn('Session still exists after signOut!', data.session);
-        
-        try {
-          localStorage.removeItem('supabase.auth.token');
-          console.log('Forcefully removed auth token from localStorage');
-        } catch (e) {
-          console.error('Failed to remove auth token from localStorage:', e);
-        }
-      } else {
-        console.log('Session successfully cleared confirmed');
-      }
+      navigate('/');
+      toast({
+        title: 'Signed Out',
+        description: 'You have been successfully signed out.',
+      });
       
       return;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error in signOut function:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: error.message || 'An error occurred during sign out.',
+      });
       throw error;
     }
   };

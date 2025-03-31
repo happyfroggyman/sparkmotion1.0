@@ -12,15 +12,19 @@ const AdminAuth = () => {
   const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [hasRefreshed, setHasRefreshed] = useState(false);
   
   const handleAuthComplete = async () => {
-    if (user) {
+    if (user && !hasRefreshed) {
       setIsProcessing(true);
+      setHasRefreshed(true);
+      
       try {
-        // Check if user already has a gym by calling refreshProfile
-        // to ensure we have the latest profile data
-        console.log('Authentication complete, refreshing profile data...');
-        await refreshProfile();
+        // Only refresh profile if we don't already have a gym_id
+        if (!profile?.gym_id) {
+          console.log('Authentication complete, refreshing profile data...');
+          await refreshProfile();
+        }
         
         if (profile?.gym_id) {
           console.log('User has a gym, redirecting to dashboard');
@@ -49,11 +53,11 @@ const AdminAuth = () => {
   
   // If user is already authenticated and has a gym, redirect to dashboard
   useEffect(() => {
-    if (user && profile?.gym_id) {
+    if (user && profile?.gym_id && !isProcessing) {
       console.log('User already authenticated and has gym_id, redirecting to dashboard');
       navigate('/dashboard');
     }
-  }, [user, profile, navigate]);
+  }, [user, profile, navigate, isProcessing]);
   
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 flex flex-col">
@@ -79,6 +83,12 @@ const AdminAuth = () => {
           </div>
           
           <AuthForms onComplete={handleAuthComplete} />
+          
+          {isProcessing && (
+            <div className="text-center mt-4 text-sm text-muted-foreground">
+              Processing your request...
+            </div>
+          )}
         </div>
       </div>
       
