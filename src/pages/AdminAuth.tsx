@@ -1,23 +1,16 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthForms } from '@/components/auth/AuthForms';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 
 const AdminAuth = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
-  const [gymName, setGymName] = useState('');
-  const [isCreatingGym, setIsCreatingGym] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   
   const handleAuthComplete = async () => {
     if (user) {
@@ -31,63 +24,21 @@ const AdminAuth = () => {
         return;
       }
       
-      // Otherwise, show gym creation form
-      setIsCreatingGym(true);
+      // If we reach here, there might be an issue with the gym creation
+      toast({
+        title: "Error",
+        description: "Failed to associate your account with a gym. Please try again or contact support.",
+        variant: "destructive"
+      });
     }
   };
   
-  const handleGymCreation = async () => {
-    if (!gymName.trim()) {
-      toast({
-        title: "Gym name required",
-        description: "Please enter a name for your gym",
-        variant: "destructive"
-      });
-      return;
-    }
-    
-    setIsLoading(true);
-    try {
-      // Create the gym
-      const { data: gym, error: gymError } = await supabase
-        .from('gyms')
-        .insert([{ name: gymName }])
-        .select()
-        .single();
-      
-      if (gymError) throw gymError;
-      
-      if (user) {
-        // Update the user record with the gym_id and set role to admin
-        const { error: userError } = await supabase
-          .from('users')
-          .update({ 
-            gym_id: gym.id,
-            role: 'admin'
-          })
-          .eq('id', user.id);
-        
-        if (userError) throw userError;
-      }
-      
-      toast({
-        title: "Success!",
-        description: "Your gym has been created successfully",
-      });
-      
-      // Navigate to dashboard
+  // If user is already authenticated and has a gym, redirect to dashboard
+  useEffect(() => {
+    if (user && profile?.gym_id) {
       navigate('/dashboard');
-    } catch (error) {
-      console.error('Error creating gym:', error);
-      toast({
-        title: "Error",
-        description: "There was a problem creating your gym. Please try again.",
-        variant: "destructive"
-      });
-    } finally {
-      setIsLoading(false);
     }
-  };
+  }, [user, profile, navigate]);
   
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 flex flex-col">
@@ -104,48 +55,16 @@ const AdminAuth = () => {
       
       {/* Auth Container */}
       <div className="flex-1 flex items-center justify-center p-4">
-        {!isCreatingGym ? (
-          <div className="w-full max-w-md bg-card border rounded-lg shadow-sm p-6">
-            <div className="text-center mb-6">
-              <h1 className="text-2xl font-bold">Admin Portal</h1>
-              <p className="text-muted-foreground mt-2">
-                Log in or sign up to access the admin dashboard
-              </p>
-            </div>
-            
-            <AuthForms onComplete={handleAuthComplete} />
+        <div className="w-full max-w-md bg-card border rounded-lg shadow-sm p-6">
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-bold">Admin Portal</h1>
+            <p className="text-muted-foreground mt-2">
+              Log in or sign up to access the admin dashboard
+            </p>
           </div>
-        ) : (
-          <Card className="w-full max-w-md">
-            <CardHeader>
-              <CardTitle>Create Your Gym</CardTitle>
-              <CardDescription>
-                Set up your gymnastics facility to get started
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="gymName">Gym Name</Label>
-                  <Input 
-                    id="gymName"
-                    value={gymName}
-                    onChange={(e) => setGymName(e.target.value)}
-                    placeholder="Enter your gym's name"
-                  />
-                </div>
-                
-                <Button 
-                  className="w-full" 
-                  onClick={handleGymCreation}
-                  disabled={isLoading}
-                >
-                  {isLoading ? "Setting up..." : "Create Gym"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+          
+          <AuthForms onComplete={handleAuthComplete} />
+        </div>
       </div>
       
       {/* Footer */}

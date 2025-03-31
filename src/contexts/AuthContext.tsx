@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -186,6 +187,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             throw userError;
           }
 
+          // Explicitly check for null gym_id and retry if not the last attempt
+          if (userData.gym_id === null && attempt < retries && isSigningUp) {
+            console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+
           console.log('User profile fetched successfully:', userData);
           setProfile({
             id: userData.id,
@@ -285,8 +293,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             
             lastFetchedUserIdRef.current = user.id;
           } else {
-            console.log(`Retrying after ${delay * attempt}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay * attempt));
+            console.log(`Retrying after ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
           }
         }
       }
