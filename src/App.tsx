@@ -20,7 +20,7 @@ import AdminAuth from '@/pages/AdminAuth';
 import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
-import Home from '@/pages/Home';
+import Index from '@/pages/Index';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MessageProvider } from '@/contexts/MessageContext';
@@ -31,7 +31,7 @@ function App() {
       <MessageProvider>
         <Routes>
           {/* Public routes */}
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Index />} />
           <Route path="/auth" element={<AuthSelection />} />
           <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
           <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
