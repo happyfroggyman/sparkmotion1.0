@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthForms } from '@/components/auth/AuthForms';
@@ -20,8 +19,33 @@ const AdminAuth = () => {
   const [isLoading, setIsLoading] = useState(false);
   
   const handleAuthComplete = async () => {
-    // If a user is created, show the gym creation form
-    setIsCreatingGym(true);
+    if (user) {
+      // Check if user already has a gym
+      const { data, error } = await supabase
+        .from('users')
+        .select('gym_id, role')
+        .eq('id', user.id)
+        .single();
+      
+      if (error) {
+        console.error('Error checking user gym:', error);
+        toast({
+          title: "Error",
+          description: "There was a problem checking your account. Please try again.",
+          variant: "destructive"
+        });
+        return;
+      }
+      
+      // If user already has a gym, redirect to dashboard
+      if (data?.gym_id) {
+        navigate('/dashboard');
+        return;
+      }
+      
+      // Otherwise, show gym creation form
+      setIsCreatingGym(true);
+    }
   };
   
   const handleGymCreation = async () => {

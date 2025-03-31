@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { supabase } from '@/integrations/supabase/client';
 
 interface AuthFormsProps {
   onComplete?: () => void;
@@ -27,6 +29,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [gymName, setGymName] = useState('');
   const [registerError, setRegisterError] = useState('');
   
   // Form validation state
@@ -55,7 +58,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     setPasswordError('');
     
     // Basic validation
-    if (!firstName || !lastName || !registerEmail || !registerPassword || !confirmPassword) {
+    if (!firstName || !lastName || !registerEmail || !registerPassword || !confirmPassword || !gymName) {
       setRegisterError('Please fill in all fields');
       return;
     }
@@ -70,16 +73,46 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       return;
     }
     
-    const { success, error } = await signUp(
+    // First sign up the user
+    const { success, error, user } = await signUp(
       registerEmail, 
       registerPassword, 
       { first_name: firstName, last_name: lastName }
     );
     
-    if (!success && error) {
-      setRegisterError(error);
-    } else if (success && onComplete) {
-      onComplete();
+    if (!success || !user) {
+      setRegisterError(error || 'Failed to create account');
+      return;
+    }
+    
+    try {
+      // Create the gym for the new admin
+      const { data: gym, error: gymError } = await supabase
+        .from('gyms')
+        .insert([{ name: gymName }])
+        .select()
+        .single();
+      
+      if (gymError) throw gymError;
+      
+      // Update the user record with gym_id and admin role
+      const { error: userError } = await supabase
+        .from('users')
+        .update({ 
+          gym_id: gym.id,
+          role: 'admin'
+        })
+        .eq('id', user.id);
+      
+      if (userError) throw userError;
+      
+      // Call onComplete callback to trigger redirect to dashboard
+      if (onComplete) {
+        onComplete();
+      }
+    } catch (err) {
+      console.error('Error creating gym:', err);
+      setRegisterError('Account created but failed to setup gym. Please try again.');
     }
   };
 
@@ -201,6 +234,16 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
                   placeholder="Enter your email" 
                   value={registerEmail}
                   onChange={(e) => setRegisterEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="gymName">Gym Name</Label>
+                <Input 
+                  id="gymName" 
+                  placeholder="Enter your gym's name" 
+                  value={gymName}
+                  onChange={(e) => setGymName(e.target.value)}
                   required
                 />
               </div>
