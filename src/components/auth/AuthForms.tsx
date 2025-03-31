@@ -35,6 +35,16 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   // Form validation state
   const [passwordError, setPasswordError] = useState('');
 
+  // Function to generate random gym code
+  const generateRandomCode = (length: number): string => {
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let result = '';
+    for (let i = 0; i < length; i++) {
+      result += characters.charAt(Math.floor(Math.random() * characters.length));
+    }
+    return result;
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
@@ -95,14 +105,55 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       
       const userId = session.user.id;
       
-      // Create the gym for the new admin
+      // Create the user record in public.users table if it doesn't exist
+      // This is crucial for the RLS policy to work
+      const { data: existingUser, error: userCheckError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('id', userId)
+        .maybeSingle();
+        
+      if (userCheckError) {
+        console.error('Error checking user existence:', userCheckError);
+      }
+      
+      if (!existingUser) {
+        console.log('Creating user record in users table');
+        const { error: createUserError } = await supabase
+          .from('users')
+          .insert({
+            id: userId,
+            first_name: firstName,
+            last_name: lastName,
+            email: registerEmail,
+            role: 'admin'
+          });
+          
+        if (createUserError) {
+          console.error('Error creating user record:', createUserError);
+          throw createUserError;
+        }
+      }
+      
+      // Create the gym for the new admin with a gym code and parent signup code
+      const gymCode = generateRandomCode(8);
+      const parentSignupCode = generateRandomCode(6);
+      
       const { data: gym, error: gymError } = await supabase
         .from('gyms')
-        .insert([{ name: gymName }])
+        .insert([{ 
+          name: gymName,
+          code: gymCode,
+          parent_signup_code: parentSignupCode,
+          created_by: userId 
+        }])
         .select()
         .single();
       
-      if (gymError) throw gymError;
+      if (gymError) {
+        console.error('Error creating gym:', gymError);
+        throw gymError;
+      }
       
       // Update the user record with gym_id and admin role
       const { error: userError } = await supabase
@@ -113,14 +164,17 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
         })
         .eq('id', userId);
       
-      if (userError) throw userError;
+      if (userError) {
+        console.error('Error updating user with gym_id:', userError);
+        throw userError;
+      }
       
       // Call onComplete callback to trigger redirect to dashboard
       if (onComplete) {
         onComplete();
       }
-    } catch (err) {
-      console.error('Error creating gym:', err);
+    } catch (err: any) {
+      console.error('Error during admin signup process:', err);
       setRegisterError('Account created but failed to setup gym. Please try again.');
     }
   };

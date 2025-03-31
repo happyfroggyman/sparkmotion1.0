@@ -226,6 +226,7 @@ export type Database = {
         Row: {
           code: string | null
           created_at: string
+          created_by: string | null
           id: string
           name: string
           parent_signup_code: string | null
@@ -234,6 +235,7 @@ export type Database = {
         Insert: {
           code?: string | null
           created_at?: string
+          created_by?: string | null
           id?: string
           name: string
           parent_signup_code?: string | null
@@ -242,6 +244,7 @@ export type Database = {
         Update: {
           code?: string | null
           created_at?: string
+          created_by?: string | null
           id?: string
           name?: string
           parent_signup_code?: string | null
@@ -570,6 +573,18 @@ export type Database = {
       generate_unique_code: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      get_user_role: {
+        Args: {
+          user_id: string
+        }
+        Returns: string
+      }
+      user_is_admin: {
+        Args: {
+          user_id: string
+        }
+        Returns: boolean
       }
     }
     Enums: {
