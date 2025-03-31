@@ -1,8 +1,9 @@
 
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ChevronRight, CheckCircle } from 'lucide-react';
+import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { Link } from 'react-router-dom';
 
 const Index = () => {
   const navigate = useNavigate();
@@ -15,9 +16,9 @@ const Index = () => {
     { title: "Multi-Gym Management", description: "Manage multiple locations from one dashboard" },
     { title: "Student Tracking", description: "Monitor progress and attendance in real-time" },
     { title: "Class Scheduling", description: "Organize classes with powerful calendar tools" },
-    { title: "Parent Portal", description: "Give parents access to their children's information" },
-    { title: "Equipment Inventory", description: "Track gym equipment and supplies" },
     { title: "Communication Tools", description: "Stay connected with students and parents" },
+    { title: "Payment Tracking", description: "Streamline billing with automated invoicing" },
+    { title: "Equipment Inventory", description: "Track gym equipment and supplies" },
   ];
   
   return (
@@ -26,8 +27,8 @@ const Index = () => {
       <header className="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
         <div className="container mx-auto flex justify-between items-center p-4">
           <h2 className="text-xl font-bold gym-gradient-text">SparkMotion</h2>
-          <Button variant="ghost" onClick={() => navigate('/admin/auth')}>
-            Admin Login
+          <Button variant="ghost" onClick={() => navigate('/auth')}>
+            Login
           </Button>
         </div>
       </header>
@@ -52,15 +53,16 @@ const Index = () => {
                 onClick={handleGetStarted}
                 className="text-lg font-medium gym-gradient-bg hover:opacity-90 transition-opacity"
               >
-                Get Started
+                Start Free Trial
                 <ChevronRight className="ml-2 h-5 w-5" />
               </Button>
               <Button 
                 size="lg" 
                 variant="outline" 
                 className="text-lg font-medium"
+                onClick={handleGetStarted}
               >
-                View Demo
+                Free Trial
               </Button>
             </div>
           </div>
@@ -118,7 +120,7 @@ const Index = () => {
         <div className="container mx-auto text-center">
           <h2 className="text-3xl font-bold mb-4">Ready to Transform Your Gym?</h2>
           <p className="text-lg max-w-2xl mx-auto mb-8">
-            Join hundreds of gymnastics schools already using SparkMotion to streamline their operations
+            Start Your Free Trial Today and join hundreds of gymnastics schools already using SparkMotion to streamline their operations
           </p>
           <Button 
             size="lg" 
@@ -126,7 +128,7 @@ const Index = () => {
             onClick={handleGetStarted}
             className="bg-white text-primary hover:bg-white/90"
           >
-            Start Your Free Trial
+            Sign Up Today
           </Button>
         </div>
       </section>
@@ -134,9 +136,22 @@ const Index = () => {
       {/* Footer */}
       <footer className="bg-muted/30 py-12 px-6">
         <div className="container mx-auto">
+          <div className="flex flex-col items-center mb-6">
+            <div className="flex space-x-4 mb-4">
+              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
+                <Twitter className="h-5 w-5" />
+              </a>
+              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
+                <Facebook className="h-5 w-5" />
+              </a>
+              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
+                <Instagram className="h-5 w-5" />
+              </a>
+            </div>
+          </div>
           <div className="flex flex-col md:flex-row justify-between items-center">
             <p className="text-sm text-muted-foreground">
-              © 2023 SparkMotion. All rights reserved.
+              © 2025 SparkMotion. All rights reserved.
             </p>
             <div className="flex gap-6 mt-4 md:mt-0">
               <a href="#" className="text-sm text-muted-foreground hover:text-foreground">Privacy Policy</a>
