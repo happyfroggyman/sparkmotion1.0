@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthForms } from '@/components/auth/AuthForms';
@@ -12,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 
 const AdminAuth = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
   const [gymName, setGymName] = useState('');
   const [isCreatingGym, setIsCreatingGym] = useState(false);

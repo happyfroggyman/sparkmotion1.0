@@ -300,8 +300,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const refreshProfile = useCallback(async () => {
     console.log('Manually refreshing profile data');
     if (user) {
-      await fetchUserProfile(user);
-      console.log('Profile data refreshed');
+      isFetchingRef.current = true;
+      try {
+        await fetchUserProfile(user);
+        console.log('Profile data refreshed');
+      } catch (error) {
+        console.error('Error refreshing profile:', error);
+      } finally {
+        isFetchingRef.current = false;
+      }
     } else {
       console.log('Cannot refresh profile: No authenticated user');
     }
