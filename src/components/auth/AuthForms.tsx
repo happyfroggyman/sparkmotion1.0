@@ -74,18 +74,27 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     }
     
     // First sign up the user
-    const { success, error, user } = await signUp(
+    const { success, error } = await signUp(
       registerEmail, 
       registerPassword, 
       { first_name: firstName, last_name: lastName }
     );
     
-    if (!success || !user) {
+    if (!success) {
       setRegisterError(error || 'Failed to create account');
       return;
     }
     
     try {
+      // Get the current user after signup
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session || !session.user) {
+        throw new Error('Failed to get user session after signup');
+      }
+      
+      const userId = session.user.id;
+      
       // Create the gym for the new admin
       const { data: gym, error: gymError } = await supabase
         .from('gyms')
@@ -102,7 +111,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
           gym_id: gym.id,
           role: 'admin'
         })
-        .eq('id', user.id);
+        .eq('id', userId);
       
       if (userError) throw userError;
       
