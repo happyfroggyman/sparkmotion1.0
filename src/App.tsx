@@ -38,6 +38,9 @@ function App() {
           <Route path="/admin/auth" element={<AdminAuth />} />
           <Route path="/parent/auth" element={<ParentAuth />} />
           <Route path="/staff/auth" element={<StaffAuth />} />
+          
+          {/* Redirect old /login route to /auth */}
+          <Route path="/login" element={<Navigate to="/auth" replace />} />
 
           {/* Protected routes */}
           <Route element={<ProtectedRoute />}>
