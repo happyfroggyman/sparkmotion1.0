@@ -7,7 +7,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { supabase } from '@/integrations/supabase/client';
 
 interface AuthFormsProps {
   onComplete?: () => void;
@@ -30,15 +29,6 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   const [registerError, setRegisterError] = useState('');
   
   const [passwordError, setPasswordError] = useState('');
-
-  const generateRandomCode = (length: number): string => {
-    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let result = '';
-    for (let i = 0; i < length; i++) {
-      result += characters.charAt(Math.floor(Math.random() * characters.length));
-    }
-    return result;
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +70,11 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     const { success, error } = await signUp(
       registerEmail, 
       registerPassword, 
-      { first_name: firstName, last_name: lastName }
+      { 
+        first_name: firstName, 
+        last_name: lastName,
+        gymName: gymName 
+      }
     );
     
     if (!success) {
@@ -88,103 +82,8 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       return;
     }
     
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session || !session.user) {
-        throw new Error('Failed to get user session after signup');
-      }
-      
-      const userId = session.user.id;
-      
-      const { data: existingUser, error: userCheckError } = await supabase
-        .from('users')
-        .select('id')
-        .eq('id', userId)
-        .maybeSingle();
-        
-      if (userCheckError) {
-        console.error('Error checking user existence:', userCheckError);
-      }
-      
-      if (!existingUser) {
-        console.log('Creating user record in users table');
-        const { error: createUserError } = await supabase
-          .from('users')
-          .insert({
-            id: userId,
-            first_name: firstName,
-            last_name: lastName,
-            email: registerEmail,
-            role: 'admin'
-          });
-          
-        if (createUserError) {
-          console.error('Error creating user record:', createUserError);
-          throw createUserError;
-        }
-      }
-      
-      const gymCode = generateRandomCode(8);
-      const staffSignupCode = generateRandomCode(6);
-      const parentSignupCode = generateRandomCode(6);
-      
-      console.log('Generated codes:', {
-        gymCode,
-        staffSignupCode,
-        parentSignupCode
-      });
-      
-      const { data: gym, error: gymError } = await supabase
-        .from('gyms')
-        .insert([{ 
-          name: gymName,
-          code: gymCode,
-          signup_code: staffSignupCode,
-          parent_signup_code: parentSignupCode,
-          created_by: userId 
-        }])
-        .select()
-        .single();
-      
-      if (gymError) {
-        console.error('Error creating gym:', gymError);
-        throw gymError;
-      }
-      
-      console.log('Gym created successfully:', gym);
-      
-      const { data: gymCheck, error: gymCheckError } = await supabase
-        .from('gyms')
-        .select('code, signup_code, parent_signup_code')
-        .eq('id', gym.id)
-        .single();
-        
-      if (gymCheckError) {
-        console.error('Error verifying gym codes:', gymCheckError);
-      } else {
-        console.log('Gym codes in database:', gymCheck);
-      }
-      
-      const { error: userError } = await supabase
-        .from('users')
-        .update({ 
-          gym_id: gym.id,
-          role: 'admin'
-        })
-        .eq('id', userId);
-      
-      if (userError) {
-        console.error('Error updating user with gym_id:', userError);
-        throw userError;
-      }
-      
-      if (onComplete) {
-        onComplete();
-      }
-    } catch (err: any) {
-      console.error('Error during admin signup process:', err);
-      setRegisterError(err.message || 'Account created but failed to setup gym. Please try again.');
+    if (onComplete) {
+      onComplete();
     }
   };
 

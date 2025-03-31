@@ -28,7 +28,7 @@ interface AuthContextType {
   gymData: GymData | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  signUp: (email: string, password: string, userData: { first_name: string; last_name: string }) => Promise<{ success: boolean; error?: string }>;
+  signUp: (email: string, password: string, userData: { first_name: string; last_name: string; gymName?: string }) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -56,76 +56,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const lastFetchedUserIdRef = useRef<string | null>(null);
   const isFetchingRef = useRef(false);
 
-  useEffect(() => {
-    console.log('AuthProvider mounted, loading state:', loading);
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        console.log('Auth state changed:', event, session?.user?.id || 'No session');
-        if (session?.user?.user_metadata) {
-          console.log('User metadata in auth state change:', JSON.stringify(session.user.user_metadata));
-        }
-        
-        setSession(session);
-        setUser(session?.user ?? null);
-
-        // Set loading to false after basic auth state is updated, but before profile fetch
-        setLoading(false);
-
-        if (session?.user) {
-          if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
-            console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
-            return;
-          }
-
-          // Fetch profile in the background without blocking UI
-          setTimeout(() => {
-            fetchUserProfile(session.user);
-          }, 0);
-        } else {
-          setProfile(null);
-          setGymData(null);
-          lastFetchedUserIdRef.current = null;
-          isFetchingRef.current = false;
-        }
-      }
-    );
-
-    const initializeAuth = async () => {
-      try {
-        if (initialized) return;
-        
-        const { data: { session } } = await supabase.auth.getSession();
-        console.log('Initial session check:', session?.user?.id || 'No session');
-        if (session?.user?.user_metadata) {
-          console.log('User metadata in initial session:', JSON.stringify(session.user.user_metadata));
-        }
-        
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        // Set loading to false after basic auth state is updated
-        setLoading(false);
-        
-        if (session?.user && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
-          // Fetch profile in the background without blocking UI
-          setTimeout(() => {
-            fetchUserProfile(session.user);
-          }, 0);
-        }
-      } catch (error) {
-        console.error('Error initializing auth:', error);
-      } finally {
-        setInitialized(true);
-      }
-    };
-
-    initializeAuth();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
+  const generateRandomCode = (length: number): string => {
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let result = '';
+    for (let i = 0; i < length; i++) {
+      result += characters.charAt(Math.floor(Math.random() * characters.length));
+    }
+    return result;
+  };
 
   const fetchGymDataWithRetry = async (gymId: string, retries = 3, delay = 5000) => {
     for (let attempt = 1; attempt <= retries; attempt++) {
@@ -387,7 +325,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const signUp = async (email: string, password: string, userData: { first_name: string; last_name: string }) => {
+  const signUp = async (email: string, password: string, userData: { first_name: string; last_name: string; gymName?: string }) => {
     try {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -415,6 +353,97 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       
       // User is signed in, we can proceed
       console.log('User signed up and authenticated successfully');
+      
+      // Create or verify user record in public.users table
+      const userId = data.user.id;
+      
+      // Check if user exists in public.users table
+      const { data: existingUser, error: userCheckError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('id', userId)
+        .maybeSingle();
+        
+      if (userCheckError) {
+        console.error('Error checking user existence:', userCheckError);
+      }
+      
+      if (!existingUser) {
+        console.log('Creating user record in users table');
+        const { error: createUserError } = await supabase
+          .from('users')
+          .insert({
+            id: userId,
+            first_name: userData.first_name,
+            last_name: userData.last_name,
+            email: email,
+            role: 'admin'
+          });
+          
+        if (createUserError) {
+          console.error('Error creating user record:', createUserError);
+          throw createUserError;
+        }
+      }
+      
+      // If gymName is provided, create a new gym for this admin
+      if (userData.gymName) {
+        const gymCode = generateRandomCode(8);
+        const staffSignupCode = generateRandomCode(6);
+        const parentSignupCode = generateRandomCode(6);
+        
+        console.log('Generated codes:', {
+          gymCode,
+          staffSignupCode,
+          parentSignupCode
+        });
+        
+        const { data: gym, error: gymError } = await supabase
+          .from('gyms')
+          .insert([{ 
+            name: userData.gymName,
+            code: gymCode,
+            signup_code: staffSignupCode,
+            parent_signup_code: parentSignupCode,
+            created_by: userId 
+          }])
+          .select()
+          .single();
+        
+        if (gymError) {
+          console.error('Error creating gym:', gymError);
+          throw gymError;
+        }
+        
+        console.log('Gym created successfully:', gym);
+        
+        const { data: gymCheck, error: gymCheckError } = await supabase
+          .from('gyms')
+          .select('code, signup_code, parent_signup_code')
+          .eq('id', gym.id)
+          .single();
+          
+        if (gymCheckError) {
+          console.error('Error verifying gym codes:', gymCheckError);
+        } else {
+          console.log('Gym codes in database:', gymCheck);
+        }
+        
+        // Update the user with the gym_id
+        const { error: userError } = await supabase
+          .from('users')
+          .update({ 
+            gym_id: gym.id,
+            role: 'admin'
+          })
+          .eq('id', userId);
+        
+        if (userError) {
+          console.error('Error updating user with gym_id:', userError);
+          throw userError;
+        }
+      }
+      
       return { success: true };
     } catch (error: any) {
       console.error('Error signing up:', error.message);
@@ -465,6 +494,77 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       throw error;
     }
   };
+
+  useEffect(() => {
+    console.log('AuthProvider mounted, loading state:', loading);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        console.log('Auth state changed:', event, session?.user?.id || 'No session');
+        if (session?.user?.user_metadata) {
+          console.log('User metadata in auth state change:', JSON.stringify(session.user.user_metadata));
+        }
+        
+        setSession(session);
+        setUser(session?.user ?? null);
+
+        // Set loading to false after basic auth state is updated, but before profile fetch
+        setLoading(false);
+
+        if (session?.user) {
+          if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
+            console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
+            return;
+          }
+
+          // Fetch profile in the background without blocking UI
+          setTimeout(() => {
+            fetchUserProfile(session.user);
+          }, 0);
+        } else {
+          setProfile(null);
+          setGymData(null);
+          lastFetchedUserIdRef.current = null;
+          isFetchingRef.current = false;
+        }
+      }
+    );
+
+    const initializeAuth = async () => {
+      try {
+        if (initialized) return;
+        
+        const { data: { session } } = await supabase.auth.getSession();
+        console.log('Initial session check:', session?.user?.id || 'No session');
+        if (session?.user?.user_metadata) {
+          console.log('User metadata in initial session:', JSON.stringify(session.user.user_metadata));
+        }
+        
+        setSession(session);
+        setUser(session?.user ?? null);
+        
+        // Set loading to false after basic auth state is updated
+        setLoading(false);
+        
+        if (session?.user && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
+          // Fetch profile in the background without blocking UI
+          setTimeout(() => {
+            fetchUserProfile(session.user);
+          }, 0);
+        }
+      } catch (error) {
+        console.error('Error initializing auth:', error);
+      } finally {
+        setInitialized(true);
+      }
+    };
+
+    initializeAuth();
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
 
   return (
     <AuthContext.Provider
