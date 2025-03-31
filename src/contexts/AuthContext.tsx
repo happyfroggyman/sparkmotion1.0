@@ -50,6 +50,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [gymData, setGymData] = useState<GymData | null>(null);
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
+  const [isSigningUp, setIsSigningUp] = useState(false); // Track signup in progress
   const navigate = useNavigate();
   const { toast } = useToast();
   
@@ -117,7 +118,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: new Error('Failed to fetch gym data after all retries') };
   };
 
-  const fetchUserProfile = async (user: User, retries = 3, delay = 1000) => {
+  const fetchUserProfile = async (user: User, retries = 3, delay = 5000) => {
     try {
       if (isFetchingRef.current) {
         console.log(`Profile fetch already in progress for user ${user.id}, waiting for it to complete.`);
@@ -126,7 +127,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       isFetchingRef.current = true;
       console.log('Adding initial delay before fetching user profile...');
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Reduced initial delay to 1 second
+      await new Promise(resolve => setTimeout(resolve, 1000));
 
       if (!user.user_metadata) {
         console.error('No user metadata available for user:', user.id);
@@ -191,8 +192,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             first_name: userData.first_name,
             last_name: userData.last_name,
             role: userData.role,
-            avatar_url: null, // This field isn't in your schema but kept for compatibility
-            gym_id: userData.gym_id // Make sure to include gym_id in the profile
+            avatar_url: null,
+            gym_id: userData.gym_id
           });
           console.log('Profile state updated:', {
             id: userData.id,
@@ -249,7 +250,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 last_name: user.user_metadata.last_name || 'User',
                 role: user.user_metadata.role || null,
                 avatar_url: null,
-                gym_id: user.user_metadata.gym_id // Include gym_id from metadata in the fallback
+                gym_id: user.user_metadata.gym_id
               });
               console.log('Set fallback profile from user metadata:', {
                 id: user.id,
@@ -327,13 +328,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const signUp = async (email: string, password: string, userData: { first_name: string; last_name: string; gymName?: string }) => {
     try {
+      setIsSigningUp(true);
+      console.log('Starting signup process, isSigningUp set to true');
+      
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             ...userData,
-            role: 'admin', // Default role for signup through this function
+            role: 'admin',
           },
         },
       });
@@ -342,22 +346,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       
       console.log('Signup response:', data);
       
-      // If email confirmation is disabled, user should be immediately signed in
       if (!data.session) {
         console.log('No session returned after signup. Email confirmation might be enabled.');
-        
-        // We'll return success anyway since the account was created
-        // The UI will handle showing appropriate messages
+        setIsSigningUp(false);
         return { success: true };
       }
       
-      // User is signed in, we can proceed
       console.log('User signed up and authenticated successfully');
       
-      // Create or verify user record in public.users table
       const userId = data.user.id;
       
-      // Check if user exists in public.users table
       const { data: existingUser, error: userCheckError } = await supabase
         .from('users')
         .select('id')
@@ -386,7 +384,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
       }
       
-      // If gymName is provided, create a new gym for this admin
       if (userData.gymName) {
         const gymCode = generateRandomCode(8);
         const staffSignupCode = generateRandomCode(6);
@@ -429,24 +426,35 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.log('Gym codes in database:', gymCheck);
         }
         
-        // Update the user with the gym_id
-        const { error: userError } = await supabase
+        const { data: updatedUser, error: userError } = await supabase
           .from('users')
           .update({ 
             gym_id: gym.id,
             role: 'admin'
           })
-          .eq('id', userId);
+          .eq('id', userId)
+          .select();
         
         if (userError) {
           console.error('Error updating user with gym_id:', userError);
+          console.error('Error details:', userError.details);
+          console.error('Error message:', userError.message);
           throw userError;
         }
+        
+        console.log('User updated with gym_id:', updatedUser);
+        
+        await refreshProfile();
       }
+      
+      setIsSigningUp(false);
+      console.log('Signup process complete, isSigningUp set to false');
       
       return { success: true };
     } catch (error: any) {
       console.error('Error signing up:', error.message);
+      setIsSigningUp(false);
+      console.log('Signup process failed, isSigningUp set to false');
       return { 
         success: false, 
         error: error.message 
@@ -508,18 +516,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
 
-        // Set loading to false after basic auth state is updated, but before profile fetch
         setLoading(false);
 
         if (session?.user) {
+          if (isSigningUp) {
+            console.log(`Signup in progress for user ${session.user.id}, delaying profile fetch.`);
+            return;
+          }
+          
           if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
             console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
             return;
           }
 
-          // Fetch profile in the background without blocking UI
           setTimeout(() => {
-            fetchUserProfile(session.user);
+            if (!isSigningUp) {
+              fetchUserProfile(session.user);
+            }
           }, 0);
         } else {
           setProfile(null);
@@ -543,13 +556,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
         
-        // Set loading to false after basic auth state is updated
         setLoading(false);
         
-        if (session?.user && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
-          // Fetch profile in the background without blocking UI
+        if (session?.user && !isSigningUp && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
           setTimeout(() => {
-            fetchUserProfile(session.user);
+            if (!isSigningUp) {
+              fetchUserProfile(session.user);
+            }
           }, 0);
         }
       } catch (error) {
@@ -564,7 +577,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [isSigningUp]);
 
   return (
     <AuthContext.Provider

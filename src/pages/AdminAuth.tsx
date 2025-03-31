@@ -20,25 +20,12 @@ const AdminAuth = () => {
   
   const handleAuthComplete = async () => {
     if (user) {
-      // Check if user already has a gym
-      const { data, error } = await supabase
-        .from('users')
-        .select('gym_id, role')
-        .eq('id', user.id)
-        .single();
+      // Check if user already has a gym by calling refreshProfile
+      // to ensure we have the latest profile data
+      await refreshProfile();
       
-      if (error) {
-        console.error('Error checking user gym:', error);
-        toast({
-          title: "Error",
-          description: "There was a problem checking your account. Please try again.",
-          variant: "destructive"
-        });
-        return;
-      }
-      
-      // If user already has a gym, redirect to dashboard
-      if (data?.gym_id) {
+      if (profile?.gym_id) {
+        console.log('User already has a gym, redirecting to dashboard');
         navigate('/dashboard');
         return;
       }
