@@ -14,17 +14,20 @@ import { useAuth } from '@/contexts/AuthContext';
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   // Fetch students from Supabase - the RLS policies will automatically
-  // filter to show only students owned by the current user
+  // filter to show only students owned by the current user's gym
   const { data: students, isLoading, refetch } = useQuery({
-    queryKey: ['students', user?.id],
+    queryKey: ['students', user?.id, profile?.gym_id],
     queryFn: async () => {
-      // Check if user is authenticated
-      if (!user) {
+      // Check if user is authenticated and has a gym_id
+      if (!user || !profile?.gym_id) {
+        console.log('User not authenticated or missing gym_id:', { userId: user?.id, gymId: profile?.gym_id });
         return [];
       }
+      
+      console.log('Fetching students for gym:', profile.gym_id);
       
       const { data, error } = await supabase
         .from('students')
@@ -32,6 +35,7 @@ const Students = () => {
         .order('last_name', { ascending: true });
 
       if (error) {
+        console.error('Error loading students:', error);
         toast({
           title: 'Error loading students',
           description: error.message,
@@ -40,10 +44,11 @@ const Students = () => {
         throw error;
       }
       
+      console.log(`Found ${data?.length || 0} students for gym ${profile.gym_id}`);
       return data || [];
     },
-    // Only run the query if the user is authenticated
-    enabled: !!user,
+    // Only run the query if the user is authenticated and has a gym_id
+    enabled: !!user && !!profile?.gym_id,
   });
 
   const handleAddStudent = () => {
