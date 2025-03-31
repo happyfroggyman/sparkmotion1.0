@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,14 +11,14 @@ interface UserProfile {
   last_name: string | null;
   role: UserRole | null;
   avatar_url: string | null;
-  gym_id?: string; // Added gym_id field
+  gym_id?: string;
 }
 
 interface GymData {
   id: string;
   name: string;
   code?: string;
-  parent_signup_code?: string; // Added parent_signup_code field
+  parent_signup_code?: string;
 }
 
 interface AuthContextType {
@@ -51,7 +50,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [gymData, setGymData] = useState<GymData | null>(null);
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
-  const [isSigningUp, setIsSigningUp] = useState(false); // Track signup in progress
+  const [isSigningUp, setIsSigningUp] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   
@@ -187,7 +186,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             throw userError;
           }
 
-          // Explicitly check for null gym_id and retry if not the last attempt
           if (userData.gym_id === null && attempt < retries && isSigningUp) {
             console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
@@ -371,9 +369,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       
       const userId = data.user.id;
       
+      console.log('Adding delay to ensure auth trigger has time to create user record...');
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
       const { data: existingUser, error: userCheckError } = await supabase
         .from('users')
-        .select('id')
+        .select('id, gym_id')
         .eq('id', userId)
         .maybeSingle();
         
@@ -397,6 +398,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.error('Error creating user record:', createUserError);
           throw createUserError;
         }
+        
+        console.log('User record created successfully, waiting for it to be available...');
+        await new Promise(resolve => setTimeout(resolve, 1000));
       }
       
       if (userData.gymName) {
@@ -441,23 +445,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.log('Gym codes in database:', gymCheck);
         }
         
-        const { data: updatedUser, error: userError } = await supabase
-          .from('users')
-          .update({ 
-            gym_id: gym.id,
-            role: 'admin'
-          })
-          .eq('id', userId)
-          .select();
+        let updateAttempts = 0;
+        const maxUpdateAttempts = 3;
+        let updateSuccess = false;
         
-        if (userError) {
-          console.error('Error updating user with gym_id:', userError);
-          console.error('Error details:', userError.details);
-          console.error('Error message:', userError.message);
-          throw userError;
+        while (!updateSuccess && updateAttempts < maxUpdateAttempts) {
+          updateAttempts++;
+          console.log(`Attempting to update user with gym_id (attempt ${updateAttempts}/${maxUpdateAttempts})...`);
+          
+          const { data: updatedUser, error: userError } = await supabase
+            .from('users')
+            .update({ 
+              gym_id: gym.id,
+              role: 'admin'
+            })
+            .eq('id', userId)
+            .select();
+          
+          if (userError) {
+            console.error(`Error updating user with gym_id (attempt ${updateAttempts}):`, userError);
+            console.error('Error details:', userError.details);
+            console.error('Error message:', userError.message);
+            
+            if (updateAttempts < maxUpdateAttempts) {
+              console.log(`Waiting before retry ${updateAttempts + 1}...`);
+              await new Promise(resolve => setTimeout(resolve, 2000 * updateAttempts));
+            } else {
+              throw userError;
+            }
+          } else {
+            console.log('User updated with gym_id:', updatedUser);
+            updateSuccess = true;
+            
+            const { error: metadataError } = await supabase.auth.updateUser({
+              data: { gym_id: gym.id }
+            });
+            
+            if (metadataError) {
+              console.error('Error updating user metadata with gym_id:', metadataError);
+            } else {
+              console.log('User metadata updated with gym_id:', gym.id);
+            }
+          }
         }
-        
-        console.log('User updated with gym_id:', updatedUser);
         
         await refreshProfile();
       }

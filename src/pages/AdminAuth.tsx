@@ -11,31 +11,46 @@ const AdminAuth = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
+  const [isProcessing, setIsProcessing] = useState(false);
   
   const handleAuthComplete = async () => {
     if (user) {
-      // Check if user already has a gym by calling refreshProfile
-      // to ensure we have the latest profile data
-      await refreshProfile();
-      
-      if (profile?.gym_id) {
-        console.log('User already has a gym, redirecting to dashboard');
-        navigate('/dashboard');
-        return;
+      setIsProcessing(true);
+      try {
+        // Check if user already has a gym by calling refreshProfile
+        // to ensure we have the latest profile data
+        console.log('Authentication complete, refreshing profile data...');
+        await refreshProfile();
+        
+        if (profile?.gym_id) {
+          console.log('User has a gym, redirecting to dashboard');
+          navigate('/dashboard');
+          return;
+        }
+        
+        // If we reach here, there might be an issue with the gym creation
+        toast({
+          title: "Error",
+          description: "Failed to associate your account with a gym. Please try again or contact support.",
+          variant: "destructive"
+        });
+      } catch (error) {
+        console.error('Error in handleAuthComplete:', error);
+        toast({
+          title: "Error",
+          description: "An unexpected error occurred. Please try again.",
+          variant: "destructive"
+        });
+      } finally {
+        setIsProcessing(false);
       }
-      
-      // If we reach here, there might be an issue with the gym creation
-      toast({
-        title: "Error",
-        description: "Failed to associate your account with a gym. Please try again or contact support.",
-        variant: "destructive"
-      });
     }
   };
   
   // If user is already authenticated and has a gym, redirect to dashboard
   useEffect(() => {
     if (user && profile?.gym_id) {
+      console.log('User already authenticated and has gym_id, redirecting to dashboard');
       navigate('/dashboard');
     }
   }, [user, profile, navigate]);
