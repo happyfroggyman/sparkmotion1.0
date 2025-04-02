@@ -16,6 +16,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types/supabase';
+import { checkRLSPolicy } from './StaffListUtils';
 
 // Define the User type based on what we need from the users table
 type User = {
@@ -31,11 +32,12 @@ type User = {
 export function StaffList() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const [debugMode, setDebugMode] = useState(false);
   
   console.log("Current profile in StaffList:", profile);
   
   // Query the users table for staff members
-  const { data: staffMembers, isLoading } = useQuery({
+  const { data: staffMembers, isLoading, refetch } = useQuery({
     queryKey: ['staff_members', profile?.gym_id],
     queryFn: async (): Promise<User[]> => {
       if (!profile?.gym_id) {
@@ -79,6 +81,17 @@ export function StaffList() {
     enabled: !!profile?.gym_id,
   });
   
+  // Function to check RLS policies on the users table
+  const handleCheckRLS = async () => {
+    if (profile?.gym_id) {
+      await checkRLSPolicy(supabase, 'users');
+      toast({
+        title: 'RLS Check Complete',
+        description: 'Check the console for RLS policy test results.',
+      });
+    }
+  };
+  
   // If data is loading, show skeletons
   if (isLoading) {
     return (
@@ -93,6 +106,47 @@ export function StaffList() {
 
   return (
     <div className="space-y-4">
+      {debugMode && (
+        <div className="mb-4 p-4 border rounded-md bg-muted">
+          <div className="flex flex-col gap-2">
+            <div>
+              <p className="text-sm font-medium mb-2">Debugging Tools</p>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleCheckRLS}
+                className="mr-2"
+              >
+                Check RLS Policies
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => refetch()}
+              >
+                Refetch Data
+              </Button>
+            </div>
+            <div className="text-xs text-muted-foreground mt-2">
+              <p>Admin ID: {profile?.id}</p>
+              <p>Gym ID: {profile?.gym_id}</p>
+              <p>Role: {profile?.role}</p>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      <div className="flex justify-between items-center mb-4">
+        <h3 className="text-lg font-medium">Staff Directory</h3>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={() => setDebugMode(!debugMode)}
+        >
+          {debugMode ? "Hide Debug" : "Debug"}
+        </Button>
+      </div>
+
       <div className="rounded-md border">
         <Table>
           <TableHeader>
