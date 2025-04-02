@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { StaffScheduling } from "@/components/staff/StaffScheduling";
 import { PayrollManagement } from "@/components/staff/PayrollManagement";
 import { StaffList } from "@/components/staff/StaffList";
-import { Calendar, DollarSign, Users } from 'lucide-react';
+import { StaffTimeClockEntries } from "@/components/staff/StaffTimeClockEntries";
+import { Calendar, DollarSign, Users, Clock } from 'lucide-react';
 
 const StaffManagement = () => {
   const [activeTab, setActiveTab] = useState("scheduling");
@@ -21,7 +22,7 @@ const StaffManagement = () => {
       </div>
 
       <Tabs defaultValue="scheduling" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-3 w-full max-w-md mb-8">
+        <TabsList className="grid grid-cols-4 w-full max-w-md mb-8">
           <TabsTrigger value="scheduling" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">Scheduling</span>
@@ -33,6 +34,10 @@ const StaffManagement = () => {
           <TabsTrigger value="staff" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             <span className="hidden sm:inline">Staff</span>
+          </TabsTrigger>
+          <TabsTrigger value="timeclock" className="flex items-center gap-2">
+            <Clock className="h-4 w-4" />
+            <span className="hidden sm:inline">Time Clock</span>
           </TabsTrigger>
         </TabsList>
 
@@ -83,6 +88,23 @@ const StaffManagement = () => {
             </CardHeader>
             <CardContent>
               <StaffList />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="timeclock" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Time Clock Entries
+              </CardTitle>
+              <CardDescription>
+                View staff clock-in and clock-out records
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StaffTimeClockEntries />
             </CardContent>
           </Card>
         </TabsContent>
