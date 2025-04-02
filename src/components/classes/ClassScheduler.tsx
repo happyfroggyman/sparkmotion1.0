@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -41,38 +40,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
-
-interface Class {
-  id: string;
-  title: string;
-  instructor_id: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  capacity: number;
-  room: string;
-  level: string;
-  color: string;
-  created_at?: string;
-}
-
-interface DatabaseClass {
-  id: string;
-  name: string;
-  schedule: string;
-  gym_id: string;
-  created_at: string;
-  // Fields from the classes table
-  day_of_week: number;
-  instructor_id: string;
-  capacity: number;
-  room: string;
-  color: string;
-  title: string;
-  level: string;
-  start_time: string;
-  end_time: string;
-}
+import { Class } from '@/types/Class';
 
 interface Instructor {
   id: string;
@@ -115,25 +83,16 @@ export function ClassScheduler() {
   const queryClient = useQueryClient();
   const { gymData } = useAuth();
   
-  // Fetch classes
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['classes'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('classes')
-        .select('*')
-        .order('day_of_week', { ascending: true });
-        
-      if (error) {
-        console.error("Error fetching classes:", error);
-        throw error;
-      }
+      const { data, error } = await supabase.from('classes').select('*');
+      if (error) throw error;
       
-      return data as Class[];
+      return (data as unknown) as Class[];
     }
   });
   
-  // Fetch instructors (staff with roles 'instructor' or 'coach')
   const { data: instructors, isLoading: instructorsLoading } = useQuery({
     queryKey: ['instructors'],
     queryFn: async () => {
@@ -152,18 +111,16 @@ export function ClassScheduler() {
     }
   });
   
-  // Add class mutation
   const addClassMutation = useMutation({
     mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
       if (!gymData) {
         throw new Error("No gym data available");
       }
       
-      // Create database-compatible format
       const dbClassData = {
         title: classData.title,
-        name: classData.title, // For the database schema
-        schedule: `${DAYS_OF_WEEK[classData.day_of_week]} ${classData.start_time}-${classData.end_time}`, // For the database schema
+        name: classData.title,
+        schedule: `${DAYS_OF_WEEK[classData.day_of_week]} ${classData.start_time}-${classData.end_time}`,
         gym_id: gymData.id,
         instructor_id: classData.instructor_id,
         day_of_week: classData.day_of_week,
@@ -177,7 +134,7 @@ export function ClassScheduler() {
       
       const { error } = await supabase
         .from('classes')
-        .insert([dbClassData]);
+        .upsert([dbClassData] as any);
         
       if (error) {
         console.error("Error adding class:", error);
@@ -212,7 +169,6 @@ export function ClassScheduler() {
     }
   });
   
-  // Delete class mutation
   const deleteClassMutation = useMutation({
     mutationFn: async (classId: string) => {
       const { error } = await supabase
@@ -270,7 +226,6 @@ export function ClassScheduler() {
   const handleOptimize = () => {
     setOptimizing(true);
     
-    // Simulate AI optimization with a timeout
     setTimeout(() => {
       toast({
         title: "Schedule Optimized",
@@ -285,7 +240,6 @@ export function ClassScheduler() {
     return instructor ? `${instructor.first_name} ${instructor.last_name}` : 'Unknown';
   };
   
-  // Group classes by day of week
   const classesByDay = classes ? DAYS_OF_WEEK.map((day, index) => {
     return {
       day,
@@ -376,7 +330,6 @@ export function ClassScheduler() {
         </div>
       ))}
       
-      {/* Add Class Dialog */}
       <Dialog open={isAddingClass} onOpenChange={setIsAddingClass}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -529,7 +482,6 @@ export function ClassScheduler() {
         </DialogContent>
       </Dialog>
       
-      {/* Class Details Dialog */}
       <Dialog open={!!selectedClass} onOpenChange={(open) => !open && setSelectedClass(null)}>
         {selectedClass && (
           <DialogContent>
@@ -589,7 +541,6 @@ export function ClassScheduler() {
         )}
       </Dialog>
       
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>

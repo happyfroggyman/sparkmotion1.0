@@ -27,20 +27,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-
-interface Class {
-  id: string;
-  title: string;
-  instructor_id: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  capacity: number;
-  room: string;
-  level: string;
-  color: string;
-  created_at?: string;
-}
+import { Class } from '@/types/Class';
 
 interface Student {
   id: string;
@@ -78,25 +65,16 @@ export function AttendanceTracker() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  // Fetch classes
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['classes'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('classes')
-        .select('*')
-        .order('title');
-        
-      if (error) {
-        console.error("Error fetching classes:", error);
-        throw error;
-      }
+      const { data, error } = await supabase.from('classes').select('*');
+      if (error) throw error;
       
-      return data as Class[];
+      return (data as unknown) as Class[];
     }
   });
   
-  // Fetch students
   const { data: students, isLoading: studentsLoading } = useQuery({
     queryKey: ['students'],
     queryFn: async () => {
@@ -114,7 +92,6 @@ export function AttendanceTracker() {
     }
   });
   
-  // Fetch attendance for selected class and date
   const { data: attendance, isLoading: attendanceLoading } = useQuery({
     queryKey: ['attendance', selectedClass, selectedDate],
     queryFn: async () => {
@@ -136,7 +113,6 @@ export function AttendanceTracker() {
     enabled: !!selectedClass && !!selectedDate
   });
   
-  // Fetch class session for selected class and date
   const { data: classSession, isLoading: sessionLoading } = useQuery({
     queryKey: ['class_session', selectedClass, selectedDate],
     queryFn: async () => {
@@ -155,7 +131,6 @@ export function AttendanceTracker() {
       }
       
       if (!data) {
-        // No session found, create one
         const newSession = {
           class_id: selectedClass,
           date: selectedDate,
@@ -181,7 +156,6 @@ export function AttendanceTracker() {
     enabled: !!selectedClass && !!selectedDate
   });
   
-  // Create/update attendance record
   const updateAttendanceMutation = useMutation({
     mutationFn: async (attendance: {
       class_id: string;
@@ -190,7 +164,6 @@ export function AttendanceTracker() {
       status: 'present' | 'absent' | 'late' | 'excused';
       notes?: string;
     }) => {
-      // Check if attendance record exists
       const { data: existingRecord, error: checkError } = await supabase
         .from('attendance')
         .select('id')
@@ -205,7 +178,6 @@ export function AttendanceTracker() {
       }
       
       if (existingRecord) {
-        // Update existing record
         const { error } = await supabase
           .from('attendance')
           .update({ status: attendance.status, notes: attendance.notes })
@@ -216,7 +188,6 @@ export function AttendanceTracker() {
           throw error;
         }
       } else {
-        // Create new record - Fix here: ensure we're passing ALL required fields
         const { error } = await supabase
           .from('attendance')
           .insert([{
@@ -249,7 +220,6 @@ export function AttendanceTracker() {
     }
   });
   
-  // Update class session status
   const updateSessionMutation = useMutation({
     mutationFn: async ({ id, status, notes }: { id: string, status: ClassSession['status'], notes?: string }) => {
       const { error } = await supabase
@@ -278,13 +248,11 @@ export function AttendanceTracker() {
     }
   });
   
-  // Get attendance for a specific student
   const getStudentAttendance = (studentId: string) => {
     if (!attendance) return null;
     return attendance.find(a => a.student_id === studentId);
   };
   
-  // Handle attendance change
   const handleAttendanceChange = (studentId: string, status: Attendance['status']) => {
     if (!selectedClass || !selectedDate) return;
     
@@ -296,7 +264,6 @@ export function AttendanceTracker() {
     });
   };
   
-  // Handle session status change
   const handleSessionStatusChange = (status: ClassSession['status']) => {
     if (!classSession) return;
     
@@ -306,13 +273,11 @@ export function AttendanceTracker() {
     });
   };
   
-  // Filter students based on search query
   const filteredStudents = students?.filter(student => {
     const fullName = `${student.first_name} ${student.last_name}`.toLowerCase();
     return fullName.includes(searchQuery.toLowerCase());
   });
   
-  // Mark all students as present
   const markAllPresent = () => {
     if (!selectedClass || !selectedDate || !students) return;
     
@@ -326,7 +291,6 @@ export function AttendanceTracker() {
     });
   };
   
-  // Show loading skeleton when data is being fetched
   if (classesLoading || studentsLoading) {
     return (
       <div className="space-y-4">
@@ -610,7 +574,6 @@ export function AttendanceTracker() {
         </Card>
       )}
       
-      {/* Attendance Stats Dialog */}
       <Dialog open={showStatsDialog} onOpenChange={setShowStatsDialog}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>

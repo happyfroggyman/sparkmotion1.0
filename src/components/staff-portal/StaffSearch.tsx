@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -29,6 +28,7 @@ import {
   FileText,
   Edit
 } from 'lucide-react';
+import { Class } from '@/types/Class';
 
 export function StaffSearch() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -82,7 +82,7 @@ export function StaffSearch() {
   const filteredClasses = classes?.filter(cls => {
     if (!searchQuery.trim()) return true;
     
-    return cls.title.toLowerCase().includes(searchQuery.toLowerCase());
+    return (cls as any).title || cls.name.toLowerCase().includes(searchQuery.toLowerCase());
   });
   
   return (
