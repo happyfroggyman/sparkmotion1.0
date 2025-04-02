@@ -35,6 +35,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatCurrency, calculateWeeklyEarnings } from './StaffListUtils';
 
 type Staff = {
   id: string;
@@ -81,13 +82,12 @@ export function StaffList() {
     },
   });
   
-  // Staff query
+  // Staff query - removing the gym_id filter since staff table doesn't have it
   const { data: staff, isLoading, refetch: refetchStaff } = useQuery({
     queryKey: ['staff', profile?.gym_id],
     queryFn: async () => {
       console.log("Fetching staff with gym_id:", profile?.gym_id);
       
-      // Since the staff table doesn't have a gym_id column, we'll fetch all staff
       const { data, error } = await supabase
         .from('staff')
         .select('*')
@@ -242,7 +242,7 @@ export function StaffList() {
                   <TableCell>{member.email}</TableCell>
                   <TableCell>{member.phone || '-'}</TableCell>
                   <TableCell>{member.role}</TableCell>
-                  <TableCell className="text-right">${member.hourly_rate.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">{formatCurrency(member.hourly_rate)}</TableCell>
                   <TableCell className="text-right">{member.weekly_hours}</TableCell>
                   <TableCell>
                     <Button

@@ -18,3 +18,19 @@ export const formatCurrency = (value: number): string => {
 export const calculateWeeklyEarnings = (hourlyRate: number, weeklyHours: number): number => {
   return hourlyRate * weeklyHours;
 };
+
+/**
+ * Formats a phone number to a standardized format
+ */
+export const formatPhoneNumber = (phone: string): string => {
+  // Remove all non-digit characters
+  const cleaned = phone.replace(/\D/g, '');
+  
+  // Check if the phone number has the correct length
+  if (cleaned.length !== 10) {
+    return phone; // Return original if not valid
+  }
+  
+  // Format as (XXX) XXX-XXXX
+  return `(${cleaned.substring(0, 3)}) ${cleaned.substring(3, 6)}-${cleaned.substring(6, 10)}`;
+};
