@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -37,6 +38,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
+// Define the time clock entry type explicitly
 type TimeClockEntry = {
   id: string;
   staff_id: string;
@@ -71,9 +73,10 @@ export function StaffTimeClock() {
     }
   }, []);
   
-  const { data: activeEntry, isLoading: activeEntryLoading } = useQuery<TimeClockEntry | null>({
+  // Modified to fix type inference issues
+  const { data: activeEntry, isLoading: activeEntryLoading } = useQuery({
     queryKey: ['time-clock-active', user?.id, profile?.gym_id],
-    queryFn: async () => {
+    queryFn: async (): Promise<TimeClockEntry | null> => {
       if (!user?.id) {
         throw new Error('User not authenticated');
       }
@@ -104,9 +107,10 @@ export function StaffTimeClock() {
     enabled: !!user?.id && !!profile?.gym_id
   });
   
-  const { data: timeClockHistory, isLoading: historyLoading } = useQuery<TimeClockEntry[]>({
+  // Modified to fix type inference issues
+  const { data: timeClockHistory, isLoading: historyLoading } = useQuery({
     queryKey: ['time-clock-history', user?.id, profile?.gym_id, activeTab],
-    queryFn: async () => {
+    queryFn: async (): Promise<TimeClockEntry[]> => {
       if (!user?.id) {
         throw new Error('User not authenticated');
       }
@@ -208,8 +212,9 @@ export function StaffTimeClock() {
     }
   };
   
+  // Modified to fix type inference issues
   const clockInMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<TimeClockEntry> => {
       if (!user?.id) {
         throw new Error('User not authenticated');
       }
@@ -266,8 +271,9 @@ export function StaffTimeClock() {
     },
   });
 
+  // Modified to fix type inference issues
   const clockOutMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<TimeClockEntry> => {
       if (!user?.id || !activeEntry) {
         throw new Error('No active time clock entry found');
       }
