@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
+import { toast } from '@/hooks/use-toast';
 
 // Import the updated Class interface
 import { Class } from '@/types/Class';
@@ -26,7 +27,8 @@ interface AttendanceRecord {
   created_at: string;
 }
 
-const StaffAttendance = () => {
+// Using named export to match import in StaffPortal.tsx
+export function StaffAttendance() {
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [selectedClass, setSelectedClass] = useState<Class | null>(null);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
@@ -49,7 +51,7 @@ const StaffAttendance = () => {
         throw error;
       }
 
-      return (result as unknown) as Class[];
+      return result as Class[];
     },
   });
 
@@ -59,19 +61,29 @@ const StaffAttendance = () => {
 
       const formattedDate = format(date, 'yyyy-MM-dd');
 
-      const { data, error } = await supabase
-        .from('staff_attendance')
-        .select('*')
-        .eq('staff_id', staff.id)
-        .eq('class_id', selectedClass.id)
-        .eq('date', formattedDate);
+      try {
+        // Use .from('attendance') instead of 'staff_attendance'
+        const { data, error } = await supabase
+          .from('attendance')
+          .select('*')
+          .eq('staff_id', staff.id)
+          .eq('class_id', selectedClass.id)
+          .eq('date', formattedDate);
 
-      if (error) {
-        console.error('Error fetching attendance:', error);
-        return;
+        if (error) {
+          console.error('Error fetching attendance:', error);
+          toast({
+            title: "Error",
+            description: `Failed to fetch attendance: ${error.message}`,
+            variant: "destructive"
+          });
+          return;
+        }
+
+        setAttendanceRecords(data as AttendanceRecord[] || []);
+      } catch (err) {
+        console.error('Unexpected error:', err);
       }
-
-      setAttendanceRecords(data || []);
     };
 
     fetchAttendance();
@@ -82,48 +94,67 @@ const StaffAttendance = () => {
 
     const formattedDate = format(date, 'yyyy-MM-dd');
 
-    // Check if the record already exists
-    const existingRecord = attendanceRecords.find(
-      (record) => record.class_id === classId && record.staff_id === staff.id && record.date === formattedDate
-    );
-
-    if (existingRecord) {
-      // Update existing record
-      const { error } = await supabase
-        .from('staff_attendance')
-        .update({ is_present: isPresent })
-        .eq('id', existingRecord.id);
-
-      if (error) {
-        console.error('Error updating attendance:', error);
-        return;
-      }
-
-      setAttendanceRecords(
-        attendanceRecords.map((record) =>
-          record.id === existingRecord.id ? { ...record, is_present: isPresent } : record
-        )
+    try {
+      // Check if the record already exists
+      const existingRecord = attendanceRecords.find(
+        (record) => record.class_id === classId && record.staff_id === staff.id && record.date === formattedDate
       );
-    } else {
-      // Insert new record
-      const { data, error } = await supabase
-        .from('staff_attendance')
-        .insert([
-          {
-            staff_id: staff.id,
-            class_id: classId,
-            date: formattedDate,
-            is_present: isPresent,
-          },
-        ])
-        .select('*')
 
-      if (error) {
-        console.error('Error inserting attendance:', error);
-        return;
+      if (existingRecord) {
+        // Update existing record
+        const { error } = await supabase
+          .from('attendance')
+          .update({ is_present: isPresent })
+          .eq('id', existingRecord.id);
+
+        if (error) {
+          console.error('Error updating attendance:', error);
+          toast({
+            title: "Error",
+            description: `Failed to update attendance: ${error.message}`,
+            variant: "destructive"
+          });
+          return;
+        }
+
+        setAttendanceRecords(
+          attendanceRecords.map((record) =>
+            record.id === existingRecord.id ? { ...record, is_present: isPresent } : record
+          )
+        );
+      } else {
+        // Insert new record
+        const { data, error } = await supabase
+          .from('attendance')
+          .insert([
+            {
+              staff_id: staff.id,
+              class_id: classId,
+              date: formattedDate,
+              is_present: isPresent,
+            },
+          ])
+          .select('*');
+
+        if (error) {
+          console.error('Error inserting attendance:', error);
+          toast({
+            title: "Error",
+            description: `Failed to insert attendance: ${error.message}`,
+            variant: "destructive"
+          });
+          return;
+        }
+
+        setAttendanceRecords([...attendanceRecords, ...(data as AttendanceRecord[] || [])]);
       }
-
-      setAttendanceRecords([...attendanceRecords, ...(data || [])]);
+    } catch (err) {
+      console.error('Unexpected error:', err);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred",
+        variant: "destructive"
+      });
     }
   };
 
@@ -267,6 +298,7 @@ const StaffAttendance = () => {
       )}
     </div>
   );
-};
+}
 
+// Default export for backwards compatibility if needed
 export default StaffAttendance;
