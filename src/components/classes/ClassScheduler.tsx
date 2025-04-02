@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -67,7 +66,10 @@ export function ClassScheduler() {
     mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
       const { data, error } = await supabase
         .from('classes')
-        .insert(classData)
+        .insert({
+          ...classData,
+          schedule: `${classData.date} ${classData.start_time}-${classData.end_time}`
+        })
         .select()
         .single();
 
