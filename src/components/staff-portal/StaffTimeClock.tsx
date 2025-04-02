@@ -1,4 +1,5 @@
 
+
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -34,7 +35,8 @@ import {
   Calendar, 
   AlertTriangle, 
   MapPin,
-  ClipboardList
+  ClipboardList,
+  Loader2
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -59,6 +61,7 @@ export function StaffTimeClock() {
   const [clockOutDialogOpen, setClockOutDialogOpen] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isFetchingLocation, setIsFetchingLocation] = useState(false);
   const [notes, setNotes] = useState('');
   
   const { user, profile, gymData } = useAuth();
@@ -72,6 +75,31 @@ export function StaffTimeClock() {
       setLocationEnabled(false);
     }
   }, []);
+
+  // Function to fetch location asynchronously
+  const fetchLocation = () => {
+    if (!locationEnabled) return;
+    
+    setIsFetchingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCurrentLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        });
+        setIsFetchingLocation(false);
+      },
+      (error) => {
+        console.error("Error getting location:", error);
+        setIsFetchingLocation(false);
+        toast({
+          title: "Location Error",
+          description: "Could not access your location. Please enable location services.",
+          variant: "destructive",
+        });
+      }
+    );
+  };
   
   // Modified to fix type inference issues
   const { data: activeEntry, isLoading: activeEntryLoading } = useQuery({
@@ -164,52 +192,24 @@ export function StaffTimeClock() {
     enabled: !!user?.id && !!profile?.gym_id
   });
   
-  const handleClockIn = async () => {
-    if (locationEnabled) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setCurrentLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          });
-          setClockInDialogOpen(true);
-        },
-        (error) => {
-          console.error("Error getting location:", error);
-          toast({
-            title: "Location Error",
-            description: "Could not access your location. Please enable location services.",
-            variant: "destructive",
-          });
-        }
-      );
-    } else {
-      setClockInDialogOpen(true);
-    }
+  // Modified to open dialog immediately and fetch location asynchronously
+  const handleClockIn = () => {
+    setClockInDialogOpen(true);
+    // Reset location state when opening dialog
+    setCurrentLocation(null);
+    setNotes('');
+    // Start fetching location asynchronously
+    fetchLocation();
   };
   
-  const handleClockOut = async () => {
-    if (locationEnabled) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setCurrentLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          });
-          setClockOutDialogOpen(true);
-        },
-        (error) => {
-          console.error("Error getting location:", error);
-          toast({
-            title: "Location Error",
-            description: "Could not access your location. Please enable location services.",
-            variant: "destructive",
-          });
-        }
-      );
-    } else {
-      setClockOutDialogOpen(true);
-    }
+  // Modified to open dialog immediately and fetch location asynchronously
+  const handleClockOut = () => {
+    setClockOutDialogOpen(true);
+    // Reset location state when opening dialog
+    setCurrentLocation(null);
+    setNotes('');
+    // Start fetching location asynchronously
+    fetchLocation();
   };
   
   // Modified to fix type inference issues
@@ -560,10 +560,19 @@ export function StaffTimeClock() {
             </DialogDescription>
           </DialogHeader>
           
-          {locationEnabled && currentLocation && (
+          {locationEnabled && (
             <div className="flex items-center text-sm text-muted-foreground mb-4">
               <MapPin className="h-4 w-4 mr-2" />
-              <span>Location: {currentLocation.lat.toFixed(6)}, {currentLocation.lng.toFixed(6)}</span>
+              {isFetchingLocation ? (
+                <span className="flex items-center">
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Fetching location...
+                </span>
+              ) : currentLocation ? (
+                <span>Location: {currentLocation.lat.toFixed(6)}, {currentLocation.lng.toFixed(6)}</span>
+              ) : (
+                <span>Location not available</span>
+              )}
             </div>
           )}
           
@@ -607,10 +616,19 @@ export function StaffTimeClock() {
             </div>
           )}
           
-          {locationEnabled && currentLocation && (
+          {locationEnabled && (
             <div className="flex items-center text-sm text-muted-foreground mb-4">
               <MapPin className="h-4 w-4 mr-2" />
-              <span>Location: {currentLocation.lat.toFixed(6)}, {currentLocation.lng.toFixed(6)}</span>
+              {isFetchingLocation ? (
+                <span className="flex items-center">
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Fetching location...
+                </span>
+              ) : currentLocation ? (
+                <span>Location: {currentLocation.lat.toFixed(6)}, {currentLocation.lng.toFixed(6)}</span>
+              ) : (
+                <span>Location not available</span>
+              )}
             </div>
           )}
           
