@@ -87,9 +87,11 @@ export function StaffList() {
     queryFn: async () => {
       console.log("Fetching staff with gym_id:", profile?.gym_id);
       
+      // IMPORTANT: This component is using the 'staff' table, not the 'users' table with role='staff'
       const { data, error } = await supabase
         .from('staff')
         .select('*')
+        .eq('gym_id', profile?.gym_id)  // Add gym_id filter
         .order('last_name');
       
       if (error) {
@@ -148,7 +150,8 @@ export function StaffList() {
             phone: values.phone || null,
             role: values.role,
             hourly_rate: values.hourly_rate,
-            weekly_hours: values.weekly_hours
+            weekly_hours: values.weekly_hours,
+            gym_id: profile?.gym_id // Add gym_id to ensure it's set
           })
           .eq('id', currentStaff.id);
         
@@ -169,7 +172,8 @@ export function StaffList() {
             phone: values.phone || null,
             role: values.role,
             hourly_rate: values.hourly_rate,
-            weekly_hours: values.weekly_hours
+            weekly_hours: values.weekly_hours,
+            gym_id: profile?.gym_id // Add gym_id to ensure it's set
           });
         
         if (error) throw error;
