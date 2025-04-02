@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -467,8 +468,8 @@ export function StaffTimeClock() {
                         </TableRow>
                       )}
                       
-                      {timeClockHistory.map(entry => (
-                        {activeEntry?.id !== entry.id && (
+                      {timeClockHistory.map(entry => 
+                        activeEntry?.id !== entry.id && (
                           <TableRow key={entry.id}>
                             <TableCell>{format(parseISO(entry.date), 'MMM d')}</TableCell>
                             <TableCell>{format(parseISO(entry.clock_in), 'h:mm a')}</TableCell>
@@ -494,7 +495,7 @@ export function StaffTimeClock() {
                             </TableCell>
                           </TableRow>
                         )
-                      ))}
+                      )}
                     </>
                   ) : (
                     <TableRow>
