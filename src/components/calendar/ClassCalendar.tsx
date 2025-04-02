@@ -14,6 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import ClassItem from './ClassItem';
+import TimeSlotClassItem from './TimeSlotClassItem';
 
 // Define the Class interface to match our database schema
 interface Class {
@@ -26,106 +28,6 @@ interface Class {
   max_students: number;
   gym_id: string;
   created_at: string;
-}
-
-interface ClassItemProps {
-  classData: Class;
-}
-
-const CLASS_COLORS = [
-  'bg-gym-blue',
-  'bg-gym-purple',
-  'bg-gym-coral',
-  'bg-green-500',
-  'bg-amber-500',
-  'bg-rose-500',
-];
-
-function ClassItem({ classData }: ClassItemProps) {
-  // Derive a consistent color based on the class name
-  const colorIndex = classData.name.length % CLASS_COLORS.length;
-  const color = CLASS_COLORS[colorIndex];
-
-  // Format the time for display
-  const formatTime = (timeStr: string) => {
-    try {
-      const [hours, minutes] = timeStr.split(':');
-      const date = new Date();
-      date.setHours(parseInt(hours));
-      date.setMinutes(parseInt(minutes));
-      return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    } catch (e) {
-      return timeStr;
-    }
-  };
-
-  const startTime = formatTime(classData.start_time);
-  const endTime = formatTime(classData.end_time);
-  
-  return (
-    <div className={`rounded-md p-2 mb-2 text-white ${color}`}>
-      <div className="font-medium">{classData.name}</div>
-      <div className="text-xs opacity-90">{startTime} - {endTime}</div>
-      <div className="text-xs mt-1">{classData.instructor}</div>
-      <div className="text-xs mt-1">{classData.max_students} students</div>
-    </div>
-  );
-}
-
-interface TimeSlotClassItemProps {
-  classData: Class;
-  heightPerHour: number;
-}
-
-function TimeSlotClassItem({ classData, heightPerHour }: TimeSlotClassItemProps) {
-  const colorIndex = classData.name.length % CLASS_COLORS.length;
-  const color = CLASS_COLORS[colorIndex];
-  
-  // Calculate position and height
-  const calculatePosition = () => {
-    try {
-      const [startHour, startMinute] = classData.start_time.split(':').map(Number);
-      const [endHour, endMinute] = classData.end_time.split(':').map(Number);
-      
-      // Calculate how far from the top (9AM is our start)
-      const startTimeInMinutes = (startHour - 9) * 60 + startMinute;
-      const endTimeInMinutes = (endHour - 9) * 60 + endMinute;
-      
-      // Calculate the top position and height
-      const topPosition = (startTimeInMinutes / 60) * heightPerHour;
-      const height = ((endTimeInMinutes - startTimeInMinutes) / 60) * heightPerHour;
-      
-      return { top: topPosition, height };
-    } catch (e) {
-      console.error("Error calculating position:", e);
-      return { top: 0, height: heightPerHour };
-    }
-  };
-
-  const { top, height } = calculatePosition();
-  
-  return (
-    <div
-      className={`absolute left-0 right-0 mx-1 rounded-md p-2 overflow-hidden ${color} text-white`}
-      style={{ top: `${top}px`, height: `${height}px` }}
-    >
-      <div className="font-medium text-xs whitespace-nowrap overflow-hidden text-ellipsis">
-        {classData.name}
-      </div>
-      {height > 40 && (
-        <>
-          <div className="text-xs opacity-90 whitespace-nowrap overflow-hidden text-ellipsis">
-            {classData.instructor}
-          </div>
-          {height > 60 && (
-            <div className="text-xs whitespace-nowrap overflow-hidden text-ellipsis">
-              {classData.max_students} students
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
 }
 
 interface ClassCalendarProps {
@@ -456,3 +358,5 @@ export const ClassCalendar = forwardRef<
 function isSameMonth(date1: Date, date2: Date) {
   return date1.getMonth() === date2.getMonth() && date1.getFullYear() === date2.getFullYear();
 }
+
+ClassCalendar.displayName = 'ClassCalendar';
