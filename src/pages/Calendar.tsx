@@ -1,5 +1,5 @@
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ClassCalendar } from '@/components/calendar/ClassCalendar';
 import { Button } from '@/components/ui/button';
@@ -12,12 +12,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import GoogleCalendarIntegration from '@/components/calendar/GoogleCalendarIntegration';
 
 const Calendar = () => {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
   const [filterDialogOpen, setFilterDialogOpen] = useState(false);
   const [filterInstructor, setFilterInstructor] = useState('');
   const [instructors, setInstructors] = useState<string[]>([]);
+  const [calendarType, setCalendarType] = useState<'local' | 'google'>('local');
   const [newClass, setNewClass] = useState({
     name: '',
     date: new Date().toISOString().split('T')[0],
@@ -45,6 +48,7 @@ const Calendar = () => {
         end_time: newClass.end_time,
         instructor: newClass.instructor,
         max_students: parseInt(String(newClass.max_students)),
+        schedule: 'default', // Adding the required schedule field for compatibility
       };
       
       const { data, error } = await supabase
@@ -107,30 +111,46 @@ const Calendar = () => {
           <p className="text-muted-foreground">Manage your classes and bookings</p>
         </div>
         <div className="flex gap-2 mt-4 md:mt-0">
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => setFilterDialogOpen(true)}
-          >
-            <Filter className="h-4 w-4 mr-2" />
-            Filter
-          </Button>
-          <Button 
-            size="sm"
-            onClick={() => setAddClassDialogOpen(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add Class
-          </Button>
+          {calendarType === 'local' && (
+            <>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => setFilterDialogOpen(true)}
+              >
+                <Filter className="h-4 w-4 mr-2" />
+                Filter
+              </Button>
+              <Button 
+                size="sm"
+                onClick={() => setAddClassDialogOpen(true)}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Class
+              </Button>
+            </>
+          )}
         </div>
       </div>
       
-      {/* Calendar */}
-      <div className="rounded-lg border border-border overflow-hidden h-[calc(100vh-12rem)]">
-        <ClassCalendar 
-          filterInstructor={filterInstructor}
-          onUpdateInstructors={handleUpdateInstructors}
-        />
+      {/* Calendar Type Toggle */}
+      <Tabs value={calendarType} onValueChange={(value) => setCalendarType(value as 'local' | 'google')} className="mb-4">
+        <TabsList>
+          <TabsTrigger value="local">Local Calendar</TabsTrigger>
+          <TabsTrigger value="google">Google Calendar</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      
+      {/* Calendar Content */}
+      <div className="rounded-lg border border-border overflow-hidden h-[calc(100vh-15rem)]">
+        {calendarType === 'local' ? (
+          <ClassCalendar 
+            filterInstructor={filterInstructor}
+            onUpdateInstructors={handleUpdateInstructors}
+          />
+        ) : (
+          <GoogleCalendarIntegration />
+        )}
       </div>
       
       {/* Add Class Dialog */}

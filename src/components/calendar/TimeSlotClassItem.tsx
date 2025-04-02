@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { Class } from './ClassItem';
 
 const CLASS_COLORS = [
   'bg-gym-blue',
@@ -9,18 +10,6 @@ const CLASS_COLORS = [
   'bg-amber-500',
   'bg-rose-500',
 ];
-
-interface Class {
-  id: string;
-  name: string;
-  date: string;
-  start_time: string;
-  end_time: string;
-  instructor: string;
-  max_students: number;
-  gym_id: string;
-  created_at: string;
-}
 
 interface TimeSlotClassItemProps {
   classData: Class;

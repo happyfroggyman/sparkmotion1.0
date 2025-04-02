@@ -10,16 +10,18 @@ const CLASS_COLORS = [
   'bg-rose-500',
 ];
 
-interface Class {
+// Define the interface to match the Supabase classes table schema
+export interface Class {
   id: string;
+  gym_id: string;
   name: string;
   date: string;
   start_time: string;
   end_time: string;
   instructor: string;
   max_students: number;
-  gym_id: string;
   created_at: string;
+  schedule?: string; // Making this optional for compatibility
 }
 
 interface ClassItemProps {
