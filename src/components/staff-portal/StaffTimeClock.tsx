@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { format, differenceInMinutes, parseISO } from 'date-fns';
+import { format, differenceInMinutes, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from 'date-fns';
 import { 
   Card, 
   CardContent, 
@@ -75,56 +75,75 @@ export function StaffTimeClock() {
   const { data: activeEntry, isLoading: activeEntryLoading } = useQuery({
     queryKey: ['time-clock-active', user?.id],
     queryFn: async () => {
-      // In a real app, we would fetch from Supabase
-      // Mock an active entry for demonstration
-      const mockEntry: TimeClockEntry = {
-        id: '1',
-        staff_id: user?.id || '',
-        clock_in: new Date().toISOString(),
-        clock_out: null,
-        date: format(new Date(), 'yyyy-MM-dd'),
-        status: 'active',
-        location_in: { lat: 37.7749, lng: -122.4194 }
-      };
-      
-      // 50% chance of having an active entry
-      return Math.random() > 0.5 ? mockEntry : null;
+      if (!user?.id) {
+        throw new Error('User not authenticated');
+      }
+
+      const { data, error } = await supabase
+        .from('time_clock_entries')
+        .select('*')
+        .eq('staff_id', user.id)
+        .eq('status', 'active')
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error fetching active time clock entry:', error);
+        throw error;
+      }
+
+      return data;
     },
     enabled: !!user?.id
   });
   
-  // Fetch time clock history
+  // Fetch time clock history based on the active tab
   const { data: timeClockHistory, isLoading: historyLoading } = useQuery({
     queryKey: ['time-clock-history', user?.id, activeTab],
     queryFn: async () => {
-      // In a real app, we would fetch from Supabase based on the active tab
-      // Mock history entries for demonstration
-      const today = new Date();
-      
-      const mockEntries: TimeClockEntry[] = [
-        {
-          id: '2',
-          staff_id: user?.id || '',
-          clock_in: new Date(today.setHours(9, 0, 0)).toISOString(),
-          clock_out: new Date(today.setHours(12, 30, 0)).toISOString(),
-          date: format(today, 'yyyy-MM-dd'),
-          status: 'completed',
-          location_in: { lat: 37.7749, lng: -122.4194 },
-          location_out: { lat: 37.7749, lng: -122.4194 }
-        },
-        {
-          id: '3',
-          staff_id: user?.id || '',
-          clock_in: new Date(today.setHours(13, 0, 0)).toISOString(),
-          clock_out: new Date(today.setHours(17, 0, 0)).toISOString(),
-          date: format(today, 'yyyy-MM-dd'),
-          status: 'completed',
-          location_in: { lat: 37.7749, lng: -122.4194 },
-          location_out: { lat: 37.7749, lng: -122.4194 }
-        }
-      ];
-      
-      return mockEntries;
+      if (!user?.id) {
+        throw new Error('User not authenticated');
+      }
+
+      const now = new Date();
+      let startDate: Date;
+      let endDate: Date;
+
+      switch (activeTab) {
+        case 'today':
+          startDate = startOfDay(now);
+          endDate = endOfDay(now);
+          break;
+        case 'week':
+          startDate = startOfWeek(now, { weekStartsOn: 1 });
+          endDate = endOfWeek(now, { weekStartsOn: 1 });
+          break;
+        case 'month':
+          startDate = startOfMonth(now);
+          endDate = endOfMonth(now);
+          break;
+        default:
+          startDate = startOfDay(now);
+          endDate = endOfDay(now);
+      }
+
+      console.log(`Fetching time clock history from ${format(startDate, 'yyyy-MM-dd')} to ${format(endDate, 'yyyy-MM-dd')}`);
+
+      // Query completed entries for the selected date range
+      const { data, error } = await supabase
+        .from('time_clock_entries')
+        .select('*')
+        .eq('staff_id', user.id)
+        .gte('date', format(startDate, 'yyyy-MM-dd'))
+        .lte('date', format(endDate, 'yyyy-MM-dd'))
+        .order('clock_in', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching time clock history:', error);
+        throw error;
+      }
+
+      console.log(`Found ${data?.length || 0} time clock entries`);
+      return data || [];
     },
     enabled: !!user?.id
   });
@@ -179,29 +198,118 @@ export function StaffTimeClock() {
     }
   };
   
+  // Mutation for clocking in
+  const clockInMutation = useMutation({
+    mutationFn: async () => {
+      if (!user?.id) {
+        throw new Error('User not authenticated');
+      }
+
+      const now = new Date();
+      const entry = {
+        staff_id: user.id,
+        clock_in: now.toISOString(),
+        clock_out: null,
+        date: format(now, 'yyyy-MM-dd'),
+        status: 'active',
+        notes: notes || null,
+        location_in: currentLocation || null,
+      };
+
+      console.log('Creating new time clock entry:', entry);
+      
+      const { data, error } = await supabase
+        .from('time_clock_entries')
+        .insert(entry)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error clocking in:', error);
+        throw error;
+      }
+
+      console.log('Time clock entry created:', data);
+      return data;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Clocked In",
+        description: `You have clocked in at ${format(new Date(), 'h:mm a')}`,
+      });
+      setClockInDialogOpen(false);
+      setNotes('');
+      queryClient.invalidateQueries({ queryKey: ['time-clock-active'] });
+      queryClient.invalidateQueries({ queryKey: ['time-clock-history'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || 'Failed to clock in. Please try again.',
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation for clocking out
+  const clockOutMutation = useMutation({
+    mutationFn: async () => {
+      if (!user?.id || !activeEntry) {
+        throw new Error('No active time clock entry found');
+      }
+
+      const now = new Date();
+      const updatedEntry = {
+        clock_out: now.toISOString(),
+        status: 'completed',
+        notes: notes || activeEntry.notes,
+        location_out: currentLocation || null,
+      };
+
+      console.log('Updating time clock entry:', activeEntry.id, updatedEntry);
+
+      const { data, error } = await supabase
+        .from('time_clock_entries')
+        .update(updatedEntry)
+        .eq('id', activeEntry.id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error clocking out:', error);
+        throw error;
+      }
+
+      console.log('Time clock entry updated:', data);
+      return data;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Clocked Out",
+        description: `You have clocked out at ${format(new Date(), 'h:mm a')}`,
+      });
+      setClockOutDialogOpen(false);
+      setNotes('');
+      queryClient.invalidateQueries({ queryKey: ['time-clock-active'] });
+      queryClient.invalidateQueries({ queryKey: ['time-clock-history'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || 'Failed to clock out. Please try again.',
+        variant: "destructive",
+      });
+    },
+  });
+  
   // Submit clock in
   const submitClockIn = async () => {
-    // In a real app, we would save to Supabase
-    toast({
-      title: "Clocked In",
-      description: `You have clocked in at ${format(new Date(), 'h:mm a')}`,
-    });
-    setClockInDialogOpen(false);
-    setNotes('');
-    queryClient.invalidateQueries({ queryKey: ['time-clock-active'] });
+    clockInMutation.mutate();
   };
   
   // Submit clock out
   const submitClockOut = async () => {
-    // In a real app, we would update the record in Supabase
-    toast({
-      title: "Clocked Out",
-      description: `You have clocked out at ${format(new Date(), 'h:mm a')}`,
-    });
-    setClockOutDialogOpen(false);
-    setNotes('');
-    queryClient.invalidateQueries({ queryKey: ['time-clock-active'] });
-    queryClient.invalidateQueries({ queryKey: ['time-clock-history'] });
+    clockOutMutation.mutate();
   };
   
   // Format time duration
@@ -282,20 +390,32 @@ export function StaffTimeClock() {
             <div className="mt-6 flex gap-4">
               <Button 
                 className="gap-2" 
-                disabled={!!activeEntry} 
+                disabled={!!activeEntry || clockInMutation.isPending} 
                 onClick={handleClockIn}
               >
-                <LogIn className="h-4 w-4" />
-                Clock In
+                {clockInMutation.isPending ? (
+                  <>Processing...</>
+                ) : (
+                  <>
+                    <LogIn className="h-4 w-4" />
+                    Clock In
+                  </>
+                )}
               </Button>
               <Button 
                 className="gap-2" 
                 variant="outline" 
-                disabled={!activeEntry} 
+                disabled={!activeEntry || clockOutMutation.isPending} 
                 onClick={handleClockOut}
               >
-                <LogOut className="h-4 w-4" />
-                Clock Out
+                {clockOutMutation.isPending ? (
+                  <>Processing...</>
+                ) : (
+                  <>
+                    <LogOut className="h-4 w-4" />
+                    Clock Out
+                  </>
+                )}
               </Button>
             </div>
             
@@ -341,46 +461,61 @@ export function StaffTimeClock() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {activeEntry && (
+                  {historyLoading ? (
                     <TableRow>
-                      <TableCell>{format(parseISO(activeEntry.date), 'MMM d')}</TableCell>
-                      <TableCell>{format(parseISO(activeEntry.clock_in), 'h:mm a')}</TableCell>
-                      <TableCell>-</TableCell>
-                      <TableCell>{formatDuration(activeEntry)}</TableCell>
-                      <TableCell>
-                        <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">
-                          Active
-                        </Badge>
-                      </TableCell>
+                      <TableCell colSpan={5} className="text-center py-4">Loading entries...</TableCell>
+                    </TableRow>
+                  ) : timeClockHistory && timeClockHistory.length > 0 ? (
+                    <>
+                      {activeEntry && (
+                        <TableRow>
+                          <TableCell>{format(parseISO(activeEntry.date), 'MMM d')}</TableCell>
+                          <TableCell>{format(parseISO(activeEntry.clock_in), 'h:mm a')}</TableCell>
+                          <TableCell>-</TableCell>
+                          <TableCell>{formatDuration(activeEntry)}</TableCell>
+                          <TableCell>
+                            <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">
+                              Active
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      
+                      {timeClockHistory.map(entry => (
+                        // Don't show active entry twice
+                        activeEntry?.id !== entry.id && (
+                          <TableRow key={entry.id}>
+                            <TableCell>{format(parseISO(entry.date), 'MMM d')}</TableCell>
+                            <TableCell>{format(parseISO(entry.clock_in), 'h:mm a')}</TableCell>
+                            <TableCell>
+                              {entry.clock_out ? format(parseISO(entry.clock_out), 'h:mm a') : '-'}
+                            </TableCell>
+                            <TableCell>{formatDuration(entry)}</TableCell>
+                            <TableCell>
+                              <Badge 
+                                variant="outline" 
+                                className={
+                                  entry.status === 'completed' 
+                                    ? 'bg-green-100 text-green-700 hover:bg-green-100' 
+                                    : entry.status === 'modified' 
+                                      ? 'bg-amber-100 text-amber-700 hover:bg-amber-100'
+                                      : 'bg-blue-100 text-blue-700 hover:bg-blue-100'
+                                }
+                              >
+                                {entry.status === 'completed' && 'Completed'}
+                                {entry.status === 'modified' && 'Modified'}
+                                {entry.status === 'active' && 'Active'}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      ))}
+                    </>
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center py-4">No time clock entries found</TableCell>
                     </TableRow>
                   )}
-                  
-                  {timeClockHistory?.map(entry => (
-                    <TableRow key={entry.id}>
-                      <TableCell>{format(parseISO(entry.date), 'MMM d')}</TableCell>
-                      <TableCell>{format(parseISO(entry.clock_in), 'h:mm a')}</TableCell>
-                      <TableCell>
-                        {entry.clock_out ? format(parseISO(entry.clock_out), 'h:mm a') : '-'}
-                      </TableCell>
-                      <TableCell>{formatDuration(entry)}</TableCell>
-                      <TableCell>
-                        <Badge 
-                          variant="outline" 
-                          className={
-                            entry.status === 'completed' 
-                              ? 'bg-green-100 text-green-700 hover:bg-green-100' 
-                              : entry.status === 'modified' 
-                                ? 'bg-amber-100 text-amber-700 hover:bg-amber-100'
-                                : 'bg-blue-100 text-blue-700 hover:bg-blue-100'
-                          }
-                        >
-                          {entry.status === 'completed' && 'Completed'}
-                          {entry.status === 'modified' && 'Modified'}
-                          {entry.status === 'active' && 'Active'}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
                 </TableBody>
               </Table>
             </ScrollArea>
@@ -427,7 +562,12 @@ export function StaffTimeClock() {
           
           <DialogFooter>
             <Button variant="outline" onClick={() => setClockInDialogOpen(false)}>Cancel</Button>
-            <Button onClick={submitClockIn}>Confirm Clock In</Button>
+            <Button 
+              onClick={submitClockIn}
+              disabled={clockInMutation.isPending}
+            >
+              {clockInMutation.isPending ? 'Processing...' : 'Confirm Clock In'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -470,7 +610,12 @@ export function StaffTimeClock() {
           
           <DialogFooter>
             <Button variant="outline" onClick={() => setClockOutDialogOpen(false)}>Cancel</Button>
-            <Button onClick={submitClockOut}>Confirm Clock Out</Button>
+            <Button 
+              onClick={submitClockOut}
+              disabled={clockOutMutation.isPending}
+            >
+              {clockOutMutation.isPending ? 'Processing...' : 'Confirm Clock Out'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

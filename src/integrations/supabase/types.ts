@@ -527,6 +527,45 @@ export type Database = {
           },
         ]
       }
+      time_clock_entries: {
+        Row: {
+          clock_in: string
+          clock_out: string | null
+          created_at: string | null
+          date: string
+          id: string
+          location_in: Json | null
+          location_out: Json | null
+          notes: string | null
+          staff_id: string
+          status: string
+        }
+        Insert: {
+          clock_in: string
+          clock_out?: string | null
+          created_at?: string | null
+          date: string
+          id?: string
+          location_in?: Json | null
+          location_out?: Json | null
+          notes?: string | null
+          staff_id: string
+          status: string
+        }
+        Update: {
+          clock_in?: string
+          clock_out?: string | null
+          created_at?: string | null
+          date?: string
+          id?: string
+          location_in?: Json | null
+          location_out?: Json | null
+          notes?: string | null
+          staff_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       users: {
         Row: {
           created_at: string
