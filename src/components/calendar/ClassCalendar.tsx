@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
+// Define the Class interface to match our database schema
 interface Class {
   id: string;
   name: string;
@@ -140,6 +141,12 @@ export const ClassCalendar = forwardRef<
   const [currentDate, setCurrentDate] = useState(new Date());
   
   const { profile } = useAuth();
+  
+  // Expose methods to parent component
+  useImperativeHandle(ref, () => ({
+    setAddClassDialogOpen: () => {}, // This will be implemented by the parent
+    setFilterDialogOpen: () => {}    // This will be implemented by the parent
+  }));
   
   // Define date range based on the view
   const getDateRange = () => {

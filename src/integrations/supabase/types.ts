@@ -39,13 +39,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "attendance_class_id_fkey"
-            columns: ["class_id"]
-            isOneToOne: false
-            referencedRelation: "classes"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "attendance_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
@@ -79,58 +72,41 @@ export type Database = {
           notes?: string | null
           status?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "class_sessions_class_id_fkey"
-            columns: ["class_id"]
-            isOneToOne: false
-            referencedRelation: "classes"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       classes: {
         Row: {
-          capacity: number
-          color: string
-          created_at: string
-          day_of_week: number
+          created_at: string | null
+          date: string
           end_time: string
           gym_id: string
           id: string
-          instructor_id: string | null
-          level: string
-          room: string
+          instructor: string
+          max_students: number
+          name: string
           start_time: string
-          title: string
         }
         Insert: {
-          capacity?: number
-          color?: string
-          created_at?: string
-          day_of_week: number
+          created_at?: string | null
+          date: string
           end_time: string
           gym_id: string
           id?: string
-          instructor_id?: string | null
-          level: string
-          room: string
+          instructor: string
+          max_students?: number
+          name: string
           start_time: string
-          title: string
         }
         Update: {
-          capacity?: number
-          color?: string
-          created_at?: string
-          day_of_week?: number
+          created_at?: string | null
+          date?: string
           end_time?: string
           gym_id?: string
           id?: string
-          instructor_id?: string | null
-          level?: string
-          room?: string
+          instructor?: string
+          max_students?: number
+          name?: string
           start_time?: string
-          title?: string
         }
         Relationships: [
           {
@@ -138,13 +114,6 @@ export type Database = {
             columns: ["gym_id"]
             isOneToOne: false
             referencedRelation: "gyms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "classes_instructor_id_fkey"
-            columns: ["instructor_id"]
-            isOneToOne: false
-            referencedRelation: "staff"
             referencedColumns: ["id"]
           },
         ]
@@ -172,13 +141,6 @@ export type Database = {
           student_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "enrollments_class_id_fkey"
-            columns: ["class_id"]
-            isOneToOne: false
-            referencedRelation: "classes"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "enrollments_gym_id_fkey"
             columns: ["gym_id"]
