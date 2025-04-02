@@ -51,7 +51,10 @@ export default function StaffPortal() {
     if (user && user.user_metadata) {
       console.log("User metadata gym_id:", user.user_metadata.gym_id);
     }
-  }, [gymData, loading, user]);
+    if (profile) {
+      console.log("User profile gym_id:", profile.gym_id);
+    }
+  }, [gymData, loading, user, profile]);
   
   const getGymDisplayText = () => {
     if (loading) return 'Loading gym...';

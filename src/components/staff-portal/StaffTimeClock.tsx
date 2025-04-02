@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -41,6 +40,7 @@ import { useAuth } from '@/contexts/AuthContext';
 type TimeClockEntry = {
   id: string;
   staff_id: string;
+  gym_id: string;
   clock_in: string;
   clock_out: string | null;
   date: string;
@@ -59,7 +59,7 @@ export function StaffTimeClock() {
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [notes, setNotes] = useState('');
   
-  const { user } = useAuth();
+  const { user, profile, gymData } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
@@ -72,16 +72,24 @@ export function StaffTimeClock() {
   }, []);
   
   const { data: activeEntry, isLoading: activeEntryLoading } = useQuery<TimeClockEntry | null>({
-    queryKey: ['time-clock-active', user?.id],
+    queryKey: ['time-clock-active', user?.id, profile?.gym_id],
     queryFn: async () => {
       if (!user?.id) {
         throw new Error('User not authenticated');
       }
+      
+      if (!profile?.gym_id) {
+        console.error('No gym_id found for user:', user.id);
+        throw new Error('User not associated with a gym');
+      }
+
+      console.log(`Fetching active time clock entry for staff_id: ${user.id}, gym_id: ${profile.gym_id}`);
 
       const { data, error } = await supabase
         .from('time_clock_entries')
         .select('*')
         .eq('staff_id', user.id)
+        .eq('gym_id', profile.gym_id)
         .eq('status', 'active')
         .maybeSingle();
 
@@ -90,16 +98,22 @@ export function StaffTimeClock() {
         throw error;
       }
 
+      console.log('Active time clock entry:', data);
       return data as TimeClockEntry | null;
     },
-    enabled: !!user?.id
+    enabled: !!user?.id && !!profile?.gym_id
   });
   
   const { data: timeClockHistory, isLoading: historyLoading } = useQuery<TimeClockEntry[]>({
-    queryKey: ['time-clock-history', user?.id, activeTab],
+    queryKey: ['time-clock-history', user?.id, profile?.gym_id, activeTab],
     queryFn: async () => {
       if (!user?.id) {
         throw new Error('User not authenticated');
+      }
+      
+      if (!profile?.gym_id) {
+        console.error('No gym_id found for user:', user.id);
+        throw new Error('User not associated with a gym');
       }
 
       const now = new Date();
@@ -124,12 +138,13 @@ export function StaffTimeClock() {
           endDate = endOfDay(now);
       }
 
-      console.log(`Fetching time clock history from ${format(startDate, 'yyyy-MM-dd')} to ${format(endDate, 'yyyy-MM-dd')}`);
+      console.log(`Fetching time clock history for staff_id: ${user.id}, gym_id: ${profile.gym_id} from ${format(startDate, 'yyyy-MM-dd')} to ${format(endDate, 'yyyy-MM-dd')}`);
 
       const { data, error } = await supabase
         .from('time_clock_entries')
         .select('*')
         .eq('staff_id', user.id)
+        .eq('gym_id', profile.gym_id)
         .gte('date', format(startDate, 'yyyy-MM-dd'))
         .lte('date', format(endDate, 'yyyy-MM-dd'))
         .order('clock_in', { ascending: false });
@@ -142,7 +157,7 @@ export function StaffTimeClock() {
       console.log(`Found ${data?.length || 0} time clock entries`);
       return data as TimeClockEntry[] || [];
     },
-    enabled: !!user?.id
+    enabled: !!user?.id && !!profile?.gym_id
   });
   
   const handleClockIn = async () => {
@@ -198,10 +213,16 @@ export function StaffTimeClock() {
       if (!user?.id) {
         throw new Error('User not authenticated');
       }
+      
+      if (!profile?.gym_id) {
+        console.error('No gym_id found for user:', user.id);
+        throw new Error('User not associated with a gym');
+      }
 
       const now = new Date();
       const entry = {
         staff_id: user.id,
+        gym_id: profile.gym_id,
         clock_in: now.toISOString(),
         clock_out: null,
         date: format(now, 'yyyy-MM-dd'),
@@ -250,6 +271,11 @@ export function StaffTimeClock() {
       if (!user?.id || !activeEntry) {
         throw new Error('No active time clock entry found');
       }
+      
+      if (!profile?.gym_id) {
+        console.error('No gym_id found for user:', user.id);
+        throw new Error('User not associated with a gym');
+      }
 
       const now = new Date();
       const updatedEntry = {
@@ -265,6 +291,8 @@ export function StaffTimeClock() {
         .from('time_clock_entries')
         .update(updatedEntry)
         .eq('id', activeEntry.id)
+        .eq('gym_id', profile.gym_id)
+        .eq('staff_id', user.id)
         .select()
         .single();
 

@@ -533,6 +533,7 @@ export type Database = {
           clock_out: string | null
           created_at: string | null
           date: string
+          gym_id: string
           id: string
           location_in: Json | null
           location_out: Json | null
@@ -545,6 +546,7 @@ export type Database = {
           clock_out?: string | null
           created_at?: string | null
           date: string
+          gym_id: string
           id?: string
           location_in?: Json | null
           location_out?: Json | null
@@ -557,6 +559,7 @@ export type Database = {
           clock_out?: string | null
           created_at?: string | null
           date?: string
+          gym_id?: string
           id?: string
           location_in?: Json | null
           location_out?: Json | null
@@ -564,7 +567,15 @@ export type Database = {
           staff_id?: string
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "time_clock_entries_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       users: {
         Row: {
