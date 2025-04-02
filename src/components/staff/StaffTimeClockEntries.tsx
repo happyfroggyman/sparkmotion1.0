@@ -1,163 +1,205 @@
 
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { format } from 'date-fns';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { format } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { TimeClockEntry } from '@/types/Attendance';
 
-type TimeClockEntry = {
-  id: string;
-  staff_id: string;
-  clock_in: string;
-  clock_out: string | null;
-  date: string;
-  status: 'active' | 'completed' | 'modified';
-  notes: string | null;
-  location_in: { lat: number; lng: number } | null;
-  location_out: { lat: number; lng: number } | null;
-  created_at: string | null;
-};
-
-type StaffMember = {
+interface Staff {
   id: string;
   first_name: string;
   last_name: string;
-};
+  email: string;
+  role: string;
+}
 
 export function StaffTimeClockEntries() {
-  const { profile } = useAuth();
-
-  // Fetch time clock entries for the gym
+  const { gymData } = useAuth();
+  const [filterStaff, setFilterStaff] = useState<string>("all");
+  
   const { data: timeClockEntries, isLoading: entriesLoading } = useQuery({
-    queryKey: ['time_clock_entries', profile?.gym_id],
-    queryFn: async (): Promise<TimeClockEntry[]> => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
-      }
-
+    queryKey: ['timeClockEntries', gymData?.id],
+    queryFn: async () => {
+      if (!gymData?.id) return [];
+      
       const { data, error } = await supabase
         .from('time_clock_entries')
         .select('*')
-        .eq('gym_id', profile.gym_id)
+        .eq('gym_id', gymData.id)
         .order('date', { ascending: false });
-
+        
       if (error) {
-        console.error('Error fetching time clock entries:', error);
+        console.error("Error fetching time clock entries:", error);
         throw error;
       }
-
+      
       return data as TimeClockEntry[];
     },
-    enabled: !!profile?.gym_id,
+    enabled: !!gymData?.id
   });
-
-  // Fetch staff members for the gym
-  const { data: staffMembers, isLoading: staffLoading } = useQuery({
-    queryKey: ['staff_members', profile?.gym_id],
-    queryFn: async (): Promise<StaffMember[]> => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
-      }
-
+  
+  const { data: staff, isLoading: staffLoading } = useQuery({
+    queryKey: ['staff', gymData?.id],
+    queryFn: async () => {
+      if (!gymData?.id) return [];
+      
       const { data, error } = await supabase
         .from('staff')
-        .select('id, first_name, last_name');
-
+        .select('id, first_name, last_name, email, role')
+        .order('last_name');
+        
       if (error) {
-        console.error('Error fetching staff members:', error);
+        console.error("Error fetching staff:", error);
         throw error;
       }
-
-      return data as StaffMember[];
+      
+      return data as Staff[];
     },
-    enabled: !!profile?.gym_id,
+    enabled: !!gymData?.id
   });
-
-  // Group time clock entries by staff_id
-  const groupedEntries = timeClockEntries?.reduce((acc, entry) => {
-    const staffId = entry.staff_id;
-    if (!acc[staffId]) {
-      acc[staffId] = [];
+  
+  // Group time clock entries by staff member
+  const entriesByStaff = timeClockEntries?.reduce((acc, entry) => {
+    if (!acc[entry.staff_id]) {
+      acc[entry.staff_id] = [];
     }
-    acc[staffId].push(entry);
+    
+    acc[entry.staff_id].push(entry);
     return acc;
   }, {} as Record<string, TimeClockEntry[]>);
-
-  const formatLocation = (location: { lat: number; lng: number } | null) => {
-    if (!location) return '-';
-    return `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`;
+  
+  // Filter entries by selected staff member
+  const filteredStaffIds = filterStaff === "all" 
+    ? Object.keys(entriesByStaff || {})
+    : [filterStaff];
+    
+  // Get staff name by staff ID
+  const getStaffName = (staffId: string) => {
+    const staffMember = staff?.find(s => s.id === staffId);
+    return staffMember 
+      ? `${staffMember.first_name} ${staffMember.last_name}`
+      : "Unknown Staff";
   };
-
+  
+  // Get status badge color
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'active':
+        return <Badge className="bg-green-500 hover:bg-green-600">Active</Badge>;
+      case 'completed':
+        return <Badge className="bg-blue-500 hover:bg-blue-600">Completed</Badge>;
+      case 'modified':
+        return <Badge className="bg-amber-500 hover:bg-amber-600">Modified</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+  
+  if (entriesLoading || staffLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Time Clock Entries</CardTitle>
+          <CardDescription>Loading entries...</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-64 w-full" />
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+  
   return (
-    <div className="space-y-6">
-      {entriesLoading || staffLoading ? (
-        <div className="flex items-center justify-center p-8">
-          <p>Loading time clock entries...</p>
+    <Card>
+      <CardHeader>
+        <CardTitle>Time Clock Entries</CardTitle>
+        <CardDescription>
+          View staff clock-in and clock-out records
+        </CardDescription>
+        
+        <div className="mt-4 max-w-xs">
+          <Select
+            value={filterStaff}
+            onValueChange={(value) => setFilterStaff(value)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Filter by staff member" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Staff Members</SelectItem>
+              {staff?.map(s => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.first_name} {s.last_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-      ) : !groupedEntries || Object.keys(groupedEntries).length === 0 ? (
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-center text-muted-foreground">No time clock entries found.</p>
-          </CardContent>
-        </Card>
-      ) : (
-        Object.entries(groupedEntries).map(([staffId, entries]) => {
-          const staff = staffMembers?.find(s => s.id === staffId);
-          const staffName = staff ? `${staff.first_name} ${staff.last_name}` : 'Unknown Staff';
-
-          return (
-            <Card key={staffId} className="overflow-hidden">
-              <CardHeader className="bg-muted/50">
-                <CardTitle>{staffName}</CardTitle>
-                <CardDescription>
-                  {entries.length} time clock {entries.length === 1 ? 'entry' : 'entries'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-0">
-                <ScrollArea className="max-h-[400px]">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Clock In</TableHead>
-                        <TableHead>Clock Out</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Notes</TableHead>
-                        <TableHead>Location In</TableHead>
-                        <TableHead>Location Out</TableHead>
+      </CardHeader>
+      
+      <CardContent>
+        {filteredStaffIds.length > 0 ? (
+          <div className="space-y-8">
+            {filteredStaffIds.map(staffId => (
+              <div key={staffId} className="space-y-4">
+                <div className="border-b pb-2">
+                  <h3 className="text-lg font-semibold">{getStaffName(staffId)}</h3>
+                </div>
+                
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Clock In</TableHead>
+                      <TableHead>Clock Out</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Notes</TableHead>
+                      <TableHead>Location</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {entriesByStaff?.[staffId]?.map(entry => (
+                      <TableRow key={entry.id}>
+                        <TableCell>{format(new Date(entry.date), 'MMM d, yyyy')}</TableCell>
+                        <TableCell>{format(new Date(entry.clock_in), 'h:mm a')}</TableCell>
+                        <TableCell>
+                          {entry.clock_out 
+                            ? format(new Date(entry.clock_out), 'h:mm a')
+                            : '—'}
+                        </TableCell>
+                        <TableCell>{getStatusBadge(entry.status)}</TableCell>
+                        <TableCell className="max-w-[200px] truncate">
+                          {entry.notes || '—'}
+                        </TableCell>
+                        <TableCell>
+                          {entry.location_in 
+                            ? <span title={`In: ${entry.location_in.lat}, ${entry.location_in.lng}${entry.location_out ? `\nOut: ${entry.location_out.lat}, ${entry.location_out.lng}` : ''}`}>
+                                View Location
+                              </span>
+                            : '—'}
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {entries.map(entry => (
-                        <TableRow key={entry.id}>
-                          <TableCell>{format(new Date(entry.date), 'MMM d, yyyy')}</TableCell>
-                          <TableCell>{format(new Date(entry.clock_in), 'h:mm a')}</TableCell>
-                          <TableCell>
-                            {entry.clock_out ? format(new Date(entry.clock_out), 'h:mm a') : '-'}
-                          </TableCell>
-                          <TableCell>
-                            <span className={`capitalize ${
-                              entry.status === 'completed' ? 'text-green-600' : 
-                              entry.status === 'active' ? 'text-blue-600' : 'text-amber-600'
-                            }`}>
-                              {entry.status}
-                            </span>
-                          </TableCell>
-                          <TableCell>{entry.notes || '-'}</TableCell>
-                          <TableCell>{formatLocation(entry.location_in)}</TableCell>
-                          <TableCell>{formatLocation(entry.location_out)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </ScrollArea>
-              </CardContent>
-            </Card>
-          );
-        })
-      )}
-    </div>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center p-8 text-muted-foreground">
+            No time clock entries found.
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
