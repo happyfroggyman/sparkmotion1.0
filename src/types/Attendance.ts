@@ -1,9 +1,10 @@
 
 export interface AttendanceRecord {
   id: string;
-  staff_id: string;
   class_id: string;
+  student_id: string;
   date: string;
-  is_present: boolean;
+  status: string;
+  notes?: string | null;
   created_at: string;
 }

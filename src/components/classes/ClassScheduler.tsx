@@ -68,12 +68,12 @@ export function ClassScheduler() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const [newClass, setNewClass] = useState({
-    title: '',
-    instructor_id: '',
+    name: '',
+    instructor: '',
     day_of_week: '1',
     start_time: '09:00',
     end_time: '10:00',
-    capacity: '10',
+    max_students: '10',
     room: 'Main Gym',
     level: 'Beginner',
     color: 'bg-gym-blue'
@@ -81,7 +81,7 @@ export function ClassScheduler() {
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { gymData } = useAuth();
+  const { gymData, profile } = useAuth();
   
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['classes'],
@@ -112,29 +112,32 @@ export function ClassScheduler() {
   });
   
   const addClassMutation = useMutation({
-    mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
+    mutationFn: async (classData: Partial<Class>) => {
       if (!gymData) {
         throw new Error("No gym data available");
       }
       
       const dbClassData = {
-        title: classData.title,
-        name: classData.title,
-        schedule: `${DAYS_OF_WEEK[classData.day_of_week]} ${classData.start_time}-${classData.end_time}`,
+        name: classData.name,
         gym_id: gymData.id,
-        instructor_id: classData.instructor_id,
-        day_of_week: classData.day_of_week,
+        date: new Date().toISOString().split('T')[0],
+        instructor: classData.instructor,
         start_time: classData.start_time,
         end_time: classData.end_time,
-        capacity: classData.capacity,
+        max_students: parseInt(classData.max_students as string) || 10,
+        title: classData.name,
+        instructor_id: classData.instructor,
+        day_of_week: parseInt(classData.day_of_week as string),
+        capacity: parseInt(classData.max_students as string) || 10,
         room: classData.room,
         level: classData.level,
-        color: classData.color
+        color: classData.color,
+        schedule: `${DAYS_OF_WEEK[parseInt(classData.day_of_week as string)]} ${classData.start_time}-${classData.end_time}`
       };
       
       const { error } = await supabase
         .from('classes')
-        .upsert([dbClassData] as any);
+        .insert([dbClassData]);
         
       if (error) {
         console.error("Error adding class:", error);
@@ -145,12 +148,12 @@ export function ClassScheduler() {
       queryClient.invalidateQueries({ queryKey: ['classes'] });
       setIsAddingClass(false);
       setNewClass({
-        title: '',
-        instructor_id: '',
+        name: '',
+        instructor: '',
         day_of_week: '1',
         start_time: '09:00',
         end_time: '10:00',
-        capacity: '10',
+        max_students: '10',
         room: 'Main Gym',
         level: 'Beginner',
         color: 'bg-gym-blue'
@@ -203,12 +206,12 @@ export function ClassScheduler() {
     e.preventDefault();
     
     const formattedClass = {
-      title: newClass.title,
-      instructor_id: newClass.instructor_id,
-      day_of_week: parseInt(newClass.day_of_week),
+      name: newClass.name,
+      instructor: newClass.instructor,
+      day_of_week: newClass.day_of_week,
       start_time: newClass.start_time,
       end_time: newClass.end_time,
-      capacity: parseInt(newClass.capacity),
+      max_students: newClass.max_students,
       room: newClass.room,
       level: newClass.level,
       color: newClass.color
@@ -302,7 +305,7 @@ export function ClassScheduler() {
                   <CardContent className="p-4">
                     <div className="flex justify-between items-start">
                       <div>
-                        <h4 className="font-bold text-lg">{cls.title}</h4>
+                        <h4 className="font-bold text-lg">{cls.name || cls.title}</h4>
                         <p className="text-sm text-muted-foreground">
                           {format(new Date(`2023-01-01T${cls.start_time}`), 'h:mm a')} - 
                           {format(new Date(`2023-01-01T${cls.end_time}`), 'h:mm a')}
@@ -311,12 +314,12 @@ export function ClassScheduler() {
                       <Badge>{cls.level}</Badge>
                     </div>
                     <div className="mt-2 text-sm">
-                      <p>Instructor: {getInstructorName(cls.instructor_id)}</p>
+                      <p>Instructor: {getInstructorName(cls.instructor || cls.instructor_id || '')}</p>
                       <p>Room: {cls.room}</p>
                     </div>
                   </CardContent>
                   <CardFooter className="bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
-                    Capacity: {cls.capacity} students
+                    Capacity: {cls.max_students || cls.capacity} students
                   </CardFooter>
                 </Card>
               ))}
@@ -339,11 +342,11 @@ export function ClassScheduler() {
           <form onSubmit={handleSubmit}>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="title">Class Title</Label>
+                <Label htmlFor="name">Class Name</Label>
                 <Input
-                  id="title"
-                  value={newClass.title}
-                  onChange={(e) => setNewClass({ ...newClass, title: e.target.value })}
+                  id="name"
+                  value={newClass.name}
+                  onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
                   required
                 />
               </div>
@@ -351,8 +354,8 @@ export function ClassScheduler() {
               <div className="grid gap-2">
                 <Label htmlFor="instructor">Instructor</Label>
                 <Select 
-                  value={newClass.instructor_id} 
-                  onValueChange={(value) => setNewClass({ ...newClass, instructor_id: value })}
+                  value={newClass.instructor} 
+                  onValueChange={(value) => setNewClass({ ...newClass, instructor: value })}
                   required
                 >
                   <SelectTrigger id="instructor">
@@ -423,13 +426,13 @@ export function ClassScheduler() {
                 </div>
                 
                 <div className="grid gap-2">
-                  <Label htmlFor="capacity">Capacity</Label>
+                  <Label htmlFor="max_students">Capacity</Label>
                   <Input
-                    id="capacity"
+                    id="max_students"
                     type="number"
                     min="1"
-                    value={newClass.capacity}
-                    onChange={(e) => setNewClass({ ...newClass, capacity: e.target.value })}
+                    value={newClass.max_students}
+                    onChange={(e) => setNewClass({ ...newClass, max_students: e.target.value })}
                     required
                   />
                 </div>
@@ -486,14 +489,14 @@ export function ClassScheduler() {
         {selectedClass && (
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{selectedClass.title}</DialogTitle>
+              <DialogTitle>{selectedClass.name || selectedClass.title}</DialogTitle>
             </DialogHeader>
             
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <h4 className="text-sm font-medium mb-1">Day</h4>
-                  <p>{DAYS_OF_WEEK[selectedClass.day_of_week]}</p>
+                  <p>{DAYS_OF_WEEK[selectedClass.day_of_week || 0]}</p>
                 </div>
                 <div>
                   <h4 className="text-sm font-medium mb-1">Time</h4>
@@ -507,7 +510,7 @@ export function ClassScheduler() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <h4 className="text-sm font-medium mb-1">Instructor</h4>
-                  <p>{getInstructorName(selectedClass.instructor_id)}</p>
+                  <p>{getInstructorName(selectedClass.instructor || selectedClass.instructor_id || '')}</p>
                 </div>
                 <div>
                   <h4 className="text-sm font-medium mb-1">Room</h4>
@@ -522,7 +525,7 @@ export function ClassScheduler() {
                 </div>
                 <div>
                   <h4 className="text-sm font-medium mb-1">Capacity</h4>
-                  <p>{selectedClass.capacity} students</p>
+                  <p>{selectedClass.max_students || selectedClass.capacity} students</p>
                 </div>
               </div>
             </div>

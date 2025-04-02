@@ -1,31 +1,24 @@
+
 import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Check, ChevronsUpDown } from "lucide-react"
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { toast } from '@/hooks/use-toast';
 
-// Import the updated Class interface
+// Import the updated Class and AttendanceRecord interfaces
 import { Class } from '@/types/Class';
-
-interface AttendanceRecord {
-  id: string;
-  staff_id: string;
-  class_id: string;
-  date: string;
-  is_present: boolean;
-  created_at: string;
-}
+import { AttendanceRecord } from '@/types/Attendance';
 
 // Using named export to match import in StaffPortal.tsx
 export function StaffAttendance() {
@@ -62,11 +55,10 @@ export function StaffAttendance() {
       const formattedDate = format(date, 'yyyy-MM-dd');
 
       try {
-        // Use .from('attendance') instead of 'staff_attendance'
+        // Use the attendance table with the correct schema
         const { data, error } = await supabase
           .from('attendance')
           .select('*')
-          .eq('staff_id', staff.id)
           .eq('class_id', selectedClass.id)
           .eq('date', formattedDate);
 
@@ -80,7 +72,8 @@ export function StaffAttendance() {
           return;
         }
 
-        setAttendanceRecords(data as AttendanceRecord[] || []);
+        // Cast data to AttendanceRecord[] since the schema matches now
+        setAttendanceRecords(data as unknown as AttendanceRecord[]);
       } catch (err) {
         console.error('Unexpected error:', err);
       }
@@ -89,7 +82,7 @@ export function StaffAttendance() {
     fetchAttendance();
   }, [staff?.id, date, selectedClass?.id]);
 
-  const handleAttendanceChange = async (classId: string, studentId: string, isPresent: boolean) => {
+  const handleAttendanceChange = async (classId: string, studentId: string, status: string) => {
     if (!staff?.id || !date) return;
 
     const formattedDate = format(date, 'yyyy-MM-dd');
@@ -97,14 +90,14 @@ export function StaffAttendance() {
     try {
       // Check if the record already exists
       const existingRecord = attendanceRecords.find(
-        (record) => record.class_id === classId && record.staff_id === staff.id && record.date === formattedDate
+        (record) => record.class_id === classId && record.student_id === studentId && record.date === formattedDate
       );
 
       if (existingRecord) {
         // Update existing record
         const { error } = await supabase
           .from('attendance')
-          .update({ is_present: isPresent })
+          .update({ status })
           .eq('id', existingRecord.id);
 
         if (error) {
@@ -119,7 +112,7 @@ export function StaffAttendance() {
 
         setAttendanceRecords(
           attendanceRecords.map((record) =>
-            record.id === existingRecord.id ? { ...record, is_present: isPresent } : record
+            record.id === existingRecord.id ? { ...record, status } : record
           )
         );
       } else {
@@ -128,10 +121,10 @@ export function StaffAttendance() {
           .from('attendance')
           .insert([
             {
-              staff_id: staff.id,
               class_id: classId,
+              student_id: studentId,
               date: formattedDate,
-              is_present: isPresent,
+              status,
             },
           ])
           .select('*');
@@ -146,7 +139,7 @@ export function StaffAttendance() {
           return;
         }
 
-        setAttendanceRecords([...attendanceRecords, ...(data as AttendanceRecord[] || [])]);
+        setAttendanceRecords([...attendanceRecords, ...(data as unknown as AttendanceRecord[] || [])]);
       }
     } catch (err) {
       console.error('Unexpected error:', err);
@@ -204,7 +197,7 @@ export function StaffAttendance() {
                 {selectedClass ? (
                   <>
                     <Check className="mr-2 h-4 w-4" />
-                    {(selectedClass as any).title || selectedClass.name}
+                    {selectedClass.name}
                   </>
                 ) : (
                   "Select Class"
@@ -221,7 +214,7 @@ export function StaffAttendance() {
                     {classes?.map((cls) => (
                       <CommandItem
                         key={cls.id}
-                        value={(cls as any).title || cls.name}
+                        value={cls.name}
                         onSelect={() => {
                           setSelectedClass(cls);
                           setOpen(false);
@@ -233,7 +226,7 @@ export function StaffAttendance() {
                             selectedClass?.id === cls.id ? "opacity-100" : "opacity-0"
                           )}
                         />
-                        {(cls as any).title || cls.name}
+                        {cls.name}
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -267,8 +260,8 @@ export function StaffAttendance() {
                     <Input
                       type="checkbox"
                       id="student1"
-                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.staff_id === staff?.id && record.is_present)}
-                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student1', e.target.checked)}
+                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.student_id === 'student1' && record.status === 'present')}
+                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student1', e.target.checked ? 'present' : 'absent')}
                     />
                   </div>
                   <div className="flex items-center justify-between space-x-2">
@@ -276,8 +269,8 @@ export function StaffAttendance() {
                     <Input
                       type="checkbox"
                       id="student2"
-                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.staff_id === staff?.id && record.is_present)}
-                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student2', e.target.checked)}
+                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.student_id === 'student2' && record.status === 'present')}
+                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student2', e.target.checked ? 'present' : 'absent')}
                     />
                   </div>
                   <div className="flex items-center justify-between space-x-2">
@@ -285,8 +278,8 @@ export function StaffAttendance() {
                     <Input
                       type="checkbox"
                       id="student3"
-                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.staff_id === staff?.id && record.is_present)}
-                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student3', e.target.checked)}
+                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.student_id === 'student3' && record.status === 'present')}
+                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student3', e.target.checked ? 'present' : 'absent')}
                     />
                   </div>
                   {/* Add more students as needed */}
