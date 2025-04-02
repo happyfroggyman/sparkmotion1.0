@@ -71,7 +71,7 @@ export function ClassScheduler() {
   const [newClass, setNewClass] = useState({
     name: '',
     instructor: '',
-    day_of_week: '1',
+    day_of_week: 1,
     start_time: '09:00',
     end_time: '10:00',
     max_students: '10',
@@ -128,12 +128,12 @@ export function ClassScheduler() {
         max_students: parseInt(classData.max_students as string),
         title: classData.name,
         instructor_id: classData.instructor,
-        day_of_week: parseInt(classData.day_of_week as string),
+        day_of_week: classData.day_of_week,
         capacity: parseInt(classData.max_students as string),
         room: classData.room,
         level: classData.level,
         color: classData.color,
-        schedule: `${DAYS_OF_WEEK[parseInt(classData.day_of_week as string)]} ${classData.start_time}-${classData.end_time}`
+        schedule: `${DAYS_OF_WEEK[classData.day_of_week as number]} ${classData.start_time}-${classData.end_time}`
       };
       
       const { error } = await supabase
@@ -151,7 +151,7 @@ export function ClassScheduler() {
       setNewClass({
         name: '',
         instructor: '',
-        day_of_week: '1',
+        day_of_week: 1,
         start_time: '09:00',
         end_time: '10:00',
         max_students: '10',
@@ -375,8 +375,8 @@ export function ClassScheduler() {
               <div className="grid gap-2">
                 <Label htmlFor="day_of_week">Day of Week</Label>
                 <Select 
-                  value={newClass.day_of_week} 
-                  onValueChange={(value) => setNewClass({ ...newClass, day_of_week: value })}
+                  value={String(newClass.day_of_week)} 
+                  onValueChange={(value) => setNewClass({ ...newClass, day_of_week: parseInt(value, 10) })}
                 >
                   <SelectTrigger id="day_of_week">
                     <SelectValue placeholder="Select day" />
