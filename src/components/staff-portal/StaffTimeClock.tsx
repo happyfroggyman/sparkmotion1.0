@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -38,17 +37,18 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
-interface TimeClockEntry {
+type TimeClockEntry = {
   id: string;
   staff_id: string;
   clock_in: string;
   clock_out: string | null;
   date: string;
   status: 'active' | 'completed' | 'modified';
-  notes?: string;
-  location_in?: { lat: number; lng: number };
-  location_out?: { lat: number; lng: number };
-}
+  notes?: string | null;
+  location_in?: { lat: number; lng: number } | null;
+  location_out?: { lat: number; lng: number } | null;
+  created_at?: string | null;
+};
 
 export function StaffTimeClock() {
   const [activeTab, setActiveTab] = useState('today');
@@ -62,7 +62,6 @@ export function StaffTimeClock() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  // Check if geolocation is available
   useEffect(() => {
     if ("geolocation" in navigator) {
       setLocationEnabled(true);
@@ -71,8 +70,7 @@ export function StaffTimeClock() {
     }
   }, []);
   
-  // Fetch current user's active time clock entry
-  const { data: activeEntry, isLoading: activeEntryLoading } = useQuery({
+  const { data: activeEntry, isLoading: activeEntryLoading } = useQuery<TimeClockEntry | null>({
     queryKey: ['time-clock-active', user?.id],
     queryFn: async () => {
       if (!user?.id) {
@@ -91,13 +89,12 @@ export function StaffTimeClock() {
         throw error;
       }
 
-      return data;
+      return data as TimeClockEntry | null;
     },
     enabled: !!user?.id
   });
   
-  // Fetch time clock history based on the active tab
-  const { data: timeClockHistory, isLoading: historyLoading } = useQuery({
+  const { data: timeClockHistory, isLoading: historyLoading } = useQuery<TimeClockEntry[]>({
     queryKey: ['time-clock-history', user?.id, activeTab],
     queryFn: async () => {
       if (!user?.id) {
@@ -128,7 +125,6 @@ export function StaffTimeClock() {
 
       console.log(`Fetching time clock history from ${format(startDate, 'yyyy-MM-dd')} to ${format(endDate, 'yyyy-MM-dd')}`);
 
-      // Query completed entries for the selected date range
       const { data, error } = await supabase
         .from('time_clock_entries')
         .select('*')
@@ -143,12 +139,11 @@ export function StaffTimeClock() {
       }
 
       console.log(`Found ${data?.length || 0} time clock entries`);
-      return data || [];
+      return data as TimeClockEntry[] || [];
     },
     enabled: !!user?.id
   });
   
-  // Handle clock in
   const handleClockIn = async () => {
     if (locationEnabled) {
       navigator.geolocation.getCurrentPosition(
@@ -173,7 +168,6 @@ export function StaffTimeClock() {
     }
   };
   
-  // Handle clock out
   const handleClockOut = async () => {
     if (locationEnabled) {
       navigator.geolocation.getCurrentPosition(
@@ -198,7 +192,6 @@ export function StaffTimeClock() {
     }
   };
   
-  // Mutation for clocking in
   const clockInMutation = useMutation({
     mutationFn: async () => {
       if (!user?.id) {
@@ -211,7 +204,7 @@ export function StaffTimeClock() {
         clock_in: now.toISOString(),
         clock_out: null,
         date: format(now, 'yyyy-MM-dd'),
-        status: 'active',
+        status: 'active' as const,
         notes: notes || null,
         location_in: currentLocation || null,
       };
@@ -230,7 +223,7 @@ export function StaffTimeClock() {
       }
 
       console.log('Time clock entry created:', data);
-      return data;
+      return data as TimeClockEntry;
     },
     onSuccess: () => {
       toast({
@@ -251,7 +244,6 @@ export function StaffTimeClock() {
     },
   });
 
-  // Mutation for clocking out
   const clockOutMutation = useMutation({
     mutationFn: async () => {
       if (!user?.id || !activeEntry) {
@@ -261,7 +253,7 @@ export function StaffTimeClock() {
       const now = new Date();
       const updatedEntry = {
         clock_out: now.toISOString(),
-        status: 'completed',
+        status: 'completed' as const,
         notes: notes || activeEntry.notes,
         location_out: currentLocation || null,
       };
@@ -281,7 +273,7 @@ export function StaffTimeClock() {
       }
 
       console.log('Time clock entry updated:', data);
-      return data;
+      return data as TimeClockEntry;
     },
     onSuccess: () => {
       toast({
@@ -302,17 +294,14 @@ export function StaffTimeClock() {
     },
   });
   
-  // Submit clock in
   const submitClockIn = async () => {
     clockInMutation.mutate();
   };
   
-  // Submit clock out
   const submitClockOut = async () => {
     clockOutMutation.mutate();
   };
   
-  // Format time duration
   const formatDuration = (entry: TimeClockEntry) => {
     if (!entry.clock_out) {
       const now = new Date();
@@ -331,7 +320,6 @@ export function StaffTimeClock() {
     }
   };
   
-  // Calculate total hours
   const calculateTotalHours = (entries: TimeClockEntry[]) => {
     const totalMinutes = entries.reduce((total, entry) => {
       if (entry.clock_out) {
@@ -350,7 +338,6 @@ export function StaffTimeClock() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Current Status Card */}
         <Card className="md:col-span-1">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -428,7 +415,6 @@ export function StaffTimeClock() {
           </CardContent>
         </Card>
         
-        {/* Time Clock History Card */}
         <Card className="md:col-span-2">
           <CardHeader>
             <div className="flex items-center justify-between mb-2">
@@ -482,8 +468,7 @@ export function StaffTimeClock() {
                       )}
                       
                       {timeClockHistory.map(entry => (
-                        // Don't show active entry twice
-                        activeEntry?.id !== entry.id && (
+                        {activeEntry?.id !== entry.id && (
                           <TableRow key={entry.id}>
                             <TableCell>{format(parseISO(entry.date), 'MMM d')}</TableCell>
                             <TableCell>{format(parseISO(entry.clock_in), 'h:mm a')}</TableCell>
@@ -531,7 +516,6 @@ export function StaffTimeClock() {
         </Card>
       </div>
       
-      {/* Clock In Dialog */}
       <Dialog open={clockInDialogOpen} onOpenChange={setClockInDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -572,7 +556,6 @@ export function StaffTimeClock() {
         </DialogContent>
       </Dialog>
       
-      {/* Clock Out Dialog */}
       <Dialog open={clockOutDialogOpen} onOpenChange={setClockOutDialogOpen}>
         <DialogContent>
           <DialogHeader>
