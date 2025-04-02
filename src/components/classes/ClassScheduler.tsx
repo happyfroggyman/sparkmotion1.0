@@ -1,570 +1,260 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
-import { 
-  Calendar, 
-  Plus,
-  Trash2,
-  RotateCw,
-  Brain,
-  AlertCircle
-} from 'lucide-react';
 import { format } from 'date-fns';
-import { 
-  Card, 
-  CardContent, 
-  CardFooter
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  Dialog, 
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter
-} from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
-import { 
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
-import { Class } from '@/types/Class';
+import { Database } from '@/integrations/supabase/types';
 
-interface Instructor {
-  id: string;
-  first_name: string;
-  last_name: string;
-  role: string;
-}
-
-const DAYS_OF_WEEK = [
-  'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
-];
-
-const COLORS = [
-  { value: 'bg-gym-blue', label: 'Blue' },
-  { value: 'bg-gym-purple', label: 'Purple' },
-  { value: 'bg-gym-coral', label: 'Coral' },
-  { value: 'bg-green-500', label: 'Green' },
-  { value: 'bg-amber-500', label: 'Amber' },
-  { value: 'bg-rose-500', label: 'Rose' },
-];
+type Class = Database['public']['Tables']['classes']['Row'];
 
 export function ClassScheduler() {
-  const [isAddingClass, setIsAddingClass] = useState(false);
-  const [selectedClass, setSelectedClass] = useState<Class | null>(null);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [optimizing, setOptimizing] = useState(false);
-  const [newClass, setNewClass] = useState({
+  const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
+  const [classForm, setClassForm] = useState({
+    gym_id: '',
     name: '',
-    instructor: '',
-    day_of_week: 1,
+    date: format(new Date(), 'yyyy-MM-dd'),
     start_time: '09:00',
     end_time: '10:00',
-    max_students: '10',
-    room: 'Main Gym',
-    level: 'Beginner',
-    color: 'bg-gym-blue'
+    instructor: '',
+    max_students: '10', // Store as string for form input
   });
-  
+
+  const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { gymData, profile } = useAuth();
-  
+
+  // Fetch classes for the gym
   const { data: classes, isLoading: classesLoading } = useQuery({
-    queryKey: ['classes'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('classes').select('*');
-      if (error) throw error;
-      
-      return (data as unknown) as Class[];
-    }
-  });
-  
-  const { data: instructors, isLoading: instructorsLoading } = useQuery({
-    queryKey: ['instructors'],
-    queryFn: async () => {
+    queryKey: ['classes', profile?.gym_id],
+    queryFn: async (): Promise<Class[]> => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
       const { data, error } = await supabase
-        .from('staff')
-        .select('id, first_name, last_name, role')
-        .or('role.eq.instructor,role.eq.coach')
-        .order('last_name');
-        
-      if (error) {
-        console.error("Error fetching instructors:", error);
-        return [];
-      }
-      
-      return data as Instructor[];
-    }
-  });
-  
-  const addClassMutation = useMutation({
-    mutationFn: async (classData: Partial<Class>) => {
-      if (!gymData) {
-        throw new Error("No gym data available");
-      }
-      
-      const dbClassData = {
-        name: classData.name,
-        gym_id: gymData.id,
-        date: new Date().toISOString().split('T')[0],
-        instructor: classData.instructor,
-        start_time: classData.start_time,
-        end_time: classData.end_time,
-        max_students: parseInt(classData.max_students as string),
-        title: classData.name,
-        instructor_id: classData.instructor,
-        day_of_week: classData.day_of_week,
-        capacity: parseInt(classData.max_students as string),
-        room: classData.room,
-        level: classData.level,
-        color: classData.color,
-        schedule: `${DAYS_OF_WEEK[classData.day_of_week as number]} ${classData.start_time}-${classData.end_time}`
-      };
-      
-      const { error } = await supabase
         .from('classes')
-        .insert([dbClassData]);
-        
+        .select('*')
+        .eq('gym_id', profile.gym_id);
+
       if (error) {
-        console.error("Error adding class:", error);
+        console.error('Error fetching classes:', error);
         throw error;
       }
+
+      return data as Class[];
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Set gym_id in form state when profile is available
+  useEffect(() => {
+    if (profile?.gym_id) {
+      setClassForm(prev => ({ ...prev, gym_id: profile.gym_id }));
+    }
+  }, [profile]);
+
+  // Add class mutation
+  const addClassMutation = useMutation({
+    mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
+      const { data, error } = await supabase
+        .from('classes')
+        .insert(classData)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error adding class:', error);
+        throw error;
+      }
+
+      return data as Class;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['classes'] });
-      setIsAddingClass(false);
-      setNewClass({
+      toast({
+        title: "Class Added",
+        description: `Class "${classForm.name}" has been added successfully.`,
+      });
+      setAddClassDialogOpen(false);
+      setClassForm({
+        gym_id: profile?.gym_id || '',
         name: '',
-        instructor: '',
-        day_of_week: 1,
+        date: format(new Date(), 'yyyy-MM-dd'),
         start_time: '09:00',
         end_time: '10:00',
+        instructor: '',
         max_students: '10',
-        room: 'Main Gym',
-        level: 'Beginner',
-        color: 'bg-gym-blue'
       });
-      toast({
-        title: "Class added",
-        description: "New class has been added to the schedule",
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Error adding class",
-        description: "There was a problem adding the class",
-        variant: "destructive",
-      });
-    }
-  });
-  
-  const deleteClassMutation = useMutation({
-    mutationFn: async (classId: string) => {
-      const { error } = await supabase
-        .from('classes')
-        .delete()
-        .eq('id', classId);
-        
-      if (error) {
-        console.error("Error deleting class:", error);
-        throw error;
-      }
-    },
-    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['classes'] });
-      setSelectedClass(null);
-      setShowDeleteDialog(false);
-      toast({
-        title: "Class deleted",
-        description: "The class has been removed from the schedule",
-      });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
-        title: "Error deleting class",
-        description: "There was a problem deleting the class",
+        title: "Error",
+        description: error.message || 'Failed to add class. Please try again.',
         variant: "destructive",
       });
-    }
+    },
   });
-  
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    const formattedClass = {
-      name: newClass.name,
-      instructor: newClass.instructor,
-      day_of_week: newClass.day_of_week,
-      start_time: newClass.start_time,
-      end_time: newClass.end_time,
-      max_students: newClass.max_students,
-      room: newClass.room,
-      level: newClass.level,
-      color: newClass.color
+
+  const handleAddClass = () => {
+    const newClass: Omit<Class, 'id' | 'created_at'> = {
+      gym_id: classForm.gym_id,
+      name: classForm.name,
+      date: classForm.date,
+      start_time: classForm.start_time,
+      end_time: classForm.end_time,
+      instructor: classForm.instructor,
+      max_students: parseInt(classForm.max_students), // Convert string to number
     };
-    
-    addClassMutation.mutate(formattedClass);
+
+    addClassMutation.mutate(newClass);
   };
-  
-  const handleDelete = () => {
-    if (selectedClass) {
-      deleteClassMutation.mutate(selectedClass.id);
-    }
+
+  // Example: If editing a class, convert number fields to strings for the form
+  const handleEditClass = (cls: Class) => {
+    setClassForm({
+      gym_id: cls.gym_id,
+      name: cls.name,
+      date: cls.date,
+      start_time: cls.start_time,
+      end_time: cls.end_time,
+      instructor: cls.instructor,
+      max_students: cls.max_students.toString(), // Convert number to string
+    });
+    setAddClassDialogOpen(true);
   };
-  
-  const handleOptimize = () => {
-    setOptimizing(true);
-    
-    setTimeout(() => {
-      toast({
-        title: "Schedule Optimized",
-        description: "AI has optimized the schedule for better resource utilization",
-      });
-      setOptimizing(false);
-    }, 2000);
-  };
-  
-  const getInstructorName = (instructorId: string) => {
-    const instructor = instructors?.find(i => i.id === instructorId);
-    return instructor ? `${instructor.first_name} ${instructor.last_name}` : 'Unknown';
-  };
-  
-  const classesByDay = classes ? DAYS_OF_WEEK.map((day, index) => {
-    return {
-      day,
-      classes: classes.filter(cls => cls.day_of_week === index)
-    };
-  }) : [];
-  
-  if (classesLoading || instructorsLoading) {
-    return (
-      <div className="space-y-6">
-        {Array(7).fill(0).map((_, i) => (
-          <div key={i}>
-            <Skeleton className="h-8 w-32 mb-2" />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Skeleton className="h-24" />
-              <Skeleton className="h-24" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between gap-4 mb-6">
-        <Button
-          onClick={() => setIsAddingClass(true)}
-          className="flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add New Class
-        </Button>
-        <Button
-          variant="outline"
-          onClick={handleOptimize}
-          disabled={optimizing}
-          className="flex items-center gap-2"
-        >
-          {optimizing ? (
-            <RotateCw className="h-4 w-4 animate-spin" />
-          ) : (
-            <Brain className="h-4 w-4" />
-          )}
-          <span>Optimize Schedule</span>
-        </Button>
-      </div>
-      
-      {classesByDay.map(({ day, classes: dayClasses }) => (
-        <div key={day} className="mb-8">
-          <h3 className="font-medium text-lg mb-4">{day}</h3>
-          {dayClasses.length > 0 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {dayClasses.map(cls => (
-                <Card 
-                  key={cls.id}
-                  className={`border-l-4 ${cls.color} cursor-pointer hover:shadow-md transition-shadow`}
-                  onClick={() => setSelectedClass(cls)}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h4 className="font-bold text-lg">{cls.name || cls.title}</h4>
-                        <p className="text-sm text-muted-foreground">
-                          {format(new Date(`2023-01-01T${cls.start_time}`), 'h:mm a')} - 
-                          {format(new Date(`2023-01-01T${cls.end_time}`), 'h:mm a')}
-                        </p>
-                      </div>
-                      <Badge>{cls.level}</Badge>
-                    </div>
-                    <div className="mt-2 text-sm">
-                      <p>Instructor: {getInstructorName(cls.instructor || cls.instructor_id || '')}</p>
-                      <p>Room: {cls.room}</p>
-                    </div>
-                  </CardContent>
-                  <CardFooter className="bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
-                    Capacity: {cls.max_students || cls.capacity} students
-                  </CardFooter>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <div className="bg-muted/30 rounded-lg p-6 text-center">
-              <Calendar className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-              <p className="text-muted-foreground">No classes scheduled for {day}</p>
-            </div>
-          )}
-        </div>
-      ))}
-      
-      <Dialog open={isAddingClass} onOpenChange={setIsAddingClass}>
-        <DialogContent className="sm:max-w-md">
+      <Card>
+        <CardHeader>
+          <CardTitle>Class Scheduler</CardTitle>
+          <CardDescription>Schedule and manage classes for your gym</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button onClick={() => setAddClassDialogOpen(true)}>
+            Add Class
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Scheduled Classes</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ScrollArea className="h-[400px]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Instructor</TableHead>
+                  <TableHead>Max Students</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {classes?.map(cls => (
+                  <TableRow key={cls.id}>
+                    <TableCell>{cls.name}</TableCell>
+                    <TableCell>{format(new Date(cls.date), 'MMM d, yyyy')}</TableCell>
+                    <TableCell>{`${cls.start_time} - ${cls.end_time}`}</TableCell>
+                    <TableCell>{cls.instructor}</TableCell>
+                    <TableCell>{cls.max_students}</TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" onClick={() => handleEditClass(cls)}>
+                        Edit
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+        </CardContent>
+      </Card>
+
+      {/* Add Class Dialog */}
+      <Dialog open={addClassDialogOpen} onOpenChange={setAddClassDialogOpen}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Add New Class</DialogTitle>
+            <DialogDescription>
+              Schedule a new class for your gym.
+            </DialogDescription>
           </DialogHeader>
-          
-          <form onSubmit={handleSubmit}>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label htmlFor="name">Class Name</Label>
-                <Input
-                  id="name"
-                  value={newClass.name}
-                  onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
-                  required
-                />
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="instructor">Instructor</Label>
-                <Select 
-                  value={newClass.instructor} 
-                  onValueChange={(value) => setNewClass({ ...newClass, instructor: value })}
-                  required
-                >
-                  <SelectTrigger id="instructor">
-                    <SelectValue placeholder="Select an instructor" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {instructors?.map((instructor) => (
-                      <SelectItem key={instructor.id} value={instructor.id}>
-                        {instructor.first_name} {instructor.last_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="day_of_week">Day of Week</Label>
-                <Select 
-                  value={String(newClass.day_of_week)} 
-                  onValueChange={(value) => setNewClass({ ...newClass, day_of_week: parseInt(value, 10) })}
-                >
-                  <SelectTrigger id="day_of_week">
-                    <SelectValue placeholder="Select day" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DAYS_OF_WEEK.map((day, index) => (
-                      <SelectItem key={day} value={index.toString()}>
-                        {day}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="start_time">Start Time</Label>
-                  <Input
-                    id="start_time"
-                    type="time"
-                    value={newClass.start_time}
-                    onChange={(e) => setNewClass({ ...newClass, start_time: e.target.value })}
-                    required
-                  />
-                </div>
-                
-                <div className="grid gap-2">
-                  <Label htmlFor="end_time">End Time</Label>
-                  <Input
-                    id="end_time"
-                    type="time"
-                    value={newClass.end_time}
-                    onChange={(e) => setNewClass({ ...newClass, end_time: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="room">Room</Label>
-                  <Input
-                    id="room"
-                    value={newClass.room}
-                    onChange={(e) => setNewClass({ ...newClass, room: e.target.value })}
-                    required
-                  />
-                </div>
-                
-                <div className="grid gap-2">
-                  <Label htmlFor="max_students">Capacity</Label>
-                  <Input
-                    id="max_students"
-                    type="number"
-                    min="1"
-                    value={newClass.max_students}
-                    onChange={(e) => setNewClass({ ...newClass, max_students: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="level">Level</Label>
-                  <Select 
-                    value={newClass.level} 
-                    onValueChange={(value) => setNewClass({ ...newClass, level: value })}
-                  >
-                    <SelectTrigger id="level">
-                      <SelectValue placeholder="Select level" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Beginner">Beginner</SelectItem>
-                      <SelectItem value="Intermediate">Intermediate</SelectItem>
-                      <SelectItem value="Advanced">Advanced</SelectItem>
-                      <SelectItem value="All Levels">All Levels</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div className="grid gap-2">
-                  <Label htmlFor="color">Color</Label>
-                  <Select 
-                    value={newClass.color} 
-                    onValueChange={(value) => setNewClass({ ...newClass, color: value })}
-                  >
-                    <SelectTrigger id="color">
-                      <SelectValue placeholder="Select color" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {COLORS.map((color) => (
-                        <SelectItem key={color.value} value={color.value}>
-                          {color.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Class Name</Label>
+              <Input
+                id="name"
+                value={classForm.name}
+                onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
+                placeholder="e.g., Beginner Gymnastics"
+              />
             </div>
-            
-            <DialogFooter>
-              <Button type="submit">Save Class</Button>
-            </DialogFooter>
-          </form>
+            <div className="space-y-2">
+              <Label htmlFor="date">Date</Label>
+              <Input
+                id="date"
+                type="date"
+                value={classForm.date}
+                onChange={(e) => setClassForm({ ...classForm, date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="start_time">Start Time</Label>
+              <Input
+                id="start_time"
+                type="time"
+                value={classForm.start_time}
+                onChange={(e) => setClassForm({ ...classForm, start_time: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="end_time">End Time</Label>
+              <Input
+                id="end_time"
+                type="time"
+                value={classForm.end_time}
+                onChange={(e) => setClassForm({ ...classForm, end_time: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instructor">Instructor</Label>
+              <Input
+                id="instructor"
+                value={classForm.instructor}
+                onChange={(e) => setClassForm({ ...classForm, instructor: e.target.value })}
+                placeholder="e.g., Coach Emma"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="max_students">Max Students</Label>
+              <Input
+                id="max_students"
+                type="number"
+                value={classForm.max_students}
+                onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddClassDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddClass}>Add Class</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
-      
-      <Dialog open={!!selectedClass} onOpenChange={(open) => !open && setSelectedClass(null)}>
-        {selectedClass && (
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{selectedClass.name || selectedClass.title}</DialogTitle>
-            </DialogHeader>
-            
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <h4 className="text-sm font-medium mb-1">Day</h4>
-                  <p>{DAYS_OF_WEEK[selectedClass.day_of_week || 0]}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium mb-1">Time</h4>
-                  <p>
-                    {format(new Date(`2023-01-01T${selectedClass.start_time}`), 'h:mm a')} - 
-                    {format(new Date(`2023-01-01T${selectedClass.end_time}`), 'h:mm a')}
-                  </p>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <h4 className="text-sm font-medium mb-1">Instructor</h4>
-                  <p>{getInstructorName(selectedClass.instructor || selectedClass.instructor_id || '')}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium mb-1">Room</h4>
-                  <p>{selectedClass.room}</p>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <h4 className="text-sm font-medium mb-1">Level</h4>
-                  <Badge>{selectedClass.level}</Badge>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium mb-1">Capacity</h4>
-                  <p>{selectedClass.max_students || selectedClass.capacity} students</p>
-                </div>
-              </div>
-            </div>
-            
-            <DialogFooter>
-              <Button 
-                variant="destructive" 
-                onClick={() => setShowDeleteDialog(true)}
-                className="flex items-center gap-2"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete Class
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </Dialog>
-      
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete this class from the schedule.
-              This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
