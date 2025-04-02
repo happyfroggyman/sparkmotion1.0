@@ -34,6 +34,7 @@ import { PlusCircle, Pencil } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { useAuth } from '@/contexts/AuthContext';
 
 type Staff = {
   id: string;
@@ -62,6 +63,9 @@ export function StaffList() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [currentStaff, setCurrentStaff] = useState<Staff | null>(null);
   const { toast } = useToast();
+  const { profile } = useAuth();
+  
+  console.log("Current profile in StaffList:", profile);
   
   // Form setup
   const form = useForm<z.infer<typeof staffSchema>>({
@@ -79,16 +83,24 @@ export function StaffList() {
   
   // Staff query
   const { data: staff, isLoading, refetch: refetchStaff } = useQuery({
-    queryKey: ['staff'],
+    queryKey: ['staff', profile?.gym_id],
     queryFn: async () => {
+      console.log("Fetching staff with gym_id:", profile?.gym_id);
+      
       const { data, error } = await supabase
         .from('staff')
         .select('*')
         .order('last_name');
       
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching staff:', error);
+        throw error;
+      }
+      
+      console.log("Fetched staff data:", data);
       return data as Staff[];
     },
+    enabled: !!profile,
   });
   
   // Open dialog to add a new staff member
