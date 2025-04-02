@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { 
   addDays, format, startOfWeek, isSameDay, addWeeks, subWeeks, 
   startOfMonth, endOfMonth, addMonths, subMonths, eachDayOfInterval, 
@@ -132,7 +132,10 @@ interface ClassCalendarProps {
   onUpdateInstructors?: (instructors: string[]) => void;
 }
 
-export function ClassCalendar({ filterInstructor = '', onUpdateInstructors }: ClassCalendarProps) {
+export const ClassCalendar = forwardRef<
+  { setAddClassDialogOpen: (open: boolean) => void; setFilterDialogOpen: (open: boolean) => void },
+  ClassCalendarProps
+>(({ filterInstructor = '', onUpdateInstructors }, ref) => {
   const [view, setView] = useState<'day' | 'week' | 'month'>('week');
   const [currentDate, setCurrentDate] = useState(new Date());
   
@@ -440,7 +443,7 @@ export function ClassCalendar({ filterInstructor = '', onUpdateInstructors }: Cl
       </CardContent>
     </Card>
   );
-}
+});
 
 // Helper function to check if a date is in the same month
 function isSameMonth(date1: Date, date2: Date) {
