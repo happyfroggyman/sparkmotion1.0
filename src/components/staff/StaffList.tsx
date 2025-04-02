@@ -44,6 +44,18 @@ export function StaffList() {
       
       console.log("Fetching staff from users table with gym_id:", profile.gym_id);
       
+      // First try to fetch all users for debugging
+      const { data: allUsers, error: allUsersError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, email, role, gym_id, created_at');
+      
+      if (allUsersError) {
+        console.error("Error fetching all users:", allUsersError);
+      } else {
+        console.log("All users in the database:", allUsers);
+      }
+      
+      // Now fetch only staff members with the correct gym_id
       const { data, error } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role, gym_id, created_at')
@@ -53,6 +65,11 @@ export function StaffList() {
       
       if (error) {
         console.error('Error fetching staff members:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Failed to load staff members. Please try again later.',
+        });
         throw error;
       }
       
