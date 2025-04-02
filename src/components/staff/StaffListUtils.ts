@@ -34,3 +34,26 @@ export const formatPhoneNumber = (phone: string): string => {
   // Format as (XXX) XXX-XXXX
   return `(${cleaned.substring(0, 3)}) ${cleaned.substring(3, 6)}-${cleaned.substring(6, 10)}`;
 };
+
+/**
+ * Debugging utility to check RLS policies
+ */
+export const checkRLSPolicy = async (supabaseClient: any, tableName: string): Promise<void> => {
+  try {
+    console.log(`Checking RLS policy for ${tableName}...`);
+    
+    // First try to fetch without filters
+    const { data, error } = await supabaseClient
+      .from(tableName)
+      .select('*')
+      .limit(5);
+    
+    if (error) {
+      console.error(`Error fetching from ${tableName}:`, error);
+    } else {
+      console.log(`Successful fetch from ${tableName}, got ${data.length} rows:`, data);
+    }
+  } catch (err) {
+    console.error(`Exception checking RLS policy for ${tableName}:`, err);
+  }
+};
