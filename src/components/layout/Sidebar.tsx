@@ -46,7 +46,6 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
   const toggleSidebar = () => setExpanded(!expanded);
   const toggleChatbox = () => setShowChatbox(!showChatbox);
   
-  const showSidebar = isMobile ? expanded : true;
   const sidebarWidth = expanded ? 'w-64' : 'w-20';
   
   return (
@@ -86,7 +85,7 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
             <h1 className="text-xl font-bold">SparkMotion</h1>
           )}
           
-          {/* Desktop toggle button - integrated in sidebar header */}
+          {/* Desktop toggle button - inside sidebar header */}
           {!isMobile && (
             <Button
               variant="ghost"
