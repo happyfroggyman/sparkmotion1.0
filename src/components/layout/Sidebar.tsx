@@ -71,6 +71,18 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
         {expanded ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
       
+      {/* Desktop toggle button - positioned outside sidebar to be always visible */}
+      {!isMobile && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleSidebar}
+          className="fixed top-4 left-4 z-30 hidden lg:flex text-white hover:bg-white/10"
+        >
+          {expanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </Button>
+      )}
+      
       <aside 
         className={cn(
           "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300",
@@ -85,22 +97,6 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
           )}>
             SparkMotion
           </h1>
-          
-          {/* Desktop toggle button - now visible even when collapsed */}
-          {!isMobile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleSidebar}
-              className="text-white hover:bg-white/10"
-            >
-              {expanded ? (
-                <X className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
-            </Button>
-          )}
         </div>
         
         <nav className="flex-1 px-3 py-4">
