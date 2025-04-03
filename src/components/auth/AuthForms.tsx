@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -27,23 +29,30 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [gymName, setGymName] = useState('');
   const [registerError, setRegisterError] = useState('');
+  const [isRegistering, setIsRegistering] = useState(false);
   
   const [passwordError, setPasswordError] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
+    setIsLoggingIn(true);
     
     if (!loginEmail || !loginPassword) {
       setLoginError('Please fill in all fields');
+      setIsLoggingIn(false);
       return;
     }
     
-    const { success, error } = await signIn(loginEmail, loginPassword);
-    if (!success && error) {
-      setLoginError(error);
-    } else if (success && onComplete) {
-      onComplete();
+    try {
+      const { success, error } = await signIn(loginEmail, loginPassword);
+      if (!success && error) {
+        setLoginError(error);
+      } else if (success && onComplete) {
+        onComplete();
+      }
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -51,39 +60,47 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     e.preventDefault();
     setRegisterError('');
     setPasswordError('');
+    setIsRegistering(true);
     
     if (!firstName || !lastName || !registerEmail || !registerPassword || !confirmPassword || !gymName) {
       setRegisterError('Please fill in all fields');
+      setIsRegistering(false);
       return;
     }
     
     if (registerPassword !== confirmPassword) {
       setPasswordError('Passwords do not match');
+      setIsRegistering(false);
       return;
     }
     
     if (registerPassword.length < 6) {
       setPasswordError('Password must be at least 6 characters');
+      setIsRegistering(false);
       return;
     }
     
-    const { success, error } = await signUp(
-      registerEmail, 
-      registerPassword, 
-      { 
-        first_name: firstName, 
-        last_name: lastName,
-        gymName: gymName 
+    try {
+      const { success, error } = await signUp(
+        registerEmail, 
+        registerPassword, 
+        { 
+          first_name: firstName, 
+          last_name: lastName,
+          gymName: gymName 
+        }
+      );
+      
+      if (!success) {
+        setRegisterError(error || 'Failed to create account');
+        return;
       }
-    );
-    
-    if (!success) {
-      setRegisterError(error || 'Failed to create account');
-      return;
-    }
-    
-    if (onComplete) {
-      onComplete();
+      
+      if (onComplete) {
+        onComplete();
+      }
+    } finally {
+      setIsRegistering(false);
     }
   };
 
@@ -144,8 +161,8 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
               </div>
             </CardContent>
             <CardFooter>
-              <Button className="w-full" type="submit" disabled={loading}>
-                {loading ? (
+              <Button className="w-full" type="submit" disabled={loading || isLoggingIn}>
+                {isLoggingIn ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Logging in...
@@ -251,8 +268,8 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
               </div>
             </CardContent>
             <CardFooter>
-              <Button className="w-full" type="submit" disabled={loading}>
-                {loading ? (
+              <Button className="w-full" type="submit" disabled={loading || isRegistering}>
+                {isRegistering ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Creating admin account...
