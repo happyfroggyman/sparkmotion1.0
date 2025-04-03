@@ -71,13 +71,16 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
         {expanded ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
       
-      {/* Desktop toggle button - positioned outside sidebar to be always visible */}
+      {/* Desktop toggle button - positioned to be always visible */}
       {!isMobile && (
         <Button
           variant="ghost"
           size="icon"
           onClick={toggleSidebar}
-          className="fixed top-4 left-4 z-30 hidden lg:flex text-white hover:bg-white/10"
+          className={cn(
+            "fixed top-4 z-30 hidden lg:flex text-white hover:bg-white/10 transition-all duration-300",
+            expanded ? "left-60" : "left-16" // Position button just to the left of sidebar's edge
+          )}
         >
           {expanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
