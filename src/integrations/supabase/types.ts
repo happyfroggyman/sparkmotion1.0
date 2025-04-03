@@ -118,6 +118,30 @@ export type Database = {
           },
         ]
       }
+      dashboard_config: {
+        Row: {
+          config: Json
+          created_at: string | null
+          id: string
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          config: Json
+          created_at?: string | null
+          id?: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          config?: Json
+          created_at?: string | null
+          id?: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       enrollments: {
         Row: {
           class_id: string
