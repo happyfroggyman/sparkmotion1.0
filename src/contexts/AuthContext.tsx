@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -546,6 +545,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signOut = async () => {
     console.log('Signing out user');
     try {
+      const userRole = profile?.role || 'staff'; // Default to staff if role is undefined
+      console.log(`User role before logout: ${userRole}`);
+      
       setUser(null);
       setProfile(null);
       setGymData(null);
@@ -563,7 +565,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.warn('Supabase signOut timed out, but local state was cleared:', timeoutError);
       }
       
-      navigate('/');
+      // Role-based redirect
+      const redirectPath = userRole === 'admin' ? '/admin/auth' : '/staff/auth';
+      console.log(`Redirecting to ${redirectPath} based on user role`);
+      
+      navigate(redirectPath);
       toast({
         title: 'Signed Out',
         description: 'You have been successfully signed out.',

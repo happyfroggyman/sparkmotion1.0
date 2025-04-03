@@ -65,15 +65,14 @@ export function UserMenu() {
         localStorage.removeItem('supabase.auth.token');
       }
       
-      console.log('Logout completed, redirecting to staff auth page');
+      console.log('Logout completed');
       toast({ 
         title: 'Logged out successfully',
         description: 'You have been logged out of your account'
       });
       setOpen(false);
       
-      // Force navigation to auth page using window.location for a clean reload
-      window.location.href = '/staff/auth';
+      // No need to manually navigate here - AuthContext now handles the redirection
     } catch (error: any) {
       console.error('Error during logout:', error);
       toast({ 
@@ -82,10 +81,11 @@ export function UserMenu() {
         variant: 'destructive'
       });
       
-      // If it's a timeout error, we should still navigate to auth page
+      // If it's a timeout error, we should still try to redirect to auth page
       if (error.message?.includes('timed out')) {
-        console.log('Logout timed out, forcing redirect to auth page');
-        window.location.href = '/staff/auth';
+        console.log('Logout timed out, forcing redirect');
+        // Role-based redirect handled by AuthContext now
+        setIsLoggingOut(false);
       }
     } finally {
       // Always make sure to clear the logging out state
