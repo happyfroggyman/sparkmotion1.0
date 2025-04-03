@@ -108,10 +108,10 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
                   <NavLink
                     to={item.href}
                     className={({ isActive }) => cn(
-                      "flex items-center py-3 px-3 rounded-lg transition-colors",
+                      "flex items-center py-3 px-3 rounded-lg transition-all duration-200",
                       isActive 
-                        ? "bg-white/20 text-white" 
-                        : "text-white/80 hover:bg-white/10 hover:text-white",
+                        ? "bg-white/20 text-white scale-110" 
+                        : "text-white/80 hover:bg-white/10 hover:text-white hover:scale-110",
                       !expanded && !isMobile && "justify-center"
                     )}
                   >
@@ -130,8 +130,9 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
           <Button
             variant="outline"
             className={cn(
-              "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white",
-              !expanded && !isMobile && "p-2"
+              "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white transition-all duration-200",
+              !expanded && !isMobile && "p-2",
+              "hover:scale-110"
             )}
             onClick={toggleChatbox}
           >
