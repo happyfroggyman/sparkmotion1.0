@@ -99,12 +99,12 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
         </div>
         
         <nav className="flex-1 px-3 py-4">
-          <ul className="space-y-1">
+          <ul className="space-y-2">
             {navItems.map((item) => {
               const isActive = location.pathname === item.href;
               
               return (
-                <li key={item.name}>
+                <li key={item.name} className="py-1"> {/* Added py-1 padding to each list item */}
                   <NavLink
                     to={item.href}
                     className={({ isActive }) => cn(
