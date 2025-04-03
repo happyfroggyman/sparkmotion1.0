@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { AIChatbox } from '@/components/chat/AIChatbox';
 
 const navItems = [
@@ -34,10 +33,14 @@ const navItems = [
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
-export function Sidebar() {
-  const [expanded, setExpanded] = useState(true);
+interface SidebarProps {
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
+  isMobile: boolean;
+}
+
+export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
   const [showChatbox, setShowChatbox] = useState(false);
-  const isMobile = useIsMobile();
   const location = useLocation();
   
   const toggleSidebar = () => setExpanded(!expanded);
