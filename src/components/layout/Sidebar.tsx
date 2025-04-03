@@ -58,6 +58,7 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
         />
       )}
     
+      {/* Mobile toggle button */}
       <Button
         variant="ghost"
         size="icon"

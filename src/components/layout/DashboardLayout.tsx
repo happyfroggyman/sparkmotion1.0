@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { cn } from '@/lib/utils';
@@ -11,14 +11,27 @@ interface DashboardLayoutProps {
   children: React.ReactNode;
 }
 
+// Sidebar state local storage key
+const SIDEBAR_STATE_KEY = 'sparkmotion-sidebar-expanded';
+
 export function DashboardLayout({ children }: DashboardLayoutProps) {
-  const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  // Initialize sidebar state from localStorage
+  const [sidebarExpanded, setSidebarExpanded] = useState(() => {
+    const savedState = localStorage.getItem(SIDEBAR_STATE_KEY);
+    return savedState !== null ? JSON.parse(savedState) : true;
+  });
+  
   const isMobile = useIsMobile();
   const { density } = useLayout();
   const location = useLocation();
   
   // Check if we're on the parent portal page
   const isParentPortal = location.pathname === '/parent-portal';
+  
+  // Persist sidebar state to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(sidebarExpanded));
+  }, [sidebarExpanded]);
   
   return (
     <div className={cn("min-h-screen bg-background flex", `layout-${density}`)}>
