@@ -71,21 +71,6 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
         {expanded ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
       
-      {/* Desktop toggle button - positioned to be always visible */}
-      {!isMobile && (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleSidebar}
-          className={cn(
-            "fixed top-4 z-30 hidden lg:flex text-white hover:bg-white/10 transition-all duration-300",
-            expanded ? "left-60" : "left-16" // Position button just to the left of sidebar's edge
-          )}
-        >
-          {expanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
-      )}
-      
       <aside 
         className={cn(
           "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300",
@@ -93,13 +78,25 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
           isMobile ? "w-64" : sidebarWidth
         )}
       >
-        <div className="flex items-center justify-between h-16 px-6 text-white">
-          <h1 className={cn(
-            "text-xl font-bold transition-opacity duration-200",
-            !expanded && !isMobile && "opacity-0"
-          )}>
-            SparkMotion
-          </h1>
+        <div className={cn(
+          "flex items-center h-16 px-4 text-white",
+          expanded || isMobile ? "justify-between" : "justify-center"
+        )}>
+          {(expanded || isMobile) && (
+            <h1 className="text-xl font-bold">SparkMotion</h1>
+          )}
+          
+          {/* Desktop toggle button - integrated in sidebar header */}
+          {!isMobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleSidebar}
+              className="text-white hover:bg-white/10 transition-colors"
+            >
+              {expanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+          )}
         </div>
         
         <nav className="flex-1 px-3 py-4">
