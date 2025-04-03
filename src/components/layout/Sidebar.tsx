@@ -86,6 +86,7 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
             SparkMotion
           </h1>
           
+          {/* Desktop toggle button - now visible even when collapsed */}
           {!isMobile && (
             <Button
               variant="ghost"
