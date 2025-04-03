@@ -46,6 +46,7 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
   const toggleSidebar = () => setExpanded(!expanded);
   const toggleChatbox = () => setShowChatbox(!showChatbox);
   
+  const showSidebar = isMobile ? expanded : true;
   const sidebarWidth = expanded ? 'w-64' : 'w-20';
   
   return (
@@ -57,7 +58,7 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
         />
       )}
     
-      {/* Mobile toggle button - only shown on mobile */}
+      {/* Mobile toggle button */}
       <Button
         variant="ghost"
         size="icon"
@@ -85,7 +86,7 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
             <h1 className="text-xl font-bold">SparkMotion</h1>
           )}
           
-          {/* Desktop toggle button - in sidebar header */}
+          {/* Desktop toggle button - integrated in sidebar header */}
           {!isMobile && (
             <Button
               variant="ghost"
