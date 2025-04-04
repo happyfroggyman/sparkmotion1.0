@@ -126,19 +126,22 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
           </ul>
         </nav>
         
-        <div className="mt-auto p-4">
-          <Button
-            variant="outline"
-            className={cn(
-              "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white transition-all duration-200",
-              !expanded && !isMobile && "p-2",
-              "hover:scale-110"
-            )}
-            onClick={toggleChatbox}
-          >
-            <Flame className="h-5 w-5 shrink-0 text-red-500" />
-            {(expanded || isMobile) && <span className="ml-2">Sparky</span>}
-          </Button>
+        <div className="mt-auto p-2"> {/* Reduced padding from p-4 to p-2 */}
+          <div className="overflow-hidden"> {/* Added wrapper with overflow-hidden for scaling */}
+            <Button
+              variant="outline"
+              className={cn(
+                "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white transition-all duration-200",
+                !expanded && !isMobile && "p-2",
+                "hover:scale-110",
+                "whitespace-nowrap overflow-hidden" /* Prevent text wrapping and clip overflow */
+              )}
+              onClick={toggleChatbox}
+            >
+              <Flame className="h-5 w-5 shrink-0 text-red-500" />
+              {(expanded || isMobile) && <span className="ml-2 truncate">Sparky</span>} {/* Added truncate class */}
+            </Button>
+          </div>
         </div>
       </aside>
 
