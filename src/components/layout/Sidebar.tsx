@@ -126,7 +126,7 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
           </ul>
         </nav>
         
-        <div className="mt-auto p-2"> {/* Reduced padding from p-4 to p-2 */}
+        <div className="mt-auto p-2 pb-4"> {/* Increased bottom padding from p-2 to pb-4 */}
           <div className="overflow-hidden"> {/* Added wrapper with overflow-hidden for scaling */}
             <Button
               variant="outline"
@@ -134,7 +134,8 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
                 "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white transition-all duration-200",
                 !expanded && !isMobile && "p-2",
                 "hover:scale-110",
-                "whitespace-nowrap overflow-hidden" /* Prevent text wrapping and clip overflow */
+                "whitespace-nowrap overflow-hidden", /* Prevent text wrapping and clip overflow */
+                "mb-2" /* Added bottom margin to lift button away from sidebar edge */
               )}
               onClick={toggleChatbox}
             >
