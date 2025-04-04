@@ -127,7 +127,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       isFetchingRef.current = true;
       console.log('Adding initial delay before fetching user profile...');
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise(resolve => setTimeout(resolve, 250));
 
       if (!user.user_metadata) {
         console.error('No user metadata available for user:', user.id);
@@ -151,7 +151,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       console.log('Adding delay before fetching user profile to avoid rate limiting...');
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise(resolve => setTimeout(resolve, 250));
 
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
