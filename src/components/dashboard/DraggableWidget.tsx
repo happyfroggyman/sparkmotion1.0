@@ -29,7 +29,7 @@ export function DraggableWidget({
           {...provided.draggableProps}
           className={cn(
             "mb-6 relative transition-shadow",
-            isEditing && "hover:cursor-grab",
+            isEditing && "hover:cursor-move",
             snapshot.isDragging && "shadow-lg"
           )}
         >
@@ -42,7 +42,7 @@ export function DraggableWidget({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 rounded-full bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+                  className="h-8 w-8 rounded-full bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground pointer-events-auto"
                   onClick={() => onDelete(id)}
                 >
                   <X className="h-4 w-4" />

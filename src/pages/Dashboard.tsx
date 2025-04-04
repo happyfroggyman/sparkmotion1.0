@@ -56,7 +56,7 @@ const Dashboard = () => {
                 setWidgetInstances(converted);
               } else {
                 // Already in new format
-                setWidgetInstances(data.config as WidgetInstance[]);
+                setWidgetInstances(data.config as unknown as WidgetInstance[]);
               }
             }
           }
@@ -90,7 +90,7 @@ const Dashboard = () => {
         .from('dashboard_config')
         .upsert({ 
           user_id: profile.id, 
-          config: widgetInstances,
+          config: widgetInstances as any,
           updated_at: new Date().toISOString()
         }, { 
           onConflict: 'user_id' 
