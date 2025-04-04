@@ -15,7 +15,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { FileChartLine, Users } from "lucide-react";
+import { FileChartLine, Users, Loader2, AlertCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Skeleton } from "@/components/ui/skeleton";
 
 // Mock data for enrollment reports
 const ENROLLMENT_DATA = [
@@ -44,6 +48,39 @@ const TOP_CLASSES = [
 ];
 
 export function EnrollmentReport() {
+  const { profile } = useAuth();
+  const [totalStudents, setTotalStudents] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchTotalStudents = async () => {
+      if (!profile?.gym_id) {
+        setError("Unable to fetch student data. No gym associated with your account.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const { count, error } = await supabase
+          .from("students")
+          .select("*", { count: "exact", head: true })
+          .eq("gym_id", profile.gym_id);
+
+        if (error) throw error;
+        
+        setTotalStudents(count);
+        setLoading(false);
+      } catch (err) {
+        console.error("Error fetching student count:", err);
+        setError("Failed to load student data. Please try again.");
+        setLoading(false);
+      }
+    };
+
+    fetchTotalStudents();
+  }, [profile?.gym_id]);
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -52,8 +89,22 @@ export function EnrollmentReport() {
             <CardTitle className="text-sm font-medium">Total Students</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">342</div>
-            <p className="text-xs text-green-600">↑ 12% vs last month</p>
+            {loading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="text-muted-foreground text-sm">Loading...</span>
+              </div>
+            ) : error ? (
+              <div className="flex items-center space-x-2 text-destructive">
+                <AlertCircle className="h-5 w-5" />
+                <span className="text-sm">{error}</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{totalStudents}</div>
+                <p className="text-xs text-green-600">↑ 12% vs last month</p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
