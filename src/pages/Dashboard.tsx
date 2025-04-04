@@ -11,10 +11,16 @@ import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/componen
 import { DraggableWidget } from '@/components/dashboard/DraggableWidget';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 
+// Interface for widget instance with unique ID
+interface WidgetInstance {
+  instanceId: string;
+  widgetId: string;
+}
+
 const Dashboard = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
-  const [widgetIds, setWidgetIds] = useState<string[]>(defaultWidgetIds);
+  const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,14 +43,31 @@ const Dashboard = () => {
         }
 
         if (data?.config) {
-          // Filter out any invalid widget IDs
-          const validWidgetIds = (data.config as string[]).filter(
-            id => availableWidgets.some(widget => widget.id === id)
-          );
-          
-          if (validWidgetIds.length > 0) {
-            setWidgetIds(validWidgetIds);
+          // Check if the config is the old format (array of strings) or new format (array of objects)
+          if (Array.isArray(data.config)) {
+            if (data.config.length > 0) {
+              if (typeof data.config[0] === 'string') {
+                // Old format: convert to new format
+                const converted = (data.config as string[]).map(widgetId => ({
+                  instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                  widgetId
+                }));
+                
+                setWidgetInstances(converted);
+              } else {
+                // Already in new format
+                setWidgetInstances(data.config as WidgetInstance[]);
+              }
+            }
           }
+        } else {
+          // If no configuration found, use the default widgets
+          const defaultInstances = defaultWidgetIds.map(widgetId => ({
+            instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            widgetId
+          }));
+          
+          setWidgetInstances(defaultInstances);
         }
       } catch (error) {
         console.error('Error processing dashboard config:', error);
@@ -67,7 +90,7 @@ const Dashboard = () => {
         .from('dashboard_config')
         .upsert({ 
           user_id: profile.id, 
-          config: widgetIds,
+          config: widgetInstances,
           updated_at: new Date().toISOString()
         }, { 
           onConflict: 'user_id' 
@@ -100,36 +123,39 @@ const Dashboard = () => {
   const onDragEnd = (result: DropResult) => {
     if (!result.destination) return;
 
-    const newWidgetIds = Array.from(widgetIds);
-    const [removed] = newWidgetIds.splice(result.source.index, 1);
-    newWidgetIds.splice(result.destination.index, 0, removed);
+    const newWidgetInstances = Array.from(widgetInstances);
+    const [removed] = newWidgetInstances.splice(result.source.index, 1);
+    newWidgetInstances.splice(result.destination.index, 0, removed);
     
-    setWidgetIds(newWidgetIds);
+    setWidgetInstances(newWidgetInstances);
   };
 
   // Add a new widget
   const addWidget = (widgetId: string) => {
-    if (!widgetIds.includes(widgetId)) {
-      setWidgetIds([...widgetIds, widgetId]);
-    }
+    const newInstance: WidgetInstance = {
+      instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      widgetId
+    };
+    
+    setWidgetInstances([...widgetInstances, newInstance]);
   };
 
   // Delete a widget
-  const deleteWidget = (widgetId: string) => {
-    setWidgetIds(widgetIds.filter(id => id !== widgetId));
+  const deleteWidget = (instanceId: string) => {
+    setWidgetInstances(widgetInstances.filter(widget => widget.instanceId !== instanceId));
   };
 
-  // Map widget IDs to their corresponding widget components
+  // Map widget instances to their corresponding widget components
   const renderWidgets = () => {
-    return widgetIds.map((id, index) => {
-      const widget = availableWidgets.find(w => w.id === id);
+    return widgetInstances.map((instance, index) => {
+      const widget = availableWidgets.find(w => w.id === instance.widgetId);
       
       if (!widget) return null;
       
       return (
         <DraggableWidget
-          key={id}
-          id={id}
+          key={instance.instanceId}
+          id={instance.instanceId}
           index={index}
           isEditing={isEditing}
           onDelete={deleteWidget}
@@ -154,7 +180,6 @@ const Dashboard = () => {
               <Button 
                 variant="outline" 
                 onClick={() => setIsAddingWidget(true)}
-                disabled={availableWidgets.length <= widgetIds.length}
               >
                 <Plus className="h-4 w-4 mr-1" /> Add Widget
               </Button>
@@ -177,7 +202,7 @@ const Dashboard = () => {
             <div 
               {...provided.droppableProps}
               ref={provided.innerRef}
-              className="space-y-0"
+              className="space-y-6"
             >
               {renderWidgets()}
               {provided.placeholder}
@@ -191,7 +216,6 @@ const Dashboard = () => {
         onOpenChange={setIsAddingWidget}
         availableWidgets={availableWidgets}
         onAddWidget={addWidget}
-        existingWidgetIds={widgetIds}
       />
     </DashboardLayout>
   );

@@ -11,23 +11,15 @@ interface AddWidgetDialogProps {
   onOpenChange: (open: boolean) => void;
   availableWidgets: WidgetDefinition[];
   onAddWidget: (widgetId: string) => void;
-  existingWidgetIds: string[];
 }
 
 export function AddWidgetDialog({
   open,
   onOpenChange,
   availableWidgets,
-  onAddWidget,
-  existingWidgetIds
+  onAddWidget
 }: AddWidgetDialogProps) {
-  // Filter out widgets that are already added
-  const availableToAdd = availableWidgets.filter(
-    widget => !existingWidgetIds.includes(widget.id)
-  );
-
-  // If no widgets available, don't show anything
-  if (availableToAdd.length === 0) {
+  if (availableWidgets.length === 0) {
     return null;
   }
 
@@ -43,7 +35,7 @@ export function AddWidgetDialog({
         
         <ScrollArea className="max-h-[60vh]">
           <div className="space-y-4 p-1">
-            {availableToAdd.map((widget) => (
+            {availableWidgets.map((widget) => (
               <div 
                 key={widget.id}
                 className="flex flex-col border rounded-lg p-4 hover:border-primary transition-colors"
