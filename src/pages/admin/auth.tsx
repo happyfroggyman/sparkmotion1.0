@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -13,12 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 
-// Singleton Supabase client to avoid multiple GoTrueClient instances
 const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
 const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
 const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
 
-// Define schemas
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
@@ -55,8 +52,6 @@ const AdminAuth = () => {
     try {
       console.log(`Checking if user exists: ${email}`);
 
-      // Step 1: Check public.users table via Edge Function
-      console.log("Checking public.users table via Edge Function...");
       const { data: publicCheckData, error: publicCheckError } = await Promise.race([
         freshSupabase.functions.invoke('check_user_in_public_users', {
           body: { email },
@@ -73,8 +68,6 @@ const AdminAuth = () => {
       console.log(`User exists in public.users: ${existsInPublicUsers}`);
       if (existsInPublicUsers) return true;
 
-      // Step 2: Check auth.users table via Edge Function
-      console.log("Checking auth.users table via Edge Function...");
       const { data: authCheckData, error: authCheckError } = await Promise.race([
         freshSupabase.functions.invoke('check_user_in_auth', {
           body: { email },
@@ -98,6 +91,9 @@ const AdminAuth = () => {
 
   const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
+    const startTime = Date.now();
+    const minimumLoadingDuration = 1000; // 1 second minimum loading time
+    
     try {
       console.log("Starting login process...");
       const { error } = await freshSupabase.auth.signInWithPassword({
@@ -120,21 +116,28 @@ const AdminAuth = () => {
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 
+      console.log("Admin role verified, ensuring minimum loading time...");
+      
+      const elapsedTime = Date.now() - startTime;
+      if (elapsedTime < minimumLoadingDuration) {
+        await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
+      }
+      
       console.log("Admin role verified, redirecting to dashboard...");
       toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
       navigate('/dashboard');
     } catch (error: any) {
       console.error("Login process failed:", error);
       toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
-    } finally {
       setIsLoading(false);
-      console.log("Login process completed");
     }
   };
 
   const handleSignup = async (values: SignupFormValues) => {
     console.log("handleSignup called with values:", values);
     setIsLoading(true);
+    const startTime = Date.now();
+    const minimumLoadingDuration = 1000; // 1 second minimum loading time
     
     try {
       console.log("Checking if user already exists...");
@@ -146,8 +149,6 @@ const AdminAuth = () => {
       
       console.log("Starting signup process...");
       console.log("Creating auth user...");
-      
-      const startTime = Date.now();
       
       let signupCompleted = false;
       let authData: any = null;
@@ -234,10 +235,12 @@ const AdminAuth = () => {
         throw loginError;
       }
       
-      console.log("Login successful, waiting before redirecting to dashboard...");
+      console.log("Login successful, ensuring minimum loading time before redirecting to dashboard...");
       
-      // Add a 1-second delay to ensure database operations are complete
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const elapsedTime = Date.now() - startTime;
+      if (elapsedTime < minimumLoadingDuration) {
+        await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
+      }
       
       toast({ 
         title: 'Account created successfully', 
@@ -252,8 +255,6 @@ const AdminAuth = () => {
         description: error.message || 'There was a problem creating your account.', 
         variant: 'destructive' 
       });
-    } finally {
-      console.log("Signup process completed, resetting loading state");
       setIsLoading(false);
     }
   };

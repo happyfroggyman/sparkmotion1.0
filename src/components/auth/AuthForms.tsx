@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,6 +37,9 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     setLoginError('');
     setIsLoggingIn(true);
     
+    const startTime = Date.now();
+    const minimumLoadingDuration = 1000; // 1 second minimum loading time
+    
     if (!loginEmail || !loginPassword) {
       setLoginError('Please fill in all fields');
       setIsLoggingIn(false);
@@ -46,12 +48,22 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     
     try {
       const { success, error } = await signIn(loginEmail, loginPassword);
+      
       if (!success && error) {
         setLoginError(error);
-      } else if (success && onComplete) {
+        setIsLoggingIn(false);
+        return;
+      }
+      
+      const elapsedTime = Date.now() - startTime;
+      if (elapsedTime < minimumLoadingDuration) {
+        await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
+      }
+      
+      if (success && onComplete) {
         onComplete();
       }
-    } finally {
+    } catch (error) {
       setIsLoggingIn(false);
     }
   };
@@ -61,6 +73,9 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
     setRegisterError('');
     setPasswordError('');
     setIsRegistering(true);
+    
+    const startTime = Date.now();
+    const minimumLoadingDuration = 1000; // 1 second minimum loading time
     
     if (!firstName || !lastName || !registerEmail || !registerPassword || !confirmPassword || !gymName) {
       setRegisterError('Please fill in all fields');
@@ -93,13 +108,19 @@ export function AuthForms({ onComplete }: AuthFormsProps) {
       
       if (!success) {
         setRegisterError(error || 'Failed to create account');
+        setIsRegistering(false);
         return;
+      }
+      
+      const elapsedTime = Date.now() - startTime;
+      if (elapsedTime < minimumLoadingDuration) {
+        await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
       }
       
       if (onComplete) {
         onComplete();
       }
-    } finally {
+    } catch (error) {
       setIsRegistering(false);
     }
   };

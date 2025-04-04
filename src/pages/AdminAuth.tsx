@@ -19,11 +19,20 @@ const AdminAuth = () => {
       setIsProcessing(true);
       setHasRefreshed(true);
       
+      const startTime = Date.now();
+      const minimumProcessingTime = 1000; // 1 second minimum processing time
+      
       try {
         // Only refresh profile if we don't already have a gym_id
         if (!profile?.gym_id) {
           console.log('Authentication complete, refreshing profile data...');
           await refreshProfile();
+        }
+        
+        // Ensure processing state lasts at least the minimum duration
+        const elapsedTime = Date.now() - startTime;
+        if (elapsedTime < minimumProcessingTime) {
+          await new Promise(resolve => setTimeout(resolve, minimumProcessingTime - elapsedTime));
         }
         
         if (profile?.gym_id) {
@@ -38,6 +47,7 @@ const AdminAuth = () => {
           description: "Failed to associate your account with a gym. Please try again or contact support.",
           variant: "destructive"
         });
+        setIsProcessing(false);
       } catch (error) {
         console.error('Error in handleAuthComplete:', error);
         toast({
@@ -45,7 +55,6 @@ const AdminAuth = () => {
           description: "An unexpected error occurred. Please try again.",
           variant: "destructive"
         });
-      } finally {
         setIsProcessing(false);
       }
     }
