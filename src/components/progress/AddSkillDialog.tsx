@@ -5,17 +5,19 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 interface AddSkillDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddSkill: (skill: { name: string; level: number; milestone: string }) => void;
+  onAddSkill: (skill: { name: string; level: number; milestone: string; description?: string }) => void;
 }
 
 export function AddSkillDialog({ open, onOpenChange, onAddSkill }: AddSkillDialogProps) {
   const [skillName, setSkillName] = useState("");
-  const [skillLevel, setSkillLevel] = useState<number>(50); // Default to 50%
-  const [milestone, setMilestone] = useState("Beginner");
+  const [skillDescription, setSkillDescription] = useState("");
+  const [skillLevel, setSkillLevel] = useState<number>(5); // Default to mid-level
+  const [milestone, setMilestone] = useState("Intermediate");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,18 +30,20 @@ export function AddSkillDialog({ open, onOpenChange, onAddSkill }: AddSkillDialo
       name: skillName,
       level: skillLevel,
       milestone,
+      description: skillDescription
     });
     
     // Reset form and close dialog
     setSkillName("");
-    setSkillLevel(50);
-    setMilestone("Beginner");
+    setSkillDescription("");
+    setSkillLevel(5);
+    setMilestone("Intermediate");
     onOpenChange(false);
   };
 
   const getMilestoneFromLevel = (level: number): string => {
-    if (level >= 80) return "Advanced";
-    if (level >= 60) return "Intermediate";
+    if (level >= 8) return "Advanced";
+    if (level >= 5) return "Intermediate";
     return "Beginner";
   };
 
@@ -72,14 +76,25 @@ export function AddSkillDialog({ open, onOpenChange, onAddSkill }: AddSkillDialo
           </div>
           
           <div className="grid gap-2">
+            <Label htmlFor="skill-description">Description (Optional)</Label>
+            <Textarea
+              id="skill-description"
+              placeholder="Brief description of this skill"
+              value={skillDescription}
+              onChange={(e) => setSkillDescription(e.target.value)}
+              className="resize-none"
+            />
+          </div>
+          
+          <div className="grid gap-2">
             <Label htmlFor="skill-level">
-              Proficiency Level: {skillLevel}%
+              Initial Level: {skillLevel}/10
             </Label>
             <Input
               id="skill-level"
               type="range"
-              min="0"
-              max="100"
+              min="1"
+              max="10"
               value={skillLevel}
               onChange={handleSkillLevelChange}
               className="cursor-pointer"
@@ -96,7 +111,6 @@ export function AddSkillDialog({ open, onOpenChange, onAddSkill }: AddSkillDialo
                 <SelectItem value="Beginner">Beginner</SelectItem>
                 <SelectItem value="Intermediate">Intermediate</SelectItem>
                 <SelectItem value="Advanced">Advanced</SelectItem>
-                <SelectItem value="Expert">Expert</SelectItem>
               </SelectContent>
             </Select>
           </div>
