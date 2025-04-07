@@ -14,6 +14,10 @@ interface DashboardLayoutProps {
 // Sidebar state local storage key
 const SIDEBAR_STATE_KEY = 'sparkmotion-sidebar-expanded';
 
+// Define sidebar widths to match those in Sidebar.tsx
+const EXPANDED_SIDEBAR_WIDTH = 230;
+const COLLAPSED_SIDEBAR_WIDTH = 72;
+
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   // Initialize sidebar state from localStorage
   const [sidebarExpanded, setSidebarExpanded] = useState(() => {
@@ -45,9 +49,16 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       
       <div className={cn(
         "flex flex-col flex-1 transition-all duration-300",
-        !isParentPortal && !isMobile && sidebarExpanded ? "lg:ml-64" : "lg:ml-20",
+        !isParentPortal && !isMobile && sidebarExpanded 
+          ? `lg:ml-[${EXPANDED_SIDEBAR_WIDTH}px]` 
+          : `lg:ml-[${COLLAPSED_SIDEBAR_WIDTH}px]`,
         isParentPortal && "lg:ml-0", // No sidebar margin for parent portal
-      )}>
+      )}
+      style={{
+        marginLeft: !isParentPortal && !isMobile 
+          ? (sidebarExpanded ? `${EXPANDED_SIDEBAR_WIDTH}px` : `${COLLAPSED_SIDEBAR_WIDTH}px`) 
+          : (isParentPortal ? '0' : ''),
+      }}>
         <Header sidebarExpanded={!isParentPortal && sidebarExpanded && !isMobile} />
         
         <main className={cn(

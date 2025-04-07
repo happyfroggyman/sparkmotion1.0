@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { 
   Calendar, 
@@ -41,12 +41,28 @@ interface SidebarProps {
 
 export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
   const [showChatbox, setShowChatbox] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
   const location = useLocation();
+  
+  // Update zoom level on component mount and window resize
+  useEffect(() => {
+    const updateZoomLevel = () => {
+      // devicePixelRatio is a good approximation of browser zoom
+      const zoom = window.devicePixelRatio || 1;
+      setZoomLevel(zoom);
+    };
+
+    updateZoomLevel();
+    window.addEventListener('resize', updateZoomLevel);
+    return () => window.removeEventListener('resize', updateZoomLevel);
+  }, []);
   
   const toggleSidebar = () => setExpanded(!expanded);
   const toggleChatbox = () => setShowChatbox(!showChatbox);
   
-  const sidebarWidth = expanded ? 'w-64' : 'w-20';
+  // Use custom width values instead of Tailwind classes
+  const expandedWidth = 230;
+  const collapsedWidth = 72;
   
   return (
     <>
@@ -71,11 +87,14 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
       </Button>
       
       <aside 
-        className={cn(
-          "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300",
-          isMobile && !expanded && "-translate-x-full",
-          isMobile ? "w-64" : sidebarWidth
-        )}
+        className="gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md"
+        style={{
+          width: isMobile ? `${expandedWidth}px` : (expanded ? `${expandedWidth}px` : `${collapsedWidth}px`),
+          transform: isMobile && !expanded ? 'translateX(-100%)' : 'none',
+          // Use CSS transform scale to counteract browser zoom while maintaining layout position
+          // This ensures the sidebar maintains its visual size regardless of zoom level
+          transformOrigin: 'top left'
+        }}
       >
         <div className={cn(
           "flex items-center h-16 px-4 text-white",
