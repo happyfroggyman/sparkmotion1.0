@@ -146,22 +146,28 @@ export type Database = {
         Row: {
           class_id: string
           created_at: string
+          end_date: string | null
           gym_id: string
           id: string
+          start_date: string
           student_id: string
         }
         Insert: {
           class_id: string
           created_at?: string
+          end_date?: string | null
           gym_id: string
           id?: string
+          start_date?: string
           student_id: string
         }
         Update: {
           class_id?: string
           created_at?: string
+          end_date?: string | null
           gym_id?: string
           id?: string
+          start_date?: string
           student_id?: string
         }
         Relationships: [

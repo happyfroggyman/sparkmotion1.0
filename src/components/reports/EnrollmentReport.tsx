@@ -1,15 +1,14 @@
-
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell
-} from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { FileChartLine, Users, Loader2, AlertCircle } from "lucide-react";
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { FileChartLine, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { cn } from '@/lib/utils';
+import { MetricsCard } from "./enrollment/MetricsCard";
+import { useEnrollmentMetrics } from "./enrollment/useEnrollmentMetrics";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, 
+  ResponsiveContainer, PieChart, Pie, Cell
+} from "recharts";
 
 const ENROLLMENT_DATA = [
   { month: 'Jan', newStudents: 25, renewals: 45, total: 70 },
@@ -36,262 +35,43 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
-// Helper function to calculate active students for a given month
-const getActiveStudentsForMonth = async (gymId: string, startDate: Date, endDate: Date) => {
-  try {
-    // Get all enrollments active during this period
-    const { data, error } = await supabase
-      .from('enrollments')
-      .select('student_id')
-      .eq('gym_id', gymId)
-      .lte('start_date', endDate.toISOString())
-      .or(`end_date.is.null,end_date.gte.${startDate.toISOString()}`);
-    
-    if (error) throw error;
-    
-    // Return unique student IDs
-    return [...new Set(data.map(item => item.student_id))];
-  } catch (err) {
-    console.error(`Error fetching active students for ${startDate.toISOString()} to ${endDate.toISOString()}:`, err);
-    return [];
-  }
-};
-
-// Helper function to calculate retention rate
-const calculateRetentionRate = (previousMonthStudents: string[], currentMonthStudents: string[]) => {
-  if (previousMonthStudents.length === 0) return 0;
-  
-  // Find students who were active in both months
-  const retainedStudents = previousMonthStudents.filter(id => 
-    currentMonthStudents.includes(id)
-  );
-  
-  return (retainedStudents.length / previousMonthStudents.length) * 100;
-};
-
 export function EnrollmentReport() {
   const { profile, loading: authLoading } = useAuth();
-  const [totalActiveStudents, setTotalActiveStudents] = useState<number | null>(null);
-  const [percentageChange, setPercentageChange] = useState<number | null>(null);
-  const [retentionRate, setRetentionRate] = useState<number | null>(null);
-  const [retentionChange, setRetentionChange] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Utility to get ISO string from UTC Date
-  const toISO = (date: Date) => {
-    // Always use start of day UTC
-    return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString().split("T")[0];
-  };
-
-  // Returns array: [monthStart, monthEnd]
-  const monthRange = (yyyy: number, mm: number) => {
-    // mm is 0-based (0 = Jan)
-    const start = new Date(yyyy, mm, 1);
-    const end = new Date(yyyy, mm + 1, 0);
-    return [toISO(start), toISO(end)];
-  };
-
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!profile?.gym_id) {
-        setError("Unable to fetch student data. No gym associated with your account.");
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-
-      try {
-        // Set dates for current date (Apr 21, 2025)
-        const currentDate = new Date("2025-04-21");
-        // For the main metrics
-        const { count: totalActive, error: totalActiveError } = await supabase
-          .from('students')
-          .select(
-            `*,enrollments!inner(start_date,end_date)`,
-            { count: 'exact', head: true }
-          )
-          .eq('gym_id', profile.gym_id)
-          .lte('enrollments.start_date', toISO(currentDate))
-          .or(`enrollments.end_date.is.null,enrollments.end_date.gte.${toISO(currentDate)}`);
-
-        if (totalActiveError) throw totalActiveError;
-
-        // Dates for current month: April 2025
-        const [aprilStart, aprilEnd] = monthRange(2025, 3); // 0-based: 3 = Apr
-        // Previous month: March
-        const [marchStart, marchEnd] = monthRange(2025, 2); // 2 = Mar
-        // February
-        const [febStart, febEnd] = monthRange(2025, 1); // 1 = Feb
-        // January
-        const [janStart, janEnd] = monthRange(2025, 0); // 0 = Jan
-
-        // Current month active students (April)
-        const { count: activeApril, error: activeAprilError } = await supabase
-          .from('students')
-          .select(
-            `*,enrollments!inner(start_date,end_date)`,
-            { count: 'exact', head: true }
-          )
-          .eq('gym_id', profile.gym_id)
-          .gte("created_at", aprilStart)
-          .lte("created_at", aprilEnd)
-          .lte('enrollments.start_date', toISO(currentDate))
-          .or(`enrollments.end_date.is.null,enrollments.end_date.gte.${toISO(currentDate)}`);
-
-        if (activeAprilError) throw activeAprilError;
-
-        // Previous month active (March)
-        const { count: activeMarch, error: activeMarchError } = await supabase
-          .from('students')
-          .select(
-            `*,enrollments!inner(start_date,end_date)`,
-            { count: 'exact', head: true }
-          )
-          .eq('gym_id', profile.gym_id)
-          .gte("created_at", marchStart)
-          .lte("created_at", marchEnd)
-          .lte('enrollments.start_date', toISO(currentDate))
-          .or(`enrollments.end_date.is.null,enrollments.end_date.gte.${toISO(currentDate)}`);
-
-        if (activeMarchError) throw activeMarchError;
-
-        // Calculate % change (as before)
-        let percentChange = null;
-        if (activeMarch && activeMarch > 0) {
-          percentChange = ((activeApril - activeMarch) / activeMarch) * 100;
-        }
-
-        // Calculate retention rates using our helper function
-        const marchActiveStudents = await getActiveStudentsForMonth(
-          profile.gym_id, 
-          new Date(marchStart), 
-          new Date(marchEnd)
-        );
-        
-        const febActiveStudents = await getActiveStudentsForMonth(
-          profile.gym_id, 
-          new Date(febStart), 
-          new Date(febEnd)
-        );
-        
-        const janActiveStudents = await getActiveStudentsForMonth(
-          profile.gym_id, 
-          new Date(janStart), 
-          new Date(janEnd)
-        );
-
-        // March retention rate (Feb students who stayed in March)
-        const marchRetentionRate = calculateRetentionRate(febActiveStudents, marchActiveStudents);
-        
-        // Feb retention rate (Jan students who stayed in Feb)
-        const febRetentionRate = calculateRetentionRate(janActiveStudents, febActiveStudents);
-        
-        // Change in retention rate
-        const retentionRateChange = marchRetentionRate - febRetentionRate;
-
-        setTotalActiveStudents(totalActive ?? 0);
-        setPercentageChange(percentChange);
-        setRetentionRate(marchRetentionRate);
-        setRetentionChange(retentionRateChange);
-        setError(null);
-
-      } catch (err) {
-        console.error("Error fetching data:", err);
-        setError("Failed to load data. Please try again.");
-        setTotalActiveStudents(null);
-        setPercentageChange(null);
-        setRetentionRate(null);
-        setRetentionChange(null);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (!authLoading) {
-      fetchData();
-    }
-  }, [profile?.gym_id, authLoading]);
+  const {
+    totalActiveStudents,
+    percentageChange,
+    retentionRate,
+    retentionRateChange,
+    loading,
+    error
+  } = useEnrollmentMetrics(profile?.gym_id);
 
   return (
     <div className="space-y-6">
-      {/* Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Active Students</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {authLoading || loading ? (
-              <div className="flex items-center space-x-2">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                <span className="text-muted-foreground text-sm">Loading...</span>
-              </div>
-            ) : error ? (
-              <div className="flex items-center space-x-2 text-destructive">
-                <AlertCircle className="h-5 w-5" />
-                <span className="text-sm">{error}</span>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold">{totalActiveStudents}</div>
-                {percentageChange !== null && !isNaN(percentageChange) ? (
-                  <p className={cn(
-                    "text-xs",
-                    percentageChange >= 0 ? "text-green-600" : "text-red-600"
-                  )}>
-                    {percentageChange >= 0 ? '↑' : '↓'} {Math.abs(percentageChange).toFixed(1)}% vs last month
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">N/A vs last month</p>
-                )}
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Retention Rate</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {authLoading || loading ? (
-              <div className="flex items-center space-x-2">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                <span className="text-muted-foreground text-sm">Loading...</span>
-              </div>
-            ) : error ? (
-              <div className="flex items-center space-x-2 text-destructive">
-                <AlertCircle className="h-5 w-5" />
-                <span className="text-sm">{error}</span>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold">
-                  {retentionRate !== null ? retentionRate.toFixed(1) : "N/A"}%
-                </div>
-                {retentionChange !== null && !isNaN(retentionChange) ? (
-                  <p className={cn(
-                    "text-xs",
-                    retentionChange >= 0 ? "text-green-600" : "text-red-600"
-                  )}>
-                    {retentionChange >= 0 ? '↑' : '↓'} {Math.abs(retentionChange).toFixed(1)}% vs last month
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">N/A vs last month</p>
-                )}
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Class Capacity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">78%</div>
-            <p className="text-xs text-green-600">↑ 5% vs last month</p>
-          </CardContent>
-        </Card>
+        <MetricsCard
+          title="Total Active Students"
+          value={totalActiveStudents}
+          loading={authLoading || loading}
+          error={error}
+          changeValue={percentageChange}
+        />
+        <MetricsCard
+          title="Retention Rate"
+          value={retentionRate}
+          loading={authLoading || loading}
+          error={error}
+          changeValue={retentionRateChange}
+          format={(v) => `${v.toFixed(1)}%`}
+        />
+        <MetricsCard
+          title="Class Capacity"
+          value={78}
+          loading={false}
+          error={null}
+          changeValue={5}
+          format={(v) => `${v}%`}
+        />
       </div>
 
       <Card>
