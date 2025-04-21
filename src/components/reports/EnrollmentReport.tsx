@@ -1,3 +1,4 @@
+
 import { 
   BarChart, 
   Bar, 
@@ -47,6 +48,24 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
+// Given a list of student rows, filter for actives based on enrollments and count unique student IDs
+function countActiveStudents(students: any[], refDate: Date) {
+  // Only students with at least one enrollment that includes refDate are counted active
+  const activeStudentIds = new Set(
+    students
+      .filter(s => Array.isArray(s.class_enrollments) && s.class_enrollments.some(e => {
+        if (!e.start_date) return false;
+        const start = new Date(e.start_date);
+        // If end_date is null, ongoing
+        if (!e.end_date) return start <= refDate;
+        const end = new Date(e.end_date);
+        return start <= refDate && refDate <= end;
+      }))
+      .map(s => s.id)
+  );
+  return activeStudentIds.size;
+}
+
 export function EnrollmentReport() {
   const { profile } = useAuth();
   const [totalActiveStudents, setTotalActiveStudents] = useState<number | null>(null);
@@ -66,75 +85,47 @@ export function EnrollmentReport() {
       try {
         setLoading(true);
 
-        // Active student = 1+ class_enrollments where today's date is between start_date and end_date (or end_date is null)
-        const today = new Date("2025-04-21"); // Use current day for consistent reporting (or new Date() if "now")
+        // Use April 21, 2025 as "now" for consistency; replace with new Date() for live data
+        const today = new Date("2025-04-21");
         const yyyy = today.getFullYear();
         const mm = today.getMonth(); // 0-indexed
-        // Current month: April 2025
+        // Month ranges
         const currentMonthStart = new Date(yyyy, mm, 1);
         const currentMonthEnd = new Date(yyyy, mm + 1, 0);
-        // Previous month: March 2025
         const prevMonthStart = new Date(yyyy, mm - 1, 1);
         const prevMonthEnd = new Date(yyyy, mm, 0);
-        // YYYY-MM-DD versions
-        const isoToday = today.toISOString().slice(0, 10);
-        const isoCurrentMonthStart = currentMonthStart.toISOString().slice(0, 10);
-        const isoCurrentMonthEnd = currentMonthEnd.toISOString().slice(0, 10);
-        const isoPrevMonthStart = prevMonthStart.toISOString().slice(0, 10);
-        const isoPrevMonthEnd = prevMonthEnd.toISOString().slice(0, 10);
 
-        // 1. Total active as of today
-        const { data: activeStudentsAll, error: activeError } = await supabase
+        // Fetch ALL students for the gym with their class_enrollments (start_date, end_date)
+        const { data: students, error: studentsError } = await supabase
           .from("students")
-          .select(
-            "id, class_enrollments!inner(start_date, end_date)"
-          )
-          .eq("gym_id", profile.gym_id)
-          .lte("class_enrollments.start_date", isoToday)
-          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${isoToday}`);
+          .select("id, created_at, class_enrollments(start_date, end_date)")
+          .eq("gym_id", profile.gym_id);
 
-        if (activeError) throw activeError;
-        // Only unique students
-        const uniqueActive = activeStudentsAll ? Array.from(new Set(activeStudentsAll.map(s => s.id))).length : 0;
-        setTotalActiveStudents(uniqueActive);
+        if (studentsError) throw studentsError;
 
-        // 2. Current month: Students who were created during current month AND had an active enrollment as of today
-        const { data: cmActiveStudents, error: cmActiveError } = await supabase
-          .from("students")
-          .select(
-            "id, created_at, class_enrollments!inner(start_date, end_date)"
-          )
-          .eq("gym_id", profile.gym_id)
-          .gte("created_at", isoCurrentMonthStart)
-          .lte("created_at", isoCurrentMonthEnd)
-          .lte("class_enrollments.start_date", isoToday)
-          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${isoToday}`);
+        // 1. Total active as of today: students with at least one *active* class_enrollment today
+        setTotalActiveStudents(countActiveStudents(students, today));
 
-        if (cmActiveError) throw cmActiveError;
-        const uniqueCurrentMonthActive = cmActiveStudents ? Array.from(new Set(cmActiveStudents.map(s => s.id))).length : 0;
-        setCurrentMonthActive(uniqueCurrentMonthActive);
+        // 2. Current month: students created in [currentMonthStart, currentMonthEnd], with >=1 *active* enrollment today
+        const cmStudents = students.filter(s => {
+          const created = new Date(s.created_at);
+          return created >= currentMonthStart && created <= currentMonthEnd;
+        });
+        setCurrentMonthActive(countActiveStudents(cmStudents, today));
 
-        // 3. Previous month: Students created in previous month AND had an active enrollment as of today
-        const { data: pmActiveStudents, error: pmActiveError } = await supabase
-          .from("students")
-          .select(
-            "id, created_at, class_enrollments!inner(start_date, end_date)"
-          )
-          .eq("gym_id", profile.gym_id)
-          .gte("created_at", isoPrevMonthStart)
-          .lte("created_at", isoPrevMonthEnd)
-          .lte("class_enrollments.start_date", isoToday)
-          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${isoToday}`);
-
-        if (pmActiveError) throw pmActiveError;
-        const uniquePrevMonthActive = pmActiveStudents ? Array.from(new Set(pmActiveStudents.map(s => s.id))).length : 0;
-        setPreviousMonthActive(uniquePrevMonthActive);
+        // 3. Previous month: students created in [prevMonthStart, prevMonthEnd], with >=1 *active* enrollment today
+        const pmStudents = students.filter(s => {
+          const created = new Date(s.created_at);
+          return created >= prevMonthStart && created <= prevMonthEnd;
+        });
+        setPreviousMonthActive(countActiveStudents(pmStudents, today));
 
         // Percentage change
-        if (uniquePrevMonthActive > 0) {
-          setPercentageChange(
-            ((uniqueCurrentMonthActive - uniquePrevMonthActive) / uniquePrevMonthActive) * 100
-          );
+        if (pmStudents.length > 0 && previousMonthActive !== null) {
+          // Use the just-set value to avoid state delay:
+          const prevCount = countActiveStudents(pmStudents, today);
+          const curCount = countActiveStudents(cmStudents, today);
+          setPercentageChange(prevCount > 0 ? ((curCount - prevCount) / prevCount) * 100 : null);
         } else {
           setPercentageChange(null);
         }
@@ -159,7 +150,7 @@ export function EnrollmentReport() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Students</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Active Students</CardTitle>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -175,7 +166,7 @@ export function EnrollmentReport() {
             ) : (
               <>
                 <div className="text-2xl font-bold">{totalActiveStudents}</div>
-                {percentageChange !== null ? (
+                {percentageChange !== null && !isNaN(percentageChange) ? (
                   <p className={cn(
                     "text-xs",
                     percentageChange >= 0 ? "text-green-600" : "text-red-600"
