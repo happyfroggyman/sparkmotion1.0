@@ -1,16 +1,17 @@
 
 import { useState, useEffect } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Check, Plus, Search, Target, Award, ListChecks, Loader2, AlertCircle } from "lucide-react";
+import { Check, Plus, Search, Target, Award, ListChecks, Loader2, AlertCircle, Filter, Users } from "lucide-react";
 import { StudentSkillCard } from "./StudentSkillCard";
 import { AddSkillDialog } from "./AddSkillDialog";
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 
 interface Student {
   id: string;
@@ -18,6 +19,7 @@ interface Student {
   last_name: string;
   avatar?: string;
   skills?: Skill[];
+  is_active: boolean;
 }
 
 interface Skill {
@@ -37,6 +39,7 @@ export function SkillTracker() {
   const [studentSkills, setStudentSkills] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const { toast } = useToast();
   const { profile } = useAuth();
 
@@ -52,13 +55,33 @@ export function SkillTracker() {
       try {
         setLoading(true);
 
-        // Fetch students
+        // Fetch students with active status
         const { data: studentsData, error: studentsError } = await supabase
           .from('students')
           .select('id, first_name, last_name')
           .eq('gym_id', profile.gym_id);
 
         if (studentsError) throw studentsError;
+
+        // Fetch enrollments to determine active status
+        const currentDate = new Date().toISOString().split('T')[0];
+        const { data: enrollmentsData, error: enrollmentsError } = await supabase
+          .from('enrollments')
+          .select('student_id, class_id');
+
+        if (enrollmentsError) throw enrollmentsError;
+
+        // Determine active/inactive status for each student
+        const studentMap = new Map();
+        studentsData?.forEach(student => {
+          // A student is active if they have at least one enrollment
+          const isActive = enrollmentsData?.some(enrollment => enrollment.student_id === student.id) || false;
+          studentMap.set(student.id, {
+            ...student,
+            is_active: isActive,
+            avatar: "/placeholder.svg"
+          });
+        });
 
         // Fetch skills
         const { data: skillsData, error: skillsError } = await supabase
@@ -96,7 +119,8 @@ export function SkillTracker() {
           return {
             ...student,
             avatar: "/placeholder.svg",
-            skills: processedSkills
+            skills: processedSkills,
+            is_active: studentMap.get(student.id)?.is_active || false
           };
         });
 
@@ -114,11 +138,16 @@ export function SkillTracker() {
     fetchData();
   }, [profile?.gym_id]);
 
-  // Filter students based on search query
-  const filteredStudents = students.filter(student => 
-    student.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    student.last_name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Filter students based on search query and active status
+  const filteredStudents = students.filter(student => {
+    const matchesSearch = (
+      student.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      student.last_name.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+    
+    if (filterStatus === 'all') return matchesSearch;
+    return matchesSearch && (filterStatus === 'active' ? student.is_active : !student.is_active);
+  });
 
   const getMilestoneFromLevel = (level: number): string => {
     if (level >= 8) return "Advanced";
@@ -308,14 +337,31 @@ export function SkillTracker() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search students..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
+        <div className="flex flex-col md:flex-row gap-3 w-full">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search students..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          
+          <Select 
+            value={filterStatus} 
+            onValueChange={(value) => setFilterStatus(value as 'all' | 'active' | 'inactive')}
+          >
+            <SelectTrigger className="w-full sm:w-40">
+              <Filter className="h-4 w-4 mr-2" />
+              <SelectValue placeholder="Filter students" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Students</SelectItem>
+              <SelectItem value="active">Active Students</SelectItem>
+              <SelectItem value="inactive">Inactive Students</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         
         <Button 
@@ -371,11 +417,21 @@ export function SkillTracker() {
         <Card className="border-l-4 border-l-blue-500">
           <CardContent className="p-4 flex items-center gap-4">
             <div className="bg-blue-100 text-blue-700 p-3 rounded-full">
-              <Target className="h-6 w-6" />
+              <Users className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Students Tracked</p>
-              <p className="text-2xl font-bold">{students.length}</p>
+              <p className="text-sm font-medium text-muted-foreground">Students</p>
+              <div className="flex items-baseline gap-2">
+                <p className="text-2xl font-bold">{students.length}</p>
+                <div className="flex gap-1 text-xs">
+                  <Badge variant="outline" className="bg-green-50 text-green-700">
+                    {students.filter(s => s.is_active).length} Active
+                  </Badge>
+                  <Badge variant="outline" className="bg-gray-50 text-gray-700">
+                    {students.filter(s => !s.is_active).length} Inactive
+                  </Badge>
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>

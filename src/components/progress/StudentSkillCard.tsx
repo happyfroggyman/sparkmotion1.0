@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 type Skill = {
   id: string;
@@ -22,6 +23,7 @@ type Student = {
   last_name: string;
   avatar?: string;
   skills?: Skill[];
+  is_active: boolean;
 };
 
 interface StudentSkillCardProps {
@@ -82,7 +84,20 @@ export function StudentSkillCard({ student, isSelected, onSelect, onUpdateSkill 
           />
         </div>
         <div>
-          <h3 className="font-medium text-lg">{student.first_name} {student.last_name}</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="font-medium text-lg">{student.first_name} {student.last_name}</h3>
+            <Badge 
+              variant="outline" 
+              className={cn(
+                "text-xs", 
+                student.is_active 
+                  ? "bg-green-50 text-green-700 border-green-200" 
+                  : "bg-gray-50 text-gray-700 border-gray-200"
+              )}
+            >
+              {student.is_active ? "Active" : "Inactive"}
+            </Badge>
+          </div>
           <p className="text-muted-foreground text-sm">{hasSkills ? student.skills?.length : 0} tracked skills</p>
         </div>
       </CardHeader>

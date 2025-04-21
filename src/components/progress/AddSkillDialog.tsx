@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Slider } from "@/components/ui/slider";
 
 interface AddSkillDialogProps {
   open: boolean;
@@ -47,8 +48,8 @@ export function AddSkillDialog({ open, onOpenChange, onAddSkill }: AddSkillDialo
     return "Beginner";
   };
 
-  const handleSkillLevelChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newLevel = parseInt(e.target.value);
+  const handleSkillLevelChange = (value: number[]) => {
+    const newLevel = value[0];
     setSkillLevel(newLevel);
     setMilestone(getMilestoneFromLevel(newLevel));
   };
@@ -90,13 +91,13 @@ export function AddSkillDialog({ open, onOpenChange, onAddSkill }: AddSkillDialo
             <Label htmlFor="skill-level">
               Initial Level: {skillLevel}/10
             </Label>
-            <Input
+            <Slider
               id="skill-level"
-              type="range"
-              min="1"
-              max="10"
-              value={skillLevel}
-              onChange={handleSkillLevelChange}
+              min={1}
+              max={10}
+              step={1}
+              value={[skillLevel]}
+              onValueChange={handleSkillLevelChange}
               className="cursor-pointer"
             />
           </div>

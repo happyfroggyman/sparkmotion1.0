@@ -21,17 +21,19 @@ import {
   Legend
 } from "recharts";
 import { Button } from "@/components/ui/button";
-import { Download, FileBarChart, FileChartPie, FileDown, FileText, Share2, Loader2, AlertCircle } from "lucide-react";
+import { Download, FileBarChart, FileChartPie, FileDown, FileText, Share2, Loader2, AlertCircle, Filter } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
+import { Badge } from "@/components/ui/badge";
 
 interface Student {
   id: string;
   first_name: string;
   last_name: string;
+  is_active: boolean;
 }
 
 interface Skill {
@@ -55,6 +57,7 @@ export function ProgressReports() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [progressReports, setProgressReports] = useState<ProgressReport[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { profile } = useAuth();
@@ -79,7 +82,25 @@ export function ProgressReports() {
           .eq('gym_id', profile.gym_id);
 
         if (studentsError) throw studentsError;
-        setStudents(studentsData || []);
+        
+        // Fetch enrollments to determine active status
+        const { data: enrollmentsData, error: enrollmentsError } = await supabase
+          .from('enrollments')
+          .select('student_id, class_id');
+
+        if (enrollmentsError) throw enrollmentsError;
+
+        // Determine active/inactive status for each student
+        const processedStudents = studentsData?.map(student => {
+          // A student is active if they have at least one enrollment
+          const isActive = enrollmentsData?.some(enrollment => enrollment.student_id === student.id) || false;
+          return {
+            ...student,
+            is_active: isActive
+          };
+        });
+        
+        setStudents(processedStudents || []);
 
         // Fetch skills
         const { data: skillsData, error: skillsError } = await supabase
@@ -184,6 +205,12 @@ export function ProgressReports() {
       setLoading(false);
     }
   };
+  
+  // Filter students based on active status
+  const filteredStudents = students.filter(student => {
+    if (filterStatus === 'all') return true;
+    return filterStatus === 'active' ? student.is_active : !student.is_active;
+  });
 
   // Helper function to prepare chart data
   const prepareChartData = () => {
@@ -246,16 +273,32 @@ export function ProgressReports() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center flex-wrap gap-4">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center flex-wrap gap-4">
+        <div className="flex flex-col md:flex-row items-start md:items-center gap-3">
+          <Select onValueChange={(value) => setFilterStatus(value as 'all' | 'active' | 'inactive')} value={filterStatus}>
+            <SelectTrigger className="w-full md:w-[150px]">
+              <Filter className="h-4 w-4 mr-2" />
+              <SelectValue placeholder="Filter students" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Students</SelectItem>
+              <SelectItem value="active">Active Students</SelectItem>
+              <SelectItem value="inactive">Inactive Students</SelectItem>
+            </SelectContent>
+          </Select>
+          
           <Select onValueChange={setSelectedStudent} value={selectedStudent || ""}>
-            <SelectTrigger className="w-[200px]">
+            <SelectTrigger className="w-full md:w-[200px]">
               <SelectValue placeholder="Select a student" />
             </SelectTrigger>
             <SelectContent>
-              {students.map(student => (
+              {filteredStudents.map(student => (
                 <SelectItem key={student.id} value={student.id}>
                   {student.first_name} {student.last_name}
+                  {' '}
+                  <Badge variant="outline" className={student.is_active ? "bg-green-50" : "bg-gray-50"}>
+                    {student.is_active ? "Active" : "Inactive"}
+                  </Badge>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -294,6 +337,11 @@ export function ProgressReports() {
                   <CardTitle className="text-lg">Skills Development Progress</CardTitle>
                   <CardDescription>
                     Progress tracking for {getStudentName(selectedStudent)}
+                    {' '}
+                    {students.find(s => s.id === selectedStudent)?.is_active 
+                      ? <Badge variant="outline" className="bg-green-50 text-green-700">Active</Badge>
+                      : <Badge variant="outline" className="bg-gray-50 text-gray-700">Inactive</Badge>
+                    }
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
