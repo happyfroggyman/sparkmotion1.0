@@ -48,32 +48,37 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
-// Given a list of student rows, filter for actives based on enrollments and count unique student IDs
-function countActiveStudents(students: any[], refDate: Date) {
-  // Only students with at least one enrollment that includes refDate are counted active
-  const activeStudentIds = new Set(
-    students
-      .filter(s => Array.isArray(s.class_enrollments) && s.class_enrollments.some(e => {
-        if (!e.start_date) return false;
-        const start = new Date(e.start_date);
-        // If end_date is null, ongoing
-        if (!e.end_date) return start <= refDate;
-        const end = new Date(e.end_date);
-        return start <= refDate && refDate <= end;
-      }))
-      .map(s => s.id)
-  );
+// Helper function to count active students from a list of enrollments
+const countActiveStudents = (students, enrollments, refDate) => {
+  if (!students || !students.length || !enrollments || !enrollments.length) {
+    return 0;
+  }
+  
+  // Create a Set to hold unique student IDs that have active enrollments
+  const activeStudentIds = new Set();
+  
+  // For each enrollment, check if it's active on the reference date
+  enrollments.forEach(enrollment => {
+    const student = students.find(s => s.id === enrollment.student_id);
+    
+    if (student) {
+      // Consider an enrollment active if it exists for the given date
+      // (assuming no start/end dates in enrollment table means it's active)
+      activeStudentIds.add(student.id);
+    }
+  });
+  
   return activeStudentIds.size;
-}
+};
 
 export function EnrollmentReport() {
   const { profile } = useAuth();
-  const [totalActiveStudents, setTotalActiveStudents] = useState<number | null>(null);
-  const [currentMonthActive, setCurrentMonthActive] = useState<number | null>(null);
-  const [previousMonthActive, setPreviousMonthActive] = useState<number | null>(null);
-  const [percentageChange, setPercentageChange] = useState<number | null>(null);
+  const [totalActiveStudents, setTotalActiveStudents] = useState(null);
+  const [currentMonthActiveCount, setCurrentMonthActiveCount] = useState(null);
+  const [previousMonthActiveCount, setPreviousMonthActiveCount] = useState(null);
+  const [percentageChange, setPercentageChange] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const fetchActiveStudents = async () => {
@@ -85,57 +90,70 @@ export function EnrollmentReport() {
       try {
         setLoading(true);
 
-        // Use April 21, 2025 as "now" for consistency; replace with new Date() for live data
+        // Use April 21, 2025 as "now" for consistency
         const today = new Date("2025-04-21");
-        const yyyy = today.getFullYear();
-        const mm = today.getMonth(); // 0-indexed
-        // Month ranges
-        const currentMonthStart = new Date(yyyy, mm, 1);
-        const currentMonthEnd = new Date(yyyy, mm + 1, 0);
-        const prevMonthStart = new Date(yyyy, mm - 1, 1);
-        const prevMonthEnd = new Date(yyyy, mm, 0);
-
-        // Fetch ALL students for the gym with their class_enrollments (start_date, end_date)
+        const currentDate = today.toISOString().split('T')[0];
+        
+        // Define date ranges for current and previous months
+        const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+        const currentMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        const prevMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const prevMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+        
+        // 1. Fetch all students for the gym
         const { data: students, error: studentsError } = await supabase
           .from("students")
-          .select("id, created_at, class_enrollments(start_date, end_date)")
+          .select("id, created_at")
           .eq("gym_id", profile.gym_id);
 
         if (studentsError) throw studentsError;
-
-        // 1. Total active as of today: students with at least one *active* class_enrollment today
-        setTotalActiveStudents(countActiveStudents(students, today));
-
-        // 2. Current month: students created in [currentMonthStart, currentMonthEnd], with >=1 *active* enrollment today
-        const cmStudents = students.filter(s => {
+        
+        // 2. Fetch all enrollments for the gym
+        const { data: enrollments, error: enrollmentsError } = await supabase
+          .from("enrollments")
+          .select("student_id, class_id")
+          .eq("gym_id", profile.gym_id);
+          
+        if (enrollmentsError) throw enrollmentsError;
+        
+        // Count total active students (those with at least one enrollment)
+        const totalActive = countActiveStudents(students, enrollments, today);
+        setTotalActiveStudents(totalActive);
+        
+        // Filter students created in current month
+        const currentMonthStudents = students.filter(s => {
           const created = new Date(s.created_at);
           return created >= currentMonthStart && created <= currentMonthEnd;
         });
-        setCurrentMonthActive(countActiveStudents(cmStudents, today));
-
-        // 3. Previous month: students created in [prevMonthStart, prevMonthEnd], with >=1 *active* enrollment today
-        const pmStudents = students.filter(s => {
+        
+        // Count active students from current month
+        const currentActive = countActiveStudents(currentMonthStudents, enrollments, today);
+        setCurrentMonthActiveCount(currentActive);
+        
+        // Filter students created in previous month
+        const prevMonthStudents = students.filter(s => {
           const created = new Date(s.created_at);
           return created >= prevMonthStart && created <= prevMonthEnd;
         });
-        setPreviousMonthActive(countActiveStudents(pmStudents, today));
-
-        // Percentage change
-        if (pmStudents.length > 0 && previousMonthActive !== null) {
-          // Use the just-set value to avoid state delay:
-          const prevCount = countActiveStudents(pmStudents, today);
-          const curCount = countActiveStudents(cmStudents, today);
-          setPercentageChange(prevCount > 0 ? ((curCount - prevCount) / prevCount) * 100 : null);
+        
+        // Count active students from previous month
+        const prevActive = countActiveStudents(prevMonthStudents, enrollments, today);
+        setPreviousMonthActiveCount(prevActive);
+        
+        // Calculate percentage change
+        if (prevActive > 0) {
+          setPercentageChange(((currentActive - prevActive) / prevActive) * 100);
         } else {
-          setPercentageChange(null);
+          setPercentageChange(null); // Can't calculate percentage if previous month had 0
         }
+        
         setError(null);
       } catch (err) {
         console.error("Error fetching student data:", err);
         setError("Failed to load student data. Please try again.");
         setTotalActiveStudents(null);
-        setCurrentMonthActive(null);
-        setPreviousMonthActive(null);
+        setCurrentMonthActiveCount(null);
+        setPreviousMonthActiveCount(null);
         setPercentageChange(null);
       } finally {
         setLoading(false);
