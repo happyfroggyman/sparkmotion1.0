@@ -1,4 +1,3 @@
-
 import { 
   BarChart, 
   Bar, 
@@ -22,7 +21,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from '@/lib/utils';
 
-// Mock data for enrollment reports
 const ENROLLMENT_DATA = [
   { month: 'Jan', newStudents: 25, renewals: 45, total: 70 },
   { month: 'Feb', newStudents: 30, renewals: 50, total: 80 },
@@ -48,22 +46,17 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
-// Helper function to count active students from a list of enrollments
 const countActiveStudents = (students, enrollments, refDate) => {
   if (!students || !students.length || !enrollments || !enrollments.length) {
     return 0;
   }
   
-  // Create a Set to hold unique student IDs that have active enrollments
   const activeStudentIds = new Set();
   
-  // For each enrollment, check if it's active on the reference date
   enrollments.forEach(enrollment => {
     const student = students.find(s => s.id === enrollment.student_id);
     
     if (student) {
-      // Consider an enrollment active if it exists for the given date
-      // (assuming no start/end dates in enrollment table means it's active)
       activeStudentIds.add(student.id);
     }
   });
@@ -72,7 +65,7 @@ const countActiveStudents = (students, enrollments, refDate) => {
 };
 
 export function EnrollmentReport() {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading } = useAuth();
   const [totalActiveStudents, setTotalActiveStudents] = useState(null);
   const [currentMonthActiveCount, setCurrentMonthActiveCount] = useState(null);
   const [previousMonthActiveCount, setPreviousMonthActiveCount] = useState(null);
@@ -82,25 +75,27 @@ export function EnrollmentReport() {
 
   useEffect(() => {
     const fetchActiveStudents = async () => {
+      if (authLoading || !profile) {
+        return;
+      }
+      
       if (!profile?.gym_id) {
         setError("Unable to fetch student data. No gym associated with your account.");
         setLoading(false);
         return;
       }
+      
       try {
         setLoading(true);
 
-        // Use April 21, 2025 as "now" for consistency
         const today = new Date("2025-04-21");
         const currentDate = today.toISOString().split('T')[0];
         
-        // Define date ranges for current and previous months
         const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
         const currentMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
         const prevMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
         const prevMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
         
-        // 1. Fetch all students for the gym
         const { data: students, error: studentsError } = await supabase
           .from("students")
           .select("id, created_at")
@@ -108,7 +103,6 @@ export function EnrollmentReport() {
 
         if (studentsError) throw studentsError;
         
-        // 2. Fetch all enrollments for the gym
         const { data: enrollments, error: enrollmentsError } = await supabase
           .from("enrollments")
           .select("student_id, class_id")
@@ -116,35 +110,29 @@ export function EnrollmentReport() {
           
         if (enrollmentsError) throw enrollmentsError;
         
-        // Count total active students (those with at least one enrollment)
         const totalActive = countActiveStudents(students, enrollments, today);
         setTotalActiveStudents(totalActive);
         
-        // Filter students created in current month
         const currentMonthStudents = students.filter(s => {
           const created = new Date(s.created_at);
           return created >= currentMonthStart && created <= currentMonthEnd;
         });
         
-        // Count active students from current month
         const currentActive = countActiveStudents(currentMonthStudents, enrollments, today);
         setCurrentMonthActiveCount(currentActive);
         
-        // Filter students created in previous month
         const prevMonthStudents = students.filter(s => {
           const created = new Date(s.created_at);
           return created >= prevMonthStart && created <= prevMonthEnd;
         });
         
-        // Count active students from previous month
         const prevActive = countActiveStudents(prevMonthStudents, enrollments, today);
         setPreviousMonthActiveCount(prevActive);
         
-        // Calculate percentage change
         if (prevActive > 0) {
           setPercentageChange(((currentActive - prevActive) / prevActive) * 100);
         } else {
-          setPercentageChange(null); // Can't calculate percentage if previous month had 0
+          setPercentageChange(null);
         }
         
         setError(null);
@@ -161,7 +149,9 @@ export function EnrollmentReport() {
     };
 
     fetchActiveStudents();
-  }, [profile?.gym_id]);
+  }, [profile, authLoading]);
+
+  const isLoading = authLoading || loading;
 
   return (
     <div className="space-y-6">
@@ -171,7 +161,7 @@ export function EnrollmentReport() {
             <CardTitle className="text-sm font-medium">Total Active Students</CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
+            {isLoading ? (
               <div className="flex items-center space-x-2">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                 <span className="text-muted-foreground text-sm">Loading...</span>
@@ -251,7 +241,6 @@ export function EnrollmentReport() {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Class Distribution (Pie Chart) */}
         <Card>
           <CardHeader>
             <CardTitle>Class Distribution</CardTitle>
