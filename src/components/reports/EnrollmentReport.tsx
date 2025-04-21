@@ -1,15 +1,5 @@
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer, 
-  PieChart, 
-  Pie, 
-  Cell 
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -18,7 +8,6 @@ import { FileChartLine, Users, Loader2, AlertCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from '@/lib/utils';
 
 const ENROLLMENT_DATA = [
@@ -46,115 +35,182 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
-const countActiveStudents = (students, enrollments, refDate) => {
-  if (!students || !students.length || !enrollments || !enrollments.length) {
-    return 0;
-  }
-  
-  const activeStudentIds = new Set();
-  
-  enrollments.forEach(enrollment => {
-    const student = students.find(s => s.id === enrollment.student_id);
-    
-    if (student) {
-      activeStudentIds.add(student.id);
-    }
-  });
-  
-  return activeStudentIds.size;
-};
-
 export function EnrollmentReport() {
   const { profile, loading: authLoading } = useAuth();
-  const [totalActiveStudents, setTotalActiveStudents] = useState(null);
-  const [currentMonthActiveCount, setCurrentMonthActiveCount] = useState(null);
-  const [previousMonthActiveCount, setPreviousMonthActiveCount] = useState(null);
-  const [percentageChange, setPercentageChange] = useState(null);
+  const [totalActiveStudents, setTotalActiveStudents] = useState<number | null>(null);
+  const [percentageChange, setPercentageChange] = useState<number | null>(null);
+  const [retentionRate, setRetentionRate] = useState<number | null>(null);
+  const [retentionChange, setRetentionChange] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Utility to get ISO string from UTC Date
+  const toISO = (date: Date) => {
+    // Always use start of day UTC
+    return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString().split("T")[0];
+  };
+
+  // Returns array: [monthStart, monthEnd]
+  const monthRange = (yyyy: number, mm: number) => {
+    // mm is 0-based (0 = Jan)
+    const start = new Date(yyyy, mm, 1);
+    const end = new Date(yyyy, mm + 1, 0);
+    return [toISO(start), toISO(end)];
+  };
 
   useEffect(() => {
-    const fetchActiveStudents = async () => {
-      if (authLoading || !profile) {
-        return;
-      }
-      
+    const fetchData = async () => {
       if (!profile?.gym_id) {
         setError("Unable to fetch student data. No gym associated with your account.");
         setLoading(false);
         return;
       }
-      
+      setLoading(true);
+
       try {
-        setLoading(true);
+        // Set dates for current date (Apr 21, 2025)
+        const currentDate = new Date("2025-04-21");
+        // For the main metrics
+        const { count: totalActive, error: totalActiveError } = await supabase
+          .from('students')
+          .select(
+            `*,class_enrollments!inner(start_date,end_date)`,
+            { count: 'exact', head: true }
+          )
+          .eq('gym_id', profile.gym_id)
+          .lte('class_enrollments.start_date', toISO(currentDate))
+          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${toISO(currentDate)}`);
 
-        const today = new Date("2025-04-21");
-        const currentDate = today.toISOString().split('T')[0];
-        
-        const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-        const currentMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-        const prevMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        const prevMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
-        
-        const { data: students, error: studentsError } = await supabase
-          .from("students")
-          .select("id, created_at")
-          .eq("gym_id", profile.gym_id);
+        if (totalActiveError) throw totalActiveError;
 
-        if (studentsError) throw studentsError;
-        
-        const { data: enrollments, error: enrollmentsError } = await supabase
-          .from("enrollments")
-          .select("student_id, class_id")
-          .eq("gym_id", profile.gym_id);
-          
-        if (enrollmentsError) throw enrollmentsError;
-        
-        const totalActive = countActiveStudents(students, enrollments, today);
-        setTotalActiveStudents(totalActive);
-        
-        const currentMonthStudents = students.filter(s => {
-          const created = new Date(s.created_at);
-          return created >= currentMonthStart && created <= currentMonthEnd;
-        });
-        
-        const currentActive = countActiveStudents(currentMonthStudents, enrollments, today);
-        setCurrentMonthActiveCount(currentActive);
-        
-        const prevMonthStudents = students.filter(s => {
-          const created = new Date(s.created_at);
-          return created >= prevMonthStart && created <= prevMonthEnd;
-        });
-        
-        const prevActive = countActiveStudents(prevMonthStudents, enrollments, today);
-        setPreviousMonthActiveCount(prevActive);
-        
-        if (prevActive > 0) {
-          setPercentageChange(((currentActive - prevActive) / prevActive) * 100);
-        } else {
-          setPercentageChange(null);
+        // Dates for current month: April 2025
+        const [aprilStart, aprilEnd] = monthRange(2025, 3); // 0-based: 3 = Apr
+        // Previous month: March
+        const [marchStart, marchEnd] = monthRange(2025, 2); // 2 = Mar
+
+        // Current month active students (April)
+        const { count: activeApril, error: activeAprilError } = await supabase
+          .from('students')
+          .select(
+            `*,class_enrollments!inner(start_date,end_date)`,
+            { count: 'exact', head: true }
+          )
+          .eq('gym_id', profile.gym_id)
+          .gte("created_at", aprilStart)
+          .lte("created_at", aprilEnd)
+          .lte('class_enrollments.start_date', toISO(currentDate))
+          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${toISO(currentDate)}`);
+
+        if (activeAprilError) throw activeAprilError;
+
+        // Previous month active (March)
+        const { count: activeMarch, error: activeMarchError } = await supabase
+          .from('students')
+          .select(
+            `*,class_enrollments!inner(start_date,end_date)`,
+            { count: 'exact', head: true }
+          )
+          .eq('gym_id', profile.gym_id)
+          .gte("created_at", marchStart)
+          .lte("created_at", marchEnd)
+          .lte('class_enrollments.start_date', toISO(currentDate))
+          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${toISO(currentDate)}`);
+
+        if (activeMarchError) throw activeMarchError;
+
+        // Calculate % change (as before)
+        let percentChange = null;
+        if (activeMarch && activeMarch > 0) {
+          percentChange = ((activeApril - activeMarch) / activeMarch) * 100;
         }
-        
+
+        // ---- Retention Rate Calculation ----
+        // We'll calculate retention for March 2025 (comparing Feb→Mar students)
+        // and for Feb 2025 (comparing Jan→Feb)
+        // Use `class_enrollments` to get student_id for overlap in each month
+
+        // For March 2025
+        const [febStart, febEnd] = monthRange(2025, 1);   // Feb
+        const [marStart, marEnd] = monthRange(2025, 2);   // Mar
+
+        // Active in February: has an enrollment overlapping any day in Feb
+        const { data: febActive, error: febErr } = await supabase
+          .from('class_enrollments')
+          .select('student_id')
+          .eq('gym_id', profile.gym_id)
+          .lte('start_date', febEnd)
+          .or(`end_date.is.null,end_date.gte.${febStart}`);
+
+        if (febErr) throw febErr;
+
+        // Active in March
+        const { data: marActive, error: marErr } = await supabase
+          .from('class_enrollments')
+          .select('student_id')
+          .eq('gym_id', profile.gym_id)
+          .lte('start_date', marEnd)
+          .or(`end_date.is.null,end_date.gte.${marStart}`);
+
+        if (marErr) throw marErr;
+
+        const febSet = new Set((febActive || []).map(e => e.student_id));
+        const marSet = new Set((marActive || []).map(e => e.student_id));
+        // Students retained from Feb→Mar:
+        const retainedMar = Array.from(febSet).filter(id => marSet.has(id)).length;
+        const retentionMar = febSet.size === 0 ? null : (retainedMar / febSet.size) * 100;
+
+        // For Feb retention (Jan→Feb)
+        const [janStart, janEnd] = monthRange(2025, 0);   // Jan
+
+        // Active in Jan 2025
+        const { data: janActive, error: janErr } = await supabase
+          .from('class_enrollments')
+          .select('student_id')
+          .eq('gym_id', profile.gym_id)
+          .lte('start_date', janEnd)
+          .or(`end_date.is.null,end_date.gte.${janStart}`);
+
+        if (janErr) throw janErr;
+
+        const janSet = new Set((janActive || []).map(e => e.student_id));
+        // Active in Feb already fetched (febSet)
+        const retainedFeb = Array.from(janSet).filter(id => febSet.has(id)).length;
+        const retentionFeb = janSet.size === 0 ? null : (retainedFeb / janSet.size) * 100;
+
+        // Change in retention rate (Mar vs. Feb)
+        let retentionDiff = null;
+        if (retentionMar !== null && retentionFeb !== null) {
+          retentionDiff = retentionMar - retentionFeb;
+        }
+
+        setTotalActiveStudents(totalActive ?? 0);
+        setPercentageChange(percentChange);
+        setRetentionRate(retentionMar);
+        setRetentionChange(retentionDiff);
         setError(null);
+
       } catch (err) {
-        console.error("Error fetching student data:", err);
-        setError("Failed to load student data. Please try again.");
+        console.error("Error fetching data:", err);
+        setError("Failed to load data. Please try again.");
         setTotalActiveStudents(null);
-        setCurrentMonthActiveCount(null);
-        setPreviousMonthActiveCount(null);
         setPercentageChange(null);
+        setRetentionRate(null);
+        setRetentionChange(null);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchActiveStudents();
-  }, [profile, authLoading]);
+    if (!authLoading) {
+      fetchData();
+    }
+  }, [profile?.gym_id, authLoading]);
 
   const isLoading = authLoading || loading;
 
   return (
     <div className="space-y-6">
+      {/* Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-2">
@@ -193,8 +249,33 @@ export function EnrollmentReport() {
             <CardTitle className="text-sm font-medium">Retention Rate</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">87%</div>
-            <p className="text-xs text-green-600">↑ 3% vs last month</p>
+            {isLoading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="text-muted-foreground text-sm">Loading...</span>
+              </div>
+            ) : error ? (
+              <div className="flex items-center space-x-2 text-destructive">
+                <AlertCircle className="h-5 w-5" />
+                <span className="text-sm">{error}</span>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">
+                  {retentionRate !== null ? retentionRate.toFixed(1) : "N/A"}%
+                </div>
+                {retentionChange !== null && !isNaN(retentionChange) ? (
+                  <p className={cn(
+                    "text-xs",
+                    retentionChange >= 0 ? "text-green-600" : "text-red-600"
+                  )}>
+                    {retentionChange >= 0 ? '↑' : '↓'} {Math.abs(retentionChange).toFixed(1)}% vs last month
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">N/A vs last month</p>
+                )}
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -240,14 +321,14 @@ export function EnrollmentReport() {
         </CardFooter>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Class Distribution</CardTitle>
-            <CardDescription>Distribution of students across class types</CardDescription>
+            <CardDescription>Enrollment by class type</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64 flex-oi`set`">
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -283,15 +364,25 @@ export function EnrollmentReport() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Class Name</TableHead>
-                  <TableHead>Students Enrolled</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Instructor</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {TOP_CLASSES.map((classItem) => (
                   <TableRow key={classItem.name}>
-                    <TableCell>{classItem.name}</TableCell>
-                    <TableCell>{classItem.enrollment}</TableCell>
+                    <TableCell className="font-medium">{classItem.name}</TableCell>
+                    <TableCell>
+                      {classItem.enrollment === classItem.capacity ? (
+                        <Badge variant="destructive">Full</Badge>
+                      ) : classItem.enrollment >= classItem.capacity * 0.9 ? (
+                        <Badge variant="secondary">Almost Full</Badge>
+                      ) : (
+                        <Badge variant="default">Available</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>{classItem.instructor}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
