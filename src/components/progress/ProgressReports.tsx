@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { 
   Card, 
@@ -28,6 +27,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { Json } from "@/integrations/supabase/types";
 
 interface Student {
   id: string;
@@ -45,11 +45,51 @@ interface ProgressReport {
   id: string;
   student_id: string;
   report_date: string;
-  skill_progress: {
-    [skillId: string]: { level: number; notes?: string }
-  };
-  milestones?: { milestone: string; date: string }[];
+  skill_progress: Json;
+  milestones?: Json;
 }
+
+// Helper functions to parse JSON fields safely
+const parseSkillProgress = (progress: Json): { [skillId: string]: { level: number; notes?: string } } => {
+  if (typeof progress !== 'object' || progress === null) {
+    return {};
+  }
+  
+  const result: { [skillId: string]: { level: number; notes?: string } } = {};
+  
+  try {
+    Object.entries(progress as object).forEach(([key, value]) => {
+      if (value && typeof value === 'object' && 'level' in value) {
+        result[key] = {
+          level: Number((value as any).level),
+          notes: (value as any).notes
+        };
+      }
+    });
+  } catch (e) {
+    console.error("Error parsing skill progress:", e);
+  }
+  
+  return result;
+};
+
+const parseMilestones = (milestones: Json | null | undefined): { milestone: string; date: string }[] => {
+  if (!milestones || !Array.isArray(milestones)) {
+    return [];
+  }
+  
+  try {
+    return milestones
+      .filter(item => item && typeof item === 'object' && 'milestone' in item && 'date' in item)
+      .map(item => ({
+        milestone: String((item as any).milestone),
+        date: String((item as any).date)
+      }));
+  } catch (e) {
+    console.error("Error parsing milestones:", e);
+    return [];
+  }
+};
 
 export function ProgressReports() {
   const [reportType, setReportType] = useState("skills");
@@ -224,9 +264,10 @@ export function ProgressReports() {
     // Format data for the chart
     return studentReports.map(report => {
       const dataPoint: any = { date: report.report_date };
+      const parsedSkillProgress = parseSkillProgress(report.skill_progress);
       
       skills.forEach(skill => {
-        const progress = report.skill_progress[skill.id];
+        const progress = parsedSkillProgress[skill.id];
         if (progress) {
           dataPoint[skill.name] = progress.level;
         }

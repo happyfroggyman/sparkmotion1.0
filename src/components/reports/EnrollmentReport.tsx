@@ -290,10 +290,10 @@ export function EnrollmentReport() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {topClassesData.map((classItem) => (
+                {TOP_CLASSES.map((classItem) => (
                   <TableRow key={classItem.name}>
                     <TableCell>{classItem.name}</TableCell>
-                    <TableCell>{classItem.students}</TableCell>
+                    <TableCell>{classItem.enrollment}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
