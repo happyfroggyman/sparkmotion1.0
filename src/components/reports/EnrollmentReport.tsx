@@ -1,3 +1,4 @@
+
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell
 } from "recharts";
@@ -34,6 +35,39 @@ const TOP_CLASSES = [
   { name: 'Dance Fusion', enrollment: 20, capacity: 20, instructor: 'Emma Wilson' },
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
+
+// Helper function to calculate active students for a given month
+const getActiveStudentsForMonth = async (gymId: string, startDate: Date, endDate: Date) => {
+  try {
+    // Get all enrollments active during this period
+    const { data, error } = await supabase
+      .from('enrollments')
+      .select('student_id')
+      .eq('gym_id', gymId)
+      .lte('start_date', endDate.toISOString())
+      .or(`end_date.is.null,end_date.gte.${startDate.toISOString()}`);
+    
+    if (error) throw error;
+    
+    // Return unique student IDs
+    return [...new Set(data.map(item => item.student_id))];
+  } catch (err) {
+    console.error(`Error fetching active students for ${startDate.toISOString()} to ${endDate.toISOString()}:`, err);
+    return [];
+  }
+};
+
+// Helper function to calculate retention rate
+const calculateRetentionRate = (previousMonthStudents: string[], currentMonthStudents: string[]) => {
+  if (previousMonthStudents.length === 0) return 0;
+  
+  // Find students who were active in both months
+  const retainedStudents = previousMonthStudents.filter(id => 
+    currentMonthStudents.includes(id)
+  );
+  
+  return (retainedStudents.length / previousMonthStudents.length) * 100;
+};
 
 export function EnrollmentReport() {
   const { profile, loading: authLoading } = useAuth();
@@ -74,12 +108,12 @@ export function EnrollmentReport() {
         const { count: totalActive, error: totalActiveError } = await supabase
           .from('students')
           .select(
-            `*,class_enrollments!inner(start_date,end_date)`,
+            `*,enrollments!inner(start_date,end_date)`,
             { count: 'exact', head: true }
           )
           .eq('gym_id', profile.gym_id)
-          .lte('class_enrollments.start_date', toISO(currentDate))
-          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${toISO(currentDate)}`);
+          .lte('enrollments.start_date', toISO(currentDate))
+          .or(`enrollments.end_date.is.null,enrollments.end_date.gte.${toISO(currentDate)}`);
 
         if (totalActiveError) throw totalActiveError;
 
@@ -87,19 +121,23 @@ export function EnrollmentReport() {
         const [aprilStart, aprilEnd] = monthRange(2025, 3); // 0-based: 3 = Apr
         // Previous month: March
         const [marchStart, marchEnd] = monthRange(2025, 2); // 2 = Mar
+        // February
+        const [febStart, febEnd] = monthRange(2025, 1); // 1 = Feb
+        // January
+        const [janStart, janEnd] = monthRange(2025, 0); // 0 = Jan
 
         // Current month active students (April)
         const { count: activeApril, error: activeAprilError } = await supabase
           .from('students')
           .select(
-            `*,class_enrollments!inner(start_date,end_date)`,
+            `*,enrollments!inner(start_date,end_date)`,
             { count: 'exact', head: true }
           )
           .eq('gym_id', profile.gym_id)
           .gte("created_at", aprilStart)
           .lte("created_at", aprilEnd)
-          .lte('class_enrollments.start_date', toISO(currentDate))
-          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${toISO(currentDate)}`);
+          .lte('enrollments.start_date', toISO(currentDate))
+          .or(`enrollments.end_date.is.null,enrollments.end_date.gte.${toISO(currentDate)}`);
 
         if (activeAprilError) throw activeAprilError;
 
@@ -107,14 +145,14 @@ export function EnrollmentReport() {
         const { count: activeMarch, error: activeMarchError } = await supabase
           .from('students')
           .select(
-            `*,class_enrollments!inner(start_date,end_date)`,
+            `*,enrollments!inner(start_date,end_date)`,
             { count: 'exact', head: true }
           )
           .eq('gym_id', profile.gym_id)
           .gte("created_at", marchStart)
           .lte("created_at", marchEnd)
-          .lte('class_enrollments.start_date', toISO(currentDate))
-          .or(`class_enrollments.end_date.is.null,class_enrollments.end_date.gte.${toISO(currentDate)}`);
+          .lte('enrollments.start_date', toISO(currentDate))
+          .or(`enrollments.end_date.is.null,enrollments.end_date.gte.${toISO(currentDate)}`);
 
         if (activeMarchError) throw activeMarchError;
 
@@ -124,69 +162,38 @@ export function EnrollmentReport() {
           percentChange = ((activeApril - activeMarch) / activeMarch) * 100;
         }
 
-        // ---- Retention Rate Calculation ----
-        // We'll calculate retention for March 2025 (comparing Feb→Mar students)
-        // and for Feb 2025 (comparing Jan→Feb)
-        // Use `class_enrollments` to get student_id for overlap in each month
+        // Calculate retention rates using our helper function
+        const marchActiveStudents = await getActiveStudentsForMonth(
+          profile.gym_id, 
+          new Date(marchStart), 
+          new Date(marchEnd)
+        );
+        
+        const febActiveStudents = await getActiveStudentsForMonth(
+          profile.gym_id, 
+          new Date(febStart), 
+          new Date(febEnd)
+        );
+        
+        const janActiveStudents = await getActiveStudentsForMonth(
+          profile.gym_id, 
+          new Date(janStart), 
+          new Date(janEnd)
+        );
 
-        // For March 2025
-        const [febStart, febEnd] = monthRange(2025, 1);   // Feb
-        const [marStart, marEnd] = monthRange(2025, 2);   // Mar
-
-        // Active in February: has an enrollment overlapping any day in Feb
-        const { data: febActive, error: febErr } = await supabase
-          .from('class_enrollments')
-          .select('student_id')
-          .eq('gym_id', profile.gym_id)
-          .lte('start_date', febEnd)
-          .or(`end_date.is.null,end_date.gte.${febStart}`);
-
-        if (febErr) throw febErr;
-
-        // Active in March
-        const { data: marActive, error: marErr } = await supabase
-          .from('class_enrollments')
-          .select('student_id')
-          .eq('gym_id', profile.gym_id)
-          .lte('start_date', marEnd)
-          .or(`end_date.is.null,end_date.gte.${marStart}`);
-
-        if (marErr) throw marErr;
-
-        const febSet = new Set((febActive || []).map(e => e.student_id));
-        const marSet = new Set((marActive || []).map(e => e.student_id));
-        // Students retained from Feb→Mar:
-        const retainedMar = Array.from(febSet).filter(id => marSet.has(id)).length;
-        const retentionMar = febSet.size === 0 ? null : (retainedMar / febSet.size) * 100;
-
-        // For Feb retention (Jan→Feb)
-        const [janStart, janEnd] = monthRange(2025, 0);   // Jan
-
-        // Active in Jan 2025
-        const { data: janActive, error: janErr } = await supabase
-          .from('class_enrollments')
-          .select('student_id')
-          .eq('gym_id', profile.gym_id)
-          .lte('start_date', janEnd)
-          .or(`end_date.is.null,end_date.gte.${janStart}`);
-
-        if (janErr) throw janErr;
-
-        const janSet = new Set((janActive || []).map(e => e.student_id));
-        // Active in Feb already fetched (febSet)
-        const retainedFeb = Array.from(janSet).filter(id => febSet.has(id)).length;
-        const retentionFeb = janSet.size === 0 ? null : (retainedFeb / janSet.size) * 100;
-
-        // Change in retention rate (Mar vs. Feb)
-        let retentionDiff = null;
-        if (retentionMar !== null && retentionFeb !== null) {
-          retentionDiff = retentionMar - retentionFeb;
-        }
+        // March retention rate (Feb students who stayed in March)
+        const marchRetentionRate = calculateRetentionRate(febActiveStudents, marchActiveStudents);
+        
+        // Feb retention rate (Jan students who stayed in Feb)
+        const febRetentionRate = calculateRetentionRate(janActiveStudents, febActiveStudents);
+        
+        // Change in retention rate
+        const retentionRateChange = marchRetentionRate - febRetentionRate;
 
         setTotalActiveStudents(totalActive ?? 0);
         setPercentageChange(percentChange);
-        setRetentionRate(retentionMar);
-        setRetentionChange(retentionDiff);
+        setRetentionRate(marchRetentionRate);
+        setRetentionChange(retentionRateChange);
         setError(null);
 
       } catch (err) {
@@ -206,8 +213,6 @@ export function EnrollmentReport() {
     }
   }, [profile?.gym_id, authLoading]);
 
-  const isLoading = authLoading || loading;
-
   return (
     <div className="space-y-6">
       {/* Metrics */}
@@ -217,7 +222,7 @@ export function EnrollmentReport() {
             <CardTitle className="text-sm font-medium">Total Active Students</CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {authLoading || loading ? (
               <div className="flex items-center space-x-2">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                 <span className="text-muted-foreground text-sm">Loading...</span>
@@ -249,7 +254,7 @@ export function EnrollmentReport() {
             <CardTitle className="text-sm font-medium">Retention Rate</CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {authLoading || loading ? (
               <div className="flex items-center space-x-2">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                 <span className="text-muted-foreground text-sm">Loading...</span>
