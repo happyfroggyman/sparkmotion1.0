@@ -1,7 +1,7 @@
 
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, AlertCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 
 interface MetricsCardProps {
   title: string;
@@ -12,12 +12,12 @@ interface MetricsCardProps {
   format?: (value: number) => string;
 }
 
-export function MetricsCard({
-  title,
-  value,
-  loading,
-  error,
-  changeValue,
+export function MetricsCard({ 
+  title, 
+  value, 
+  loading, 
+  error, 
+  changeValue, 
   format = (v) => `${v}`
 }: MetricsCardProps) {
   return (
@@ -38,7 +38,9 @@ export function MetricsCard({
           </div>
         ) : (
           <>
-            <div className="text-2xl font-bold">{value !== null ? format(value) : "N/A"}</div>
+            <div className="text-2xl font-bold">
+              {value !== null ? format(value) : '0'}
+            </div>
             {changeValue !== null ? (
               <p className={cn(
                 "text-xs",

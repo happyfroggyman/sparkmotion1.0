@@ -1,3 +1,4 @@
+
 import { useAuth } from "@/contexts/AuthContext";
 import { useEnrollmentMetrics } from "./enrollment/useEnrollmentMetrics";
 import { useClassCapacity } from "@/hooks/useClassCapacity";
@@ -49,10 +50,11 @@ export function EnrollmentReport() {
     error: metricsError
   } = useEnrollmentMetrics(profile?.gym_id);
   const { 
-    data: classCapacityData,
+    capacity: classCapacity,
+    percentageChange: classCapacityChange,
     loading: capacityLoading,
     error: capacityError
-  } = useClassCapacity(profile?.gym_id);
+  } = useClassCapacity(profile?.gym_id, new Date('2025-04-20'));
   const {
     data: enrollmentTrends,
     loading: trendsLoading,
@@ -79,10 +81,10 @@ export function EnrollmentReport() {
         />
         <MetricsCard
           title="Class Capacity"
-          value={classCapacityData.capacity}
+          value={classCapacity}
           loading={authLoading || capacityLoading}
           error={capacityError}
-          changeValue={classCapacityData.percentageChange}
+          changeValue={classCapacityChange}
           format={(v) => `${v.toFixed(1)}%`}
         />
       </div>
