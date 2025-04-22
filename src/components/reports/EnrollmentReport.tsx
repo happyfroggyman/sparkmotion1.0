@@ -15,7 +15,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { FileChartLine, Users, Loader2, AlertCircle } from "lucide-react";
+import { FileChartLine, Users } from "lucide-react";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -91,7 +91,7 @@ export function EnrollmentReport() {
         let totalActiveCount = 0;
 
         // First attempt: Use join to fetch active students
-        const { data: activeStudentsData, error: joinError } = await supabase
+        const { count: activeStudentsCount, error: joinError } = await supabase
           .from('students')
           .select(
             `*,
@@ -143,7 +143,7 @@ export function EnrollmentReport() {
           totalActiveCount = activeStudentIds.size;
           console.log(`Total active students (fallback): ${totalActiveCount}`);
         } else {
-          totalActiveCount = activeStudentsData;
+          totalActiveCount = activeStudentsCount || 0;
           console.log(`Total active students (join): ${totalActiveCount}`);
         }
 
@@ -156,7 +156,7 @@ export function EnrollmentReport() {
         console.log("Fetching current month active count (April 2025)...");
         // Fetch current month active count (April 2025)
         let currentActiveCount = 0;
-        const { data: currentActiveData, error: currentJoinError } = await supabase
+        const { count: currentActiveStudentsCount, error: currentJoinError } = await supabase
           .from("students")
           .select(
             `*,
@@ -212,14 +212,14 @@ export function EnrollmentReport() {
           currentActiveCount = activeStudentIds.size;
           console.log(`Current month active count (fallback): ${currentActiveCount}`);
         } else {
-          currentActiveCount = currentActiveData || 0;
+          currentActiveCount = currentActiveStudentsCount || 0;
           console.log(`Current month active count (join): ${currentActiveCount}`);
         }
 
         console.log("Fetching previous month active count (March 2025)...");
         // Fetch previous month active count (March 2025)
         let previousActiveCount = 0;
-        const { data: previousActiveData, error: previousJoinError } = await supabase
+        const { count: previousActiveStudentsCount, error: previousJoinError } = await supabase
           .from("students")
           .select(
             `*,
@@ -275,7 +275,7 @@ export function EnrollmentReport() {
           previousActiveCount = activeStudentIds.size;
           console.log(`Previous month active count (fallback): ${previousActiveCount}`);
         } else {
-          previousActiveCount = previousActiveData || 0;
+          previousActiveCount = previousActiveStudentsCount || 0;
           console.log(`Previous month active count (join): ${previousActiveCount}`);
         }
 
@@ -412,7 +412,7 @@ export function EnrollmentReport() {
                 continue; // Skip this class but continue with others
               }
 
-              const fillRate = enrollmentCount / classItem.max_students;
+              const fillRate = (enrollmentCount || 0) / classItem.max_students;
               totalFillRateApril += fillRate;
               classCountApril++;
               console.log(`Class ${classItem.id}: Enrollment count = ${enrollmentCount}, Capacity = ${classItem.max_students}, Fill rate = ${fillRate}`);
@@ -448,7 +448,7 @@ export function EnrollmentReport() {
                 continue; // Skip this class but continue with others
               }
 
-              const fillRate = enrollmentCount / classItem.max_students;
+              const fillRate = (enrollmentCount || 0) / classItem.max_students;
               totalFillRateMarch += fillRate;
               classCountMarch++;
               console.log(`Class ${classItem.id} (March 2025): Enrollment count = ${enrollmentCount}, Capacity = ${classItem.max_students}, Fill rate = ${fillRate}`);
