@@ -1,7 +1,7 @@
-
 import { useAuth } from "@/contexts/AuthContext";
 import { useEnrollmentMetrics } from "./enrollment/useEnrollmentMetrics";
 import { useClassCapacity } from "@/hooks/useClassCapacity";
+import { useEnrollmentTrends } from "@/hooks/useEnrollmentTrends";
 import { MetricsCard } from "./enrollment/MetricsCard";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, 
@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { FileChartLine, Users } from "lucide-react";
+import { FileChartLine, Users, Loader2 } from "lucide-react";
 
 // Mock data for enrollment reports
 const ENROLLMENT_DATA = [
@@ -40,9 +40,7 @@ const TOP_CLASSES = [
 
 export function EnrollmentReport() {
   const { profile, loading: authLoading } = useAuth();
-  const currentDate = new Date('2025-04-20');
-  const classCapacityData = useClassCapacity(profile?.gym_id, currentDate);
-  const {
+  const { 
     totalActiveStudents,
     percentageChange,
     retentionRate,
@@ -50,6 +48,16 @@ export function EnrollmentReport() {
     loading: metricsLoading,
     error: metricsError
   } = useEnrollmentMetrics(profile?.gym_id);
+  const { 
+    data: classCapacityData,
+    loading: capacityLoading,
+    error: capacityError
+  } = useClassCapacity(profile?.gym_id);
+  const {
+    data: enrollmentTrends,
+    loading: trendsLoading,
+    error: trendsError
+  } = useEnrollmentTrends(profile?.gym_id);
 
   return (
     <div className="space-y-6">
@@ -72,8 +80,8 @@ export function EnrollmentReport() {
         <MetricsCard
           title="Class Capacity"
           value={classCapacityData.capacity}
-          loading={authLoading || classCapacityData.loading}
-          error={classCapacityData.error}
+          loading={authLoading || capacityLoading}
+          error={capacityError}
           changeValue={classCapacityData.percentageChange}
           format={(v) => `${v.toFixed(1)}%`}
         />
@@ -85,22 +93,32 @@ export function EnrollmentReport() {
           <CardDescription>Monthly enrollment statistics</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={ENROLLMENT_DATA}
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="newStudents" name="New Students" fill="#8884d8" />
-                <Bar dataKey="renewals" name="Renewals" fill="#82ca9d" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {trendsLoading ? (
+            <div className="h-80 flex items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : trendsError ? (
+            <div className="h-80 flex items-center justify-center text-destructive">
+              Failed to load enrollment trends
+            </div>
+          ) : (
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={enrollmentTrends}
+                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="newStudents" name="New Students" fill="#8884d8" />
+                  <Bar dataKey="renewals" name="Renewals" fill="#82ca9d" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
         <CardFooter className="flex justify-between text-sm text-muted-foreground">
           <span>Updated daily</span>
