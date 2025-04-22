@@ -1,3 +1,4 @@
+
 import {
   BarChart,
   Bar,
@@ -19,6 +20,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from '@/lib/utils';
+import { MetricsCard } from "./enrollment/MetricsCard";
 
 // Mock data for class distribution and top classes (still used in other sections)
 const CLASS_DISTRIBUTION = [
@@ -582,90 +584,29 @@ export function EnrollmentReport() {
     <div className="space-y-6">
       {/* Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Active Students</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {authLoading || loading ? (
-              <div className="flex items-center space-x-2">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                <span className="text-muted-foreground text-sm">Loading...</span>
-              </div>
-            ) : error ? (
-              <div className="flex items-center space-x-2 text-destructive">
-                <AlertCircle className="h-5 w-5" />
-                <span className="text-sm">{error}</span>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold">{totalActiveStudents}</div>
-                <p className={cn(
-                  "text-xs",
-                  percentageChange >= 0 ? "text-green-600" : "text-red-600"
-                )}>
-                  {percentageChange >= 0 ? '↑' : '↓'} {Math.abs(percentageChange).toFixed(1)}% vs last month
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Retention Rate</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {authLoading || loading ? (
-              <div className="flex items-center space-x-2">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                <span className="text-muted-foreground text-sm">Loading...</span>
-              </div>
-            ) : error ? (
-              <div className="flex items-center space-x-2 text-destructive">
-                <AlertCircle className="h-5 w-5" />
-                <span className="text-sm">{error}</span>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold">{retentionRate ? retentionRate.toFixed(1) : '0'}%</div>
-                <p className={cn(
-                  "text-xs",
-                  retentionRateChange >= 0 ? "text-green-600" : "text-red-600"
-                )}>
-                  {retentionRateChange >= 0 ? '↑' : '↓'} {Math.abs(retentionRateChange).toFixed(1)}% vs last month
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Class Capacity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {authLoading || loading ? (
-              <div className="flex items-center space-x-2">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                <span className="text-muted-foreground text-sm">Loading...</span>
-              </div>
-            ) : error ? (
-              <div className="flex items-center space-x-2 text-destructive">
-                <AlertCircle className="h-5 w-5" />
-                <span className="text-sm">{error}</span>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold">{classCapacity !== null ? classCapacity.toFixed(1) : '0'}%</div>
-                <p className={cn(
-                  "text-xs",
-                  classCapacityChange >= 0 ? "text-green-600" : "text-red-600"
-                )}>
-                  {classCapacityChange >= 0 ? '↑' : '↓'} {Math.abs(classCapacityChange).toFixed(1)}% vs last month
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
+        <MetricsCard 
+          title="Total Active Students"
+          value={totalActiveStudents}
+          loading={authLoading || loading}
+          error={error}
+          changeValue={percentageChange}
+        />
+        <MetricsCard 
+          title="Retention Rate"
+          value={retentionRate}
+          loading={authLoading || loading}
+          error={error}
+          changeValue={retentionRateChange}
+          format={(v) => `${v.toFixed(1)}%`}
+        />
+        <MetricsCard 
+          title="Class Capacity"
+          value={classCapacity}
+          loading={authLoading || loading}
+          error={error}
+          changeValue={classCapacityChange}
+          format={(v) => `${v.toFixed(1)}%`}
+        />
       </div>
 
       {/* Charts */}
@@ -708,4 +649,68 @@ export function EnrollmentReport() {
             <CardDescription>Enrollment by class type</CardDescription>
           </CardHeader>
           <CardContent>
-            <div
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={CLASS_DISTRIBUTION}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="value"
+                    label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  >
+                    {CLASS_DISTRIBUTION.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div>
+              <CardTitle>Top Classes</CardTitle>
+              <CardDescription>Classes with highest enrollment</CardDescription>
+            </div>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Instructor</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {TOP_CLASSES.map((classItem) => (
+                  <TableRow key={classItem.name}>
+                    <TableCell className="font-medium">{classItem.name}</TableCell>
+                    <TableCell>
+                      {classItem.enrollment === classItem.capacity ? (
+                        <Badge variant="destructive">Full</Badge>
+                      ) : classItem.enrollment >= classItem.capacity * 0.9 ? (
+                        <Badge variant="secondary">Almost Full</Badge>
+                      ) : (
+                        <Badge variant="default">Available</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>{classItem.instructor}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
