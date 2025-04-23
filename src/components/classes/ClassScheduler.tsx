@@ -25,7 +25,7 @@ export function ClassScheduler({ onClassAdded }: ClassSchedulerProps) {
     startTime: '',
     endTime: '',
     instructor: '',
-    maxStudents: 20,
+    maxStudents: '20', // Changed to string for form handling
     classTypeId: ''
   });
 
@@ -116,7 +116,7 @@ export function ClassScheduler({ onClassAdded }: ClassSchedulerProps) {
         startTime: '',
         endTime: '',
         instructor: '',
-        maxStudents: 20,
+        maxStudents: '20',
         classTypeId: ''
       });
       
