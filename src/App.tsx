@@ -1,7 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  BrowserRouter as Router,
   Route,
   Routes,
   Navigate
@@ -58,35 +57,33 @@ function App() {
   }
 
   return (
-    <Router>
-      <Routes>
-        <Route path="/login" element={authUser ? <Navigate to="/dashboard" /> : <Login />} />
-        <Route path="/signup" element={authUser ? <Navigate to="/dashboard" /> : <SignUp />} />
-        <Route path="/forgot-password" element={authUser ? <Navigate to="/dashboard" /> : <ForgotPassword />} />
-        <Route
-          path="/profile"
-          element={
-            authUser ? (
-              <Profile showAuth={showAuth} />
-            ) : (
-              <Navigate to="/login" />
-            )
-          }
-        />
-        <Route path="/dashboard" element={authUser ? <Dashboard /> : <Navigate to="/login" />} />
-        <Route path="/students" element={authUser ? <Students /> : <Navigate to="/login" />} />
-        <Route path="/classes" element={authUser ? <Classes /> : <Navigate to="/login" />} />
-        <Route path="/class-scheduling" element={authUser ? <ClassScheduling /> : <Navigate to="/login" />} />
-        <Route path="/reports" element={authUser ? <Reports /> : <Navigate to="/login" />} />
-        <Route path="/settings" element={authUser ? <Settings /> : <Navigate to="/login" />} />
-        <Route path="/payroll" element={authUser ? <Payroll /> : <Navigate to="/login" />} />
-        <Route path="/staff" element={authUser ? <Staff /> : <Navigate to="/login" />} />
-        <Route path="/inventory" element={authUser ? <Inventory /> : <Navigate to="/login" />} />
-        <Route path="/gym/class-types" element={authUser ? <ClassTypes /> : <Navigate to="/login" />} />
-        <Route path="/parent-portal" element={authUser ? <ParentPortal /> : <Navigate to="/login" />} />
-        <Route path="/" element={<Navigate to="/dashboard" />} />
-      </Routes>
-    </Router>
+    <Routes>
+      <Route path="/login" element={authUser ? <Navigate to="/dashboard" /> : <Login />} />
+      <Route path="/signup" element={authUser ? <Navigate to="/dashboard" /> : <SignUp />} />
+      <Route path="/forgot-password" element={authUser ? <Navigate to="/dashboard" /> : <ForgotPassword />} />
+      <Route
+        path="/profile"
+        element={
+          authUser ? (
+            <Profile showAuth={showAuth} />
+          ) : (
+            <Navigate to="/login" />
+          )
+        }
+      />
+      <Route path="/dashboard" element={authUser ? <Dashboard /> : <Navigate to="/login" />} />
+      <Route path="/students" element={authUser ? <Students /> : <Navigate to="/login" />} />
+      <Route path="/classes" element={authUser ? <Classes /> : <Navigate to="/login" />} />
+      <Route path="/class-scheduling" element={authUser ? <ClassScheduling /> : <Navigate to="/login" />} />
+      <Route path="/reports" element={authUser ? <Reports /> : <Navigate to="/login" />} />
+      <Route path="/settings" element={authUser ? <Settings /> : <Navigate to="/login" />} />
+      <Route path="/payroll" element={authUser ? <Payroll /> : <Navigate to="/login" />} />
+      <Route path="/staff" element={authUser ? <Staff /> : <Navigate to="/login" />} />
+      <Route path="/inventory" element={authUser ? <Inventory /> : <Navigate to="/login" />} />
+      <Route path="/gym/class-types" element={authUser ? <ClassTypes /> : <Navigate to="/login" />} />
+      <Route path="/parent-portal" element={authUser ? <ParentPortal /> : <Navigate to="/login" />} />
+      <Route path="/" element={<Navigate to="/dashboard" />} />
+    </Routes>
   );
 }
 
