@@ -37,8 +37,14 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
+interface StudentRecord {
+  id: string;
+  created_at: string;
+}
+
 interface EnrollmentRecord {
   student_id: string;
+  class_id: string;
   start_date: string;
   end_date: string | null;
 }
@@ -137,9 +143,9 @@ export function EnrollmentReport() {
         return;
       }
 
-      const students: StudentRecord[] = studentsResponse.data ?? [];
-      const enrollments: EnrollmentRecord[] = enrollmentsResponse.data ?? [];
-      const classes: ClassRecord[] = classesResponse.data ?? [];
+      const students = studentsResponse.data as StudentRecord[];
+      const enrollments = enrollmentsResponse.data as EnrollmentRecord[];
+      const classes = classesResponse.data as ClassRecord[];
 
       console.log(`Fetched ${students.length} students, ${enrollments.length} enrollments, ${classes.length} classes`);
 

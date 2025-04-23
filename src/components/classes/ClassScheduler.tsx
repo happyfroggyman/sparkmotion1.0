@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,8 +13,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type Class = Database['public']['Tables']['classes']['Row'];
+type ClassType = Database['public']['Tables']['class_types']['Row'];
 
 export function ClassScheduler() {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
@@ -25,6 +28,7 @@ export function ClassScheduler() {
     end_time: '10:00',
     instructor: '',
     max_students: '10', // Store as string for form input
+    class_type_id: '', // Added class_type_id field
   });
 
   const { profile } = useAuth();
@@ -54,12 +58,42 @@ export function ClassScheduler() {
     enabled: !!profile?.gym_id,
   });
 
+  // Fetch class types for the gym
+  const { data: classTypes, isLoading: classTypesLoading } = useQuery({
+    queryKey: ['class-types', profile?.gym_id],
+    queryFn: async (): Promise<ClassType[]> => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      const { data, error } = await supabase
+        .from('class_types')
+        .select('*')
+        .eq('gym_id', profile.gym_id);
+
+      if (error) {
+        console.error('Error fetching class types:', error);
+        throw error;
+      }
+
+      return data as ClassType[];
+    },
+    enabled: !!profile?.gym_id,
+  });
+
   // Set gym_id in form state when profile is available
   useEffect(() => {
     if (profile?.gym_id) {
       setClassForm(prev => ({ ...prev, gym_id: profile.gym_id }));
     }
   }, [profile]);
+
+  // Set default class_type_id when class types are loaded
+  useEffect(() => {
+    if (classTypes && classTypes.length > 0 && !classForm.class_type_id) {
+      setClassForm(prev => ({ ...prev, class_type_id: classTypes[0].id }));
+    }
+  }, [classTypes, classForm.class_type_id]);
 
   // Add class mutation
   const addClassMutation = useMutation({
@@ -94,6 +128,7 @@ export function ClassScheduler() {
         end_time: '10:00',
         instructor: '',
         max_students: '10',
+        class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
       });
       queryClient.invalidateQueries({ queryKey: ['classes'] });
     },
@@ -107,6 +142,10 @@ export function ClassScheduler() {
   });
 
   const handleAddClass = () => {
+    if (!classForm.class_type_id && classTypes && classTypes.length > 0) {
+      setClassForm(prev => ({ ...prev, class_type_id: classTypes[0].id }));
+    }
+    
     const newClass: Omit<Class, 'id' | 'created_at'> = {
       gym_id: classForm.gym_id,
       name: classForm.name,
@@ -115,6 +154,7 @@ export function ClassScheduler() {
       end_time: classForm.end_time,
       instructor: classForm.instructor,
       max_students: parseInt(classForm.max_students), // Convert string to number
+      class_type_id: classForm.class_type_id || null, // Make sure we have a value or null
     };
 
     addClassMutation.mutate(newClass);
@@ -130,6 +170,7 @@ export function ClassScheduler() {
       end_time: cls.end_time,
       instructor: cls.instructor,
       max_students: cls.max_students.toString(), // Convert number to string
+      class_type_id: cls.class_type_id || '', // Add class_type_id
     });
     setAddClassDialogOpen(true);
   };
@@ -196,6 +237,32 @@ export function ClassScheduler() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {/* Class Type Selection */}
+            <div className="space-y-2">
+              <Label htmlFor="class_type_id">Class Type</Label>
+              {classTypesLoading ? (
+                <div>Loading class types...</div>
+              ) : classTypes && classTypes.length > 0 ? (
+                <Select 
+                  value={classForm.class_type_id} 
+                  onValueChange={(value) => setClassForm({ ...classForm, class_type_id: value })}
+                >
+                  <SelectTrigger id="class_type_id">
+                    <SelectValue placeholder="Select a class type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="text-amber-500">
+                  No class types available. Please create a class type first.
+                </div>
+              )}
+            </div>
+            
             <div className="space-y-2">
               <Label htmlFor="name">Class Name</Label>
               <Input
