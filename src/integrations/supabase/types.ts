@@ -74,8 +74,38 @@ export type Database = {
         }
         Relationships: []
       }
+      class_types: {
+        Row: {
+          created_at: string | null
+          gym_id: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string | null
+          gym_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string | null
+          gym_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_types_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       classes: {
         Row: {
+          class_type_id: string | null
           created_at: string | null
           date: string
           end_time: string
@@ -87,6 +117,7 @@ export type Database = {
           start_time: string
         }
         Insert: {
+          class_type_id?: string | null
           created_at?: string | null
           date: string
           end_time: string
@@ -98,6 +129,7 @@ export type Database = {
           start_time: string
         }
         Update: {
+          class_type_id?: string | null
           created_at?: string | null
           date?: string
           end_time?: string
@@ -109,6 +141,13 @@ export type Database = {
           start_time?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "classes_class_type_id_fkey"
+            columns: ["class_type_id"]
+            isOneToOne: false
+            referencedRelation: "class_types"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "classes_gym_id_fkey"
             columns: ["gym_id"]

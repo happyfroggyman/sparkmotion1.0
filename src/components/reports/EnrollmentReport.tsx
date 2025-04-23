@@ -1,4 +1,3 @@
-
 import {
   BarChart,
   Bar,
@@ -38,6 +37,8 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
+const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088fe'];
+
 // Type definitions for query results
 interface StudentRecord {
   id: string;
@@ -54,6 +55,7 @@ interface EnrollmentRecord {
 interface ClassRecord {
   id: string;
   max_students: number;
+  class_type_id: string;
 }
 
 interface EnrollmentTrend {
@@ -75,6 +77,7 @@ export function EnrollmentReport() {
   const [enrollmentTrends, setEnrollmentTrends] = useState<EnrollmentTrend[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [classDistribution, setClassDistribution] = useState<{ name: string; value: number; color: string }[]>([]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -115,7 +118,7 @@ export function EnrollmentReport() {
         // Fetch all required data in parallel
         console.log("Fetching all data in parallel...");
         const dataFetchStart = performance.now();
-        const [studentsResponse, enrollmentsResponse, classesResponse] = await Promise.all([
+        const [studentsResponse, enrollmentsResponse, classesResponse, classTypesResponse] = await Promise.all([
           supabase
             .from('students')
             .select('id, created_at')
@@ -128,7 +131,11 @@ export function EnrollmentReport() {
             .lte('start_date', endDate.toISOString()),
           supabase
             .from('classes')
-            .select('id, max_students')
+            .select('id, max_students, class_type_id')
+            .eq('gym_id', profile.gym_id),
+          supabase
+            .from('class_types')
+            .select('id, name')
             .eq('gym_id', profile.gym_id),
         ]);
         const dataFetchEnd = performance.now();
@@ -147,11 +154,16 @@ export function EnrollmentReport() {
           console.error("Error fetching classes:", classesResponse.error);
           throw classesResponse.error;
         }
+        if (classTypesResponse.error) {
+          console.error("Error fetching class types:", classTypesResponse.error);
+          throw classTypesResponse.error;
+        }
 
         // Explicitly type the responses to fix TypeScript errors
         const students = studentsResponse.data as StudentRecord[];
         const allEnrollments = enrollmentsResponse.data as EnrollmentRecord[];
         const classes = classesResponse.data as ClassRecord[];
+        const classTypes = classTypesResponse.data as { id: string; name: string }[];
 
         console.log(`Fetched ${students.length} students, ${allEnrollments.length} enrollments, ${classes.length} classes`);
 
@@ -333,6 +345,32 @@ export function EnrollmentReport() {
         setClassCapacity(classCapacityApril);
         setClassCapacityChange(classCapacityChangeValue);
 
+        // Calculate Class Distribution for Pie Chart
+        const classTypeEnrollments: Record<string, number> = {};
+        const classTypeNames: Record<string, string> = {};
+
+        classTypes.forEach((ct) => {
+          classTypeNames[ct.id] = ct.name;
+          classTypeEnrollments[ct.id] = 0;
+        });
+
+        for (const enrollment of allEnrollments) {
+          const classItem = classes.find(c => c.id === enrollment.class_id);
+          if (classItem && classItem.class_type_id && classTypeEnrollments[classItem.class_type_id] !== undefined) {
+            classTypeEnrollments[classItem.class_type_id]++;
+          }
+        }
+
+        const distributionData = Object.entries(classTypeEnrollments)
+          .filter(([_, count]) => count > 0)
+          .map(([classTypeId, count], index) => ({
+            name: classTypeNames[classTypeId] || 'Unknown',
+            value: count,
+            color: COLORS[index % COLORS.length],
+          }));
+
+        setClassDistribution(distributionData);
+
         // Calculate Enrollment Trends
         console.log("Calculating enrollment trends...");
         const trends: EnrollmentTrend[] = [];
@@ -492,25 +530,29 @@ export function EnrollmentReport() {
           </CardHeader>
           <CardContent>
             <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={CLASS_DISTRIBUTION}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                    label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {CLASS_DISTRIBUTION.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+              {classDistribution.length === 0 ? (
+                <p>No enrollment data available for class types.</p>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={classDistribution}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {classDistribution.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </CardContent>
         </Card>

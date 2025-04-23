@@ -1,70 +1,95 @@
-
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import Dashboard from '@/pages/Dashboard';
-import Calendar from '@/pages/Calendar';
-import Students from '@/pages/Students';
-import ClassScheduling from '@/pages/ClassScheduling';
-import Progress from '@/pages/Progress';
-import Inventory from '@/pages/Inventory';
-import Reports from '@/pages/Reports';
-import StaffManagement from '@/pages/StaffManagement';
-import Settings from '@/pages/Settings';
-import Support from '@/pages/Support';
-import StaffPortal from '@/pages/StaffPortal';
-import ParentPortal from '@/pages/ParentPortal';
-import NotFound from '@/pages/NotFound';
-import ParentSignup from '@/pages/parent-signup';
-import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
-import AdminAuth from '@/pages/AdminAuth';
-import ParentAuth from '@/pages/ParentAuth';
-import StaffAuth from '@/pages/StaffAuth';
-import AuthSelection from '@/pages/auth';
-import Index from '@/pages/Index';
-import { AuthProvider } from '@/contexts/AuthContext';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
-import { MessageProvider } from '@/contexts/MessageContext';
+import React, { useEffect, useState } from 'react';
+import {
+  BrowserRouter as Router,
+  Route,
+  Routes,
+  Navigate
+} from 'react-router-dom';
+import { useAuth } from './contexts/AuthContext';
+import { Auth } from '@supabase/auth-ui-react'
+import { ThemeSupa } from '@supabase/auth-ui-shared'
+import { supabase } from './integrations/supabase/client';
+import Dashboard from './pages/Dashboard';
+import Students from './pages/Students';
+import Classes from './pages/Classes';
+import Reports from './pages/Reports';
+import Settings from './pages/Settings';
+import Payroll from './pages/Payroll';
+import Staff from './pages/Staff';
+import Inventory from './pages/Inventory';
+import Login from './pages/Login';
+import SignUp from './pages/SignUp';
+import ForgotPassword from './pages/ForgotPassword';
+import { Profile } from './pages/Profile';
+import ClassTypes from './pages/ClassTypes';
 
 function App() {
+  const { authUser, loading } = useAuth();
+  const [showAuth, setShowAuth] = useState(false);
+
+  useEffect(() => {
+    const checkFirstTime = async () => {
+      if (authUser) {
+        const { data, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', authUser?.id)
+          .single()
+
+        if (error) {
+          console.error("Error fetching user data:", error);
+        } else if (!data) {
+          setShowAuth(true);
+        }
+      } else {
+        setShowAuth(false);
+      }
+    };
+
+    checkFirstTime();
+  }, [authUser]);
+
+  if (loading) {
+    return <div>Loading...</div>;
+  }
+
   return (
-    <AuthProvider>
-      <MessageProvider>
-        <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<Index />} />
-          <Route path="/auth" element={<AuthSelection />} />
-          <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
-          <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
-          <Route path="/admin/auth" element={<AdminAuth />} />
-          <Route path="/parent/auth" element={<ParentAuth />} />
-          <Route path="/staff/auth" element={<StaffAuth />} />
-          
-          {/* Redirect old /login route to /auth */}
-          <Route path="/login" element={<Navigate to="/auth" replace />} />
-
-          {/* Protected routes */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/students" element={<Students />} />
-            <Route path="/classes" element={<ClassScheduling />} />
-            <Route path="/progress" element={<Progress />} />
-            <Route path="/inventory" element={<Inventory />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/staff" element={<StaffManagement />} />
-            <Route path="/settings/*" element={<Settings />} />
-            <Route path="/support" element={<Support />} />
-            <Route path="/staff-portal" element={<StaffPortal />} />
-            
-            {/* Parent portal routes */}
-            <Route path="/parent-portal" element={<ParentPortal />} />
-          </Route>
-
-          {/* 404 page */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </MessageProvider>
-    </AuthProvider>
+    <Router>
+      <Routes>
+        <Route path="/login" element={authUser ? <Navigate to="/dashboard" /> : <Login />} />
+        <Route path="/signup" element={authUser ? <Navigate to="/dashboard" /> : <SignUp />} />
+        <Route path="/forgot-password" element={authUser ? <ForgotPassword />} />
+        <Route
+          path="/profile"
+          element={
+            authUser ? (
+              showAuth ? (
+                <Auth
+                  supabaseClient={supabase}
+                  appearance={{ theme: ThemeSupa }}
+                  providers={[]}
+                  redirectTo="profile"
+                />
+              ) : (
+                <Profile />
+              )
+            ) : (
+              <Navigate to="/login" />
+            )
+          }
+        />
+        <Route path="/dashboard" element={authUser ? <Dashboard /> : <Navigate to="/login" />} />
+        <Route path="/students" element={authUser ? <Students /> : <Navigate to="/login" />} />
+        <Route path="/classes" element={authUser ? <Classes /> : <Navigate to="/login" />} />
+        <Route path="/reports" element={authUser ? <Reports />} />
+        <Route path="/settings" element={authUser ? <Settings />} />
+        <Route path="/payroll" element={authUser ? <Payroll /> : <Navigate to="/login" />} />
+        <Route path="/staff" element={authUser ? <Staff /> : <Navigate to="/login" />} />
+        <Route path="/inventory" element={authUser ? <Inventory /> : <Navigate to="/login" />} />
+        <Route path="/gym/class-types" element={<ClassTypes />} />
+        <Route path="/" element={<Navigate to="/dashboard" />} />
+      </Routes>
+    </Router>
   );
 }
 
