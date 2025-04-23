@@ -1,3 +1,4 @@
+
 import {
   BarChart,
   Bar,
@@ -37,8 +38,15 @@ const TOP_CLASSES = [
   { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
 ];
 
+// Type definitions for query results
+interface StudentRecord {
+  id: string;
+  created_at: string;
+}
+
 interface EnrollmentRecord {
   student_id: string;
+  class_id: string;
   start_date: string;
   end_date: string | null;
 }
@@ -71,8 +79,9 @@ export function EnrollmentReport() {
   useEffect(() => {
     const fetchData = async () => {
       console.log("Starting fetchData...");
-      const startTime = performance.now();
+      const startTime = performance.now(); // Start timing
 
+      // Clear previous errors
       setError(null);
       setLoading(true);
 
@@ -82,276 +91,334 @@ export function EnrollmentReport() {
         return;
       }
 
-      const currentDate = new Date('2025-04-20');
-      const startDate = new Date('2024-11-01');
-      const endDate = new Date('2025-04-20');
+      const currentDate = new Date('2025-04-20'); // Current date: April 20, 2025
+      const startDate = new Date('2024-11-01'); // For enrollment trends
+      const endDate = new Date('2025-04-20'); // For enrollment trends
 
+      // Define date ranges for metrics
       const currentMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
       const currentMonthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
       const previousMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
       const previousMonthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), 0);
-      const marchStart = new Date(2025, 2, 1);
-      const marchEnd = new Date(2025, 2, 31);
-      const febStart = new Date(2025, 1, 1);
-      const febEnd = new Date(2025, 1, 28);
-      const janStart = new Date(2025, 0, 1);
-      const janEnd = new Date(2025, 0, 31);
-      const aprilStart = new Date(2025, 3, 1);
-      const aprilEnd = new Date(2025, 3, 20);
-      const marchStartCapacity = new Date(2025, 2, 1);
-      const marchEndCapacity = new Date(2025, 2, 31);
+      const marchStart = new Date(2025, 2, 1); // March 1, 2025
+      const marchEnd = new Date(2025, 2, 31); // March 31, 2025
+      const febStart = new Date(2025, 1, 1); // February 1, 2025
+      const febEnd = new Date(2025, 1, 28); // February 28, 2025
+      const janStart = new Date(2025, 0, 1); // January 1, 2025
+      const janEnd = new Date(2025, 0, 31); // January 31, 2025
+      const aprilStart = new Date(2025, 3, 1); // April 1, 2025
+      const aprilEnd = new Date(2025, 3, 20); // April 20, 2025
+      const marchStartCapacity = new Date(2025, 2, 1); // March 1, 2025
+      const marchEndCapacity = new Date(2025, 2, 31); // March 31, 2025
 
-      const dataFetchStart = performance.now();
-      const [studentsResponse, enrollmentsResponse, classesResponse] = await Promise.all([
-        supabase
-          .from('students')
-          .select('id, created_at')
-          .eq('gym_id', profile.gym_id),
-        supabase
-          .from('enrollments')
-          .select('student_id, class_id, start_date, end_date')
-          .eq('gym_id', profile.gym_id)
-          .gte('start_date', janStart.toISOString())
-          .lte('start_date', endDate.toISOString()),
-        supabase
-          .from('classes')
-          .select('id, max_students')
-          .eq('gym_id', profile.gym_id),
-      ]);
-      const dataFetchEnd = performance.now();
-      console.log(`Data fetching took ${dataFetchEnd - dataFetchStart} ms`);
+      try {
+        // Fetch all required data in parallel
+        console.log("Fetching all data in parallel...");
+        const dataFetchStart = performance.now();
+        const [studentsResponse, enrollmentsResponse, classesResponse] = await Promise.all([
+          supabase
+            .from('students')
+            .select('id, created_at')
+            .eq('gym_id', profile.gym_id),
+          supabase
+            .from('enrollments')
+            .select('student_id, class_id, start_date, end_date')
+            .eq('gym_id', profile.gym_id)
+            .gte('start_date', janStart.toISOString())
+            .lte('start_date', endDate.toISOString()),
+          supabase
+            .from('classes')
+            .select('id, max_students')
+            .eq('gym_id', profile.gym_id),
+        ]);
+        const dataFetchEnd = performance.now();
+        console.log(`Data fetching took ${dataFetchEnd - dataFetchStart} ms`);
 
-      if (studentsResponse.error) {
-        setError("Error fetching students: " + studentsResponse.error.message);
-        setLoading(false);
-        return;
-      }
-      if (enrollmentsResponse.error) {
-        setError("Error fetching enrollments: " + enrollmentsResponse.error.message);
-        setLoading(false);
-        return;
-      }
-      if (classesResponse.error) {
-        setError("Error fetching classes: " + classesResponse.error.message);
-        setLoading(false);
-        return;
-      }
+        // Handle errors
+        if (studentsResponse.error) {
+          console.error("Error fetching students:", studentsResponse.error);
+          throw studentsResponse.error;
+        }
+        if (enrollmentsResponse.error) {
+          console.error("Error fetching enrollments:", enrollmentsResponse.error);
+          throw enrollmentsResponse.error;
+        }
+        if (classesResponse.error) {
+          console.error("Error fetching classes:", classesResponse.error);
+          throw classesResponse.error;
+        }
 
-      const students: StudentRecord[] = studentsResponse.data ?? [];
-      const enrollments: EnrollmentRecord[] = enrollmentsResponse.data ?? [];
-      const classes: ClassRecord[] = classesResponse.data ?? [];
+        // Explicitly type the responses to fix TypeScript errors
+        const students = studentsResponse.data as StudentRecord[];
+        const allEnrollments = enrollmentsResponse.data as EnrollmentRecord[];
+        const classes = classesResponse.data as ClassRecord[];
 
-      console.log(`Fetched ${students.length} students, ${enrollments.length} enrollments, ${classes.length} classes`);
+        console.log(`Fetched ${students.length} students, ${allEnrollments.length} enrollments, ${classes.length} classes`);
 
-      const studentIds = students.map(student => student.id);
-      const activeStudentIds = new Set(
-        enrollments
-          .filter(enrollment => {
-            const startDate = new Date(enrollment.start_date);
-            const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-            const today = currentDate;
-            return startDate <= today && (endDate === null || endDate >= today);
-          })
-          .map(enrollment => enrollment.student_id)
-      );
-      const totalActiveCount = activeStudentIds.size;
-      console.log(`Total active students: ${totalActiveCount}`);
-
-      const currentMonthStudentIds = students
-        .filter(student => {
-          const createdAt = new Date(student.created_at);
-          return createdAt >= currentMonthStart && createdAt <= currentMonthEnd;
-        })
-        .map(student => student.id);
-      const currentActiveStudentIds = new Set(
-        enrollments
-          .filter(enrollment => {
-            const startDate = new Date(enrollment.start_date);
-            const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-            const today = currentDate;
-            return (
-              currentMonthStudentIds.includes(enrollment.student_id) &&
-              startDate <= today &&
-              (endDate === null || endDate >= today)
-            );
-          })
-          .map(enrollment => enrollment.student_id)
-      );
-      const currentActiveCount = currentActiveStudentIds.size;
-      console.log(`Current month active count: ${currentActiveCount}`);
-
-      const previousMonthStudentIds = students
-        .filter(student => {
-          const createdAt = new Date(student.created_at);
-          return createdAt >= previousMonthStart && createdAt <= previousMonthEnd;
-        })
-        .map(student => student.id);
-      const previousActiveStudentIds = new Set(
-        enrollments
-          .filter(enrollment => {
-            const startDate = new Date(enrollment.start_date);
-            const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-            const today = currentDate;
-            return (
-              previousMonthStudentIds.includes(enrollment.student_id) &&
-              startDate <= today &&
-              (endDate === null || endDate >= today)
-            );
-          })
-          .map(enrollment => enrollment.student_id)
-      );
-      const previousActiveCount = previousActiveStudentIds.size;
-      console.log(`Previous month active count: ${previousActiveCount}`);
-
-      let change = 0;
-      if (previousActiveCount && previousActiveCount > 0) {
-        change = ((currentActiveCount - previousActiveCount) / previousActiveCount) * 100;
-      }
-      console.log(`Percentage change in active students: ${change}%`);
-
-      const getActiveStudentIdsInRange = (start: Date, end: Date) =>
-        new Set(
-          enrollments
+        // Calculate Total Active Students
+        console.log("Calculating total active students...");
+        const studentIds = students.map(student => student.id);
+        const activeStudentIds = new Set(
+          allEnrollments
             .filter(enrollment => {
               const startDate = new Date(enrollment.start_date);
               const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-              return startDate <= end && (endDate === null || endDate >= start);
+              const today = new Date(currentDate);
+              return startDate <= today && (endDate === null || endDate >= today);
             })
             .map(enrollment => enrollment.student_id)
         );
+        const totalActiveCount = activeStudentIds.size;
+        console.log(`Total active students: ${totalActiveCount}`);
 
-      const febActiveStudentIds = getActiveStudentIdsInRange(febStart, febEnd);
-      const marchActiveStudentIds = getActiveStudentIdsInRange(marchStart, marchEnd);
-      const janActiveStudentIds = getActiveStudentIdsInRange(janStart, janEnd);
+        // Calculate Current Month Active Count (April 2025)
+        console.log("Calculating current month active count (April 2025)...");
+        const currentMonthStudents = students.filter(student => {
+          const createdAt = new Date(student.created_at);
+          return createdAt >= currentMonthStart && createdAt <= currentMonthEnd;
+        });
+        const currentMonthStudentIds = currentMonthStudents.map(student => student.id);
+        const currentActiveStudentIds = new Set(
+          allEnrollments
+            .filter(enrollment => {
+              const startDate = new Date(enrollment.start_date);
+              const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+              const today = new Date(currentDate);
+              return (
+                currentMonthStudentIds.includes(enrollment.student_id) &&
+                startDate <= today &&
+                (endDate === null || endDate >= today)
+              );
+            })
+            .map(enrollment => enrollment.student_id)
+        );
+        const currentActiveCount = currentActiveStudentIds.size;
+        console.log(`Current month active count: ${currentActiveCount}`);
 
-      console.log(`Active students in February 2025: ${febActiveStudentIds.size}`);
-      console.log(`Active students in March 2025: ${marchActiveStudentIds.size}`);
-      console.log(`Active students in January 2025: ${janActiveStudentIds.size}`);
+        // Calculate Previous Month Active Count (March 2025)
+        console.log("Calculating previous month active count (March 2025)...");
+        const previousMonthStudents = students.filter(student => {
+          const createdAt = new Date(student.created_at);
+          return createdAt >= previousMonthStart && createdAt <= previousMonthEnd;
+        });
+        const previousMonthStudentIds = previousMonthStudents.map(student => student.id);
+        const previousActiveStudentIds = new Set(
+          allEnrollments
+            .filter(enrollment => {
+              const startDate = new Date(enrollment.start_date);
+              const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+              const today = new Date(currentDate);
+              return (
+                previousMonthStudentIds.includes(enrollment.student_id) &&
+                startDate <= today &&
+                (endDate === null || endDate >= today)
+              );
+            })
+            .map(enrollment => enrollment.student_id)
+        );
+        const previousActiveCount = previousActiveStudentIds.size;
+        console.log(`Previous month active count: ${previousActiveCount}`);
 
-      const retainedStudentsMarch = [...febActiveStudentIds].filter(id => marchActiveStudentIds.has(id)).length;
-      const retentionRateMarch =
-        febActiveStudentIds.size > 0 ? (retainedStudentsMarch / febActiveStudentIds.size) * 100 : 0;
-      console.log(`Retention rate for March 2025: ${retentionRateMarch}%`);
-
-      const retainedStudentsFeb = [...janActiveStudentIds].filter(id => febActiveStudentIds.has(id)).length;
-      const retentionRateFeb =
-        janActiveStudentIds.size > 0 ? (retainedStudentsFeb / janActiveStudentIds.size) * 100 : 0;
-      console.log(`Retention rate for February 2025: ${retentionRateFeb}%`);
-
-      const retentionChange = retentionRateMarch - retentionRateFeb;
-      console.log(`Retention rate change: ${retentionChange}%`);
-
-      setTotalActiveStudents(totalActiveCount);
-      setCurrentMonthActiveCount(currentActiveCount);
-      setPreviousMonthActiveCount(previousActiveCount);
-      setPercentageChange(change);
-      setRetentionRate(retentionRateMarch);
-      setRetentionRateChange(retentionChange);
-
-      let totalFillRateApril = 0;
-      let classCountApril = 0;
-      let totalFillRateMarch = 0;
-      let classCountMarch = 0;
-
-      for (const classItem of classes) {
-        if (!classItem.max_students || classItem.max_students <= 0) {
-          continue;
+        // Calculate percentage change
+        let change = 0;
+        if (previousActiveCount && previousActiveCount > 0) {
+          change = ((currentActiveCount - previousActiveCount) / previousActiveCount) * 100;
         }
-        const classEnrollments = enrollments.filter(e => e.class_id === classItem.id);
+        console.log(`Percentage change in active students: ${change}%`);
 
-        const aprilEnrollments = classEnrollments.filter(enrollment => {
-          const startDate = new Date(enrollment.start_date);
-          const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-          return startDate <= aprilEnd && (endDate === null || endDate >= aprilStart);
-        });
-        const aprilFillRate = aprilEnrollments.length / classItem.max_students;
-        totalFillRateApril += aprilFillRate;
-        classCountApril++;
+        // Calculate Retention Rate
+        console.log("Calculating retention rate...");
+        const febActiveStudentIds = new Set(
+          allEnrollments
+            .filter(enrollment => {
+              const startDate = new Date(enrollment.start_date);
+              const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+              return startDate <= febEnd && (endDate === null || endDate >= febStart);
+            })
+            .map(enrollment => enrollment.student_id)
+        );
+        console.log(`Active students in February 2025: ${febActiveStudentIds.size}`);
 
-        const marchEnrollments = classEnrollments.filter(enrollment => {
-          const startDate = new Date(enrollment.start_date);
-          const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-          return startDate <= marchEndCapacity && (endDate === null || endDate >= marchStartCapacity);
-        });
-        const marchFillRate = marchEnrollments.length / classItem.max_students;
-        totalFillRateMarch += marchFillRate;
-        classCountMarch++;
-      }
-      const classCapacityApril = classCountApril > 0 ? (totalFillRateApril / classCountApril) * 100 : 0;
-      const classCapacityMarch = classCountMarch > 0 ? (totalFillRateMarch / classCountMarch) * 100 : 0;
-      const classCapacityChangeValue = classCapacityApril - classCapacityMarch;
+        const marchActiveStudentIds = new Set(
+          allEnrollments
+            .filter(enrollment => {
+              const startDate = new Date(enrollment.start_date);
+              const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+              return startDate <= marchEnd && (endDate === null || endDate >= marchStart);
+            })
+            .map(enrollment => enrollment.student_id)
+        );
+        console.log(`Active students in March 2025: ${marchActiveStudentIds.size}`);
 
-      setClassCapacity(classCapacityApril);
-      setClassCapacityChange(classCapacityChangeValue);
+        const retainedStudentsMarch = [...febActiveStudentIds].filter(studentId => marchActiveStudentIds.has(studentId)).length;
+        const retentionRateMarch = febActiveStudentIds.size > 0 ? (retainedStudentsMarch / febActiveStudentIds.size) * 100 : 0;
+        console.log(`Retention rate for March 2025: ${retentionRateMarch}%`);
 
-      const trends: EnrollmentTrend[] = [];
-      const activeStudentsByMonth: { [month: string]: Set<string> } = {};
-      for (let i = 0; i < 6; i++) {
-        const monthDate = new Date(2025, 3 - i, 1);
-        const monthName = monthDate.toLocaleString('default', { month: 'short' });
-        const monthStart = new Date(2024, 10 + i, 1);
-        const monthEnd = new Date(2024, 10 + i + 1, 0);
+        const janActiveStudentIds = new Set(
+          allEnrollments
+            .filter(enrollment => {
+              const startDate = new Date(enrollment.start_date);
+              const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+              return startDate <= janEnd && (endDate === null || endDate >= janStart);
+            })
+            .map(enrollment => enrollment.student_id)
+        );
+        console.log(`Active students in January 2025: ${janActiveStudentIds.size}`);
 
-        const activeInMonth = new Set<string>();
-        for (const enrollment of enrollments) {
-          const startDate = new Date(enrollment.start_date);
-          const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-          if (startDate <= monthEnd && (endDate === null || endDate >= monthStart)) {
-            activeInMonth.add(enrollment.student_id);
+        const retainedStudentsFeb = [...janActiveStudentIds].filter(studentId => febActiveStudentIds.has(studentId)).length;
+        const retentionRateFeb = janActiveStudentIds.size > 0 ? (retainedStudentsFeb / janActiveStudentIds.size) * 100 : 0;
+        console.log(`Retention rate for February 2025: ${retentionRateFeb}%`);
+
+        const retentionChange = retentionRateMarch - retentionRateFeb;
+        console.log(`Retention rate change: ${retentionChange}%`);
+
+        // Set state for metrics that do not depend on classes table
+        setTotalActiveStudents(totalActiveCount);
+        setCurrentMonthActiveCount(currentActiveCount);
+        setPreviousMonthActiveCount(previousActiveCount);
+        setPercentageChange(change);
+        setRetentionRate(retentionRateMarch);
+        setRetentionRateChange(retentionChange);
+
+        // Calculate Class Capacity
+        console.log("Calculating class capacity...");
+        let totalFillRateApril = 0;
+        let classCountApril = 0;
+        let totalFillRateMarch = 0;
+        let classCountMarch = 0;
+
+        for (const classItem of classes) {
+          if (!classItem.max_students || classItem.max_students <= 0) {
+            console.log(`Skipping class ${classItem.id} due to invalid max_students: ${classItem.max_students}`);
+            continue;
+          }
+
+          // Explicitly filter enrollments for this class
+          const classEnrollments = allEnrollments.filter(enrollment => enrollment.class_id === classItem.id);
+
+          // April 2025
+          const aprilEnrollments = classEnrollments.filter(enrollment => {
+            const startDate = new Date(enrollment.start_date);
+            const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+            return startDate <= aprilEnd && (endDate === null || endDate >= aprilStart);
+          });
+          const aprilEnrollmentCount = aprilEnrollments.length;
+          const aprilFillRate = aprilEnrollmentCount / classItem.max_students;
+          totalFillRateApril += aprilFillRate;
+          classCountApril++;
+          console.log(`Class ${classItem.id}: Enrollment count (April) = ${aprilEnrollmentCount}, Capacity = ${classItem.max_students}, Fill rate = ${aprilFillRate}`);
+
+          // March 2025
+          const marchEnrollments = classEnrollments.filter(enrollment => {
+            const startDate = new Date(enrollment.start_date);
+            const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+            return startDate <= marchEndCapacity && (endDate === null || endDate >= marchStartCapacity);
+          });
+          const marchEnrollmentCount = marchEnrollments.length;
+          const marchFillRate = marchEnrollmentCount / classItem.max_students;
+          totalFillRateMarch += marchFillRate;
+          classCountMarch++;
+          console.log(`Class ${classItem.id} (March 2025): Enrollment count = ${marchEnrollmentCount}, Capacity = ${classItem.max_students}, Fill rate = ${marchFillRate}`);
+        }
+
+        const classCapacityApril = classCountApril > 0 ? (totalFillRateApril / classCountApril) * 100 : 0;
+        console.log(`Class capacity for April 2025: ${classCapacityApril}%`);
+
+        const classCapacityMarch = classCountMarch > 0 ? (totalFillRateMarch / classCountMarch) * 100 : 0;
+        console.log(`Class capacity for March 2025: ${classCapacityMarch}%`);
+
+        const classCapacityChangeValue = classCapacityApril - classCapacityMarch;
+        console.log(`Class capacity change: ${classCapacityChangeValue}%`);
+
+        setClassCapacity(classCapacityApril);
+        setClassCapacityChange(classCapacityChangeValue);
+
+        // Calculate Enrollment Trends
+        console.log("Calculating enrollment trends...");
+        const trends: EnrollmentTrend[] = [];
+        const activeStudentsByMonth: { [month: string]: Set<string> } = {};
+
+        // Initialize trends and precompute active students for each month
+        for (let i = 0; i < 6; i++) {
+          const monthDate = new Date(2025, 3 - i, 1); // Start from April 2025, go back 6 months
+          const monthName = monthDate.toLocaleString('default', { month: 'short' });
+          const monthStart = new Date(2024, 10 + i, 1); // Nov 2024 to Apr 2025
+          const monthEnd = new Date(2024, 10 + i + 1, 0); // Last day of the month
+
+          // Precompute active students for the month
+          const activeInMonth = new Set<string>();
+          for (const enrollment of allEnrollments) {
+            const startDate = new Date(enrollment.start_date);
+            const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
+            if (startDate <= monthEnd && (endDate === null || endDate >= monthStart)) {
+              activeInMonth.add(enrollment.student_id);
+            }
+          }
+          activeStudentsByMonth[monthName] = activeInMonth;
+
+          trends.push({ month: monthName, newStudents: 0, renewals: 0 });
+        }
+        trends.reverse(); // Order from oldest to newest: Nov, Dec, Jan, Feb, Mar, Apr
+
+        // Group enrollments by student to find their first enrollment date
+        const enrollmentsByStudent = allEnrollments.reduce((acc, enrollment) => {
+          if (!acc[enrollment.student_id]) {
+            acc[enrollment.student_id] = [];
+          }
+          acc[enrollment.student_id].push(enrollment);
+          return acc;
+        }, {} as Record<string, EnrollmentRecord[]>);
+
+        // Calculate new students and renewals
+        for (let i = 0; i < trends.length; i++) {
+          const monthStart = new Date(2024, 10 + i, 1);
+          const monthEnd = new Date(2024, 10 + i + 1, 0);
+
+          // Determine first enrollment month for each student
+          for (const studentId in enrollmentsByStudent) {
+            const studentEnrollments = enrollmentsByStudent[studentId];
+            const firstEnrollment = studentEnrollments.reduce((earliest, current) => {
+              const currentStart = new Date(current.start_date);
+              const earliestStart = earliest ? new Date(earliest.start_date) : null;
+              return !earliestStart || currentStart < earliestStart ? current : earliest;
+            }, null as EnrollmentRecord | null);
+
+            if (!firstEnrollment) continue;
+
+            const firstStartDate = new Date(firstEnrollment.start_date);
+            if (firstStartDate >= monthStart && firstStartDate <= monthEnd) {
+              trends[i].newStudents++;
+            }
+          }
+
+          // Calculate renewals
+          if (i > 0) {
+            const previousMonthName = trends[i - 1].month;
+            const activeInPreviousMonth = activeStudentsByMonth[previousMonthName];
+            const activeInCurrentMonth = activeStudentsByMonth[trends[i].month];
+            trends[i].renewals = [...activeInCurrentMonth].filter(studentId => activeInPreviousMonth.has(studentId)).length;
           }
         }
-        activeStudentsByMonth[monthName] = activeInMonth;
-        trends.push({ month: monthName, newStudents: 0, renewals: 0 });
-      }
-      trends.reverse();
 
-      const enrollmentsByStudent = enrollments.reduce((acc, enrollment) => {
-        if (!acc[enrollment.student_id]) acc[enrollment.student_id] = [];
-        acc[enrollment.student_id].push(enrollment);
-        return acc;
-      }, {} as Record<string, EnrollmentRecord[]>);
+        console.log("Enrollment trends data:", trends);
+        setEnrollmentTrends(trends);
 
-      for (let i = 0; i < trends.length; i++) {
-        const monthStart = new Date(2024, 10 + i, 1);
-        const monthEnd = new Date(2024, 10 + i + 1, 0);
-
-        for (const studentId in enrollmentsByStudent) {
-          const enrols = enrollmentsByStudent[studentId];
-          const firstEnrollment = enrols.reduce((earliest, current) => {
-            const currentStart = new Date(current.start_date);
-            const earliestStart = earliest ? new Date(earliest.start_date) : null;
-            return !earliestStart || currentStart < earliestStart ? current : earliest;
-          }, null as EnrollmentRecord | null);
-
-          if (!firstEnrollment) continue;
-
-          const firstStartDate = new Date(firstEnrollment.start_date);
-          if (firstStartDate >= monthStart && firstStartDate <= monthEnd) {
-            trends[i].newStudents++;
-          }
-        }
-        if (i > 0) {
-          const prevMonth = trends[i - 1].month;
-          const activeInPrev = activeStudentsByMonth[prevMonth];
-          const activeInCurrent = activeStudentsByMonth[trends[i].month];
-          trends[i].renewals = [...activeInCurrent].filter(studentId => activeInPrev.has(studentId)).length;
-        }
-      }
-
-      setEnrollmentTrends(trends);
-
-      setLoading(false);
-      const endTime = performance.now();
-      console.log(`fetchData completed in ${endTime - startTime} ms`);
-    };
-
-    if (!authLoading && profile?.gym_id) {
-      fetchData().catch(err => {
+        setLoading(false);
+        const endTime = performance.now();
+        console.log(`fetchData completed in ${endTime - startTime} ms`);
+      } catch (err: any) {
         console.error("Error in fetchData:", err);
         setError(`Failed to load data: ${err.message || 'Unknown error'}. Please try again.`);
         setLoading(false);
-      });
+      }
+    };
+
+    // Only call fetchData when authLoading is false and profile.gym_id is available
+    if (!authLoading && profile?.gym_id) {
+      console.log("Triggering fetchData...");
+      fetchData();
     } else if (!authLoading && !profile?.gym_id) {
+      console.log("No gym_id available after auth loading complete.");
       setError("Unable to fetch data. No gym associated with your account.");
       setLoading(false);
     }
