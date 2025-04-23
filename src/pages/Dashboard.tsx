@@ -1,31 +1,224 @@
 
-import React from 'react';
+import { useState, useEffect } from 'react';
+import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { Button } from '@/components/ui/button';
+import { Pencil, Save, Plus } from 'lucide-react';
+import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
+import { DraggableWidget } from '@/components/dashboard/DraggableWidget';
+import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 
-export default function Dashboard() {
+// Interface for widget instance with unique ID
+interface WidgetInstance {
+  instanceId: string;
+  widgetId: string;
+}
+
+const Dashboard = () => {
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isAddingWidget, setIsAddingWidget] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch widget configuration from Supabase
+  useEffect(() => {
+    const fetchConfig = async () => {
+      if (!profile?.id) return;
+
+      try {
+        const { data, error } = await supabase
+          .from('dashboard_config')
+          .select('config')
+          .eq('user_id', profile.id)
+          .maybeSingle();
+
+        if (error) {
+          console.error('Error fetching dashboard config:', error);
+          return;
+        }
+
+        if (data?.config) {
+          // Check if the config is the old format (array of strings) or new format (array of objects)
+          if (Array.isArray(data.config)) {
+            if (data.config.length > 0) {
+              if (typeof data.config[0] === 'string') {
+                // Old format: convert to new format
+                const converted = (data.config as string[]).map(widgetId => ({
+                  instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                  widgetId
+                }));
+                
+                setWidgetInstances(converted);
+              } else {
+                // Already in new format
+                setWidgetInstances(data.config as unknown as WidgetInstance[]);
+              }
+            }
+          }
+        } else {
+          // If no configuration found, use the default widgets
+          const defaultInstances = defaultWidgetIds.map(widgetId => ({
+            instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            widgetId
+          }));
+          
+          setWidgetInstances(defaultInstances);
+        }
+      } catch (error) {
+        console.error('Error processing dashboard config:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchConfig();
+  }, [profile?.id]);
+
+  // Save widget configuration to Supabase
+  const saveConfig = async () => {
+    if (!profile?.id) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const { error } = await supabase
+        .from('dashboard_config')
+        .upsert({ 
+          user_id: profile.id, 
+          config: widgetInstances as any,
+          updated_at: new Date().toISOString()
+        }, { 
+          onConflict: 'user_id' 
+        });
+
+      if (error) {
+        console.error('Error saving dashboard config:', error);
+        toast({
+          title: 'Error saving dashboard',
+          description: 'Your changes could not be saved. Please try again.',
+          variant: 'destructive'
+        });
+        return;
+      }
+      
+      toast({
+        title: 'Dashboard saved',
+        description: 'Your dashboard layout has been saved successfully.'
+      });
+      
+      setIsEditing(false);
+    } catch (error) {
+      console.error('Error saving config:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Handle drag-and-drop reordering
+  const onDragEnd = (result: DropResult) => {
+    if (!result.destination) return;
+
+    const newWidgetInstances = Array.from(widgetInstances);
+    const [removed] = newWidgetInstances.splice(result.source.index, 1);
+    newWidgetInstances.splice(result.destination.index, 0, removed);
+    
+    setWidgetInstances(newWidgetInstances);
+  };
+
+  // Add a new widget
+  const addWidget = (widgetId: string) => {
+    const newInstance: WidgetInstance = {
+      instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      widgetId
+    };
+    
+    setWidgetInstances([...widgetInstances, newInstance]);
+  };
+
+  // Delete a widget
+  const deleteWidget = (instanceId: string) => {
+    setWidgetInstances(widgetInstances.filter(widget => widget.instanceId !== instanceId));
+  };
+
+  // Map widget instances to their corresponding widget components
+  const renderWidgets = () => {
+    return widgetInstances.map((instance, index) => {
+      const widget = availableWidgets.find(w => w.id === instance.widgetId);
+      
+      if (!widget) return null;
+      
+      return (
+        <DraggableWidget
+          key={instance.instanceId}
+          id={instance.instanceId}
+          index={index}
+          isEditing={isEditing}
+          onDelete={deleteWidget}
+        >
+          {widget.component}
+        </DraggableWidget>
+      );
+    });
+  };
+
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
-        <p className="text-muted-foreground">Welcome to SparkMotion. This is a placeholder for the Dashboard page.</p>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 mt-2">
+        <div>
+          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <p className="text-muted-foreground">Welcome back, {profile?.first_name || 'Admin'}</p>
+        </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <div className="p-6 bg-card text-card-foreground rounded-lg border shadow">
-            <h2 className="text-xl font-semibold mb-2">Quick Stats</h2>
-            <p>Student attendance and performance metrics will appear here.</p>
-          </div>
-          
-          <div className="p-6 bg-card text-card-foreground rounded-lg border shadow">
-            <h2 className="text-xl font-semibold mb-2">Upcoming Classes</h2>
-            <p>Your upcoming classes schedule will be displayed here.</p>
-          </div>
-          
-          <div className="p-6 bg-card text-card-foreground rounded-lg border shadow">
-            <h2 className="text-xl font-semibold mb-2">Recent Activity</h2>
-            <p>Latest actions and updates within your gym will appear here.</p>
-          </div>
+        <div className="flex items-center gap-2">
+          {isEditing ? (
+            <>
+              <Button 
+                variant="outline" 
+                onClick={() => setIsAddingWidget(true)}
+              >
+                <Plus className="h-4 w-4 mr-1" /> Add Widget
+              </Button>
+              
+              <Button onClick={saveConfig} disabled={isLoading}>
+                <Save className="h-4 w-4 mr-1" /> Save Layout
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" onClick={() => setIsEditing(true)}>
+              <Pencil className="h-4 w-4 mr-1" /> Edit Dashboard
+            </Button>
+          )}
         </div>
       </div>
+
+      <DragDropContext onDragEnd={onDragEnd}>
+        <Droppable droppableId="dashboard-widgets">
+          {(provided) => (
+            <div 
+              {...provided.droppableProps}
+              ref={provided.innerRef}
+              className="space-y-6"
+            >
+              {renderWidgets()}
+              {provided.placeholder}
+            </div>
+          )}
+        </Droppable>
+      </DragDropContext>
+      
+      <AddWidgetDialog
+        open={isAddingWidget}
+        onOpenChange={setIsAddingWidget}
+        availableWidgets={availableWidgets}
+        onAddWidget={addWidget}
+      />
     </DashboardLayout>
   );
-}
+};
+
+export default Dashboard;

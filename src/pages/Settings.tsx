@@ -1,21 +1,32 @@
 
-import React from 'react';
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { SettingsTabs } from '@/components/settings/SettingsTabs';
+import { useEffect } from "react";
+import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { SettingsTabs } from "@/components/settings/SettingsTabs";
+import { useTheme } from "@/contexts/ThemeContext";
 
-export default function Settings() {
+const Settings = () => {
+  const { theme } = useTheme();
+  
+  useEffect(() => {
+    document.title = "Settings - SparkMotion";
+  }, []);
+
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div>
+      <div className="container py-6 space-y-6">
+        <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold">Settings</h1>
-          <p className="text-muted-foreground">Manage your account and application preferences.</p>
+          <p className="text-muted-foreground">
+            Manage your account settings and preferences
+          </p>
         </div>
         
-        <div className="border rounded-md">
+        <div className="bg-card rounded-lg border shadow">
           <SettingsTabs />
         </div>
       </div>
     </DashboardLayout>
   );
-}
+};
+
+export default Settings;
