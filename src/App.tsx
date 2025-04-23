@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import {
   BrowserRouter as Router,
@@ -58,7 +59,7 @@ function App() {
       <Routes>
         <Route path="/login" element={authUser ? <Navigate to="/dashboard" /> : <Login />} />
         <Route path="/signup" element={authUser ? <Navigate to="/dashboard" /> : <SignUp />} />
-        <Route path="/forgot-password" element={authUser ? <ForgotPassword />} />
+        <Route path="/forgot-password" element={authUser ? <Navigate to="/dashboard" /> : <ForgotPassword />} />
         <Route
           path="/profile"
           element={
@@ -81,12 +82,12 @@ function App() {
         <Route path="/dashboard" element={authUser ? <Dashboard /> : <Navigate to="/login" />} />
         <Route path="/students" element={authUser ? <Students /> : <Navigate to="/login" />} />
         <Route path="/classes" element={authUser ? <Classes /> : <Navigate to="/login" />} />
-        <Route path="/reports" element={authUser ? <Reports />} />
-        <Route path="/settings" element={authUser ? <Settings />} />
+        <Route path="/reports" element={authUser ? <Reports /> : <Navigate to="/login" />} />
+        <Route path="/settings" element={authUser ? <Settings /> : <Navigate to="/login" />} />
         <Route path="/payroll" element={authUser ? <Payroll /> : <Navigate to="/login" />} />
         <Route path="/staff" element={authUser ? <Staff /> : <Navigate to="/login" />} />
         <Route path="/inventory" element={authUser ? <Inventory /> : <Navigate to="/login" />} />
-        <Route path="/gym/class-types" element={<ClassTypes />} />
+        <Route path="/gym/class-types" element={authUser ? <ClassTypes /> : <Navigate to="/login" />} />
         <Route path="/" element={<Navigate to="/dashboard" />} />
       </Routes>
     </Router>
