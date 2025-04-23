@@ -1,262 +1,338 @@
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { Calendar } from '@/components/ui/calendar';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { format } from "date-fns"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import * as z from "zod"
+import { useToast } from "@/hooks/use-toast"
 import { supabase } from '@/integrations/supabase/client';
-import { format } from 'date-fns';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { useToast } from '@/hooks/use-toast';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
-import { Database } from '@/integrations/supabase/types';
 
-type Class = Database['public']['Tables']['classes']['Row'];
+const FormSchema = z.object({
+  name: z.string().min(2, {
+    message: "Class name must be at least 2 characters.",
+  }),
+  date: z.date({
+    required_error: "A date of birth is required.",
+  }),
+  startTime: z.string().min(5, {
+    message: "Start time is required."
+  }),
+  endTime: z.string().min(5, {
+    message: "End time is required."
+  }),
+  instructor: z.string().min(2, {
+    message: "Instructor name must be at least 2 characters.",
+  }),
+  maxStudents: z.number().min(1, {
+    message: "Must have at least one student."
+  }),
+  classTypeId: z.string().optional(),
+})
 
-export function ClassScheduler() {
-  const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
-  const [classForm, setClassForm] = useState({
-    gym_id: '',
-    name: '',
-    date: format(new Date(), 'yyyy-MM-dd'),
-    start_time: '09:00',
-    end_time: '10:00',
-    instructor: '',
-    max_students: '10', // Store as string for form input
-  });
+interface ClassSchedulerProps {
+  onClassAdded: () => void;
+}
 
-  const { profile } = useAuth();
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
+export function ClassScheduler({ onClassAdded }: ClassSchedulerProps) {
+  const { toast } = useToast()
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [classTypes, setClassTypes] = useState([]);
+  const { gymData } = useAuth();
+  const gymId = gymData?.id;
 
-  // Fetch classes for the gym
-  const { data: classes, isLoading: classesLoading } = useQuery({
-    queryKey: ['classes', profile?.gym_id],
-    queryFn: async (): Promise<Class[]> => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
-      }
-
-      const { data, error } = await supabase
-        .from('classes')
-        .select('*')
-        .eq('gym_id', profile.gym_id);
-
-      if (error) {
-        console.error('Error fetching classes:', error);
-        throw error;
-      }
-
-      return data as Class[];
-    },
-    enabled: !!profile?.gym_id,
-  });
-
-  // Set gym_id in form state when profile is available
   useEffect(() => {
-    if (profile?.gym_id) {
-      setClassForm(prev => ({ ...prev, gym_id: profile.gym_id }));
-    }
-  }, [profile]);
+    const fetchClassTypes = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('gym_settings')
+          .select('class_types')
+          .eq('id', gymId)
+          .single();
 
-  // Add class mutation
-  const addClassMutation = useMutation({
-    mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
-      const { data, error } = await supabase
-        .from('classes')
-        .insert({
-          ...classData,
-          schedule: `${classData.date} ${classData.start_time}-${classData.end_time}`
-        })
-        .select()
-        .single();
+        if (error) {
+          console.error("Error fetching class types:", error);
+        }
 
-      if (error) {
-        console.error('Error adding class:', error);
-        throw error;
+        if (data && data.class_types) {
+          setClassTypes(data.class_types);
+        }
+      } catch (error) {
+        console.error("Error fetching class types:", error);
       }
-
-      return data as Class;
-    },
-    onSuccess: () => {
-      toast({
-        title: "Class Added",
-        description: `Class "${classForm.name}" has been added successfully.`,
-      });
-      setAddClassDialogOpen(false);
-      setClassForm({
-        gym_id: profile?.gym_id || '',
-        name: '',
-        date: format(new Date(), 'yyyy-MM-dd'),
-        start_time: '09:00',
-        end_time: '10:00',
-        instructor: '',
-        max_students: '10',
-      });
-      queryClient.invalidateQueries({ queryKey: ['classes'] });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || 'Failed to add class. Please try again.',
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleAddClass = () => {
-    const newClass: Omit<Class, 'id' | 'created_at'> = {
-      gym_id: classForm.gym_id,
-      name: classForm.name,
-      date: classForm.date,
-      start_time: classForm.start_time,
-      end_time: classForm.end_time,
-      instructor: classForm.instructor,
-      max_students: parseInt(classForm.max_students), // Convert string to number
     };
 
-    addClassMutation.mutate(newClass);
-  };
+    if (gymId) {
+      fetchClassTypes();
+    }
+  }, [gymId]);
 
-  // Example: If editing a class, convert number fields to strings for the form
-  const handleEditClass = (cls: Class) => {
-    setClassForm({
-      gym_id: cls.gym_id,
-      name: cls.name,
-      date: cls.date,
-      start_time: cls.start_time,
-      end_time: cls.end_time,
-      instructor: cls.instructor,
-      max_students: cls.max_students.toString(), // Convert number to string
-    });
-    setAddClassDialogOpen(true);
+  const form = useForm<z.infer<typeof FormSchema>>({
+    resolver: zodResolver(FormSchema),
+    defaultValues: {
+      name: "",
+      date: new Date(),
+      startTime: "09:00",
+      endTime: "10:00",
+      instructor: "",
+      maxStudents: 1,
+    },
+  })
+
+  function onSubmit(data: z.infer<typeof FormSchema>) {
+    console.log("data", data)
+    /**
+     * @todo add class to database
+     */
+    toast({
+      title: "You submitted the following values:",
+      description: (
+        <pre className="mt-2 w-[340px] rounded-md bg-slate-950 p-4">
+          <code className="text-white">{JSON.stringify(data, null, 2)}</code>
+        </pre>
+      ),
+    })
+  }
+
+  const addClass = async (formData: any) => {
+    setIsSubmitting(true);
+    
+    try {
+      const newClass = {
+        gym_id: gymId,
+        name: formData.name,
+        date: formData.date,
+        start_time: formData.startTime,
+        end_time: formData.endTime,
+        instructor: formData.instructor,
+        max_students: formData.maxStudents,
+        class_type_id: formData.classTypeId || null, // Add the missing property
+      };
+      
+      const { data, error } = await supabase
+        .from('classes')
+        .insert([
+          { 
+            gym_id: gymId,
+            name: formData.name,
+            schedule: `${formData.date} ${formData.startTime} - ${formData.endTime}`,
+          },
+        ])
+        .select()
+
+      if (error) {
+        console.error("Error adding class:", error);
+        toast({
+          title: "Error",
+          description: "Failed to add class.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Success",
+          description: "Class added successfully.",
+        });
+        onClassAdded();
+      }
+    } catch (error) {
+      console.error("Error adding class:", error);
+      toast({
+        title: "Error",
+        description: "Failed to add class.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Class Scheduler</CardTitle>
-          <CardDescription>Schedule and manage classes for your gym</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button onClick={() => setAddClassDialogOpen(true)}>
-            Add Class
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Scheduled Classes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-[400px]">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Instructor</TableHead>
-                  <TableHead>Max Students</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {classes?.map(cls => (
-                  <TableRow key={cls.id}>
-                    <TableCell>{cls.name}</TableCell>
-                    <TableCell>{format(new Date(cls.date), 'MMM d, yyyy')}</TableCell>
-                    <TableCell>{`${cls.start_time} - ${cls.end_time}`}</TableCell>
-                    <TableCell>{cls.instructor}</TableCell>
-                    <TableCell>{cls.max_students}</TableCell>
-                    <TableCell>
-                      <Button variant="outline" size="sm" onClick={() => handleEditClass(cls)}>
-                        Edit
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollArea>
-        </CardContent>
-      </Card>
-
-      {/* Add Class Dialog */}
-      <Dialog open={addClassDialogOpen} onOpenChange={setAddClassDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add New Class</DialogTitle>
-            <DialogDescription>
-              Schedule a new class for your gym.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Class Name</Label>
-              <Input
-                id="name"
-                value={classForm.name}
-                onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
-                placeholder="e.g., Beginner Gymnastics"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="date">Date</Label>
-              <Input
-                id="date"
-                type="date"
-                value={classForm.date}
-                onChange={(e) => setClassForm({ ...classForm, date: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="start_time">Start Time</Label>
-              <Input
-                id="start_time"
-                type="time"
-                value={classForm.start_time}
-                onChange={(e) => setClassForm({ ...classForm, start_time: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="end_time">End Time</Label>
-              <Input
-                id="end_time"
-                type="time"
-                value={classForm.end_time}
-                onChange={(e) => setClassForm({ ...classForm, end_time: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="instructor">Instructor</Label>
-              <Input
-                id="instructor"
-                value={classForm.instructor}
-                onChange={(e) => setClassForm({ ...classForm, instructor: e.target.value })}
-                placeholder="e.g., Coach Emma"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="max_students">Max Students</Label>
-              <Input
-                id="max_students"
-                type="number"
-                value={classForm.max_students}
-                onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddClassDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleAddClass}>Add Class</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(addClass)} className="space-y-6">
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Class name</FormLabel>
+              <FormControl>
+                <Input placeholder="Enter class name" {...field} />
+              </FormControl>
+              <FormDescription>
+                This is the name of the class that will be displayed to students.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="date"
+          render={({ field }) => (
+            <FormItem className="flex flex-col">
+              <FormLabel>Date of birth</FormLabel>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <FormControl>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "w-[240px] pl-3 text-left font-normal",
+                        !field.value && "text-muted-foreground"
+                      )}
+                    >
+                      {field.value ? (
+                        format(field.value, "PPP")
+                      ) : (
+                        <span>Pick a date</span>
+                      )}
+                    </Button>
+                  </FormControl>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={field.value}
+                    onSelect={field.onChange}
+                    disabled={(date) =>
+                      date > new Date() || date < new Date("1900-01-01")
+                    }
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <FormDescription>
+                The date of the class.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className="flex gap-2">
+          <FormField
+            control={form.control}
+            name="startTime"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Start Time</FormLabel>
+                <FormControl>
+                  <Input type="time" {...field} />
+                </FormControl>
+                <FormDescription>
+                  The time the class starts.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="endTime"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>End Time</FormLabel>
+                <FormControl>
+                  <Input type="time" {...field} />
+                </FormControl>
+                <FormDescription>
+                  The time the class ends.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+        <FormField
+          control={form.control}
+          name="instructor"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Instructor</FormLabel>
+              <FormControl>
+                <Input placeholder="Enter instructor name" {...field} />
+              </FormControl>
+              <FormDescription>
+                The name of the instructor teaching the class.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="maxStudents"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Max Students</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  placeholder="Enter max students"
+                  {...field}
+                  onChange={(e) => field.onChange(Number(e.target.value))}
+                />
+              </FormControl>
+              <FormDescription>
+                The maximum number of students allowed in the class.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="classTypeId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Class Type</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a class type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {classTypes.map((type) => (
+                    <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Select the type of class.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Submitting..." : "Add Class"}
+        </Button>
+      </form>
+    </Form>
+  )
 }

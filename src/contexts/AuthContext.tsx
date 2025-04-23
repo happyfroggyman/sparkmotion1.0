@@ -8,7 +8,12 @@ interface AuthContextType {
   session: Session | null;
   profile: any; // Replace 'any' with your specific profile type if available
   loading: boolean;
-  authUser: User | null; // Add this line
+  authUser: User | null;
+  gymData?: any;
+  signIn?: (email: string, password: string) => Promise<any>;
+  signUp?: (email: string, password: string, userData?: any) => Promise<any>;
+  signOut?: () => Promise<any>;
+  refreshProfile?: () => Promise<any>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -16,7 +21,7 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   profile: null,
   loading: true,
-  authUser: null, // Add this line
+  authUser: null,
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -24,6 +29,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [gymData, setGymData] = useState<any>(null);
 
   useEffect(() => {
     // Check current session
@@ -61,11 +67,60 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           .single();
 
         if (data) setProfile(data);
+        
+        // Fetch gym data for the user
+        if (data?.gym_id) {
+          const { data: gymData, error: gymError } = await supabase
+            .from('gyms')
+            .select('*')
+            .eq('id', data.gym_id)
+            .single();
+            
+          if (gymData) setGymData(gymData);
+        }
       };
 
       fetchProfile();
     }
   }, [user]);
+
+  // Add authentication methods
+  const signIn = async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    return { data, error };
+  };
+
+  const signUp = async (email: string, password: string, userData?: any) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: userData,
+      },
+    });
+    return { data, error };
+  };
+
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    return { error };
+  };
+
+  const refreshProfile = async () => {
+    if (!user) return { error: 'No user logged in' };
+    
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', user.id)
+      .single();
+      
+    if (data) setProfile(data);
+    return { data, error };
+  };
 
   return (
     <AuthContext.Provider value={{ 
@@ -73,7 +128,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       session, 
       profile, 
       loading, 
-      authUser: user // Add this line
+      authUser: user,
+      gymData,
+      signIn,
+      signUp,
+      signOut,
+      refreshProfile
     }}>
       {children}
     </AuthContext.Provider>

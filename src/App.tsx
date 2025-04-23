@@ -7,8 +7,8 @@ import {
   Navigate
 } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
-import { Auth } from '@supabase/auth-ui-react'
-import { ThemeSupa } from '@supabase/auth-ui-shared'
+import { Auth } from '@supabase/auth-ui-react';
+import { ThemeSupa } from '@supabase/auth-ui-shared';
 import { supabase } from './integrations/supabase/client';
 import Dashboard from './pages/Dashboard';
 import Students from './pages/Students';
@@ -21,7 +21,7 @@ import Inventory from './pages/Inventory';
 import Login from './pages/Login';
 import SignUp from './pages/SignUp';
 import ForgotPassword from './pages/ForgotPassword';
-import { Profile } from './pages/Profile';
+import Profile from './pages/Profile';
 import ClassTypes from './pages/ClassTypes';
 
 function App() {
