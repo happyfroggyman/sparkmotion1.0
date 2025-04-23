@@ -7,8 +7,9 @@ import {
   Navigate
 } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
-// Remove Auth import since we'll use a custom AuthUI component in Profile.tsx
-import { ThemeSupa } from '@supabase/auth-ui-shared';
+// Remove Auth import since we're not using it directly here anymore
+// import { Auth } from '@supabase/auth-ui-react';
+// import { ThemeSupa } from '@supabase/auth-ui-shared';
 import { supabase } from './integrations/supabase/client';
 import Dashboard from './pages/Dashboard';
 import Students from './pages/Students';
