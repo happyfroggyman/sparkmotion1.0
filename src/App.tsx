@@ -7,7 +7,7 @@ import {
   Navigate
 } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
-import { Auth } from '@supabase/auth-ui-react';
+// Remove Auth import since we'll use a custom AuthUI component in Profile.tsx
 import { ThemeSupa } from '@supabase/auth-ui-shared';
 import { supabase } from './integrations/supabase/client';
 import Dashboard from './pages/Dashboard';
@@ -23,6 +23,8 @@ import SignUp from './pages/SignUp';
 import ForgotPassword from './pages/ForgotPassword';
 import Profile from './pages/Profile';
 import ClassTypes from './pages/ClassTypes';
+import ClassScheduling from './pages/ClassScheduling';
+import ParentPortal from './pages/ParentPortal';
 
 function App() {
   const { authUser, loading } = useAuth();
@@ -64,16 +66,7 @@ function App() {
           path="/profile"
           element={
             authUser ? (
-              showAuth ? (
-                <Auth
-                  supabaseClient={supabase}
-                  appearance={{ theme: ThemeSupa }}
-                  providers={[]}
-                  redirectTo="profile"
-                />
-              ) : (
-                <Profile />
-              )
+              <Profile showAuth={showAuth} />
             ) : (
               <Navigate to="/login" />
             )
@@ -82,12 +75,14 @@ function App() {
         <Route path="/dashboard" element={authUser ? <Dashboard /> : <Navigate to="/login" />} />
         <Route path="/students" element={authUser ? <Students /> : <Navigate to="/login" />} />
         <Route path="/classes" element={authUser ? <Classes /> : <Navigate to="/login" />} />
+        <Route path="/class-scheduling" element={authUser ? <ClassScheduling /> : <Navigate to="/login" />} />
         <Route path="/reports" element={authUser ? <Reports /> : <Navigate to="/login" />} />
         <Route path="/settings" element={authUser ? <Settings /> : <Navigate to="/login" />} />
         <Route path="/payroll" element={authUser ? <Payroll /> : <Navigate to="/login" />} />
         <Route path="/staff" element={authUser ? <Staff /> : <Navigate to="/login" />} />
         <Route path="/inventory" element={authUser ? <Inventory /> : <Navigate to="/login" />} />
         <Route path="/gym/class-types" element={authUser ? <ClassTypes /> : <Navigate to="/login" />} />
+        <Route path="/parent-portal" element={authUser ? <ParentPortal /> : <Navigate to="/login" />} />
         <Route path="/" element={<Navigate to="/dashboard" />} />
       </Routes>
     </Router>

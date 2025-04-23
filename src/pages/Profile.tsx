@@ -4,9 +4,36 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { Auth } from '@supabase/auth-ui-react';
+import { ThemeSupa } from '@supabase/auth-ui-shared';
+import { supabase } from '@/integrations/supabase/client';
 
-export default function Profile() {
+interface ProfileProps {
+  showAuth?: boolean;
+}
+
+export default function Profile({ showAuth = false }: ProfileProps) {
   const { profile } = useAuth();
+
+  // Show Auth UI if showAuth is true
+  if (showAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md w-full space-y-8">
+          <div className="text-center">
+            <h2 className="mt-6 text-3xl font-extrabold text-gray-900">Complete Your Profile</h2>
+            <p className="mt-2 text-sm text-gray-600">Please provide your information</p>
+          </div>
+          <Auth
+            supabaseClient={supabase}
+            appearance={{ theme: ThemeSupa }}
+            providers={[]}
+            redirectTo="profile"
+          />
+        </div>
+      </div>
+    );
+  }
 
   // Get user initials for avatar fallback
   const getInitials = () => {
@@ -56,8 +83,6 @@ export default function Profile() {
                   <p className="text-sm font-medium text-muted-foreground">Member Since</p>
                   <p>{profile.created_at ? new Date(profile.created_at).toLocaleDateString() : 'N/A'}</p>
                 </div>
-                
-                {/* Add more profile details as needed */}
               </div>
             </CardContent>
           </Card>

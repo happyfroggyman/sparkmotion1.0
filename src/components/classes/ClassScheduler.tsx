@@ -1,342 +1,287 @@
+
 import React, { useState, useEffect } from 'react';
-import { Calendar } from '@/components/ui/calendar';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { format } from "date-fns"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import * as z from "zod"
-import { useToast } from "@/hooks/use-toast"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { CalendarIcon, Clock, Plus, Save, Trash2, User } from "lucide-react";
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-
-const FormSchema = z.object({
-  name: z.string().min(2, {
-    message: "Class name must be at least 2 characters.",
-  }),
-  date: z.date({
-    required_error: "A date of birth is required.",
-  }),
-  startTime: z.string().min(5, {
-    message: "Start time is required."
-  }),
-  endTime: z.string().min(5, {
-    message: "End time is required."
-  }),
-  instructor: z.string().min(2, {
-    message: "Instructor name must be at least 2 characters.",
-  }),
-  maxStudents: z.number().min(1, {
-    message: "Must have at least one student."
-  }),
-  classTypeId: z.string().optional(),
-})
+import { useToast } from '@/hooks/use-toast';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface ClassSchedulerProps {
   onClassAdded?: () => void;
 }
 
+interface ClassType {
+  id: string;
+  name: string;
+  description?: string;
+  color?: string;
+}
+
 export function ClassScheduler({ onClassAdded }: ClassSchedulerProps) {
-  const { toast } = useToast()
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [classTypes, setClassTypes] = useState([]);
   const { gymData } = useAuth();
-  const gymId = gymData?.id;
+  const { toast } = useToast();
+  const [classTypes, setClassTypes] = useState<ClassType[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [savingClass, setSavingClass] = useState(false);
+  const [selectedDay, setSelectedDay] = useState("Monday");
+  const [formData, setFormData] = useState({
+    name: "",
+    instructor: "",
+    start_time: "08:00",
+    end_time: "09:00",
+    date: "2024-05-01",
+    max_students: 20,
+    class_type_id: "",
+  });
+
+  const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
   useEffect(() => {
-    const fetchClassTypes = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('gym_settings')
-          .select('class_types')
-          .eq('id', gymId)
-          .single();
+    fetchClassTypes();
+  }, []);
 
-        if (error) {
-          console.error("Error fetching class types:", error);
-        }
-
-        if (data && data.class_types) {
-          setClassTypes(data.class_types);
-        }
-      } catch (error) {
-        console.error("Error fetching class types:", error);
-      }
-    };
-
-    if (gymId) {
-      fetchClassTypes();
-    }
-  }, [gymId]);
-
-  const form = useForm<z.infer<typeof FormSchema>>({
-    resolver: zodResolver(FormSchema),
-    defaultValues: {
-      name: "",
-      date: new Date(),
-      startTime: "09:00",
-      endTime: "10:00",
-      instructor: "",
-      maxStudents: 1,
-    },
-  })
-
-  function onSubmit(data: z.infer<typeof FormSchema>) {
-    console.log("data", data)
-    /**
-     * @todo add class to database
-     */
-    toast({
-      title: "You submitted the following values:",
-      description: (
-        <pre className="mt-2 w-[340px] rounded-md bg-slate-950 p-4">
-          <code className="text-white">{JSON.stringify(data, null, 2)}</code>
-        </pre>
-      ),
-    })
-  }
-
-  const addClass = async (formData: any) => {
-    setIsSubmitting(true);
-    
+  const fetchClassTypes = async () => {
     try {
-      const newClass = {
-        gym_id: gymId,
-        name: formData.name,
-        date: formData.date,
-        start_time: formData.startTime,
-        end_time: formData.endTime,
-        instructor: formData.instructor,
-        max_students: formData.maxStudents,
-        class_type_id: formData.classTypeId || null, // Add the missing property
-      };
-      
+      setLoading(true);
       const { data, error } = await supabase
-        .from('classes')
-        .insert([
-          { 
-            gym_id: gymId,
-            name: formData.name,
-            schedule: `${formData.date} ${formData.startTime} - ${formData.endTime}`,
-          },
-        ])
-        .select()
+        .from('class_types')
+        .select('*')
+        .order('name');
 
-      if (error) {
-        console.error("Error adding class:", error);
-        toast({
-          title: "Error",
-          description: "Failed to add class.",
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "Success",
-          description: "Class added successfully.",
-        });
-        
-        // Call the onClassAdded callback if provided
-        if (onClassAdded) {
-          onClassAdded();
-        }
-      }
-    } catch (error) {
-      console.error("Error adding class:", error);
+      if (error) throw error;
+      setClassTypes(data || []);
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Failed to add class.",
+        description: "Failed to load class types: " + error.message,
         variant: "destructive",
       });
     } finally {
-      setIsSubmitting(false);
+      setLoading(false);
+    }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData({
+      ...formData,
+      [name]: name === 'max_students' ? parseInt(value) || 0 : value,
+    });
+  };
+
+  const handleSelectChange = (name: string, value: string) => {
+    setFormData({
+      ...formData,
+      [name]: value
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.name || !formData.instructor || !formData.start_time || !formData.end_time) {
+      toast({
+        title: "Missing information",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setSavingClass(true);
+      
+      // Format data for Supabase
+      const classData = {
+        gym_id: gymData?.id,
+        name: formData.name,
+        instructor: formData.instructor,
+        start_time: formData.start_time,
+        end_time: formData.end_time,
+        date: formData.date,
+        max_students: formData.max_students,
+        class_type_id: formData.class_type_id || null,
+      };
+      
+      // Insert the new class
+      const { data, error } = await supabase
+        .from('classes')
+        .insert(classData)
+        .select()
+        .single();
+
+      if (error) throw error;
+      
+      toast({
+        title: "Class added",
+        description: `${formData.name} has been added to the schedule`,
+      });
+      
+      // Reset form
+      setFormData({
+        name: "",
+        instructor: "",
+        start_time: "08:00",
+        end_time: "09:00",
+        date: formData.date,
+        max_students: 20,
+        class_type_id: "",
+      });
+      
+      // Notify parent component if callback provided
+      if (onClassAdded) {
+        onClassAdded();
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: "Failed to add class: " + error.message,
+        variant: "destructive",
+      });
+      console.error("Error adding class:", error);
+    } finally {
+      setSavingClass(false);
     }
   };
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(addClass)} className="space-y-6">
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Class name</FormLabel>
-              <FormControl>
-                <Input placeholder="Enter class name" {...field} />
-              </FormControl>
-              <FormDescription>
-                This is the name of the class that will be displayed to students.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="date"
-          render={({ field }) => (
-            <FormItem className="flex flex-col">
-              <FormLabel>Date of birth</FormLabel>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant={"outline"}
-                      className={cn(
-                        "w-[240px] pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground"
-                      )}
-                    >
-                      {field.value ? (
-                        format(field.value, "PPP")
-                      ) : (
-                        <span>Pick a date</span>
-                      )}
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={field.value}
-                    onSelect={field.onChange}
-                    disabled={(date) =>
-                      date > new Date() || date < new Date("1900-01-01")
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-              <FormDescription>
-                The date of the class.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className="flex gap-2">
-          <FormField
-            control={form.control}
-            name="startTime"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Start Time</FormLabel>
-                <FormControl>
-                  <Input type="time" {...field} />
-                </FormControl>
-                <FormDescription>
-                  The time the class starts.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="endTime"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>End Time</FormLabel>
-                <FormControl>
-                  <Input type="time" {...field} />
-                </FormControl>
-                <FormDescription>
-                  The time the class ends.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <FormField
-          control={form.control}
-          name="instructor"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Instructor</FormLabel>
-              <FormControl>
-                <Input placeholder="Enter instructor name" {...field} />
-              </FormControl>
-              <FormDescription>
-                The name of the instructor teaching the class.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="maxStudents"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Max Students</FormLabel>
-              <FormControl>
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Add New Class</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Class Name</Label>
                 <Input
-                  type="number"
-                  placeholder="Enter max students"
-                  {...field}
-                  onChange={(e) => field.onChange(Number(e.target.value))}
+                  id="name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  placeholder="e.g., Beginner Gymnastics"
+                  required
                 />
-              </FormControl>
-              <FormDescription>
-                The maximum number of students allowed in the class.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="classTypeId"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Class Type</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="class_type_id">Class Type</Label>
+                <Select 
+                  value={formData.class_type_id} 
+                  onValueChange={(value) => handleSelectChange('class_type_id', value)}
+                >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a class type" />
+                    <SelectValue placeholder="Select class type" />
                   </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {classTypes.map((type) => (
-                    <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                Select the type of class.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Submitting..." : "Add Class"}
-        </Button>
-      </form>
-    </Form>
-  )
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {classTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>
+                        {type.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="instructor">Instructor</Label>
+                <div className="relative">
+                  <Input
+                    id="instructor"
+                    name="instructor"
+                    value={formData.instructor}
+                    onChange={handleInputChange}
+                    placeholder="Instructor name"
+                    className="pl-9"
+                    required
+                  />
+                  <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="max_students">Max Students</Label>
+                <Input
+                  id="max_students"
+                  name="max_students"
+                  type="number"
+                  value={formData.max_students}
+                  onChange={handleInputChange}
+                  min="1"
+                  max="100"
+                  required
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="date">Date</Label>
+                <div className="relative">
+                  <Input
+                    id="date"
+                    name="date"
+                    type="date"
+                    value={formData.date}
+                    onChange={handleInputChange}
+                    className="pl-9"
+                    required
+                  />
+                  <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="start_time">Start Time</Label>
+                  <div className="relative">
+                    <Input
+                      id="start_time"
+                      name="start_time"
+                      type="time"
+                      value={formData.start_time}
+                      onChange={handleInputChange}
+                      className="pl-9"
+                      required
+                    />
+                    <Clock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="end_time">End Time</Label>
+                  <div className="relative">
+                    <Input
+                      id="end_time"
+                      name="end_time"
+                      type="time"
+                      value={formData.end_time}
+                      onChange={handleInputChange}
+                      className="pl-9"
+                      required
+                    />
+                    <Clock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex justify-end">
+              <Button type="submit" disabled={savingClass} className="flex items-center gap-2">
+                {savingClass ? "Saving..." : (
+                  <>
+                    <Plus className="h-4 w-4" /> Add Class
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
