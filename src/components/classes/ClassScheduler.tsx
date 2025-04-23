@@ -56,7 +56,7 @@ const FormSchema = z.object({
 })
 
 interface ClassSchedulerProps {
-  onClassAdded: () => void;
+  onClassAdded?: () => void;
 }
 
 export function ClassScheduler({ onClassAdded }: ClassSchedulerProps) {
@@ -157,7 +157,11 @@ export function ClassScheduler({ onClassAdded }: ClassSchedulerProps) {
           title: "Success",
           description: "Class added successfully.",
         });
-        onClassAdded();
+        
+        // Call the onClassAdded callback if provided
+        if (onClassAdded) {
+          onClassAdded();
+        }
       }
     } catch (error) {
       console.error("Error adding class:", error);

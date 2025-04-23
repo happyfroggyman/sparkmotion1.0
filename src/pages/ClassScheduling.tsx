@@ -9,6 +9,13 @@ import { useState } from 'react';
 
 const ClassScheduling = () => {
   const [activeTab, setActiveTab] = useState("schedule");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const handleClassAdded = () => {
+    // Refresh the component with the attendance tab
+    setActiveTab("attendance");
+    setRefreshKey(prev => prev + 1);
+  };
 
   return (
     <DashboardLayout>
@@ -43,7 +50,7 @@ const ClassScheduling = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <ClassScheduler />
+              <ClassScheduler onClassAdded={handleClassAdded} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -60,7 +67,7 @@ const ClassScheduling = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <AttendanceTracker />
+              <AttendanceTracker key={refreshKey} />
             </CardContent>
           </Card>
         </TabsContent>
