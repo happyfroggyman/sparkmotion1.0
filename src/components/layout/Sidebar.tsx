@@ -23,7 +23,7 @@ import { AIChatbox } from '@/components/chat/AIChatbox';
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
   { name: 'Calendar', href: '/calendar', icon: Calendar },
-  { name: 'Class Scheduling', href: '/classes', icon: ClipboardList },
+  { name: 'Classes', href: '/classes', icon: ClipboardList }, // Changed from 'Class Scheduling'
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Staff', href: '/staff', icon: DollarSign },
   { name: 'Progress', href: '/progress', icon: Star },
