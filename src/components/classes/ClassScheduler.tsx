@@ -19,6 +19,12 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
 
+interface StaffMember {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
 export function ClassScheduler() {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -81,6 +87,29 @@ export function ClassScheduler() {
       }
 
       return data as ClassType[];
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  const { data: staffMembers, isLoading: staffLoading } = useQuery({
+    queryKey: ['staff', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      const { data, error } = await supabase
+        .from('staff')
+        .select('id, first_name, last_name')
+        .eq('gym_id', profile.gym_id)
+        .order('last_name');
+
+      if (error) {
+        console.error('Error fetching staff:', error);
+        throw error;
+      }
+
+      return data as StaffMember[];
     },
     enabled: !!profile?.gym_id,
   });
@@ -404,12 +433,35 @@ export function ClassScheduler() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="instructor">Instructor</Label>
-              <Input
-                id="instructor"
-                value={classForm.instructor}
-                onChange={(e) => setClassForm({ ...classForm, instructor: e.target.value })}
-                placeholder="e.g., Coach Emma"
-              />
+              {staffLoading ? (
+                <div className="flex items-center space-x-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-sm">Loading instructors...</span>
+                </div>
+              ) : staffMembers && staffMembers.length > 0 ? (
+                <Select 
+                  value={classForm.instructor} 
+                  onValueChange={(value) => setClassForm({ ...classForm, instructor: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select an instructor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {staffMembers.map((staff) => (
+                      <SelectItem 
+                        key={staff.id} 
+                        value={`${staff.first_name} ${staff.last_name}`}
+                      >
+                        {staff.first_name} {staff.last_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="text-sm text-amber-500">
+                  No instructors available. Please add staff members first.
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="max_students">Max Students</Label>
