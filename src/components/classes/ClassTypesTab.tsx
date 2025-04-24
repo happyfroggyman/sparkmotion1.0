@@ -6,6 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Trash2 } from 'lucide-react';
 import { toast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ClassType {
   id: string;
@@ -19,6 +29,7 @@ export function ClassTypesTab() {
   const [newClassTypeName, setNewClassTypeName] = useState('');
   const [loading, setLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
+  const [classTypeToDelete, setClassTypeToDelete] = useState<ClassType | null>(null);
 
   useEffect(() => {
     if (profile?.gym_id) {
@@ -82,14 +93,19 @@ export function ClassTypesTab() {
     setLoading(false);
   };
 
-  const handleDelete = async (classTypeId: string) => {
-    setDeleteLoading(classTypeId);
+  const handleDeleteClick = (classType: ClassType) => {
+    setClassTypeToDelete(classType);
+  };
 
-    // Perform deletion with cascading
+  const handleConfirmDelete = async () => {
+    if (!classTypeToDelete) return;
+    
+    setDeleteLoading(classTypeToDelete.id);
+
     const { error: deleteError } = await supabase
       .from('class_types')
       .delete()
-      .eq('id', classTypeId);
+      .eq('id', classTypeToDelete.id);
 
     if (deleteError) {
       console.error("Error deleting class type:", deleteError);
@@ -100,13 +116,14 @@ export function ClassTypesTab() {
       });
     } else {
       toast({
-        title: "Success", 
+        title: "Success",
         description: "Class type and all associated classes deleted successfully."
       });
       fetchClassTypes();
     }
 
     setDeleteLoading(null);
+    setClassTypeToDelete(null);
   };
 
   return (
@@ -145,7 +162,7 @@ export function ClassTypesTab() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => handleDelete(classType.id)}
+                    onClick={() => handleDeleteClick(classType)}
                     disabled={deleteLoading === classType.id}
                   >
                     {deleteLoading === classType.id ? (
@@ -160,6 +177,22 @@ export function ClassTypesTab() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!classTypeToDelete} onOpenChange={() => setClassTypeToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the class type "{classTypeToDelete?.name}" and all associated classes.
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmDelete}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
