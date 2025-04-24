@@ -19,6 +19,7 @@ type ClassType = Database['public']['Tables']['class_types']['Row'];
 
 export function ClassScheduler() {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [classForm, setClassForm] = useState({
     gym_id: '',
     name: '',
@@ -26,8 +27,9 @@ export function ClassScheduler() {
     start_time: '09:00',
     end_time: '10:00',
     instructor: '',
-    max_students: '10', // Store as string for form input
-    class_type_id: '', // Added class_type_id field
+    max_students: '10',
+    class_type_id: '',
+    id: '',
   });
 
   const { profile } = useAuth();
@@ -99,17 +101,15 @@ export function ClassScheduler() {
     mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
       const { data, error } = await supabase
         .from('classes')
-        .insert(classData)
+        .insert({
+          ...classData,
+          max_students: parseInt(classData.max_students as unknown as string)
+        })
         .select()
         .single();
 
       if (error) {
         console.error('Error adding class:', error);
-        
-        if (error.code === 'PGRST204') {
-          throw new Error('Schema mismatch: Database schema may be outdated. Please contact support.');
-        }
-        
         throw error;
       }
 
@@ -121,18 +121,7 @@ export function ClassScheduler() {
         description: `Class "${classForm.name}" has been added successfully.`,
       });
       setAddClassDialogOpen(false);
-      
-      setClassForm({
-        gym_id: profile?.gym_id || '',
-        name: '',
-        date: format(new Date(), 'yyyy-MM-dd'),
-        start_time: '09:00',
-        end_time: '10:00',
-        instructor: '',
-        max_students: '10',
-        class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
-      });
-      
+      resetForm();
       queryClient.invalidateQueries({ queryKey: ['classes'] });
     },
     onError: (error: any) => {
@@ -144,23 +133,85 @@ export function ClassScheduler() {
     },
   });
 
+  // Update class mutation
+  const updateClassMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Class> }) => {
+      const { error } = await supabase
+        .from('classes')
+        .update({
+          ...data,
+          max_students: parseInt(data.max_students as unknown as string)
+        })
+        .eq('id', id);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Class Updated",
+        description: `Class "${classForm.name}" has been updated successfully.`,
+      });
+      setAddClassDialogOpen(false);
+      resetForm();
+      queryClient.invalidateQueries({ queryKey: ['classes'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || 'Failed to update class. Please try again.',
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleEditClass = (cls: Class) => {
+    setIsEditing(true);
+    setClassForm({
+      gym_id: cls.gym_id,
+      name: cls.name,
+      date: cls.date,
+      start_time: cls.start_time,
+      end_time: cls.end_time,
+      instructor: cls.instructor,
+      max_students: cls.max_students.toString(),
+      class_type_id: cls.class_type_id || '',
+      id: cls.id,
+    });
+    setAddClassDialogOpen(true);
+  };
+
+  const resetForm = () => {
+    setIsEditing(false);
+    setClassForm({
+      gym_id: profile?.gym_id || '',
+      name: '',
+      date: format(new Date(), 'yyyy-MM-dd'),
+      start_time: '09:00',
+      end_time: '10:00',
+      instructor: '',
+      max_students: '10',
+      class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
+      id: '',
+    });
+  };
+
   const handleAddClass = () => {
-    if (!classForm.class_type_id && classTypes && classTypes.length > 0) {
-      setClassForm(prev => ({ ...prev, class_type_id: classTypes[0].id }));
-    }
-    
-    const newClass: Omit<Class, 'id' | 'created_at'> = {
+    const newClass = {
       gym_id: classForm.gym_id,
       name: classForm.name,
       date: classForm.date,
       start_time: classForm.start_time,
       end_time: classForm.end_time,
       instructor: classForm.instructor,
-      max_students: parseInt(classForm.max_students), // Convert string to number
-      class_type_id: classForm.class_type_id || null, // Make sure we have a value or null
+      max_students: parseInt(classForm.max_students),
+      class_type_id: classForm.class_type_id || null,
     };
 
-    addClassMutation.mutate(newClass);
+    if (isEditing) {
+      updateClassMutation.mutate({ id: classForm.id!, data: newClass });
+    } else {
+      addClassMutation.mutate(newClass);
+    }
   };
 
   return (
@@ -218,9 +269,9 @@ export function ClassScheduler() {
       <Dialog open={addClassDialogOpen} onOpenChange={setAddClassDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add New Class</DialogTitle>
+            <DialogTitle>{isEditing ? 'Edit Class' : 'Add New Class'}</DialogTitle>
             <DialogDescription>
-              Schedule a new class for your gym.
+              {isEditing ? 'Update the class details below.' : 'Schedule a new class for your gym.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -305,8 +356,15 @@ export function ClassScheduler() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAddClassDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleAddClass}>Add Class</Button>
+            <Button variant="outline" onClick={() => {
+              setAddClassDialogOpen(false);
+              resetForm();
+            }}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddClass}>
+              {isEditing ? 'Update Class' : 'Add Class'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
