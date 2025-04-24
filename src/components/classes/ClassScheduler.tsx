@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -49,7 +50,7 @@ export function ClassScheduler() {
 
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['classes', profile?.gym_id],
-    queryFn: async (): Promise<Class[]> => {
+    queryFn: async () => {
       if (!profile?.gym_id) {
         throw new Error('Gym ID not found');
       }
@@ -57,7 +58,7 @@ export function ClassScheduler() {
       const { data, error } = await supabase
         .from('classes')
         .select('*')
-        .eq('gym_id', profile.gym_id);
+        .eq('gym_id', profile.gym_id) as { data: Class[] | null; error: any };
 
       if (error) {
         console.error('Error fetching classes:', error);
@@ -71,7 +72,7 @@ export function ClassScheduler() {
 
   const { data: classTypes, isLoading: classTypesLoading } = useQuery({
     queryKey: ['class-types', profile?.gym_id],
-    queryFn: async (): Promise<ClassType[]> => {
+    queryFn: async () => {
       if (!profile?.gym_id) {
         throw new Error('Gym ID not found');
       }
@@ -79,7 +80,7 @@ export function ClassScheduler() {
       const { data, error } = await supabase
         .from('class_types')
         .select('*')
-        .eq('gym_id', profile.gym_id);
+        .eq('gym_id', profile.gym_id) as { data: ClassType[] | null; error: any };
 
       if (error) {
         console.error('Error fetching class types:', error);
@@ -102,7 +103,7 @@ export function ClassScheduler() {
         .from('staff')
         .select('id, first_name, last_name')
         .eq('gym_id', profile.gym_id)
-        .order('last_name');
+        .order('last_name') as { data: StaffMember[] | null; error: any };
 
       if (error) {
         console.error('Error fetching staff:', error);
@@ -135,7 +136,7 @@ export function ClassScheduler() {
           max_students: parseInt(classData.max_students as unknown as string)
         } as any)
         .select()
-        .single();
+        .single() as { data: Class | null; error: any };
 
       if (error) {
         console.error('Error adding class:', error);
@@ -170,7 +171,7 @@ export function ClassScheduler() {
           ...data,
           max_students: parseInt(data.max_students as unknown as string)
         } as any)
-        .eq('id', id);
+        .eq('id', id) as { data: null; error: any };
 
       if (error) throw error;
     },
@@ -198,7 +199,7 @@ export function ClassScheduler() {
         .from('enrollments')
         .select('id')
         .eq('class_id', classId)
-        .limit(1);
+        .limit(1) as { data: any[] | null; error: any };
 
       if (checkError) throw new Error('Failed to check enrollments');
 
@@ -209,7 +210,7 @@ export function ClassScheduler() {
       const { error } = await supabase
         .from('classes')
         .delete()
-        .eq('id', classId);
+        .eq('id', classId) as { data: null; error: any };
 
       if (error) throw error;
     },
