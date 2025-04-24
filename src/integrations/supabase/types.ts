@@ -112,6 +112,7 @@ export type Database = {
           gym_id: string
           id: string
           instructor: string
+          is_recurring: boolean | null
           max_students: number
           name: string
           start_time: string
@@ -124,6 +125,7 @@ export type Database = {
           gym_id: string
           id?: string
           instructor: string
+          is_recurring?: boolean | null
           max_students?: number
           name: string
           start_time: string
@@ -136,6 +138,7 @@ export type Database = {
           gym_id?: string
           id?: string
           instructor?: string
+          is_recurring?: boolean | null
           max_students?: number
           name?: string
           start_time?: string
