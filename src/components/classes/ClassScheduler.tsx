@@ -1,5 +1,4 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
@@ -19,12 +18,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 
 type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
-
-interface StaffMember {
-  id: string;
-  first_name: string;
-  last_name: string;
-}
+type User = Database['public']['Tables']['users']['Row'];
 
 export function ClassScheduler() {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
@@ -92,25 +86,29 @@ export function ClassScheduler() {
     enabled: !!profile?.gym_id,
   });
 
-  const { data: staffMembers, isLoading: staffLoading } = useQuery({
-    queryKey: ['staff', profile?.gym_id],
+  const { data: staffUsers, isLoading: staffLoading } = useQuery({
+    queryKey: ['staff-users', profile?.gym_id],
     queryFn: async () => {
       if (!profile?.gym_id) {
         throw new Error('Gym ID not found');
       }
 
       const { data, error } = await supabase
-        .from('staff')
+        .from('users')
         .select('id, first_name, last_name')
         .eq('gym_id', profile.gym_id)
-        .order('last_name') as { data: StaffMember[] | null; error: any };
+        .eq('role', 'staff')
+        .order('last_name') as { data: User[] | null; error: any };
 
       if (error) {
-        console.error('Error fetching staff:', error);
+        console.error('Error fetching staff users:', error);
         throw error;
       }
 
-      return data as StaffMember[];
+      return (data || []).map(user => ({
+        id: user.id,
+        fullName: `${user.first_name} ${user.last_name}`
+      }));
     },
     enabled: !!profile?.gym_id,
   });
@@ -232,13 +230,14 @@ export function ClassScheduler() {
 
   const handleEditClass = (cls: Class) => {
     setIsEditing(true);
+    const matchingStaff = staffUsers?.find(staff => staff.fullName === cls.instructor);
     setClassForm({
       gym_id: cls.gym_id,
       name: cls.name,
       date: cls.date,
       start_time: cls.start_time,
       end_time: cls.end_time,
-      instructor: cls.instructor,
+      instructor: matchingStaff?.id || '',
       max_students: cls.max_students.toString(),
       class_type_id: cls.class_type_id || '',
       id: cls.id,
@@ -439,7 +438,7 @@ export function ClassScheduler() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="text-sm">Loading instructors...</span>
                 </div>
-              ) : staffMembers && staffMembers.length > 0 ? (
+              ) : staffUsers && staffUsers.length > 0 ? (
                 <Select 
                   value={classForm.instructor} 
                   onValueChange={(value) => setClassForm({ ...classForm, instructor: value })}
@@ -448,19 +447,19 @@ export function ClassScheduler() {
                     <SelectValue placeholder="Select an instructor" />
                   </SelectTrigger>
                   <SelectContent>
-                    {staffMembers.map((staff) => (
+                    {staffUsers.map((staff) => (
                       <SelectItem 
                         key={staff.id} 
-                        value={`${staff.first_name} ${staff.last_name}`}
+                        value={staff.id}
                       >
-                        {staff.first_name} {staff.last_name}
+                        {staff.fullName}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               ) : (
                 <div className="text-sm text-amber-500">
-                  No instructors available. Please add staff members first.
+                  No staff users available. Please add staff members first.
                 </div>
               )}
             </div>
