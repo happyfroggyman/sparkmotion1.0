@@ -73,12 +73,12 @@ export default function ClassTypesTab() {
         variant: "destructive"
       });
     } else {
-      setNewClassTypeName('');
-      fetchClassTypes();
       toast({
         title: "Success",
-        description: "Class type created successfully.",
+        description: "Class type created successfully."
       });
+      setNewClassTypeName('');
+      fetchClassTypes();
     }
     setLoading(false);
   };
@@ -128,11 +128,11 @@ export default function ClassTypesTab() {
         variant: "destructive"
       });
     } else {
-      fetchClassTypes();
       toast({
         title: "Success",
-        description: "Class type deleted successfully.",
+        description: "Class type deleted successfully."
       });
+      fetchClassTypes();
     }
 
     setDeleteLoading(null);
