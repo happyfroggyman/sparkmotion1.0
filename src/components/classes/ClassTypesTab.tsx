@@ -14,7 +14,7 @@ interface ClassType {
   created_at: string;
 }
 
-export default function ClassTypesTab() {
+export function ClassTypesTab() {
   const { profile } = useAuth();
   const [classTypes, setClassTypes] = useState<ClassType[]>([]);
   const [newClassTypeName, setNewClassTypeName] = useState('');
@@ -192,3 +192,5 @@ export default function ClassTypesTab() {
     </div>
   );
 }
+
+export default ClassTypesTab;

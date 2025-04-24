@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Calendar, ClipboardCheck, List } from "lucide-react";
 import { ClassScheduler } from '@/components/classes/ClassScheduler';
 import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
-import { ClassTypes } from '@/components/classes/ClassTypes';
+import { ClassTypesTab } from '@/components/classes/ClassTypesTab';
 import { useState } from 'react';
 
 const ClassScheduling = () => {
@@ -82,7 +82,7 @@ const ClassScheduling = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <ClassTypes />
+              <ClassTypesTab />
             </CardContent>
           </Card>
         </TabsContent>
