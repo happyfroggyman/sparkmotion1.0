@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -86,35 +85,7 @@ export function ClassTypesTab() {
   const handleDelete = async (classTypeId: string) => {
     setDeleteLoading(classTypeId);
 
-    // Check if the class type is in use
-    const { data: classesUsingType, error: checkError } = await supabase
-      .from('classes')
-      .select('id')
-      .eq('class_type_id', classTypeId)
-      .limit(1);
-
-    if (checkError) {
-      console.error("Error checking class type usage:", checkError);
-      toast({
-        title: "Error",
-        description: "Failed to check if class type is in use.",
-        variant: "destructive"
-      });
-      setDeleteLoading(null);
-      return;
-    }
-
-    if (classesUsingType && classesUsingType.length > 0) {
-      toast({
-        title: "Cannot Delete",
-        description: "This class type is in use by scheduled classes.",
-        variant: "destructive"
-      });
-      setDeleteLoading(null);
-      return;
-    }
-
-    // Perform deletion
+    // Perform deletion with cascading
     const { error: deleteError } = await supabase
       .from('class_types')
       .delete()
@@ -124,13 +95,13 @@ export function ClassTypesTab() {
       console.error("Error deleting class type:", deleteError);
       toast({
         title: "Error",
-        description: "Failed to delete class type.",
+        description: `Failed to delete class type: ${deleteError.message}`,
         variant: "destructive"
       });
     } else {
       toast({
-        title: "Success",
-        description: "Class type deleted successfully."
+        title: "Success", 
+        description: "Class type and all associated classes deleted successfully."
       });
       fetchClassTypes();
     }
