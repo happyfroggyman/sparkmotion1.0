@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loader2, Trash2 } from 'lucide-react';
 
 type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
@@ -33,11 +33,12 @@ export function ClassScheduler() {
     id: '',
   });
 
+  const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
+
   const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Fetch classes for the gym
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['classes', profile?.gym_id],
     queryFn: async (): Promise<Class[]> => {
@@ -60,7 +61,6 @@ export function ClassScheduler() {
     enabled: !!profile?.gym_id,
   });
 
-  // Fetch class types for the gym
   const { data: classTypes, isLoading: classTypesLoading } = useQuery({
     queryKey: ['class-types', profile?.gym_id],
     queryFn: async (): Promise<ClassType[]> => {
@@ -83,30 +83,26 @@ export function ClassScheduler() {
     enabled: !!profile?.gym_id,
   });
 
-  // Set gym_id in form state when profile is available
   useEffect(() => {
     if (profile?.gym_id) {
       setClassForm(prev => ({ ...prev, gym_id: profile.gym_id }));
     }
   }, [profile]);
 
-  // Set default class_type_id when class types are loaded
   useEffect(() => {
     if (classTypes && classTypes.length > 0 && !classForm.class_type_id) {
       setClassForm(prev => ({ ...prev, class_type_id: classTypes[0].id }));
     }
   }, [classTypes, classForm.class_type_id]);
 
-  // Add class mutation
   const addClassMutation = useMutation({
     mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
-      // Using type assertion to bypass the 'schedule' column requirement
       const { data, error } = await supabase
         .from('classes')
         .insert({
           ...classData,
           max_students: parseInt(classData.max_students as unknown as string)
-        } as any) // Use type assertion here to bypass TypeScript error
+        } as any)
         .select()
         .single();
 
@@ -135,7 +131,6 @@ export function ClassScheduler() {
     },
   });
 
-  // Update class mutation
   const updateClassMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Class> }) => {
       const { error } = await supabase
@@ -143,7 +138,7 @@ export function ClassScheduler() {
         .update({
           ...data,
           max_students: parseInt(data.max_students as unknown as string)
-        } as any) // Use type assertion here as well
+        } as any)
         .eq('id', id);
 
       if (error) throw error;
@@ -161,6 +156,47 @@ export function ClassScheduler() {
       toast({
         title: "Error",
         description: error.message || 'Failed to update class. Please try again.',
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteClassMutation = useMutation({
+    mutationFn: async (classId: string) => {
+      const { data: enrollments, error: checkError } = await supabase
+        .from('enrollments')
+        .select('id')
+        .eq('class_id', classId)
+        .limit(1);
+
+      if (checkError) {
+        throw new Error('Failed to check enrollments: ' + checkError.message);
+      }
+
+      if (enrollments && enrollments.length > 0) {
+        throw new Error('Cannot delete class with existing enrollments');
+      }
+
+      const { error } = await supabase
+        .from('classes')
+        .delete()
+        .eq('id', classId);
+
+      if (error) {
+        throw new Error('Failed to delete class: ' + error.message);
+      }
+    },
+    onSuccess: () => {
+      toast({
+        title: "Class Deleted",
+        description: "Class deleted successfully.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['classes'] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: error.message,
         variant: "destructive",
       });
     },
@@ -233,6 +269,7 @@ export function ClassScheduler() {
       <Card>
         <CardHeader>
           <CardTitle>Scheduled Classes</CardTitle>
+          <CardDescription>View and manage your scheduled classes</CardDescription>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-[400px]">
@@ -256,9 +293,30 @@ export function ClassScheduler() {
                     <TableCell>{cls.instructor}</TableCell>
                     <TableCell>{cls.max_students}</TableCell>
                     <TableCell>
-                      <Button variant="outline" size="sm" onClick={() => handleEditClass(cls)}>
-                        Edit
-                      </Button>
+                      <div className="flex space-x-2">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => handleEditClass(cls)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="destructive" 
+                          size="sm"
+                          disabled={deleteLoading === cls.id}
+                          onClick={() => {
+                            setDeleteLoading(cls.id);
+                            deleteClassMutation.mutate(cls.id);
+                          }}
+                        >
+                          {deleteLoading === cls.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
