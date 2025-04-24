@@ -2,9 +2,10 @@
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar, ClipboardCheck } from "lucide-react";
+import { Calendar, ClipboardCheck, List } from "lucide-react";
 import { ClassScheduler } from '@/components/classes/ClassScheduler';
 import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
+import { ClassTypes } from '@/components/classes/ClassTypes';
 import { useState } from 'react';
 
 const ClassScheduling = () => {
@@ -20,7 +21,7 @@ const ClassScheduling = () => {
       </div>
 
       <Tabs defaultValue="schedule" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-2 w-full max-w-md mb-8">
+        <TabsList className="grid grid-cols-3 w-full max-w-md mb-8">
           <TabsTrigger value="schedule" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">Schedule</span>
@@ -29,6 +30,10 @@ const ClassScheduling = () => {
             <ClipboardCheck className="h-4 w-4" />
             <span className="hidden sm:inline">Attendance</span>
           </TabsTrigger>
+          <TabsTrigger value="types" className="flex items-center gap-2">
+            <List className="h-4 w-4" />
+            <span className="hidden sm:inline">Class Types</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="schedule" className="space-y-6">
@@ -36,10 +41,10 @@ const ClassScheduling = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Calendar className="h-5 w-5" />
-                AI-Powered Class Scheduling
+                Class Scheduling
               </CardTitle>
               <CardDescription>
-                Drag and drop classes with AI-recommended optimizations
+                Schedule and manage your gym classes
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -53,7 +58,7 @@ const ClassScheduling = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <ClipboardCheck className="h-5 w-5" />
-                Real-Time Attendance Tracking
+                Attendance Tracking
               </CardTitle>
               <CardDescription>
                 Track and manage attendance for classes and sessions
@@ -61,6 +66,23 @@ const ClassScheduling = () => {
             </CardHeader>
             <CardContent>
               <AttendanceTracker />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="types" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <List className="h-5 w-5" />
+                Class Types
+              </CardTitle>
+              <CardDescription>
+                Manage your class type categories
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ClassTypes />
             </CardContent>
           </Card>
         </TabsContent>
