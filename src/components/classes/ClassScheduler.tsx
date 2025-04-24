@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -231,14 +230,27 @@ export function ClassScheduler() {
 
   const handleEditClass = (cls: Class) => {
     setIsEditing(true);
-    const matchingStaff = staffUsers?.find(staff => staff.fullName === cls.instructor);
+    
+    let instructorId = '';
+    if (cls.instructor) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cls.instructor);
+      
+      if (isUuid) {
+        const matchingStaff = staffUsers?.find(staff => staff.id === cls.instructor);
+        instructorId = matchingStaff?.id || '';
+      } else {
+        const matchingStaff = staffUsers?.find(staff => staff.fullName === cls.instructor);
+        instructorId = matchingStaff?.id || '';
+      }
+    }
+    
     setClassForm({
       gym_id: cls.gym_id,
       name: cls.name,
       date: cls.date,
       start_time: cls.start_time,
       end_time: cls.end_time,
-      instructor: matchingStaff?.id || '',
+      instructor: instructorId,
       max_students: cls.max_students.toString(),
       class_type_id: cls.class_type_id || '',
       id: cls.id,
@@ -262,13 +274,16 @@ export function ClassScheduler() {
   };
 
   const handleAddClass = () => {
+    const selectedStaff = staffUsers?.find(staff => staff.id === classForm.instructor);
+    const instructorName = selectedStaff ? selectedStaff.fullName : '';
+
     const newClass = {
       gym_id: classForm.gym_id,
       name: classForm.name,
       date: classForm.date,
       start_time: classForm.start_time,
       end_time: classForm.end_time,
-      instructor: classForm.instructor,
+      instructor: instructorName,
       max_students: parseInt(classForm.max_students),
       class_type_id: classForm.class_type_id || null,
     };
@@ -289,6 +304,17 @@ export function ClassScheduler() {
       deleteClassMutation.mutate(classToDelete);
       setClassToDelete(null);
     }
+  };
+
+  const getInstructorDisplayName = (instructor: string) => {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(instructor);
+    
+    if (isUuid) {
+      const matchingStaff = staffUsers?.find(staff => staff.id === instructor);
+      return matchingStaff ? matchingStaff.fullName : instructor;
+    }
+    
+    return instructor;
   };
 
   return (
@@ -329,7 +355,7 @@ export function ClassScheduler() {
                     <TableCell>{cls.name}</TableCell>
                     <TableCell>{format(new Date(cls.date), 'MMM d, yyyy')}</TableCell>
                     <TableCell>{`${cls.start_time} - ${cls.end_time}`}</TableCell>
-                    <TableCell>{cls.instructor}</TableCell>
+                    <TableCell>{getInstructorDisplayName(cls.instructor)}</TableCell>
                     <TableCell>{cls.max_students}</TableCell>
                     <TableCell>
                       <div className="flex space-x-2">
