@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Trash2 } from 'lucide-react';
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
@@ -34,6 +35,7 @@ export function ClassScheduler() {
   });
 
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
+  const [classToDelete, setClassToDelete] = useState<string | null>(null);
 
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -248,6 +250,17 @@ export function ClassScheduler() {
     }
   };
 
+  const handleDeleteClick = (classId: string) => {
+    setClassToDelete(classId);
+  };
+
+  const handleConfirmDelete = () => {
+    if (classToDelete) {
+      deleteClassMutation.mutate(classToDelete);
+      setClassToDelete(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -301,10 +314,7 @@ export function ClassScheduler() {
                           variant="ghost" 
                           size="sm"
                           disabled={deleteLoading === cls.id}
-                          onClick={() => {
-                            setDeleteLoading(cls.id);
-                            deleteClassMutation.mutate(cls.id);
-                          }}
+                          onClick={() => handleDeleteClick(cls.id)}
                         >
                           {deleteLoading === cls.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -424,6 +434,25 @@ export function ClassScheduler() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!classToDelete} onOpenChange={() => setClassToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Class</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this class? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button variant="outline" onClick={() => setClassToDelete(null)}>
+              No, keep it
+            </Button>
+            <Button variant="destructive" onClick={handleConfirmDelete}>
+              Yes, delete it
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
