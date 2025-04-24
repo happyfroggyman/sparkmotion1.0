@@ -1,5 +1,4 @@
-
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
@@ -100,15 +99,17 @@ export function ClassScheduler() {
     mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
       const { data, error } = await supabase
         .from('classes')
-        .insert({
-          ...classData,
-          schedule: `${classData.date} ${classData.start_time}-${classData.end_time}`
-        })
+        .insert(classData)
         .select()
         .single();
 
       if (error) {
         console.error('Error adding class:', error);
+        
+        if (error.code === 'PGRST204') {
+          throw new Error('Schema mismatch: Database schema may be outdated. Please contact support.');
+        }
+        
         throw error;
       }
 
@@ -120,6 +121,7 @@ export function ClassScheduler() {
         description: `Class "${classForm.name}" has been added successfully.`,
       });
       setAddClassDialogOpen(false);
+      
       setClassForm({
         gym_id: profile?.gym_id || '',
         name: '',
@@ -130,6 +132,7 @@ export function ClassScheduler() {
         max_students: '10',
         class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
       });
+      
       queryClient.invalidateQueries({ queryKey: ['classes'] });
     },
     onError: (error: any) => {
@@ -158,21 +161,6 @@ export function ClassScheduler() {
     };
 
     addClassMutation.mutate(newClass);
-  };
-
-  // Example: If editing a class, convert number fields to strings for the form
-  const handleEditClass = (cls: Class) => {
-    setClassForm({
-      gym_id: cls.gym_id,
-      name: cls.name,
-      date: cls.date,
-      start_time: cls.start_time,
-      end_time: cls.end_time,
-      instructor: cls.instructor,
-      max_students: cls.max_students.toString(), // Convert number to string
-      class_type_id: cls.class_type_id || '', // Add class_type_id
-    });
-    setAddClassDialogOpen(true);
   };
 
   return (
@@ -227,7 +215,6 @@ export function ClassScheduler() {
         </CardContent>
       </Card>
 
-      {/* Add Class Dialog */}
       <Dialog open={addClassDialogOpen} onOpenChange={setAddClassDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -237,7 +224,6 @@ export function ClassScheduler() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            {/* Class Type Selection */}
             <div className="space-y-2">
               <Label htmlFor="class_type_id">Class Type</Label>
               {classTypesLoading ? (
@@ -327,3 +313,5 @@ export function ClassScheduler() {
     </div>
   );
 }
+
+export default ClassScheduler;
