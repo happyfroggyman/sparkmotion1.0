@@ -169,9 +169,7 @@ export function ClassScheduler() {
         .eq('class_id', classId)
         .limit(1);
 
-      if (checkError) {
-        throw new Error('Failed to check enrollments: ' + checkError.message);
-      }
+      if (checkError) throw new Error('Failed to check enrollments');
 
       if (enrollments && enrollments.length > 0) {
         throw new Error('Cannot delete class with existing enrollments');
@@ -182,18 +180,16 @@ export function ClassScheduler() {
         .delete()
         .eq('id', classId);
 
-      if (error) {
-        throw new Error('Failed to delete class: ' + error.message);
-      }
+      if (error) throw error;
     },
     onSuccess: () => {
       toast({
         title: "Class Deleted",
-        description: "Class deleted successfully.",
+        description: "Class has been deleted successfully.",
       });
       queryClient.invalidateQueries({ queryKey: ['classes'] });
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
         description: error.message,
@@ -295,14 +291,14 @@ export function ClassScheduler() {
                     <TableCell>
                       <div className="flex space-x-2">
                         <Button 
-                          variant="outline" 
+                          variant="ghost" 
                           size="sm" 
                           onClick={() => handleEditClass(cls)}
                         >
                           Edit
                         </Button>
                         <Button
-                          variant="destructive" 
+                          variant="ghost" 
                           size="sm"
                           disabled={deleteLoading === cls.id}
                           onClick={() => {
@@ -313,7 +309,7 @@ export function ClassScheduler() {
                           {deleteLoading === cls.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4 text-destructive" />
                           )}
                         </Button>
                       </div>
