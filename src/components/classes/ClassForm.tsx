@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { toast } from '@radix-ui/react-toast';
+import { toast } from '@/hooks/use-toast';
 
 interface ClassType {
   id: string;
@@ -62,7 +62,6 @@ export default function ClassForm({ classTypes, staffUsers, initialData, onSubmi
     'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
   ];
 
-  // Set default instructor and class type when data loads
   useEffect(() => {
     if (classTypes.length > 0 && !classTypeId) {
       setClassTypeId(classTypes[0].id);
