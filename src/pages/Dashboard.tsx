@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,12 +11,18 @@ import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/componen
 import { DraggableWidget } from '@/components/dashboard/DraggableWidget';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 
-// Interface for widget instance with unique ID
+// Interface for widget instance with unique ID and position
 interface WidgetInstance {
   instanceId: string;
   widgetId: string;
+  position?: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  };
   // Add index signature to make it compatible with Json type
-  [key: string]: string;
+  [key: string]: any;
 }
 
 // Define dashboard config interface to match Supabase table structure
@@ -52,28 +58,30 @@ const Dashboard = () => {
         }
 
         if (data?.config) {
-          // Check if the config is the old format (array of strings) or new format (array of objects)
-          if (Array.isArray(data.config)) {
-            if (data.config.length > 0) {
-              if (typeof data.config[0] === 'string') {
-                // Old format: convert to new format
-                const converted = (data.config as string[]).map(widgetId => ({
-                  instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                  widgetId
-                }));
-                
-                setWidgetInstances(converted);
-              } else {
-                // Already in new format
-                setWidgetInstances(data.config as unknown as WidgetInstance[]);
-              }
+          // Ensure each widget has a unique instanceId and default position
+          const processedWidgets = (data.config as WidgetInstance[]).map((widget, index) => ({
+            ...widget,
+            instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            position: widget.position || { 
+              x: (index % 3) * 4, 
+              y: Math.floor(index / 3) * 4, 
+              w: 4, 
+              h: 4 
             }
-          }
+          }));
+          
+          setWidgetInstances(processedWidgets);
         } else {
           // If no configuration found, use the default widgets
-          const defaultInstances = defaultWidgetIds.map(widgetId => ({
+          const defaultInstances = defaultWidgetIds.map((widgetId, index) => ({
             instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-            widgetId
+            widgetId,
+            position: { 
+              x: (index % 3) * 4, 
+              y: Math.floor(index / 3) * 4, 
+              w: 4, 
+              h: 4 
+            }
           }));
           
           setWidgetInstances(defaultInstances);
@@ -164,7 +172,13 @@ const Dashboard = () => {
   const addWidget = (widgetId: string) => {
     const newInstance: WidgetInstance = {
       instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      widgetId
+      widgetId,
+      position: { 
+        x: (widgetInstances.length % 3) * 4, 
+        y: Math.floor(widgetInstances.length / 3) * 4, 
+        w: 4, 
+        h: 4 
+      }
     };
     
     setWidgetInstances([...widgetInstances, newInstance]);
