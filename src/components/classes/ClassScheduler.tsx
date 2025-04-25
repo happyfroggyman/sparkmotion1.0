@@ -16,8 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
+import { Class } from '@/types/Class';
 
-type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
 type User = Database['public']['Tables']['users']['Row'];
 
@@ -34,7 +34,8 @@ export function ClassScheduler() {
     max_students: '10',
     class_type_id: '',
     id: '',
-    is_recurring: false
+    is_recurring: false,
+    day_of_week: undefined as string | undefined
   });
 
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
@@ -274,7 +275,8 @@ export function ClassScheduler() {
       max_students: '10',
       class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
       id: '',
-      is_recurring: false
+      is_recurring: false,
+      day_of_week: undefined as string | undefined
     });
   };
 

@@ -1,4 +1,10 @@
 
+import { Database } from '@/integrations/supabase/types';
+
+// Define the DatabaseClass type alias
+type DatabaseClass = Database['public']['Tables']['classes']['Row'];
+
+// Export the Class interface that extends the DatabaseClass
 export interface Class {
   id: string;
   gym_id: string;
@@ -9,14 +15,16 @@ export interface Class {
   instructor: string;
   max_students: number;
   created_at: string;
-  schedule?: string;
+  class_type_id?: string;
+  is_recurring?: boolean;
+  day_of_week?: string;
   
   // For compatibility with the legacy schema
   title?: string;
   instructor_id?: string;
-  day_of_week?: number;
   capacity?: number;
   room?: string;
   level?: string;
   color?: string;
+  schedule?: string;
 }

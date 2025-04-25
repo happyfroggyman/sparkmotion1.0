@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -16,11 +15,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { toast } from '@/hooks/use-toast';
 
-// Import the updated Class and AttendanceRecord interfaces
 import { Class } from '@/types/Class';
 import { AttendanceRecord } from '@/types/Attendance';
 
-// Using named export to match import in StaffPortal.tsx
 export function StaffAttendance() {
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [selectedClass, setSelectedClass] = useState<Class | null>(null);
@@ -28,7 +25,6 @@ export function StaffAttendance() {
   const { profile: staff } = useAuth();
   const [open, setOpen] = React.useState(false)
 
-  // Fetch classes for the logged-in staff member
   const { data: classes } = useQuery({
     queryKey: ['staff-classes', staff?.id],
     queryFn: async () => {
@@ -55,7 +51,6 @@ export function StaffAttendance() {
       const formattedDate = format(date, 'yyyy-MM-dd');
 
       try {
-        // Use the attendance table with the correct schema
         const { data, error } = await supabase
           .from('attendance')
           .select('*')
@@ -72,7 +67,6 @@ export function StaffAttendance() {
           return;
         }
 
-        // Cast data to AttendanceRecord[] since the schema matches now
         setAttendanceRecords(data as unknown as AttendanceRecord[]);
       } catch (err) {
         console.error('Unexpected error:', err);
@@ -88,13 +82,11 @@ export function StaffAttendance() {
     const formattedDate = format(date, 'yyyy-MM-dd');
 
     try {
-      // Check if the record already exists
       const existingRecord = attendanceRecords.find(
         (record) => record.class_id === classId && record.student_id === studentId && record.date === formattedDate
       );
 
       if (existingRecord) {
-        // Update existing record
         const { error } = await supabase
           .from('attendance')
           .update({ status })
@@ -116,7 +108,6 @@ export function StaffAttendance() {
           )
         );
       } else {
-        // Insert new record
         const { data, error } = await supabase
           .from('attendance')
           .insert([
@@ -156,7 +147,6 @@ export function StaffAttendance() {
       <h1 className="text-2xl font-semibold mb-4">Staff Attendance</h1>
 
       <div className="flex flex-col md:flex-row items-center justify-between mb-4">
-        {/* Date Picker */}
         <div className="mb-2 md:mb-0">
           <Popover>
             <PopoverTrigger asChild>
@@ -184,7 +174,6 @@ export function StaffAttendance() {
           </Popover>
         </div>
 
-        {/* Class Selection */}
         <div>
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
@@ -238,7 +227,6 @@ export function StaffAttendance() {
         </div>
       </div>
 
-      {/* Attendance Form */}
       {selectedClass && date && (
         <div className="rounded-md border">
           <div className="grid gap-4 p-4">
@@ -253,7 +241,6 @@ export function StaffAttendance() {
             <Separator />
             <ScrollArea className="h-[200px] w-full rounded-md border">
               <div className="p-4">
-                {/* Example Student List (Replace with actual student data) */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between space-x-2">
                     <Label htmlFor="student1">Student 1</Label>
@@ -282,7 +269,6 @@ export function StaffAttendance() {
                       onChange={(e) => handleAttendanceChange(selectedClass.id, 'student3', e.target.checked ? 'present' : 'absent')}
                     />
                   </div>
-                  {/* Add more students as needed */}
                 </div>
               </div>
             </ScrollArea>
@@ -293,5 +279,4 @@ export function StaffAttendance() {
   );
 }
 
-// Default export for backwards compatibility if needed
 export default StaffAttendance;

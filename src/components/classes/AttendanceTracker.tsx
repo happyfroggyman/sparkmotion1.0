@@ -324,7 +324,7 @@ export function AttendanceTracker() {
             <SelectContent>
               {classes?.map((cls) => (
                 <SelectItem key={cls.id} value={cls.id}>
-                  {cls.title} ({format(parseISO(`2023-01-01T${cls.start_time}`), 'h:mm a')})
+                  {cls.name || cls.title} ({format(parseISO(`2023-01-01T${cls.start_time}`), 'h:mm a')})
                 </SelectItem>
               ))}
             </SelectContent>
