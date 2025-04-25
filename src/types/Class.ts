@@ -10,13 +10,9 @@ export interface Class {
   max_students: number;
   created_at: string;
   schedule?: string;
+  class_type_id?: string;
   
-  // For compatibility with the legacy schema
-  title?: string;
-  instructor_id?: string;
-  day_of_week?: number;
-  capacity?: number;
-  room?: string;
-  level?: string;
-  color?: string;
+  // Add the new fields for recurring classes
+  is_recurring: boolean;
+  day_of_week?: string;
 }

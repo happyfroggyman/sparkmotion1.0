@@ -16,9 +16,24 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { toast } from '@/hooks/use-toast';
 
-// Import the updated Class and AttendanceRecord interfaces
-import { Class } from '@/types/Class';
+// Import the AttendanceRecord interface
 import { AttendanceRecord } from '@/types/Attendance';
+
+// Updated Class interface that matches our database schema
+interface Class {
+  id: string;
+  gym_id: string;
+  name: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  instructor: string;
+  max_students: number;
+  created_at?: string;
+  class_type_id?: string;
+  is_recurring: boolean;
+  day_of_week?: string;
+}
 
 // Using named export to match import in StaffPortal.tsx
 export function StaffAttendance() {

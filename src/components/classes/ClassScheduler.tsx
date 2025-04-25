@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -17,9 +18,12 @@ import { Loader2, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
 
-type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
 type User = Database['public']['Tables']['users']['Row'];
+
+interface Class extends Database['public']['Tables']['classes']['Row'] {
+  day_of_week?: string;
+}
 
 export function ClassScheduler() {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
@@ -34,7 +38,8 @@ export function ClassScheduler() {
     max_students: '10',
     class_type_id: '',
     id: '',
-    is_recurring: false
+    is_recurring: false,
+    day_of_week: undefined as string | undefined
   });
 
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
@@ -256,7 +261,7 @@ export function ClassScheduler() {
       max_students: cls.max_students.toString(),
       class_type_id: cls.class_type_id || '',
       id: cls.id,
-      is_recurring: cls.is_recurring,
+      is_recurring: cls.is_recurring || false,
       day_of_week: cls.day_of_week
     });
     setAddClassDialogOpen(true);
@@ -274,7 +279,8 @@ export function ClassScheduler() {
       max_students: '10',
       class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
       id: '',
-      is_recurring: false
+      is_recurring: false,
+      day_of_week: undefined
     });
   };
 
@@ -473,6 +479,16 @@ export function ClassScheduler() {
                 onChange={(e) => setClassForm({ ...classForm, end_time: e.target.value })}
               />
             </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="is_recurring"
+                checked={classForm.is_recurring}
+                onCheckedChange={(checked) => 
+                  setClassForm({ ...classForm, is_recurring: checked as boolean })
+                }
+              />
+              <Label htmlFor="is_recurring">Recurring weekly class</Label>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="instructor">Instructor</Label>
               {staffLoading ? (
@@ -513,16 +529,6 @@ export function ClassScheduler() {
                 value={classForm.max_students}
                 onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
               />
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="is_recurring"
-                checked={classForm.is_recurring}
-                onCheckedChange={(checked) => 
-                  setClassForm({ ...classForm, is_recurring: checked as boolean })
-                }
-              />
-              <Label htmlFor="is_recurring">Recurring weekly class</Label>
             </div>
           </div>
           <DialogFooter>
