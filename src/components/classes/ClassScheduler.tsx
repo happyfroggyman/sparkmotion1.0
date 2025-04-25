@@ -291,6 +291,7 @@ export function ClassScheduler() {
       instructor: instructorName,
       max_students: parseInt(classForm.max_students),
       class_type_id: classForm.class_type_id || null,
+      is_recurring: isRecurring,
     };
 
     if (isEditing) {
@@ -352,7 +353,6 @@ export function ClassScheduler() {
       <Card>
         <CardContent>
           <div className="space-y-2">
-            {/* Add Recurrence Select */}
             <Label htmlFor="is_recurring">Recurrence</Label>
             <Select 
               value={isRecurring ? 'recurring' : 'one-time'}
