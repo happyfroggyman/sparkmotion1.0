@@ -13,9 +13,8 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Trash2, Repeat } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { addWeeks, parseISO } from 'date-fns';
 
 type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
@@ -38,7 +37,6 @@ export function ClassScheduler() {
 
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [classToDelete, setClassToDelete] = useState<string | null>(null);
-  const [isRecurring, setIsRecurring] = useState(true);
 
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -133,8 +131,7 @@ export function ClassScheduler() {
         .from('classes')
         .insert({
           ...classData,
-          max_students: parseInt(classData.max_students as unknown as string),
-          is_recurring: isRecurring
+          max_students: parseInt(classData.max_students as unknown as string)
         } as any)
         .select()
         .single() as { data: Class | null; error: any };
@@ -170,8 +167,7 @@ export function ClassScheduler() {
         .from('classes')
         .update({
           ...data,
-          max_students: parseInt(data.max_students as unknown as string),
-          is_recurring: isRecurring
+          max_students: parseInt(data.max_students as unknown as string)
         } as any)
         .eq('id', id) as { data: null; error: any };
 
@@ -248,7 +244,6 @@ export function ClassScheduler() {
       }
     }
     
-    setIsRecurring(cls.is_recurring ?? true);
     setClassForm({
       gym_id: cls.gym_id,
       name: cls.name,
@@ -291,7 +286,6 @@ export function ClassScheduler() {
       instructor: instructorName,
       max_students: parseInt(classForm.max_students),
       class_type_id: classForm.class_type_id || null,
-      is_recurring: isRecurring,
     };
 
     if (isEditing) {
@@ -323,19 +317,6 @@ export function ClassScheduler() {
     return instructor;
   };
 
-  const getNextOccurrence = (classDate: string, isRecurring: boolean) => {
-    if (!isRecurring) return classDate;
-
-    const classDateObj = parseISO(classDate);
-    const today = new Date();
-
-    if (classDateObj >= today) return classDate;
-
-    const daysUntilNext = (classDateObj.getDay() - today.getDay() + 7) % 7 || 7;
-    const nextDate = addWeeks(today, Math.floor(daysUntilNext / 7));
-    return nextDate.toISOString().split('T')[0];
-  };
-
   return (
     <div className="space-y-6">
       <Card>
@@ -347,26 +328,6 @@ export function ClassScheduler() {
           <Button onClick={() => setAddClassDialogOpen(true)}>
             Add Class
           </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent>
-          <div className="space-y-2">
-            <Label htmlFor="is_recurring">Recurrence</Label>
-            <Select 
-              value={isRecurring ? 'recurring' : 'one-time'}
-              onValueChange={(value) => setIsRecurring(value === 'recurring')}
-            >
-              <SelectTrigger id="is_recurring">
-                <SelectValue placeholder="Select recurrence" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="recurring">Recurring</SelectItem>
-                <SelectItem value="one-time">One-Time</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
         </CardContent>
       </Card>
 
@@ -386,7 +347,6 @@ export function ClassScheduler() {
                   <TableHead>Instructor</TableHead>
                   <TableHead>Max Students</TableHead>
                   <TableHead>Actions</TableHead>
-                  <TableHead>Recurrence</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -419,15 +379,6 @@ export function ClassScheduler() {
                           )}
                         </Button>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      {cls.is_recurring ? (
-                        <span className="flex items-center text-green-600">
-                          <Repeat className="h-4 w-4 mr-1" /> Recurring
-                        </span>
-                      ) : (
-                        'One-Time'
-                      )}
                     </TableCell>
                   </TableRow>
                 ))}
