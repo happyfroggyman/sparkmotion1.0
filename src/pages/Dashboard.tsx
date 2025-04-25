@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, ErrorEvent, ReactNode } from 'react';
+
+import React, { useState, useEffect, useRef, ErrorInfo, ReactNode } from 'react';
 import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
