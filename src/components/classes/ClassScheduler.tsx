@@ -34,7 +34,7 @@ export function ClassScheduler() {
     max_students: '10',
     class_type_id: '',
     id: '',
-    is_recurring: false,
+    is_recurring: true,
     day_of_week: undefined as string | undefined
   });
 
@@ -275,8 +275,8 @@ export function ClassScheduler() {
       max_students: '10',
       class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
       id: '',
-      is_recurring: false,
-      day_of_week: undefined as string | undefined
+      is_recurring: true,
+      day_of_week: undefined
     });
   };
 
