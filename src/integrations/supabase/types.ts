@@ -108,10 +108,12 @@ export type Database = {
           class_type_id: string | null
           created_at: string | null
           date: string
+          day_of_week: string | null
           end_time: string
           gym_id: string
           id: string
           instructor: string
+          is_recurring: boolean | null
           max_students: number
           name: string
           start_time: string
@@ -120,10 +122,12 @@ export type Database = {
           class_type_id?: string | null
           created_at?: string | null
           date: string
+          day_of_week?: string | null
           end_time: string
           gym_id: string
           id?: string
           instructor: string
+          is_recurring?: boolean | null
           max_students?: number
           name: string
           start_time: string
@@ -132,10 +136,12 @@ export type Database = {
           class_type_id?: string | null
           created_at?: string | null
           date?: string
+          day_of_week?: string | null
           end_time?: string
           gym_id?: string
           id?: string
           instructor?: string
+          is_recurring?: boolean | null
           max_students?: number
           name?: string
           start_time?: string

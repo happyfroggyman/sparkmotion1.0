@@ -15,6 +15,7 @@ import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Checkbox } from '@/components/ui/checkbox';
 
 type Class = Database['public']['Tables']['classes']['Row'];
 type ClassType = Database['public']['Tables']['class_types']['Row'];
@@ -33,6 +34,7 @@ export function ClassScheduler() {
     max_students: '10',
     class_type_id: '',
     id: '',
+    is_recurring: false
   });
 
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
@@ -254,6 +256,8 @@ export function ClassScheduler() {
       max_students: cls.max_students.toString(),
       class_type_id: cls.class_type_id || '',
       id: cls.id,
+      is_recurring: cls.is_recurring,
+      day_of_week: cls.day_of_week
     });
     setAddClassDialogOpen(true);
   };
@@ -270,28 +274,37 @@ export function ClassScheduler() {
       max_students: '10',
       class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
       id: '',
+      is_recurring: false
     });
   };
 
-  const handleAddClass = () => {
-    const selectedStaff = staffUsers?.find(staff => staff.id === classForm.instructor);
-    const instructorName = selectedStaff ? selectedStaff.fullName : '';
+  const handleAddClass = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    let dayOfWeek = null;
+    if (classForm.is_recurring) {
+      const date = new Date(classForm.date);
+      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      dayOfWeek = days[date.getDay()];
+    }
 
-    const newClass = {
-      gym_id: classForm.gym_id,
+    const classData = {
+      gym_id: profile?.gym_id,
       name: classForm.name,
       date: classForm.date,
       start_time: classForm.start_time,
       end_time: classForm.end_time,
-      instructor: instructorName,
+      instructor: classForm.instructor,
       max_students: parseInt(classForm.max_students),
-      class_type_id: classForm.class_type_id || null,
+      class_type_id: classForm.class_type_id,
+      is_recurring: classForm.is_recurring,
+      day_of_week: dayOfWeek
     };
 
     if (isEditing) {
-      updateClassMutation.mutate({ id: classForm.id!, data: newClass });
+      updateClassMutation.mutate({ id: classForm.id!, data: classData });
     } else {
-      addClassMutation.mutate(newClass);
+      addClassMutation.mutate(classData);
     }
   };
 
@@ -353,7 +366,9 @@ export function ClassScheduler() {
                 {classes?.map(cls => (
                   <TableRow key={cls.id}>
                     <TableCell>{cls.name}</TableCell>
-                    <TableCell>{format(new Date(cls.date), 'MMM d, yyyy')}</TableCell>
+                    <TableCell>
+                      {cls.is_recurring ? `Every ${cls.day_of_week}` : format(new Date(cls.date), 'MMM d, yyyy')}
+                    </TableCell>
                     <TableCell>{`${cls.start_time} - ${cls.end_time}`}</TableCell>
                     <TableCell>{getInstructorDisplayName(cls.instructor)}</TableCell>
                     <TableCell>{cls.max_students}</TableCell>
@@ -498,6 +513,16 @@ export function ClassScheduler() {
                 value={classForm.max_students}
                 onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
               />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="is_recurring"
+                checked={classForm.is_recurring}
+                onCheckedChange={(checked) => 
+                  setClassForm({ ...classForm, is_recurring: checked as boolean })
+                }
+              />
+              <Label htmlFor="is_recurring">Recurring weekly class</Label>
             </div>
           </div>
           <DialogFooter>
