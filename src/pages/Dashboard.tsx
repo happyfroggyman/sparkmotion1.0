@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
-import { Pencil, Save, Plus } from 'lucide-react';
+import { Pencil, Save, Plus, X } from 'lucide-react';
 import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { DraggableWidget } from '@/components/dashboard/DraggableWidget';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
@@ -259,6 +259,15 @@ const Dashboard = () => {
     });
   };
 
+  // Toggle edit mode
+  const toggleEditMode = () => {
+    setIsEditing(!isEditing);
+    if (isEditing) {
+      // Save changes when leaving edit mode
+      saveConfig();
+    }
+  };
+
   // Convert widget instances to layout items for react-grid-layout
   const getLayoutItems = () => {
     return widgetInstances.map((widget) => ({
@@ -297,7 +306,7 @@ const Dashboard = () => {
               </Button>
             </>
           ) : (
-            <Button variant="outline" onClick={() => setIsEditing(true)}>
+            <Button variant="outline" onClick={toggleEditMode}>
               <Pencil className="h-4 w-4 mr-1" /> Edit Dashboard
             </Button>
           )}
