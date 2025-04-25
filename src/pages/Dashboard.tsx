@@ -35,6 +35,77 @@ interface DashboardConfig {
   updated_at: string;
 }
 
+// Edit mode component for managing widgets
+const DashboardEditMode: React.FC<{
+  widgetInstances: WidgetInstance[];
+  availableWidgets: WidgetDefinition[];
+  onAddWidget: (widgetId: string) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}> = ({ widgetInstances, availableWidgets, onAddWidget, onSave, onCancel }) => {
+  console.log('Rendering edit mode with:', widgetInstances);
+  
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <h2 className="text-xl font-bold">Customize Dashboard</h2>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={onCancel}>
+            <X className="h-4 w-4 mr-1" /> Cancel
+          </Button>
+          <Button onClick={onSave}>
+            <Save className="h-4 w-4 mr-1" /> Save Layout
+          </Button>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <h3 className="text-lg font-semibold mb-2">Current Widgets</h3>
+          <div className="space-y-2">
+            {widgetInstances.map((widget) => {
+              const widgetDef = availableWidgets.find(w => w.id === widget.widgetId);
+              return (
+                <div key={widget.instanceId} className="p-3 border rounded-md flex items-center justify-between">
+                  <div>
+                    <p className="font-medium">{widgetDef?.name || widget.widgetId}</p>
+                    <p className="text-sm text-muted-foreground">{widgetDef?.description || 'Widget'}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        
+        <div>
+          <h3 className="text-lg font-semibold mb-2">Add Widgets</h3>
+          <div className="space-y-2">
+            {availableWidgets.map((widget) => {
+              const isAdded = widgetInstances.some(w => w.widgetId === widget.id);
+              return (
+                <div key={widget.id} className="p-3 border rounded-md flex items-center justify-between">
+                  <div>
+                    <p className="font-medium">{widget.name}</p>
+                    <p className="text-sm text-muted-foreground">{widget.description}</p>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => onAddWidget(widget.id)}
+                    disabled={isAdded}
+                  >
+                    <Plus className="h-4 w-4 mr-1" /> 
+                    {isAdded ? 'Added' : 'Add'}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const Dashboard = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -265,6 +336,31 @@ const Dashboard = () => {
     if (isEditing) {
       // Save changes when leaving edit mode
       saveConfig();
+    }
+  };
+
+  // Cancel edit mode without saving
+  const cancelEditMode = () => {
+    setIsEditing(false);
+    // Reload the original config to discard changes
+    if (profile?.id) {
+      const fetchConfig = async () => {
+        try {
+          const { data } = await supabase
+            .from('dashboard_config')
+            .select('config')
+            .eq('user_id', profile.id)
+            .maybeSingle();
+
+          if (data?.config) {
+            setWidgetInstances(data.config as WidgetInstance[]);
+          }
+        } catch (error) {
+          console.error('Error reloading config:', error);
+        }
+      };
+      
+      fetchConfig();
     }
   };
 
