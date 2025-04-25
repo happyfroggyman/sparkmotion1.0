@@ -1,33 +1,22 @@
 
-import { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
-import { 
-  addDays, format, startOfWeek, isSameDay, addWeeks, subWeeks, 
-  startOfMonth, endOfMonth, addMonths, subMonths, eachDayOfInterval, 
-  parse, startOfDay, endOfDay, parseISO
-} from 'date-fns';
-import { cn } from '@/lib/utils';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { Calendar, momentLocalizer, View } from 'react-big-calendar';
+import moment from 'moment';
+import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import ClassItem from './ClassItem';
-import TimeSlotClassItem from './TimeSlotClassItem';
+import { useToast } from '@/hooks/use-toast';
+import { Class } from '@/types/Class';
 
-// Define the Class interface to match our database schema
-interface Class {
+const localizer = momentLocalizer(moment);
+
+interface ClassEvent {
   id: string;
-  name: string;
-  date: string;
-  start_time: string;
-  end_time: string;
-  instructor: string;
-  max_students: number;
-  gym_id: string;
-  created_at: string;
+  title: string;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+  resource: Class;
 }
 
 interface ClassCalendarProps {
@@ -35,328 +24,156 @@ interface ClassCalendarProps {
   onUpdateInstructors?: (instructors: string[]) => void;
 }
 
-export const ClassCalendar = forwardRef<
-  { setAddClassDialogOpen: (open: boolean) => void; setFilterDialogOpen: (open: boolean) => void },
-  ClassCalendarProps
->(({ filterInstructor = '', onUpdateInstructors }, ref) => {
-  const [view, setView] = useState<'day' | 'week' | 'month'>('week');
-  const [currentDate, setCurrentDate] = useState(new Date());
-  
+export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCalendarProps) {
   const { profile } = useAuth();
-  
-  // Expose methods to parent component
-  useImperativeHandle(ref, () => ({
-    setAddClassDialogOpen: () => {}, // This will be implemented by the parent
-    setFilterDialogOpen: () => {}    // This will be implemented by the parent
-  }));
-  
-  // Define date range based on the view
-  const getDateRange = () => {
-    if (view === 'day') {
-      return {
-        start: startOfDay(currentDate),
-        end: endOfDay(currentDate),
-      };
-    } else if (view === 'week') {
-      const start = startOfWeek(currentDate, { weekStartsOn: 1 });
-      return {
-        start,
-        end: addDays(start, 6),
-      };
-    } else {
-      const start = startOfMonth(currentDate);
-      return {
-        start,
-        end: endOfMonth(currentDate),
-      };
-    }
-  };
+  const { toast } = useToast();
+  const [classes, setClasses] = useState<Class[]>([]);
+  const [events, setEvents] = useState<ClassEvent[]>([]);
+  const [viewDate, setViewDate] = useState<Date>(new Date());
+  const [view, setView] = useState<View>('month');
 
-  const dateRange = getDateRange();
-  
-  // Generate days based on current view
-  const days = view === 'month'
-    ? eachDayOfInterval({ start: dateRange.start, end: dateRange.end })
-    : view === 'week'
-    ? Array.from({ length: 7 }, (_, i) => addDays(dateRange.start, i))
-    : [currentDate];
-
-  // Time slots for day and week views (9AM to 6PM)
-  const timeSlots = Array.from({ length: 10 }, (_, i) => {
-    const hour = 9 + i;
-    const period = hour >= 12 ? 'PM' : 'AM';
-    const displayHour = hour > 12 ? hour - 12 : hour;
-    return `${displayHour}:00 ${period}`;
-  });
-  
-  // Height per hour for time slots
-  const heightPerHour = 80;
-  
-  // Fetch classes from Supabase
-  const { data: classes, isLoading } = useQuery({
-    queryKey: ['classes', profile?.gym_id, view, currentDate.toISOString(), filterInstructor],
-    queryFn: async () => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
-      }
-      
-      let query = supabase
-        .from('classes')
-        .select('*')
-        .eq('gym_id', profile.gym_id)
-        .gte('date', format(dateRange.start, 'yyyy-MM-dd'))
-        .lte('date', format(dateRange.end, 'yyyy-MM-dd'));
-      
-      if (filterInstructor) {
-        query = query.eq('instructor', filterInstructor);
-      }
-      
-      const { data, error } = await query;
-      
-      if (error) {
-        console.error('Error fetching classes:', error);
-        throw error;
-      }
-      
-      return data as Class[];
-    },
-    enabled: !!profile?.gym_id,
-  });
-  
-  // Update list of instructors when classes change
+  // Fetch classes from Supabase (only once on component mount)
   useEffect(() => {
-    if (classes && onUpdateInstructors) {
-      const uniqueInstructors = Array.from(
-        new Set(classes.map(cls => cls.instructor))
-      );
-      onUpdateInstructors(uniqueInstructors);
-    }
-  }, [classes, onUpdateInstructors]);
-  
-  // Get classes for a specific day
-  const getClassesForDay = (day: Date) => {
-    if (!classes) return [];
-    
-    return classes.filter(cls => {
+    const fetchClasses = async () => {
+      if (!profile?.gym_id) return;
+
       try {
-        return isSameDay(parseISO(cls.date), day);
-      } catch (e) {
-        console.error("Error parsing date:", e);
-        return false;
-      }
-    });
-  };
+        const { data, error } = await supabase
+          .from('classes')
+          .select('*')
+          .eq('gym_id', profile.gym_id);
 
-  // Navigation functions
-  const goToPrevious = () => {
-    if (view === 'day') {
-      setCurrentDate(addDays(currentDate, -1));
-    } else if (view === 'week') {
-      setCurrentDate(subWeeks(currentDate, 1));
-    } else {
-      setCurrentDate(subMonths(currentDate, 1));
-    }
-  };
+        if (error) {
+          throw error;
+        }
 
-  const goToNext = () => {
-    if (view === 'day') {
-      setCurrentDate(addDays(currentDate, 1));
-    } else if (view === 'week') {
-      setCurrentDate(addWeeks(currentDate, 1));
-    } else {
-      setCurrentDate(addMonths(currentDate, 1));
-    }
-  };
-  
-  const goToToday = () => {
-    setCurrentDate(new Date());
-  };
-  
-  return (
-    <Card className="h-full flex flex-col">
-      <CardHeader className="flex flex-row items-center border-b pb-4">
-        <div className="flex-1">
-          <CardTitle className="text-xl">Class Schedule</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {view === 'day'
-              ? format(currentDate, 'MMMM d, yyyy')
-              : view === 'week'
-              ? `${format(dateRange.start, 'MMM d')} - ${format(dateRange.end, 'MMM d, yyyy')}`
-              : format(currentDate, 'MMMM yyyy')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={goToToday}>
-            Today
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={goToPrevious}
-            aria-label="Previous"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={goToNext}
-            aria-label="Next"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+        if (data) {
+          setClasses(data as Class[]);
           
-          <Tabs value={view} onValueChange={(value) => setView(value as 'day' | 'week' | 'month')}>
-            <TabsList>
-              <TabsTrigger value="day">Day</TabsTrigger>
-              <TabsTrigger value="week">Week</TabsTrigger>
-              <TabsTrigger value="month">Month</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-      </CardHeader>
-      
-      <CardContent className="flex-grow overflow-auto p-0">
-        {isLoading ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center">
-              <CalendarIcon className="h-10 w-10 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground">Loading classes...</p>
-            </div>
-          </div>
-        ) : (
-          <>
-            {view === 'month' ? (
-              <div className="grid grid-cols-7 gap-px bg-muted p-1">
-                {/* Weekday headers */}
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
-                  <div key={day} className="text-center py-2 font-medium text-sm">
-                    {day}
-                  </div>
-                ))}
-                
-                {/* Calendar grid */}
-                {days.map((day) => (
-                  <div
-                    key={day.toString()}
-                    className={cn(
-                      "min-h-[120px] bg-card p-1 relative",
-                      isSameDay(day, new Date()) && "bg-primary/5",
-                      !isSameMonth(day, currentDate) && "opacity-50"
-                    )}
-                  >
-                    <div className={cn(
-                      "text-center h-6 w-6 rounded-full mx-auto mb-1 flex items-center justify-center text-sm",
-                      isSameDay(day, new Date()) && "bg-primary text-primary-foreground"
-                    )}>
-                      {format(day, 'd')}
-                    </div>
-                    <div className="max-h-[200px] overflow-y-auto">
-                      {getClassesForDay(day).map((cls) => (
-                        <ClassItem key={cls.id} classData={cls} />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col h-full">
-                {/* Day header for day view */}
-                {view === 'day' && (
-                  <div className="px-4 py-2 border-b">
-                    <h3 className="font-semibold">
-                      {format(currentDate, 'EEEE, MMMM d, yyyy')}
-                    </h3>
-                  </div>
-                )}
-                
-                {/* Week/Day view */}
-                <div className="flex flex-1 overflow-auto">
-                  {/* Time labels column */}
-                  <div className="flex-shrink-0 w-16 border-r">
-                    <div className="sticky top-0 h-12 border-b bg-background z-10"></div>
-                    {timeSlots.map((time) => (
-                      <div 
-                        key={time} 
-                        className="h-[80px] border-b flex items-start justify-end pr-2 text-xs text-muted-foreground"
-                        style={{ height: `${heightPerHour}px` }}
-                      >
-                        {time}
-                      </div>
-                    ))}
-                  </div>
-                  
-                  {/* Days columns */}
-                  <div className={`flex-grow grid ${view === 'day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
-                    {/* Day headers */}
-                    {days.map((day) => (
-                      <div key={day.toString()} className="flex flex-col">
-                        <div className={cn(
-                          "sticky top-0 h-12 border-b bg-background z-10 flex items-center justify-center",
-                          isSameDay(day, new Date()) && "bg-primary/5"
-                        )}>
-                          {view === 'week' && (
-                            <div className="text-center">
-                              <div className="text-sm font-medium">{format(day, 'EEE')}</div>
-                              <div className={cn(
-                                "text-sm",
-                                isSameDay(day, new Date()) && "bg-primary text-primary-foreground w-6 h-6 rounded-full flex items-center justify-center mx-auto"
-                              )}>
-                                {format(day, 'd')}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Time slots with classes */}
-                        <div className="relative" style={{ height: `${heightPerHour * timeSlots.length}px` }}>
-                          {/* Time slot grid lines */}
-                          {timeSlots.map((_, i) => (
-                            <div 
-                              key={i} 
-                              className="border-b absolute w-full" 
-                              style={{ top: `${i * heightPerHour}px`, height: `${heightPerHour}px` }}
-                            ></div>
-                          ))}
-                          
-                          {/* Classes positioned by time */}
-                          {getClassesForDay(day).map((cls) => (
-                            <TimeSlotClassItem 
-                              key={cls.id} 
-                              classData={cls} 
-                              heightPerHour={heightPerHour}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        )}
+          // Extract unique instructors for filtering
+          if (onUpdateInstructors) {
+            const instructors = [...new Set(data.map(cls => cls.instructor))];
+            onUpdateInstructors(instructors);
+          }
+        }
+      } catch (error: any) {
+        toast({
+          title: 'Error',
+          description: `Failed to load classes: ${error.message}`,
+          variant: 'destructive',
+        });
+      }
+    };
+
+    fetchClasses();
+  }, [profile, onUpdateInstructors]);
+
+  // Generate events based on current view date whenever classes or view date changes
+  useEffect(() => {
+    if (!classes.length) return;
+
+    const generateEvents = () => {
+      const filteredClasses = filterInstructor 
+        ? classes.filter(cls => cls.instructor === filterInstructor)
+        : classes;
         
-        {/* No classes message */}
-        {!isLoading && classes?.length === 0 && (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center">
-              <CalendarIcon className="h-10 w-10 text-muted-foreground mx-auto mb-4" />
-              <p>No classes scheduled</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                Click "Add Class" to schedule a new class
-              </p>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      // Determine view range based on current view and date
+      const viewStart = moment(viewDate).startOf(view === 'month' ? 'month' : view).startOf('week');
+      const viewEnd = moment(viewDate).endOf(view === 'month' ? 'month' : view).endOf('week');
+      
+      const newEvents: ClassEvent[] = [];
+
+      filteredClasses.forEach(cls => {
+        if (cls.is_recurring && cls.day_of_week) {
+          // For recurring classes, generate events for each matching day in the view range
+          const dayOfWeekIndex = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+            .findIndex(day => day === cls.day_of_week);
+            
+          if (dayOfWeekIndex !== -1) {
+            // Start from view start and find the first occurrence of this day of week
+            let currentDate = viewStart.clone();
+            if (currentDate.day() !== dayOfWeekIndex) {
+              currentDate = currentDate.day(dayOfWeekIndex);
+              if (currentDate.isBefore(viewStart)) {
+                currentDate.add(1, 'week');
+              }
+            }
+            
+            // Generate events for all occurrences in the view range
+            while (currentDate.isSameOrBefore(viewEnd)) {
+              const [startHours, startMinutes] = cls.start_time.split(':').map(Number);
+              const [endHours, endMinutes] = cls.end_time.split(':').map(Number);
+              
+              const eventStart = currentDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+              const eventEnd = currentDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+              
+              newEvents.push({
+                id: `${cls.id}-${currentDate.format('YYYY-MM-DD')}`,
+                title: cls.name,
+                start: eventStart,
+                end: eventEnd,
+                allDay: false,
+                resource: cls,
+              });
+              
+              // Move to next week
+              currentDate.add(1, 'week');
+            }
+          }
+        } else {
+          // For non-recurring classes
+          const classDate = moment(cls.date);
+          
+          // Only include if it falls within the view range
+          if (classDate.isBetween(viewStart, viewEnd, null, '[]')) {
+            const [startHours, startMinutes] = cls.start_time.split(':').map(Number);
+            const [endHours, endMinutes] = cls.end_time.split(':').map(Number);
+            
+            const eventStart = classDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+            const eventEnd = classDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+            
+            newEvents.push({
+              id: cls.id,
+              title: cls.name,
+              start: eventStart,
+              end: eventEnd,
+              allDay: false,
+              resource: cls,
+            });
+          }
+        }
+      });
+      
+      setEvents(newEvents);
+    };
+
+    generateEvents();
+  }, [classes, viewDate, view, filterInstructor]);
+
+  // Custom event component with styling
+  const EventComponent = ({ event }: { event: ClassEvent }) => (
+    <div className="p-1 text-xs overflow-hidden text-ellipsis whitespace-nowrap">
+      {event.title}
+    </div>
   );
-});
 
-// Helper function to check if a date is in the same month
-function isSameMonth(date1: Date, date2: Date) {
-  return date1.getMonth() === date2.getMonth() && date1.getFullYear() === date2.getFullYear();
+  return (
+    <div className="h-full">
+      <Calendar
+        localizer={localizer}
+        events={events}
+        startAccessor="start"
+        endAccessor="end"
+        style={{ height: '100%' }}
+        components={{
+          event: EventComponent,
+        }}
+        date={viewDate}
+        onNavigate={(newDate) => setViewDate(newDate)}
+        onView={(newView) => setView(newView)}
+        defaultView="month"
+        views={['month', 'week', 'day']}
+      />
+    </div>
+  );
 }
-
-ClassCalendar.displayName = 'ClassCalendar';
