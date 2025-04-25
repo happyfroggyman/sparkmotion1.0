@@ -30,7 +30,7 @@ export function DraggableWidget({
           className={cn(
             "mb-6 relative transition-shadow",
             isEditing && "hover:cursor-move",
-            snapshot.isDragging && "shadow-lg"
+            snapshot.isDragging && "shadow-lg ring-2 ring-primary"
           )}
         >
           <Card className={cn(
@@ -58,7 +58,7 @@ export function DraggableWidget({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 rounded-full cursor-grab bg-background text-muted-foreground hover:text-primary"
+                  className="h-8 w-8 rounded-full cursor-grab bg-background text-muted-foreground hover:text-primary hover:bg-primary/10"
                 >
                   <GripVertical className="h-4 w-4" />
                 </Button>

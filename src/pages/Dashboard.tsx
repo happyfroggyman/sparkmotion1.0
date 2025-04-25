@@ -90,7 +90,7 @@ const Dashboard = () => {
         .from('dashboard_config')
         .upsert({ 
           user_id: profile.id, 
-          config: widgetInstances as any,
+          config: widgetInstances,
           updated_at: new Date().toISOString()
         }, { 
           onConflict: 'user_id' 
@@ -121,13 +121,31 @@ const Dashboard = () => {
 
   // Handle drag-and-drop reordering
   const onDragEnd = (result: DropResult) => {
+    // Dropped outside the list or no destination
     if (!result.destination) return;
+    
+    // If dropped in the same position, do nothing
+    if (result.source.index === result.destination.index) return;
 
+    console.log('Drag end:', result);
+    
+    // Create a new array to avoid mutating state directly
     const newWidgetInstances = Array.from(widgetInstances);
+    
+    // Remove the dragged item
     const [removed] = newWidgetInstances.splice(result.source.index, 1);
+    
+    // Insert the item at the new position
     newWidgetInstances.splice(result.destination.index, 0, removed);
     
+    // Update the state with the new order
     setWidgetInstances(newWidgetInstances);
+    
+    // Show a toast notification to indicate successful reordering
+    toast({
+      title: 'Widget reordered',
+      description: 'Remember to save your layout to make changes permanent.',
+    });
   };
 
   // Add a new widget
