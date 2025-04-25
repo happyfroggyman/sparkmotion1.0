@@ -78,8 +78,10 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
         : classes;
         
       // Determine view range based on current view and date
-      const viewStart = moment(viewDate).startOf(view === 'month' ? 'month' : view).startOf('week');
-      const viewEnd = moment(viewDate).endOf(view === 'month' ? 'month' : view).endOf('week');
+      // Fix: Use string literals for startOf and endOf methods
+      const viewStartDate = view === 'month' ? 'month' : (view === 'week' ? 'week' : 'day');
+      const viewStart = moment(viewDate).startOf(viewStartDate).startOf('week');
+      const viewEnd = moment(viewDate).endOf(viewStartDate).endOf('week');
       
       const newEvents: ClassEvent[] = [];
 
