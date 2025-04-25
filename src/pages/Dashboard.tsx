@@ -15,6 +15,15 @@ import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 interface WidgetInstance {
   instanceId: string;
   widgetId: string;
+  // Add index signature to make it compatible with Json type
+  [key: string]: string;
+}
+
+// Define dashboard config interface to match Supabase table structure
+interface DashboardConfig {
+  user_id: string;
+  config: WidgetInstance[];
+  updated_at: string;
 }
 
 const Dashboard = () => {
@@ -86,13 +95,16 @@ const Dashboard = () => {
     try {
       setIsLoading(true);
       
+      // Create a properly structured object for the upsert operation
+      const dashboardConfig: DashboardConfig = {
+        user_id: profile.id,
+        config: widgetInstances,
+        updated_at: new Date().toISOString()
+      };
+      
       const { error } = await supabase
         .from('dashboard_config')
-        .upsert({ 
-          user_id: profile.id, 
-          config: widgetInstances,
-          updated_at: new Date().toISOString()
-        }, { 
+        .upsert(dashboardConfig, { 
           onConflict: 'user_id' 
         });
 
