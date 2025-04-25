@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -7,13 +8,8 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Pencil, Save, Plus } from 'lucide-react';
 import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
+import { DraggableWidget } from '@/components/dashboard/DraggableWidget';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
-import { Responsive, WidthProvider } from 'react-grid-layout';
-import 'react-grid-layout/css/styles.css';
-import 'react-resizable/css/styles.css';
-
-// Create a responsive grid layout with width provider
-const ResponsiveGridLayout = WidthProvider(Responsive);
 
 // Interface for widget instance with unique ID and position
 interface WidgetInstance {
@@ -106,7 +102,6 @@ const Dashboard = () => {
     
     try {
       setIsLoading(true);
-      console.log('Saving widget configuration:', widgetInstances);
       
       // Create a properly structured object for the upsert operation
       const dashboardConfig: DashboardConfig = {
@@ -144,33 +139,33 @@ const Dashboard = () => {
     }
   };
 
-  // Handle layout change for the grid
-  const onLayoutChange = (layout: any, layouts: any) => {
-    console.log("Layout changed:", layout);
+  // Handle drag-and-drop reordering
+  const onDragEnd = (result: DropResult) => {
+    // Dropped outside the list or no destination
+    if (!result.destination) return;
     
-    // Update widget instances with new positions from the layout
-    const updatedWidgets = widgetInstances.map(widget => {
-      const layoutItem = layout.find((item: any) => item.i === widget.instanceId);
-      if (layoutItem) {
-        return {
-          ...widget,
-          position: {
-            x: layoutItem.x,
-            y: layoutItem.y,
-            w: layoutItem.w,
-            h: layoutItem.h
-          }
-        };
-      }
-      return widget;
-    });
+    // If dropped in the same position, do nothing
+    if (result.source.index === result.destination.index) return;
 
-    setWidgetInstances(updatedWidgets);
+    console.log('Drag end:', result);
     
-    if (!isEditing) {
-      // If not in edit mode, automatically save on layout change
-      setWidgetInstances(updatedWidgets);
-    }
+    // Create a new array to avoid mutating state directly
+    const newWidgetInstances = Array.from(widgetInstances);
+    
+    // Remove the dragged item
+    const [removed] = newWidgetInstances.splice(result.source.index, 1);
+    
+    // Insert the item at the new position
+    newWidgetInstances.splice(result.destination.index, 0, removed);
+    
+    // Update the state with the new order
+    setWidgetInstances(newWidgetInstances);
+    
+    // Show a toast notification to indicate successful reordering
+    toast({
+      title: 'Widget reordered',
+      description: 'Remember to save your layout to make changes permanent.',
+    });
   };
 
   // Add a new widget
@@ -194,46 +189,23 @@ const Dashboard = () => {
     setWidgetInstances(widgetInstances.filter(widget => widget.instanceId !== instanceId));
   };
 
-  // Convert widgets to grid layout
-  const getLayoutItems = () => {
-    return widgetInstances.map(widget => ({
-      i: widget.instanceId,
-      x: widget.position?.x || 0,
-      y: widget.position?.y || 0,
-      w: widget.position?.w || 4,
-      h: widget.position?.h || 4,
-      static: !isEditing
-    }));
-  };
-
   // Map widget instances to their corresponding widget components
   const renderWidgets = () => {
-    // For debugging
-    console.log('Current widget instances:', widgetInstances);
-    console.log('Current layout:', getLayoutItems());
-
-    return widgetInstances.map((instance) => {
+    return widgetInstances.map((instance, index) => {
       const widget = availableWidgets.find(w => w.id === instance.widgetId);
       
       if (!widget) return null;
       
       return (
-        <div key={instance.instanceId} className="widget-container">
-          <div className="relative h-full border rounded-lg shadow bg-card">
-            {isEditing && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute top-1 right-1 z-10 h-8 w-8 rounded-full bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
-                onClick={() => deleteWidget(instance.instanceId)}
-              >
-                <span className="sr-only">Delete widget</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
-              </Button>
-            )}
-            {widget.component}
-          </div>
-        </div>
+        <DraggableWidget
+          key={instance.instanceId}
+          id={instance.instanceId}
+          index={index}
+          isEditing={isEditing}
+          onDelete={deleteWidget}
+        >
+          {widget.component}
+        </DraggableWidget>
       );
     });
   };
@@ -268,29 +240,20 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="flex justify-center items-center p-12">
-          <div className="text-center">
-            <p className="text-muted-foreground">Loading your dashboard...</p>
-          </div>
-        </div>
-      ) : (
-        <ResponsiveGridLayout
-          className="layout"
-          layouts={{ lg: getLayoutItems() }}
-          breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
-          cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
-          rowHeight={100}
-          margin={[16, 16]}
-          containerPadding={[0, 0]}
-          onLayoutChange={(layout, layouts) => onLayoutChange(layout, layouts)}
-          isDraggable={isEditing}
-          isResizable={isEditing}
-          useCSSTransforms={true}
-        >
-          {renderWidgets()}
-        </ResponsiveGridLayout>
-      )}
+      <DragDropContext onDragEnd={onDragEnd}>
+        <Droppable droppableId="dashboard-widgets">
+          {(provided) => (
+            <div 
+              {...provided.droppableProps}
+              ref={provided.innerRef}
+              className="space-y-6"
+            >
+              {renderWidgets()}
+              {provided.placeholder}
+            </div>
+          )}
+        </Droppable>
+      </DragDropContext>
       
       <AddWidgetDialog
         open={isAddingWidget}
