@@ -218,6 +218,18 @@ const Dashboard = () => {
 
   // Add a new widget
   const addWidget = (widgetId: string) => {
+    // Check if the widgetId exists in availableWidgets
+    const widgetDefinition = availableWidgets.find(w => w.id === widgetId);
+    if (!widgetDefinition) {
+      console.error('Invalid widget ID:', widgetId);
+      toast({
+        title: 'Error adding widget',
+        description: 'The selected widget type is invalid.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
     const newInstance: WidgetInstance = {
       instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       widgetId,
@@ -257,6 +269,10 @@ const Dashboard = () => {
       h: widget.position.h,
     }));
   };
+
+  // Debug logs to diagnose the issue
+  console.log('Current widgetInstances:', widgetInstances);
+  console.log('Available widgets:', availableWidgets);
 
   return (
     <DashboardLayout>
@@ -311,9 +327,17 @@ const Dashboard = () => {
                   containerPadding={[0, 0]}
                 >
                   {widgetInstances.map((instance) => {
-                    const widget = availableWidgets.find(w => w.id === instance.widgetId);
+                    // Find the widget definition by ID
+                    const widgetDef = availableWidgets.find(w => w.id === instance.widgetId);
                     
-                    if (!widget) return null;
+                    if (!widgetDef) {
+                      console.error('Widget definition not found for ID:', instance.widgetId);
+                      return (
+                        <div key={instance.instanceId} className="border border-red-500 p-4 bg-red-50 rounded">
+                          <p>Invalid widget type: {instance.widgetId}</p>
+                        </div>
+                      );
+                    }
                     
                     return (
                       <div key={instance.instanceId} className={`${isEditing ? 'border-dashed border-2 border-primary/50' : ''}`}>
@@ -323,7 +347,7 @@ const Dashboard = () => {
                           isEditing={isEditing}
                           onDelete={deleteWidget}
                         >
-                          {widget.component}
+                          {widgetDef.component}
                         </DraggableWidget>
                       </div>
                     );
@@ -342,9 +366,17 @@ const Dashboard = () => {
                   className="space-y-6"
                 >
                   {widgetInstances.map((instance, index) => {
-                    const widget = availableWidgets.find(w => w.id === instance.widgetId);
+                    // Find the widget definition by ID
+                    const widgetDef = availableWidgets.find(w => w.id === instance.widgetId);
                     
-                    if (!widget) return null;
+                    if (!widgetDef) {
+                      console.error('Widget definition not found for ID:', instance.widgetId);
+                      return (
+                        <div key={instance.instanceId} className="border border-red-500 p-4 bg-red-50 rounded">
+                          <p>Invalid widget type: {instance.widgetId}</p>
+                        </div>
+                      );
+                    }
                     
                     return (
                       <DraggableWidget
@@ -354,7 +386,7 @@ const Dashboard = () => {
                         isEditing={isEditing}
                         onDelete={deleteWidget}
                       >
-                        {widget.component}
+                        {widgetDef.component}
                       </DraggableWidget>
                     );
                   })}
