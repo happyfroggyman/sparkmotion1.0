@@ -15,7 +15,6 @@ import { WidgetInstance } from '@/types/Dashboard';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 
-// Simple error boundary component
 class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean}> {
   constructor(props: {children: React.ReactNode}) {
     super(props);
@@ -42,7 +41,7 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
   }
 }
 
-const Dashboard = () => {
+export default function Dashboard() {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
@@ -55,7 +54,6 @@ const Dashboard = () => {
   console.log('Dashboard rendering, isEditing:', isEditing);
   console.log('DashboardEditMode component available:', typeof DashboardEditMode === 'function');
 
-  // Update container width on resize
   useEffect(() => {
     const updateWidth = () => {
       if (containerRef.current) {
@@ -68,7 +66,6 @@ const Dashboard = () => {
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
-  // Fetch widget configuration from Supabase
   useEffect(() => {
     const fetchConfig = async () => {
       if (!profile?.id) return;
@@ -86,7 +83,6 @@ const Dashboard = () => {
         }
 
         if (data?.config) {
-          // Ensure each widget has a unique instanceId and position
           const processedWidgets = (data.config as WidgetInstance[]).map((widget) => ({
             ...widget,
             instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -101,7 +97,6 @@ const Dashboard = () => {
           console.log('Loaded widgets from Supabase:', processedWidgets);
           setWidgetInstances(processedWidgets);
         } else {
-          // If no configuration found, use the default widgets
           const defaultInstances = defaultWidgetIds.map((widgetId, index) => ({
             instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             widgetId,
@@ -126,7 +121,6 @@ const Dashboard = () => {
     fetchConfig();
   }, [profile?.id]);
 
-  // Save widget configuration to Supabase
   const saveConfig = async () => {
     if (!profile?.id) return;
     
@@ -168,34 +162,25 @@ const Dashboard = () => {
     }
   };
 
-  // Handle drag-and-drop reordering
   const onDragEnd = (result: DropResult) => {
-    // Dropped outside the list or no destination
     if (!result.destination) return;
     
-    // If dropped in the same position, do nothing
     if (result.source.index === result.destination.index) return;
 
     console.log('Drag end:', result);
     
-    // Create a new array to avoid mutating state directly
     const newWidgetInstances = Array.from(widgetInstances);
     
-    // Remove the dragged item
     const [removed] = newWidgetInstances.splice(result.source.index, 1);
     
-    // Insert the item at the new position
     newWidgetInstances.splice(result.destination.index, 0, removed);
     
-    // Update the state with the new order
     setWidgetInstances(newWidgetInstances);
   };
 
-  // Handle grid layout change from react-grid-layout
   const onLayoutChange = (layout: any[]) => {
     console.log('Layout changed:', layout);
 
-    // Update widget positions based on the new layout
     const updatedWidgets = widgetInstances.map(widget => {
       const layoutItem = layout.find(item => item.i === widget.instanceId);
       if (layoutItem) {
@@ -215,40 +200,24 @@ const Dashboard = () => {
     setWidgetInstances(updatedWidgets);
   };
 
-  // Add a new widget
-  const addWidget = (widgetId: string) => {
-    // Check if the widgetId exists in availableWidgets
-    const widgetDefinition = availableWidgets.find(w => w.id === widgetId);
-    if (!widgetDefinition) {
-      console.error('Invalid widget ID:', widgetId);
-      toast({
-        title: 'Error adding widget',
-        description: 'The selected widget type is invalid.',
-        variant: 'destructive'
-      });
-      return;
-    }
+  const handleAddWidget = (widgetId: string) => {
+    const widgetDef = availableWidgets.find(w => w.id === widgetId);
+    if (!widgetDef) return;
 
     const newInstance: WidgetInstance = {
-      instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      instanceId: `${widgetId}-${Date.now()}`,
       widgetId,
       position: { 
-        x: 0,
-        y: 0,
+        x: 0, 
+        y: widgetInstances.length * 2, 
         w: 4, 
         h: 4 
       }
     };
     
     setWidgetInstances([...widgetInstances, newInstance]);
-    
-    toast({
-      title: 'Widget added',
-      description: 'A new widget has been added to your dashboard.',
-    });
   };
 
-  // Delete a widget
   const deleteWidget = (instanceId: string) => {
     setWidgetInstances(widgetInstances.filter(widget => widget.instanceId !== instanceId));
     
@@ -258,7 +227,6 @@ const Dashboard = () => {
     });
   };
 
-  // Toggle edit mode
   const toggleEditMode = () => {
     console.log('Toggling edit mode, current state:', isEditing);
     console.log('DashboardEditMode component check before toggle:', typeof DashboardEditMode === 'function');
@@ -266,15 +234,12 @@ const Dashboard = () => {
     setIsEditing(!isEditing);
     
     if (isEditing) {
-      // Save changes when leaving edit mode
       saveConfig();
     }
   };
 
-  // Cancel edit mode without saving
   const cancelEditMode = () => {
     setIsEditing(false);
-    // Reload the original config to discard changes
     if (profile?.id) {
       const fetchConfig = async () => {
         try {
@@ -296,7 +261,6 @@ const Dashboard = () => {
     }
   };
 
-  // Convert widget instances to layout items for react-grid-layout
   const getLayoutItems = () => {
     return widgetInstances.map((widget) => ({
       i: widget.instanceId,
@@ -307,7 +271,6 @@ const Dashboard = () => {
     }));
   };
 
-  // Debug logs
   console.log('Current widgetInstances:', widgetInstances);
   console.log('Available widgets:', availableWidgets);
   console.log('DashboardEditMode component available:', typeof DashboardEditMode === 'function');
@@ -348,7 +311,7 @@ const Dashboard = () => {
             <DashboardEditMode
               currentWidgets={widgetInstances}
               availableWidgets={availableWidgets}
-              onAddWidget={addWidget}
+              onAddWidget={handleAddWidget}
               onRemoveWidget={deleteWidget}
               onClose={toggleEditMode}
             />
@@ -362,7 +325,6 @@ const Dashboard = () => {
                     className="space-y-6"
                   >
                     {widgetInstances.map((instance, index) => {
-                      // Find the widget definition by ID
                       const widgetDef = availableWidgets.find(w => w.id === instance.widgetId);
                       
                       if (!widgetDef) {
@@ -403,6 +365,4 @@ const Dashboard = () => {
       />
     </DashboardLayout>
   );
-};
-
-export default Dashboard;
+}

@@ -1,101 +1,86 @@
 
 import React from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, X, Save } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { WidgetDefinition } from './WidgetTypes';
 import { WidgetInstance } from '@/types/Dashboard';
 
 interface DashboardEditModeProps {
   currentWidgets: WidgetInstance[];
-  availableWidgets: WidgetInstance[];
-  onAddWidget: (newWidget: WidgetInstance) => void;
+  availableWidgets: WidgetDefinition[];
+  onAddWidget: (widgetId: string) => void;
   onRemoveWidget: (widgetId: string) => void;
   onClose: () => void;
 }
 
-export function DashboardEditMode({ 
-  currentWidgets, 
-  availableWidgets, 
-  onAddWidget, 
-  onRemoveWidget, 
-  onClose 
+export function DashboardEditMode({
+  currentWidgets,
+  availableWidgets,
+  onAddWidget,
+  onRemoveWidget,
+  onClose,
 }: DashboardEditModeProps) {
-  console.log('DashboardEditMode rendering with:', {
-    currentWidgets,
-    availableWidgets
-  });
-  
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <h2 className="text-xl font-bold">Customize Dashboard</h2>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={onClose}>
-            <X className="h-4 w-4 mr-1" /> Cancel
-          </Button>
-          <Button onClick={onClose}>
-            <Save className="h-4 w-4 mr-1" /> Save Layout
-          </Button>
-        </div>
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-semibold">Customize Dashboard</h2>
+        <Button onClick={onClose} variant="outline">Done</Button>
       </div>
-      
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <h3 className="text-lg font-semibold mb-2">Current Widgets</h3>
-          <div className="space-y-2">
-            {currentWidgets.map((widget) => (
-              <div key={widget.instanceId} className="p-3 border rounded-md flex items-center justify-between">
-                <div>
-                  <p className="font-medium">{widget.widgetId}</p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onRemoveWidget(widget.instanceId)}
-                >
-                  <X className="h-4 w-4 mr-1" /> Remove
-                </Button>
-              </div>
-            ))}
-            {currentWidgets.length === 0 && (
-              <p className="text-muted-foreground text-center p-4 border rounded-md">
-                No widgets added yet. Add some from the right panel.
-              </p>
-            )}
-          </div>
-        </div>
-        
-        <div>
-          <h3 className="text-lg font-semibold mb-2">Available Widgets</h3>
-          <div className="space-y-2">
-            {availableWidgets.map((widget) => {
-              const isAdded = currentWidgets.some(w => w.widgetId === widget.id);
-              return (
-                <div key={widget.id} className="p-3 border rounded-md flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">{widget.name}</p>
-                    <p className="text-sm text-muted-foreground">{widget.description}</p>
-                  </div>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => onAddWidget({
-                      instanceId: `${widget.id}-${Date.now()}`,
-                      widgetId: widget.id,
-                      position: { x: 0, y: 0, w: 4, h: 4 }
-                    })}
-                    disabled={isAdded}
+        <Card>
+          <CardContent className="pt-6">
+            <h3 className="text-lg font-semibold mb-4">Current Widgets</h3>
+            <ScrollArea className="h-[400px] pr-4">
+              <div className="space-y-2">
+                {currentWidgets.map((widget) => (
+                  <div 
+                    key={widget.instanceId} 
+                    className="flex items-center justify-between p-3 border rounded-lg"
                   >
-                    <Plus className="h-4 w-4 mr-1" /> 
-                    {isAdded ? 'Added' : 'Add'}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+                    <span className="text-sm font-medium">{widget.widgetId}</span>
+                    <Button 
+                      variant="destructive" 
+                      size="sm"
+                      onClick={() => onRemoveWidget(widget.instanceId)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <h3 className="text-lg font-semibold mb-4">Available Widgets</h3>
+            <ScrollArea className="h-[400px] pr-4">
+              <div className="space-y-2">
+                {availableWidgets.map((widget) => (
+                  <div 
+                    key={widget.id} 
+                    className="flex items-center justify-between p-3 border rounded-lg"
+                  >
+                    <div>
+                      <p className="font-medium">{widget.name}</p>
+                      <p className="text-sm text-muted-foreground">{widget.description}</p>
+                    </div>
+                    <Button 
+                      size="sm"
+                      onClick={() => onAddWidget(widget.id)}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
 }
-
-export default DashboardEditMode;
