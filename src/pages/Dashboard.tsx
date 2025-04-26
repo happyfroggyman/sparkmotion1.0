@@ -1,69 +1,50 @@
 
-import React, { useState, useEffect, useRef } from 'react';
-import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
-import { Pencil, Save, Plus, X } from 'lucide-react';
+import { Pencil, Save, Plus } from 'lucide-react';
 import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
-import { DraggableWidget } from '@/components/dashboard/DraggableWidget';
-import { DashboardEditMode } from '@/components/dashboard/DashboardEditMode';
-import { ResponsiveGridLayout } from 'react-grid-layout';
-import { WidgetInstance } from '@/types/Dashboard';
+import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
+import { Responsive, WidthProvider } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 
-class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean}> {
-  constructor(props: {children: React.ReactNode}) {
-    super(props);
-    this.state = { hasError: false };
-  }
+// Create a responsive grid layout with width provider
+const ResponsiveGridLayout = WidthProvider(Responsive);
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("Error caught by boundary:", error, errorInfo);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return <div className="p-4 border border-red-300 bg-red-50 rounded-md">
-        <h3 className="text-lg font-semibold text-red-800">Something went wrong rendering this component</h3>
-        <p className="text-red-600">Please try refreshing the page or contact support if the issue persists.</p>
-      </div>;
-    }
-
-    return this.props.children;
-  }
+// Interface for widget instance with unique ID and position
+interface WidgetInstance {
+  instanceId: string;
+  widgetId: string;
+  position?: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  };
+  // Add index signature to make it compatible with Json type
+  [key: string]: any;
 }
 
-export default function Dashboard() {
+// Define dashboard config interface to match Supabase table structure
+interface DashboardConfig {
+  user_id: string;
+  config: WidgetInstance[];
+  updated_at: string;
+}
+
+const Dashboard = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
   const [isEditing, setIsEditing] = useState(false);
+  const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [containerWidth, setContainerWidth] = useState(0);
-  const containerRef = useRef<HTMLDivElement>(null);
 
-  console.log('Dashboard rendering, isEditing:', isEditing);
-
-  useEffect(() => {
-    const updateWidth = () => {
-      if (containerRef.current) {
-        setContainerWidth(containerRef.current.offsetWidth);
-      }
-    };
-    
-    updateWidth();
-    window.addEventListener('resize', updateWidth);
-    return () => window.removeEventListener('resize', updateWidth);
-  }, []);
-
+  // Fetch widget configuration from Supabase
   useEffect(() => {
     const fetchConfig = async () => {
       if (!profile?.id) return;
@@ -81,20 +62,21 @@ export default function Dashboard() {
         }
 
         if (data?.config) {
-          const processedWidgets = (data.config as WidgetInstance[]).map((widget) => ({
+          // Ensure each widget has a unique instanceId and default position
+          const processedWidgets = (data.config as WidgetInstance[]).map((widget, index) => ({
             ...widget,
             instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             position: widget.position || { 
-              x: 0,
-              y: 0, 
+              x: (index % 3) * 4, 
+              y: Math.floor(index / 3) * 4, 
               w: 4, 
               h: 4 
             }
           }));
           
-          console.log('Loaded widgets from Supabase:', processedWidgets);
           setWidgetInstances(processedWidgets);
         } else {
+          // If no configuration found, use the default widgets
           const defaultInstances = defaultWidgetIds.map((widgetId, index) => ({
             instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             widgetId,
@@ -106,7 +88,6 @@ export default function Dashboard() {
             }
           }));
           
-          console.log('Using default widgets:', defaultInstances);
           setWidgetInstances(defaultInstances);
         }
       } catch (error) {
@@ -119,21 +100,24 @@ export default function Dashboard() {
     fetchConfig();
   }, [profile?.id]);
 
+  // Save widget configuration to Supabase
   const saveConfig = async () => {
     if (!profile?.id) return;
     
     try {
       setIsLoading(true);
-      
       console.log('Saving widget configuration:', widgetInstances);
+      
+      // Create a properly structured object for the upsert operation
+      const dashboardConfig: DashboardConfig = {
+        user_id: profile.id,
+        config: widgetInstances,
+        updated_at: new Date().toISOString()
+      };
       
       const { error } = await supabase
         .from('dashboard_config')
-        .upsert({ 
-          user_id: profile.id,
-          config: widgetInstances,
-          updated_at: new Date().toISOString()
-        }, { 
+        .upsert(dashboardConfig, { 
           onConflict: 'user_id' 
         });
 
@@ -160,27 +144,13 @@ export default function Dashboard() {
     }
   };
 
-  const onDragEnd = (result: DropResult) => {
-    if (!result.destination) return;
+  // Handle layout change for the grid
+  const onLayoutChange = (layout: any, layouts: any) => {
+    console.log("Layout changed:", layout);
     
-    if (result.source.index === result.destination.index) return;
-
-    console.log('Drag end:', result);
-    
-    const newWidgetInstances = Array.from(widgetInstances);
-    
-    const [removed] = newWidgetInstances.splice(result.source.index, 1);
-    
-    newWidgetInstances.splice(result.destination.index, 0, removed);
-    
-    setWidgetInstances(newWidgetInstances);
-  };
-
-  const onLayoutChange = (layout: any[]) => {
-    console.log('Layout changed:', layout);
-
+    // Update widget instances with new positions from the layout
     const updatedWidgets = widgetInstances.map(widget => {
-      const layoutItem = layout.find(item => item.i === widget.instanceId);
+      const layoutItem = layout.find((item: any) => item.i === widget.instanceId);
       if (layoutItem) {
         return {
           ...widget,
@@ -196,85 +166,77 @@ export default function Dashboard() {
     });
 
     setWidgetInstances(updatedWidgets);
+    
+    if (!isEditing) {
+      // If not in edit mode, automatically save on layout change
+      setWidgetInstances(updatedWidgets);
+    }
   };
 
-  const handleAddWidget = (widgetId: string) => {
-    const widgetDef = availableWidgets.find(w => w.id === widgetId);
-    if (!widgetDef) return;
-
+  // Add a new widget
+  const addWidget = (widgetId: string) => {
     const newInstance: WidgetInstance = {
-      instanceId: `${widgetId}-${Date.now()}`,
+      instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       widgetId,
       position: { 
-        x: 0, 
-        y: widgetInstances.length * 2, 
+        x: (widgetInstances.length % 3) * 4, 
+        y: Math.floor(widgetInstances.length / 3) * 4, 
         w: 4, 
         h: 4 
       }
     };
     
     setWidgetInstances([...widgetInstances, newInstance]);
-    
-    toast({
-      title: 'Widget added',
-      description: `${widgetDef.name} has been added to your dashboard.`,
-    });
   };
 
+  // Delete a widget
   const deleteWidget = (instanceId: string) => {
     setWidgetInstances(widgetInstances.filter(widget => widget.instanceId !== instanceId));
-    
-    toast({
-      title: 'Widget removed',
-      description: 'The widget has been removed from your dashboard.',
-    });
   };
 
-  const toggleEditMode = () => {
-    console.log('Toggling edit mode, current state:', isEditing);
-    
-    setIsEditing(!isEditing);
-    
-    if (isEditing) {
-      saveConfig();
-    }
-  };
-
-  const cancelEditMode = () => {
-    setIsEditing(false);
-    if (profile?.id) {
-      const fetchConfig = async () => {
-        try {
-          const { data } = await supabase
-            .from('dashboard_config')
-            .select('config')
-            .eq('user_id', profile.id)
-            .maybeSingle();
-
-          if (data?.config) {
-            setWidgetInstances(data.config as WidgetInstance[]);
-          }
-        } catch (error) {
-          console.error('Error reloading config:', error);
-        }
-      };
-      
-      fetchConfig();
-    }
-  };
-
+  // Convert widgets to grid layout
   const getLayoutItems = () => {
-    return widgetInstances.map((widget) => ({
+    return widgetInstances.map(widget => ({
       i: widget.instanceId,
-      x: widget.position.x,
-      y: widget.position.y,
-      w: widget.position.w,
-      h: widget.position.h,
+      x: widget.position?.x || 0,
+      y: widget.position?.y || 0,
+      w: widget.position?.w || 4,
+      h: widget.position?.h || 4,
+      static: !isEditing
     }));
   };
 
-  console.log('Current widgetInstances:', widgetInstances);
-  console.log('Available widgets:', availableWidgets);
+  // Map widget instances to their corresponding widget components
+  const renderWidgets = () => {
+    // For debugging
+    console.log('Current widget instances:', widgetInstances);
+    console.log('Current layout:', getLayoutItems());
+
+    return widgetInstances.map((instance) => {
+      const widget = availableWidgets.find(w => w.id === instance.widgetId);
+      
+      if (!widget) return null;
+      
+      return (
+        <div key={instance.instanceId} className="widget-container">
+          <div className="relative h-full border rounded-lg shadow bg-card">
+            {isEditing && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute top-1 right-1 z-10 h-8 w-8 rounded-full bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+                onClick={() => deleteWidget(instance.instanceId)}
+              >
+                <span className="sr-only">Delete widget</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+              </Button>
+            )}
+            {widget.component}
+          </div>
+        </div>
+      );
+    });
+  };
 
   return (
     <DashboardLayout>
@@ -287,73 +249,57 @@ export default function Dashboard() {
         <div className="flex items-center gap-2">
           {isEditing ? (
             <>
+              <Button 
+                variant="outline" 
+                onClick={() => setIsAddingWidget(true)}
+              >
+                <Plus className="h-4 w-4 mr-1" /> Add Widget
+              </Button>
+              
               <Button onClick={saveConfig} disabled={isLoading}>
                 <Save className="h-4 w-4 mr-1" /> Save Layout
               </Button>
-              
-              <Button variant="outline" onClick={cancelEditMode}>
-                <X className="h-4 w-4 mr-1" /> Cancel
-              </Button>
             </>
           ) : (
-            <Button variant="outline" onClick={toggleEditMode}>
+            <Button variant="outline" onClick={() => setIsEditing(true)}>
               <Pencil className="h-4 w-4 mr-1" /> Edit Dashboard
             </Button>
           )}
         </div>
       </div>
 
-      <ErrorBoundary>
-        <div ref={containerRef} className="mb-6">
-          {isEditing ? (
-            <DashboardEditMode
-              currentWidgets={widgetInstances}
-              availableWidgets={availableWidgets}
-              onAddWidget={handleAddWidget}
-              onRemoveWidget={deleteWidget}
-              onClose={toggleEditMode}
-            />
-          ) : (
-            <DragDropContext onDragEnd={onDragEnd}>
-              <Droppable droppableId="dashboard-widgets">
-                {(provided) => (
-                  <div 
-                    {...provided.droppableProps}
-                    ref={provided.innerRef}
-                    className="space-y-6"
-                  >
-                    {widgetInstances.map((instance, index) => {
-                      const widgetDef = availableWidgets.find(w => w.id === instance.widgetId);
-                      
-                      if (!widgetDef) {
-                        console.error('Widget definition not found for ID:', instance.widgetId);
-                        return (
-                          <div key={instance.instanceId} className="border border-red-500 p-4 bg-red-50 rounded">
-                            <p>Invalid widget type: {instance.widgetId}</p>
-                          </div>
-                        );
-                      }
-                      
-                      return (
-                        <DraggableWidget
-                          key={instance.instanceId}
-                          id={instance.instanceId}
-                          index={index}
-                          isEditing={isEditing}
-                          onDelete={deleteWidget}
-                        >
-                          {widgetDef.component}
-                        </DraggableWidget>
-                      );
-                    })}
-                    {provided.placeholder}
-                  </div>
-                )}
-              </Droppable>
-            </DragDropContext>
-          )}
+      {isLoading ? (
+        <div className="flex justify-center items-center p-12">
+          <div className="text-center">
+            <p className="text-muted-foreground">Loading your dashboard...</p>
+          </div>
         </div>
-      </ErrorBoundary>
+      ) : (
+        <ResponsiveGridLayout
+          className="layout"
+          layouts={{ lg: getLayoutItems() }}
+          breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
+          cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
+          rowHeight={100}
+          margin={[16, 16]}
+          containerPadding={[0, 0]}
+          onLayoutChange={(layout, layouts) => onLayoutChange(layout, layouts)}
+          isDraggable={isEditing}
+          isResizable={isEditing}
+          useCSSTransforms={true}
+        >
+          {renderWidgets()}
+        </ResponsiveGridLayout>
+      )}
+      
+      <AddWidgetDialog
+        open={isAddingWidget}
+        onOpenChange={setIsAddingWidget}
+        availableWidgets={availableWidgets}
+        onAddWidget={addWidget}
+      />
     </DashboardLayout>
   );
-}
+};
+
+export default Dashboard;
