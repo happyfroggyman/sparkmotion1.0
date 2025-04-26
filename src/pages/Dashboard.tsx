@@ -25,8 +25,6 @@ interface WidgetInstance {
     w: number;
     h: number;
   };
-  // Add index signature to make it compatible with Json type
-  [key: string]: any;
 }
 
 // Define dashboard config interface to match Supabase table structure
