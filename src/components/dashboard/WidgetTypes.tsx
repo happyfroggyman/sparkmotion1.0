@@ -1,5 +1,5 @@
 
-import { ReactNode } from 'react';
+import React from 'react';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { QuickActions } from '@/components/dashboard/QuickActions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -54,7 +54,7 @@ export interface WidgetDefinition {
   id: string;
   name: string;
   description: string;
-  component: ReactNode;
+  component: React.ReactNode;
   defaultWidth: 'full' | 'half' | 'third';
 }
 
@@ -355,21 +355,21 @@ export const availableWidgets: WidgetDefinition[] = [
     defaultWidth: 'full' 
   },
   { 
-    id: 'quick-actions', 
+    id: 'quick_actions', 
     name: 'Quick Actions', 
     description: 'Access common tasks quickly',
     component: <QuickActionsWidget />, 
     defaultWidth: 'full' 
   },
   { 
-    id: 'staff-invitation', 
+    id: 'staff_invitation_code', 
     name: 'Staff Invitation Code', 
     description: 'Share code for staff to join your gym',
     component: <StaffInvitationCodeWidget />, 
     defaultWidth: 'full' 
   },
   { 
-    id: 'parent-signup', 
+    id: 'parent_signup_link', 
     name: 'Parent Signup Link', 
     description: 'QR code and link for parent registration',
     component: <ParentSignupLinkWidget />, 
@@ -377,53 +377,82 @@ export const availableWidgets: WidgetDefinition[] = [
   },
   // Report widgets
   { 
-    id: 'total-students', 
+    id: 'total_students', 
     name: 'Total Students', 
     description: 'Display total student count with trend',
     component: <TotalStudentsWidget />, 
     defaultWidth: 'third' 
   },
   { 
-    id: 'retention-rate', 
+    id: 'retention_rate', 
     name: 'Retention Rate', 
     description: 'Show student retention statistics',
     component: <RetentionRateWidget />, 
     defaultWidth: 'third' 
   },
   { 
-    id: 'class-capacity', 
+    id: 'class_capacity', 
     name: 'Class Capacity', 
     description: 'Display overall class capacity usage',
     component: <ClassCapacityWidget />, 
     defaultWidth: 'third' 
   },
   { 
-    id: 'enrollment-trends', 
+    id: 'enrollment_trends', 
     name: 'Enrollment Trends', 
     description: 'Monthly enrollment statistics chart',
     component: <EnrollmentTrendsWidget />, 
     defaultWidth: 'full' 
   },
   { 
-    id: 'class-distribution', 
+    id: 'class_distribution', 
     name: 'Class Distribution', 
     description: 'Pie chart showing enrollment by class type',
     component: <ClassDistributionWidget />, 
     defaultWidth: 'half' 
   },
   { 
-    id: 'top-classes', 
+    id: 'top_classes', 
     name: 'Top Classes', 
     description: 'List of classes with highest enrollment',
     component: <TopClassesWidget />, 
     defaultWidth: 'half' 
+  },
+  // Placeholder widgets for testing
+  { 
+    id: 'upcoming_classes', 
+    name: 'Upcoming Classes', 
+    description: 'Classes scheduled in the near future',
+    component: <div className="p-4">Upcoming Classes Widget</div>, 
+    defaultWidth: 'third' 
+  },
+  { 
+    id: 'recent_payments', 
+    name: 'Recent Payments', 
+    description: 'Most recent payment transactions',
+    component: <div className="p-4">Recent Payments Widget</div>, 
+    defaultWidth: 'third' 
+  },
+  { 
+    id: 'attendance_summary', 
+    name: 'Attendance Summary', 
+    description: 'Summary of recent attendance statistics',
+    component: <div className="p-4">Attendance Summary Widget</div>, 
+    defaultWidth: 'third' 
   }
 ];
 
 // Default widget configuration
 export const defaultWidgetIds: string[] = [
-  'stats',
-  'quick-actions',
-  'staff-invitation',
-  'parent-signup'
+  'total_students',
+  'classes_this_week',
+  'monthly_revenue',
+  'new_enrollments',
+  'quick_actions',
+  'staff_invitation_code',
+  'parent_signup_link',
+  'class_distribution',
+  'top_classes',
+  'enrollment_trends',
+  'class_capacity'
 ];
