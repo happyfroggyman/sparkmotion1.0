@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef, ErrorInfo, ReactNode } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,16 +16,9 @@ import { WidgetInstance } from '@/types/Dashboard';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 
-// Define dashboard config interface to match Supabase table structure
-interface DashboardConfig {
-  user_id: string;
-  config: WidgetInstance[];
-  updated_at: string;
-}
-
 // Simple error boundary component
-class ErrorBoundary extends React.Component<{children: ReactNode}, {hasError: boolean}> {
-  constructor(props: {children: ReactNode}) {
+class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean}> {
+  constructor(props: {children: React.ReactNode}) {
     super(props);
     this.state = { hasError: false };
   }
@@ -60,8 +53,8 @@ const Dashboard = () => {
   const [containerWidth, setContainerWidth] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Debug log to confirm component availability
-  console.log('DashboardEditMode component available:', DashboardEditMode ? true : false);
+  console.log('Dashboard rendering, isEditing:', isEditing);
+  console.log('DashboardEditMode component available:', typeof DashboardEditMode === 'function');
 
   // Update container width on resize
   useEffect(() => {
@@ -143,16 +136,13 @@ const Dashboard = () => {
       
       console.log('Saving widget configuration:', widgetInstances);
       
-      // Create a properly structured object for the upsert operation
-      const dashboardConfig: DashboardConfig = {
-        user_id: profile.id,
-        config: widgetInstances,
-        updated_at: new Date().toISOString()
-      };
-      
       const { error } = await supabase
         .from('dashboard_config')
-        .upsert(dashboardConfig, { 
+        .upsert({ 
+          user_id: profile.id,
+          config: widgetInstances,
+          updated_at: new Date().toISOString()
+        }, { 
           onConflict: 'user_id' 
         });
 
@@ -179,7 +169,7 @@ const Dashboard = () => {
     }
   };
 
-  // Handle drag-and-drop reordering with @hello-pangea/dnd
+  // Handle drag-and-drop reordering
   const onDragEnd = (result: DropResult) => {
     // Dropped outside the list or no destination
     if (!result.destination) return;
@@ -224,14 +214,6 @@ const Dashboard = () => {
     });
 
     setWidgetInstances(updatedWidgets);
-    
-    // Only show toast when in editing mode and after a delay to prevent too many notifications
-    if (isEditing) {
-      toast({
-        title: 'Layout updated',
-        description: 'Remember to save your changes.',
-      });
-    }
   };
 
   // Add a new widget
@@ -279,7 +261,11 @@ const Dashboard = () => {
 
   // Toggle edit mode
   const toggleEditMode = () => {
+    console.log('Toggling edit mode, current state:', isEditing);
+    console.log('DashboardEditMode component check before toggle:', typeof DashboardEditMode === 'function');
+    
     setIsEditing(!isEditing);
+    
     if (isEditing) {
       // Save changes when leaving edit mode
       saveConfig();
@@ -322,7 +308,7 @@ const Dashboard = () => {
     }));
   };
 
-  // Debug logs to diagnose the issue
+  // Debug logs
   console.log('Current widgetInstances:', widgetInstances);
   console.log('Available widgets:', availableWidgets);
 
