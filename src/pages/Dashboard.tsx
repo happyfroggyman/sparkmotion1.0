@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,7 +10,6 @@ import { Pencil, Save, Plus, X } from 'lucide-react';
 import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { DraggableWidget } from '@/components/dashboard/DraggableWidget';
 import { DashboardEditMode } from '@/components/dashboard/DashboardEditMode';
-import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { ResponsiveGridLayout } from 'react-grid-layout';
 import { WidgetInstance } from '@/types/Dashboard';
 import 'react-grid-layout/css/styles.css';
@@ -46,13 +46,11 @@ export default function Dashboard() {
   const { toast } = useToast();
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [containerWidth, setContainerWidth] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
   console.log('Dashboard rendering, isEditing:', isEditing);
-  console.log('DashboardEditMode component available:', typeof DashboardEditMode === 'function');
 
   useEffect(() => {
     const updateWidth = () => {
@@ -216,6 +214,11 @@ export default function Dashboard() {
     };
     
     setWidgetInstances([...widgetInstances, newInstance]);
+    
+    toast({
+      title: 'Widget added',
+      description: `${widgetDef.name} has been added to your dashboard.`,
+    });
   };
 
   const deleteWidget = (instanceId: string) => {
@@ -229,7 +232,6 @@ export default function Dashboard() {
 
   const toggleEditMode = () => {
     console.log('Toggling edit mode, current state:', isEditing);
-    console.log('DashboardEditMode component check before toggle:', typeof DashboardEditMode === 'function');
     
     setIsEditing(!isEditing);
     
@@ -273,7 +275,6 @@ export default function Dashboard() {
 
   console.log('Current widgetInstances:', widgetInstances);
   console.log('Available widgets:', availableWidgets);
-  console.log('DashboardEditMode component available:', typeof DashboardEditMode === 'function');
 
   return (
     <DashboardLayout>
@@ -286,15 +287,12 @@ export default function Dashboard() {
         <div className="flex items-center gap-2">
           {isEditing ? (
             <>
-              <Button 
-                variant="outline" 
-                onClick={() => setIsAddingWidget(true)}
-              >
-                <Plus className="h-4 w-4 mr-1" /> Add Widget
-              </Button>
-              
               <Button onClick={saveConfig} disabled={isLoading}>
                 <Save className="h-4 w-4 mr-1" /> Save Layout
+              </Button>
+              
+              <Button variant="outline" onClick={cancelEditMode}>
+                <X className="h-4 w-4 mr-1" /> Cancel
               </Button>
             </>
           ) : (
@@ -356,13 +354,6 @@ export default function Dashboard() {
           )}
         </div>
       </ErrorBoundary>
-      
-      <AddWidgetDialog
-        open={isAddingWidget}
-        onOpenChange={setIsAddingWidget}
-        availableWidgets={availableWidgets}
-        onAddWidget={addWidget}
-      />
     </DashboardLayout>
   );
 }
