@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,20 +9,12 @@ import { Pencil, Save, Plus } from 'lucide-react';
 import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { Responsive, WidthProvider } from 'react-grid-layout';
+import { WidgetInstance, DashboardConfig } from '@/components/dashboard/DashboardTypes';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 
+// Create a responsive grid layout with width provider
 const ResponsiveGridLayout = WidthProvider(Responsive);
-
-const defaultLayout = [
-  { i: 'total_students', x: 0, y: 0, w: 3, h: 2 },
-  { i: 'classes_this_week', x: 3, y: 0, w: 3, h: 2 },
-  { i: 'monthly_revenue', x: 6, y: 0, w: 3, h: 2 },
-  { i: 'new_enrollments', x: 9, y: 0, w: 3, h: 2 },
-  { i: 'quick_actions', x: 0, y: 2, w: 6, h: 3 },
-  { i: 'staff_invitation_code', x: 6, y: 2, w: 6, h: 3 },
-  { i: 'parent_signup_link', x: 0, y: 7, w: 12, h: 4 }
-];
 
 const Dashboard = () => {
   const { profile } = useAuth();
@@ -31,6 +24,18 @@ const Dashboard = () => {
   const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Default layout configuration for widgets with careful spacing
+  const defaultLayout = [
+    { i: 'total_students', x: 0, y: 0, w: 3, h: 2 },
+    { i: 'classes_this_week', x: 3, y: 0, w: 3, h: 2 },
+    { i: 'monthly_revenue', x: 6, y: 0, w: 3, h: 2 },
+    { i: 'new_enrollments', x: 9, y: 0, w: 3, h: 2 },
+    { i: 'quick_actions', x: 0, y: 2, w: 6, h: 3 },
+    { i: 'staff_invitation_code', x: 6, y: 2, w: 6, h: 3 },
+    { i: 'parent_signup_link', x: 0, y: 6, w: 12, h: 4 }, // Adjusted y position to avoid overlap
+  ];
+
+  // Fetch widget configuration from Supabase
   useEffect(() => {
     const fetchConfig = async () => {
       if (!profile?.id) return;
@@ -48,8 +53,8 @@ const Dashboard = () => {
         }
 
         if (data?.config) {
-          const rawConfig = data.config as any;
-          const processedWidgets = Array.isArray(rawConfig) ? rawConfig.map((widget: any, index: number) => {
+          // Ensure each widget has a unique instanceId and position from defaultLayout
+          const processedWidgets = Array.isArray(data.config) ? data.config.map((widget: any) => {
             const defaultPos = defaultLayout.find(item => item.i === widget.widgetId);
             return {
               instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -60,8 +65,8 @@ const Dashboard = () => {
                 w: defaultPos.w,
                 h: defaultPos.h
               } : {
-                x: (index % 3) * 4,
-                y: Math.floor(index / 3) * 4,
+                x: 0,
+                y: 0,
                 w: 4,
                 h: 4
               })
@@ -70,7 +75,8 @@ const Dashboard = () => {
           
           setWidgetInstances(processedWidgets);
         } else {
-          const defaultInstances = defaultWidgetIds.map((widgetId, index) => {
+          // If no configuration found, use the default widgets with defaultLayout positions
+          const defaultInstances = defaultWidgetIds.map((widgetId) => {
             const defaultPos = defaultLayout.find(item => item.i === widgetId);
             return {
               instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -81,8 +87,8 @@ const Dashboard = () => {
                 w: defaultPos.w,
                 h: defaultPos.h
               } : {
-                x: (index % 3) * 4,
-                y: Math.floor(index / 3) * 4,
+                x: 0,
+                y: 0,
                 w: 4,
                 h: 4
               }
@@ -101,6 +107,7 @@ const Dashboard = () => {
     fetchConfig();
   }, [profile?.id]);
 
+  // Save widget configuration to Supabase
   const saveConfig = async () => {
     if (!profile?.id) return;
     
@@ -108,7 +115,7 @@ const Dashboard = () => {
       setIsLoading(true);
       console.log('Saving widget configuration:', widgetInstances);
       
-      const dashboardConfig = {
+      const dashboardConfig: DashboardConfig = {
         user_id: profile.id,
         config: JSON.parse(JSON.stringify(widgetInstances)),
         updated_at: new Date().toISOString()
@@ -143,9 +150,11 @@ const Dashboard = () => {
     }
   };
 
+  // Handle layout change for the grid
   const onLayoutChange = (layout: any, layouts: any) => {
     console.log("Layout changed:", layout);
     
+    // Update widget instances with new positions from the layout
     const updatedWidgets = widgetInstances.map(widget => {
       const layoutItem = layout.find((item: any) => item.i === widget.instanceId);
       if (layoutItem) {
@@ -169,6 +178,7 @@ const Dashboard = () => {
     }
   };
 
+  // Add a new widget
   const addWidget = (widgetId: string) => {
     const newInstance: WidgetInstance = {
       instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -184,10 +194,12 @@ const Dashboard = () => {
     setWidgetInstances([...widgetInstances, newInstance]);
   };
 
+  // Delete a widget
   const deleteWidget = (instanceId: string) => {
     setWidgetInstances(widgetInstances.filter(widget => widget.instanceId !== instanceId));
   };
 
+  // Convert widgets to grid layout
   const getLayoutItems = () => {
     return widgetInstances.map(widget => ({
       i: widget.instanceId,
@@ -199,6 +211,7 @@ const Dashboard = () => {
     }));
   };
 
+  // Map widget instances to their corresponding widget components
   const renderWidgets = () => {
     console.log('Current widget instances:', widgetInstances);
     console.log('Current layout:', getLayoutItems());

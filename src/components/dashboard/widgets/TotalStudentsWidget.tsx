@@ -1,5 +1,5 @@
 
-import { WidgetConfig } from '../WidgetTypes';
+import { WidgetConfig } from '../DashboardTypes';
 
 export const TotalStudentsWidget: React.FC<{ config: WidgetConfig }> = ({ config }) => (
   <div className="border rounded p-4 bg-white shadow">
