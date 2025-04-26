@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { DragDropContext, Droppable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '@/integrations/supabase/client';
@@ -311,6 +310,7 @@ const Dashboard = () => {
   // Debug logs
   console.log('Current widgetInstances:', widgetInstances);
   console.log('Available widgets:', availableWidgets);
+  console.log('DashboardEditMode component available:', typeof DashboardEditMode === 'function');
 
   return (
     <DashboardLayout>
@@ -345,56 +345,13 @@ const Dashboard = () => {
       <ErrorBoundary>
         <div ref={containerRef} className="mb-6">
           {isEditing ? (
-            <>
-              {widgetInstances.length === 0 ? (
-                <div className="p-6 text-center border rounded-lg bg-background">
-                  <p className="text-muted-foreground">No widgets on your dashboard. Click "Add Widget" to begin.</p>
-                </div>
-              ) : (
-                containerWidth > 0 && (
-                  <ResponsiveGridLayout
-                    className="layout"
-                    layouts={{ lg: getLayoutItems() }}
-                    breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
-                    cols={{ lg: 12, md: 6, sm: 4, xs: 2, xxs: 1 }}
-                    rowHeight={80}
-                    width={containerWidth}
-                    onLayoutChange={onLayoutChange}
-                    isDraggable={isEditing}
-                    isResizable={isEditing}
-                    margin={[16, 16]}
-                    containerPadding={[0, 0]}
-                  >
-                    {widgetInstances.map((instance) => {
-                      // Find the widget definition by ID
-                      const widgetDef = availableWidgets.find(w => w.id === instance.widgetId);
-                      
-                      if (!widgetDef) {
-                        console.error('Widget definition not found for ID:', instance.widgetId);
-                        return (
-                          <div key={instance.instanceId} className="border border-red-500 p-4 bg-red-50 rounded">
-                            <p>Invalid widget type: {instance.widgetId}</p>
-                          </div>
-                        );
-                      }
-                      
-                      return (
-                        <div key={instance.instanceId} className={`${isEditing ? 'border-dashed border-2 border-primary/50' : ''}`}>
-                          <DraggableWidget
-                            id={instance.instanceId}
-                            index={widgetInstances.indexOf(instance)}
-                            isEditing={isEditing}
-                            onDelete={deleteWidget}
-                          >
-                            {widgetDef.component}
-                          </DraggableWidget>
-                        </div>
-                      );
-                    })}
-                  </ResponsiveGridLayout>
-                )
-              )}
-            </>
+            <DashboardEditMode
+              currentWidgets={widgetInstances}
+              availableWidgets={availableWidgets}
+              onAddWidget={addWidget}
+              onRemoveWidget={deleteWidget}
+              onClose={toggleEditMode}
+            />
           ) : (
             <DragDropContext onDragEnd={onDragEnd}>
               <Droppable droppableId="dashboard-widgets">
