@@ -11,6 +11,7 @@ import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { Responsive, WidthProvider } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
+import moment from 'moment';
 
 // Create a responsive grid layout with width provider
 const ResponsiveGridLayout = WidthProvider(Responsive);
@@ -169,7 +170,12 @@ const Dashboard = () => {
     
     if (!isEditing) {
       // If not in edit mode, automatically save on layout change
-      setWidgetInstances(updatedWidgets);
+      const saveTimeout = setTimeout(() => {
+        setWidgetInstances(updatedWidgets);
+        saveConfig();
+      }, 1000);
+      
+      return () => clearTimeout(saveTimeout);
     }
   };
 
@@ -208,10 +214,6 @@ const Dashboard = () => {
 
   // Map widget instances to their corresponding widget components
   const renderWidgets = () => {
-    // For debugging
-    console.log('Current widget instances:', widgetInstances);
-    console.log('Current layout:', getLayoutItems());
-
     return widgetInstances.map((instance) => {
       const widget = availableWidgets.find(w => w.id === instance.widgetId);
       
@@ -284,9 +286,10 @@ const Dashboard = () => {
           margin={[16, 16]}
           containerPadding={[0, 0]}
           onLayoutChange={(layout, layouts) => onLayoutChange(layout, layouts)}
-          isDraggable={isEditing}
+          isDraggable={true}
           isResizable={isEditing}
           useCSSTransforms={true}
+          draggableHandle=".drag-handle"
         >
           {renderWidgets()}
         </ResponsiveGridLayout>
