@@ -60,17 +60,19 @@ const Dashboard = () => {
         }
 
         if (data?.config) {
+          // Safely transform the JSON data to our WidgetInstance type
+          const rawConfig = data.config as any;
           // Ensure each widget has a unique instanceId and default position
-          const processedWidgets = (data.config as WidgetInstance[]).map((widget, index) => ({
-            ...widget,
+          const processedWidgets = Array.isArray(rawConfig) ? rawConfig.map((widget: any, index: number) => ({
             instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            widgetId: widget.widgetId,
             position: widget.position || { 
               x: (index % 3) * 4, 
               y: Math.floor(index / 3) * 4, 
               w: 4, 
               h: 4 
             }
-          }));
+          })) : [];
           
           setWidgetInstances(processedWidgets);
         } else {
@@ -107,9 +109,10 @@ const Dashboard = () => {
       console.log('Saving widget configuration:', widgetInstances);
       
       // Create a properly structured object for the upsert operation
-      const dashboardConfig: DashboardConfig = {
+      // Serialize the config to ensure it's compatible with Supabase JSON type
+      const dashboardConfig = {
         user_id: profile.id,
-        config: widgetInstances,
+        config: JSON.parse(JSON.stringify(widgetInstances)),
         updated_at: new Date().toISOString()
       };
       
