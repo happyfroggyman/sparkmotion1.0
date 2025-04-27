@@ -33,7 +33,19 @@ const Dashboard = () => {
     { i: 'quick_actions', x: 0, y: 2, w: 6, h: 3 },
     { i: 'staff_invitation_code', x: 6, y: 2, w: 6, h: 3 },
     { i: 'parent_signup_link', x: 0, y: 6, w: 12, h: 4 }, // Adjusted y position to avoid overlap
+    { i: 'class_distribution', x: 0, y: 10, w: 6, h: 4 },
+    { i: 'top_classes', x: 6, y: 10, w: 6, h: 4 },
+    { i: 'enrollment_trends', x: 0, y: 14, w: 12, h: 4 },
+    { i: 'class_capacity', x: 0, y: 18, w: 6, h: 2 },
+    { i: 'upcoming_classes', x: 6, y: 18, w: 6, h: 4 },
+    { i: 'recent_payments', x: 0, y: 22, w: 6, h: 4 },
+    { i: 'attendance_summary', x: 6, y: 22, w: 6, h: 4 },
   ];
+
+  // Function to normalize widgetId values
+  const normalizeWidgetId = (widgetId: string): string => {
+    return widgetId?.toLowerCase().replace(/-/g, '_') || '';
+  };
 
   // Fetch widget configuration from Supabase
   useEffect(() => {
@@ -55,10 +67,11 @@ const Dashboard = () => {
         if (data?.config) {
           // Ensure each widget has a unique instanceId and position from defaultLayout
           const processedWidgets = Array.isArray(data.config) ? data.config.map((widget: any) => {
-            const defaultPos = defaultLayout.find(item => item.i === widget.widgetId);
+            const normalizedWidgetId = normalizeWidgetId(widget.widgetId);
+            const defaultPos = defaultLayout.find(item => item.i === normalizedWidgetId);
             return {
-              instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              widgetId: widget.widgetId,
+              instanceId: widget.instanceId || `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              widgetId: normalizedWidgetId,
               position: widget.position || (defaultPos ? {
                 x: defaultPos.x,
                 y: defaultPos.y,
@@ -77,10 +90,11 @@ const Dashboard = () => {
         } else {
           // If no configuration found, use the default widgets with defaultLayout positions
           const defaultInstances = defaultWidgetIds.map((widgetId) => {
-            const defaultPos = defaultLayout.find(item => item.i === widgetId);
+            const normalizedWidgetId = normalizeWidgetId(widgetId);
+            const defaultPos = defaultLayout.find(item => item.i === normalizedWidgetId);
             return {
-              instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              widgetId,
+              instanceId: `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              widgetId: normalizedWidgetId,
               position: defaultPos ? {
                 x: defaultPos.x,
                 y: defaultPos.y,
@@ -180,9 +194,10 @@ const Dashboard = () => {
 
   // Add a new widget
   const addWidget = (widgetId: string) => {
+    const normalizedWidgetId = normalizeWidgetId(widgetId);
     const newInstance: WidgetInstance = {
-      instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      widgetId,
+      instanceId: `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      widgetId: normalizedWidgetId,
       position: { 
         x: (widgetInstances.length % 3) * 4, 
         y: Math.floor(widgetInstances.length / 3) * 4, 
