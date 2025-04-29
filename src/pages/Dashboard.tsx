@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -60,7 +61,7 @@ const Dashboard = () => {
     { i: 'new_enrollments', x: 9, y: 0, w: 3, h: 2 },
     { i: 'quick_actions', x: 0, y: 2, w: 6, h: 3 },
     { i: 'staff_invitation_code', x: 6, y: 2, w: 6, h: 2 },
-    { i: 'parent_signup_link', x: 0, y: 6, w: 12, h: 4 },
+    { i: 'parent_signup_link', x: 0, y: 5, w: 12, h: 4 },
     { i: 'class_distribution', x: 0, y: 10, w: 4, h: 4 },
     { i: 'top_classes', x: 4, y: 10, w: 4, h: 4 },
     { i: 'enrollment_trends', x: 8, y: 10, w: 4, h: 4 },
@@ -69,7 +70,25 @@ const Dashboard = () => {
 
   // Function to normalize widgetId values
   const normalizeWidgetId = (widgetId: string): string => {
-    return widgetId.toLowerCase().replace(/-/g, '_');
+    // First convert dashes to underscores
+    let normalized = widgetId.toLowerCase().replace(/-/g, '_');
+    
+    // Then handle special case conversions
+    switch (normalized) {
+      case 'stats':
+        return 'total_students';
+      case 'quick_actions':
+      case 'quick-actions':
+        return 'quick_actions';
+      case 'staff_invitation':
+      case 'staff-invitation':
+        return 'staff_invitation_code';
+      case 'parent_signup':
+      case 'parent-signup':
+        return 'parent_signup_link';
+      default:
+        return normalized;
+    }
   };
 
   // Function to check and prevent overlaps in the layout
@@ -171,6 +190,8 @@ const Dashboard = () => {
             configData = [];
           }
           
+          console.log('Fetched widget data:', configData);
+          
           // Normalize widget IDs and apply default positions
           initialWidgets = configData.map(widget => {
             const normalizedWidgetId = normalizeWidgetId(widget.widgetId);
@@ -216,6 +237,7 @@ const Dashboard = () => {
         
         // Adjust positions to prevent overlaps
         const adjustedWidgets = preventOverlaps(initialWidgets);
+        console.log('Final processed widgets:', adjustedWidgets);
         setWidgetInstances(adjustedWidgets);
       } catch (error) {
         console.error('Error processing dashboard config:', error);
@@ -233,6 +255,7 @@ const Dashboard = () => {
     
     try {
       setIsLoading(true);
+      console.log('Saving widget configuration:', widgetInstances);
       
       // Create a properly structured object for the upsert operation
       const dashboardConfig = {
@@ -303,11 +326,14 @@ const Dashboard = () => {
 
   // Handle widget height changes
   const handleWidgetHeightChange = useCallback((instanceId: string, height: number) => {
+    console.log(`Widget height change: ${instanceId} -> ${height}`);
+    
     setWidgetInstances(prev => {
       const updated = prev.map(widget => {
         if (widget.instanceId === instanceId && widget.position) {
           // Only update if the height has actually changed
           if (widget.position.h !== height) {
+            console.log(`Updating widget ${widget.widgetId} height from ${widget.position.h} to ${height}`);
             return {
               ...widget,
               position: {
@@ -328,8 +354,32 @@ const Dashboard = () => {
 
   // Add a new widget
   const addWidget = (widgetId: string) => {
+    console.log(`Adding widget with ID: ${widgetId}`);
+    
+    // First normalize the widget ID
     const normalizedWidgetId = normalizeWidgetId(widgetId);
+    console.log(`Normalized widget ID: ${normalizedWidgetId}`);
+    
+    // Get the default position for this widget
     const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
+    console.log('Default position:', defaultPosition);
+    
+    // Check if widget exists in availableWidgets
+    const widgetExists = availableWidgets.some(w => normalizeWidgetId(w.id) === normalizedWidgetId);
+    console.log(`Widget exists in availableWidgets: ${widgetExists}`);
+    
+    // All available widget IDs for debugging
+    console.log('Available widget IDs:', availableWidgets.map(w => w.id));
+    
+    if (!widgetExists) {
+      console.error(`Widget with ID ${normalizedWidgetId} not found in availableWidgets`);
+      toast({
+        title: 'Error adding widget',
+        description: `Widget ${widgetId} could not be found`,
+        variant: 'destructive'
+      });
+      return;
+    }
     
     const newInstance: WidgetInstance = {
       instanceId: `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -350,6 +400,8 @@ const Dashboard = () => {
     // Add the widget and prevent any overlaps
     const updatedWidgets = [...widgetInstances, newInstance];
     const adjustedWidgets = preventOverlaps(updatedWidgets);
+    console.log('New widget instance:', newInstance);
+    console.log('Adjusted widgets after adding:', adjustedWidgets);
     setWidgetInstances(adjustedWidgets);
   };
 
@@ -374,10 +426,18 @@ const Dashboard = () => {
 
   // Render widgets with height measurement
   const renderWidgets = () => {
+    console.log('Rendering widgets:', widgetInstances.length);
+    
     return widgetInstances.map((instance) => {
-      const widget = availableWidgets.find(w => w.id === instance.widgetId);
+      // Find the widget definition by ID - handle normalization
+      const widget = availableWidgets.find(w => normalizeWidgetId(w.id) === instance.widgetId);
       
-      if (!widget) return null;
+      if (!widget) {
+        console.warn(`No widget found with ID: ${instance.widgetId}`);
+        return null;
+      }
+      
+      console.log(`Rendering widget: ${instance.widgetId}, instanceId: ${instance.instanceId}`);
       
       return (
         <div key={instance.instanceId}>

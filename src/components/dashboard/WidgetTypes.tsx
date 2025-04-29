@@ -348,28 +348,28 @@ export const TopClassesWidget = () => {
 // Define available widgets - now including report widgets
 export const availableWidgets: WidgetDefinition[] = [
   { 
-    id: 'stats', 
+    id: 'total_students', 
     name: 'Key Stats', 
     description: 'Display important statistics about your gym',
     component: <StatsWidget />, 
     defaultWidth: 'full' 
   },
   { 
-    id: 'quick-actions', 
+    id: 'quick_actions', 
     name: 'Quick Actions', 
     description: 'Access common tasks quickly',
     component: <QuickActionsWidget />, 
     defaultWidth: 'full' 
   },
   { 
-    id: 'staff-invitation', 
+    id: 'staff_invitation_code', 
     name: 'Staff Invitation Code', 
     description: 'Share code for staff to join your gym',
     component: <StaffInvitationCodeWidget />, 
     defaultWidth: 'full' 
   },
   { 
-    id: 'parent-signup', 
+    id: 'parent_signup_link', 
     name: 'Parent Signup Link', 
     description: 'QR code and link for parent registration',
     component: <ParentSignupLinkWidget />, 
@@ -422,8 +422,8 @@ export const availableWidgets: WidgetDefinition[] = [
 
 // Default widget configuration
 export const defaultWidgetIds: string[] = [
-  'stats',
-  'quick-actions',
-  'staff-invitation',
-  'parent-signup'
+  'total_students',
+  'quick_actions',
+  'staff_invitation_code',
+  'parent_signup_link'
 ];

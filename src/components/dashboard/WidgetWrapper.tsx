@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useResizeObserver } from '@/hooks/useResizeObserver';
 
 interface WidgetWrapperProps {
@@ -20,20 +20,16 @@ export const WidgetWrapper: React.FC<WidgetWrapperProps> = ({
   marginY
 }) => {
   const [ref, dimensions] = useResizeObserver();
-  const [calculatedHeight, setCalculatedHeight] = useState<number | null>(null);
   
   useEffect(() => {
     if (dimensions?.height) {
       // Calculate the equivalent grid height units based on rendered pixel height
       // Formula: h = ceil((renderedHeight + marginY) / (rowHeight + marginY))
       const calculatedH = Math.max(1, Math.ceil((dimensions.height + marginY) / (rowHeight + marginY)));
-      
-      if (calculatedH !== calculatedHeight) {
-        setCalculatedHeight(calculatedH);
-        onHeightChange(calculatedH);
-      }
+      console.log(`Widget rendered height: ${dimensions.height}px, calculated grid height: ${calculatedH}`);
+      onHeightChange(calculatedH);
     }
-  }, [dimensions, rowHeight, marginY, calculatedHeight, onHeightChange]);
+  }, [dimensions, rowHeight, marginY, onHeightChange]);
 
   return (
     <div className="widget-container">

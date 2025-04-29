@@ -19,6 +19,13 @@ export function AddWidgetDialog({
   availableWidgets,
   onAddWidget
 }: AddWidgetDialogProps) {
+  // For debugging
+  const handleAddWidget = (widgetId: string) => {
+    console.log(`AddWidgetDialog: Adding widget with ID ${widgetId}`);
+    onAddWidget(widgetId);
+    onOpenChange(false);
+  };
+  
   if (availableWidgets.length === 0) {
     return null;
   }
@@ -48,10 +55,7 @@ export function AddWidgetDialog({
                   <Button 
                     variant="outline" 
                     size="sm"
-                    onClick={() => {
-                      onAddWidget(widget.id);
-                      onOpenChange(false);
-                    }}
+                    onClick={() => handleAddWidget(widget.id)}
                   >
                     <PlusCircle className="h-4 w-4 mr-1" /> Add
                   </Button>
