@@ -1,3 +1,4 @@
+
 import {
   BarChart,
   Bar,
@@ -14,20 +15,15 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { FileChartLine, Users } from "lucide-react";
+import { FileChartLine, Users, PieChart as PieChartIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from '@/lib/utils';
 import { MetricsCard } from "./enrollment/MetricsCard";
 
-const CLASS_DISTRIBUTION = [
-  { name: 'Yoga', value: 35, color: '#8884d8' },
-  { name: 'Cardio', value: 25, color: '#82ca9d' },
-  { name: 'Strength', value: 20, color: '#ffc658' },
-  { name: 'Dance', value: 15, color: '#ff8042' },
-  { name: 'Martial Arts', value: 5, color: '#0088fe' }
-];
+// Default colors for the pie chart
+const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088fe', '#00c49f', '#ffbb28', '#ff6f61'];
 
 const TOP_CLASSES = [
   { name: 'Morning Yoga', enrollment: 28, capacity: 30, instructor: 'Sarah Johnson' },
@@ -54,6 +50,12 @@ interface ClassRecord {
   max_students: number;
 }
 
+interface ClassTypeDistribution {
+  name: string;
+  value: number;
+  color: string;
+}
+
 interface EnrollmentTrend {
   month: string;
   newStudents: number;
@@ -71,8 +73,103 @@ export function EnrollmentReport() {
   const [classCapacity, setClassCapacity] = useState<number | null>(null);
   const [classCapacityChange, setClassCapacityChange] = useState<number>(0);
   const [enrollmentTrends, setEnrollmentTrends] = useState<EnrollmentTrend[]>([]);
+  const [classDistribution, setClassDistribution] = useState<ClassTypeDistribution[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Fetch class distribution data
+  useEffect(() => {
+    const fetchClassDistribution = async () => {
+      if (!profile?.gym_id) return;
+
+      try {
+        // Step 1: Get all class types for this gym
+        const { data: classTypesData, error: classTypesError } = await supabase
+          .from('class_types')
+          .select('id, name')
+          .eq('gym_id', profile.gym_id)
+          .order('name', { ascending: true });
+
+        if (classTypesError) {
+          console.error('Error fetching class types:', classTypesError);
+          return;
+        }
+
+        // If no class types exist yet, use default data
+        if (!classTypesData || classTypesData.length === 0) {
+          setClassDistribution([
+            { name: 'Yoga', value: 35, color: '#8884d8' },
+            { name: 'Cardio', value: 25, color: '#82ca9d' },
+            { name: 'Strength', value: 20, color: '#ffc658' },
+            { name: 'Dance', value: 15, color: '#ff8042' },
+            { name: 'Martial Arts', value: 5, color: '#0088fe' }
+          ]);
+          return;
+        }
+
+        // Step 2: Get all classes for this gym
+        const { data: classesData, error: classesError } = await supabase
+          .from('classes')
+          .select('id, class_type_id')
+          .eq('gym_id', profile.gym_id);
+
+        if (classesError) {
+          console.error('Error fetching classes:', classesError);
+          return;
+        }
+
+        // Calculate total number of classes
+        const totalClasses = classesData?.length || 0;
+
+        // Count classes by class type
+        const classCountsByType: Record<string, number> = {};
+        classTypesData.forEach(type => {
+          classCountsByType[type.id] = 0;
+        });
+
+        classesData?.forEach(cls => {
+          if (cls.class_type_id && classCountsByType.hasOwnProperty(cls.class_type_id)) {
+            classCountsByType[cls.class_type_id]++;
+          }
+        });
+
+        // Create distribution data with percentages and colors
+        const distributionData = classTypesData.map((type, index) => {
+          const count = classCountsByType[type.id] || 0;
+          const percentage = totalClasses > 0 ? (count / totalClasses) * 100 : 0;
+
+          return {
+            name: type.name,
+            value: percentage,
+            color: COLORS[index % COLORS.length]
+          };
+        });
+
+        // Filter out any class types with 0 classes if needed
+        const filteredDistribution = distributionData.filter(item => item.value > 0);
+
+        // If we have data, update the state
+        if (filteredDistribution.length > 0) {
+          setClassDistribution(filteredDistribution);
+        } else {
+          // Use default data if no classes found
+          setClassDistribution([
+            { name: 'Yoga', value: 35, color: '#8884d8' },
+            { name: 'Cardio', value: 25, color: '#82ca9d' },
+            { name: 'Strength', value: 20, color: '#ffc658' },
+            { name: 'Dance', value: 15, color: '#ff8042' },
+            { name: 'Martial Arts', value: 5, color: '#0088fe' }
+          ]);
+        }
+      } catch (error) {
+        console.error('Error fetching class distribution:', error);
+      }
+    };
+
+    if (!authLoading && profile?.gym_id) {
+      fetchClassDistribution();
+    }
+  }, [authLoading, profile?.gym_id]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -427,14 +524,14 @@ export function EnrollmentReport() {
         <Card>
           <CardHeader>
             <CardTitle>Class Distribution</CardTitle>
-            <CardDescription>Enrollment by class type</CardDescription>
+            <CardDescription>Distribution by class type</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={CLASS_DISTRIBUTION}
+                    data={classDistribution}
                     cx="50%"
                     cy="50%"
                     labelLine={false}
@@ -443,11 +540,11 @@ export function EnrollmentReport() {
                     dataKey="value"
                     label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}
                   >
-                    {CLASS_DISTRIBUTION.map((entry, index) => (
+                    {classDistribution.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip formatter={(value) => `${value.toFixed(1)}%`} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
