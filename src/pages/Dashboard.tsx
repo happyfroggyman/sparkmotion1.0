@@ -9,12 +9,30 @@ import { Pencil, Save, Plus } from 'lucide-react';
 import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { Responsive, WidthProvider } from 'react-grid-layout';
-import { WidgetInstance, DashboardConfig } from '@/components/dashboard/DashboardTypes';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 
 // Create a responsive grid layout with width provider
 const ResponsiveGridLayout = WidthProvider(Responsive);
+
+// Interface for widget instance with unique ID and position
+interface WidgetInstance {
+  instanceId: string;
+  widgetId: string;
+  position?: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  };
+}
+
+// Define dashboard config interface to match Supabase table structure
+interface DashboardConfig {
+  user_id: string;
+  config: WidgetInstance[];
+  updated_at: string;
+}
 
 const Dashboard = () => {
   const { profile } = useAuth();
@@ -23,29 +41,6 @@ const Dashboard = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-
-  // Default layout configuration for widgets with careful spacing
-  const defaultLayout = [
-    { i: 'total_students', x: 0, y: 0, w: 3, h: 2 },
-    { i: 'classes_this_week', x: 3, y: 0, w: 3, h: 2 },
-    { i: 'monthly_revenue', x: 6, y: 0, w: 3, h: 2 },
-    { i: 'new_enrollments', x: 9, y: 0, w: 3, h: 2 },
-    { i: 'quick_actions', x: 0, y: 2, w: 6, h: 3 },
-    { i: 'staff_invitation_code', x: 6, y: 2, w: 6, h: 3 },
-    { i: 'parent_signup_link', x: 0, y: 6, w: 12, h: 4 }, // Adjusted y position to avoid overlap
-    { i: 'class_distribution', x: 0, y: 10, w: 6, h: 4 },
-    { i: 'top_classes', x: 6, y: 10, w: 6, h: 4 },
-    { i: 'enrollment_trends', x: 0, y: 14, w: 12, h: 4 },
-    { i: 'class_capacity', x: 0, y: 18, w: 6, h: 2 },
-    { i: 'upcoming_classes', x: 6, y: 18, w: 6, h: 4 },
-    { i: 'recent_payments', x: 0, y: 22, w: 6, h: 4 },
-    { i: 'attendance_summary', x: 6, y: 22, w: 6, h: 4 },
-  ];
-
-  // Function to normalize widgetId values
-  const normalizeWidgetId = (widgetId: string): string => {
-    return widgetId?.toLowerCase().replace(/-/g, '_') || '';
-  };
 
   // Fetch widget configuration from Supabase
   useEffect(() => {
@@ -65,49 +60,31 @@ const Dashboard = () => {
         }
 
         if (data?.config) {
-          // Ensure each widget has a unique instanceId and position from defaultLayout
-          const processedWidgets = Array.isArray(data.config) ? data.config.map((widget: any) => {
-            const normalizedWidgetId = normalizeWidgetId(widget.widgetId);
-            const defaultPos = defaultLayout.find(item => item.i === normalizedWidgetId);
-            return {
-              instanceId: widget.instanceId || `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              widgetId: normalizedWidgetId,
-              position: widget.position || (defaultPos ? {
-                x: defaultPos.x,
-                y: defaultPos.y,
-                w: defaultPos.w,
-                h: defaultPos.h
-              } : {
-                x: 0,
-                y: 0,
-                w: 4,
-                h: 4
-              })
-            };
-          }) : [];
+          // Ensure each widget has a unique instanceId and default position
+          const processedWidgets = (data.config as WidgetInstance[]).map((widget, index) => ({
+            ...widget,
+            instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            position: widget.position || { 
+              x: (index % 3) * 4, 
+              y: Math.floor(index / 3) * 4, 
+              w: 4, 
+              h: 4 
+            }
+          }));
           
           setWidgetInstances(processedWidgets);
         } else {
-          // If no configuration found, use the default widgets with defaultLayout positions
-          const defaultInstances = defaultWidgetIds.map((widgetId) => {
-            const normalizedWidgetId = normalizeWidgetId(widgetId);
-            const defaultPos = defaultLayout.find(item => item.i === normalizedWidgetId);
-            return {
-              instanceId: `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              widgetId: normalizedWidgetId,
-              position: defaultPos ? {
-                x: defaultPos.x,
-                y: defaultPos.y,
-                w: defaultPos.w,
-                h: defaultPos.h
-              } : {
-                x: 0,
-                y: 0,
-                w: 4,
-                h: 4
-              }
-            };
-          });
+          // If no configuration found, use the default widgets
+          const defaultInstances = defaultWidgetIds.map((widgetId, index) => ({
+            instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            widgetId,
+            position: { 
+              x: (index % 3) * 4, 
+              y: Math.floor(index / 3) * 4, 
+              w: 4, 
+              h: 4 
+            }
+          }));
           
           setWidgetInstances(defaultInstances);
         }
@@ -129,9 +106,10 @@ const Dashboard = () => {
       setIsLoading(true);
       console.log('Saving widget configuration:', widgetInstances);
       
+      // Create a properly structured object for the upsert operation
       const dashboardConfig: DashboardConfig = {
         user_id: profile.id,
-        config: JSON.parse(JSON.stringify(widgetInstances)),
+        config: widgetInstances,
         updated_at: new Date().toISOString()
       };
       
@@ -188,16 +166,16 @@ const Dashboard = () => {
     setWidgetInstances(updatedWidgets);
     
     if (!isEditing) {
+      // If not in edit mode, automatically save on layout change
       setWidgetInstances(updatedWidgets);
     }
   };
 
   // Add a new widget
   const addWidget = (widgetId: string) => {
-    const normalizedWidgetId = normalizeWidgetId(widgetId);
     const newInstance: WidgetInstance = {
-      instanceId: `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      widgetId: normalizedWidgetId,
+      instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      widgetId,
       position: { 
         x: (widgetInstances.length % 3) * 4, 
         y: Math.floor(widgetInstances.length / 3) * 4, 
@@ -228,6 +206,7 @@ const Dashboard = () => {
 
   // Map widget instances to their corresponding widget components
   const renderWidgets = () => {
+    // For debugging
     console.log('Current widget instances:', widgetInstances);
     console.log('Current layout:', getLayoutItems());
 
@@ -306,7 +285,6 @@ const Dashboard = () => {
           isDraggable={isEditing}
           isResizable={isEditing}
           useCSSTransforms={true}
-          preventCollision={true}
         >
           {renderWidgets()}
         </ResponsiveGridLayout>
