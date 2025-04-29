@@ -1,5 +1,4 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -8,15 +7,21 @@ import { Button } from '@/components/ui/button';
 import { Pencil, Save, Plus } from 'lucide-react';
 import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
-import { Responsive, WidthProvider } from 'react-grid-layout';
+import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
+import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 
 // Create a responsive grid layout with width provider
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
+// Define the type for the config property
+export interface WidgetConfig {
+  [key: string]: string | number | boolean | null | WidgetConfig | WidgetConfig[];
+}
+
 // Interface for widget instance with unique ID and position
-interface WidgetInstance {
+export interface WidgetInstance {
   instanceId: string;
   widgetId: string;
   position?: {
@@ -41,60 +46,184 @@ const Dashboard = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // Grid layout configuration constants
+  const rowHeight = 100;
+  const margin = [16, 16];
+  const marginY = margin[1];
+
+  // Default layout configuration for widgets
+  const defaultLayout = [
+    { i: 'total_students', x: 0, y: 0, w: 3, h: 2 },
+    { i: 'classes_this_week', x: 3, y: 0, w: 3, h: 2 },
+    { i: 'monthly_revenue', x: 6, y: 0, w: 3, h: 2 },
+    { i: 'new_enrollments', x: 9, y: 0, w: 3, h: 2 },
+    { i: 'quick_actions', x: 0, y: 2, w: 6, h: 3 },
+    { i: 'staff_invitation_code', x: 6, y: 2, w: 6, h: 2 },
+    { i: 'parent_signup_link', x: 0, y: 6, w: 12, h: 4 },
+    { i: 'class_distribution', x: 0, y: 10, w: 4, h: 4 },
+    { i: 'top_classes', x: 4, y: 10, w: 4, h: 4 },
+    { i: 'enrollment_trends', x: 8, y: 10, w: 4, h: 4 },
+    { i: 'class_capacity', x: 0, y: 14, w: 12, h: 2 }
+  ];
+
+  // Function to normalize widgetId values
+  const normalizeWidgetId = (widgetId: string): string => {
+    return widgetId.toLowerCase().replace(/-/g, '_');
+  };
+
+  // Function to check and prevent overlaps in the layout
+  const preventOverlaps = (widgets: WidgetInstance[]): WidgetInstance[] => {
+    // Sort by y position first, then by x
+    const sortedWidgets = [...widgets].sort((a, b) => {
+      const yA = a.position?.y || 0;
+      const yB = b.position?.y || 0;
+      
+      if (yA === yB) {
+        return (a.position?.x || 0) - (b.position?.x || 0);
+      }
+      
+      return yA - yB;
+    });
+    
+    // Keep track of taken spaces
+    const grid: { [key: string]: boolean } = {};
+    const adjustedWidgets: WidgetInstance[] = [];
+    
+    sortedWidgets.forEach(widget => {
+      const x = widget.position?.x || 0;
+      let y = widget.position?.y || 0;
+      const w = widget.position?.w || 4;
+      const h = widget.position?.h || 4;
+      
+      // Find the first available y position
+      let newY = y;
+      let foundSpace = false;
+      
+      while (!foundSpace) {
+        foundSpace = true;
+        
+        // Check if this space is available
+        for (let xi = x; xi < x + w; xi++) {
+          for (let yi = newY; yi < newY + h; yi++) {
+            if (grid[`${xi},${yi}`]) {
+              foundSpace = false;
+              break;
+            }
+          }
+          if (!foundSpace) break;
+        }
+        
+        if (!foundSpace) {
+          newY++;
+        }
+      }
+      
+      // Mark the space as taken
+      for (let xi = x; xi < x + w; xi++) {
+        for (let yi = newY; yi < newY + h; yi++) {
+          grid[`${xi},${yi}`] = true;
+        }
+      }
+      
+      adjustedWidgets.push({
+        ...widget,
+        position: {
+          ...(widget.position || { x: 0, y: 0, w: 4, h: 4 }),
+          y: newY
+        }
+      });
+    });
+    
+    return adjustedWidgets;
+  };
 
   // Fetch widget configuration from Supabase
   useEffect(() => {
     const fetchConfig = async () => {
       if (!profile?.id) return;
-
+      
       try {
         const { data, error } = await supabase
           .from('dashboard_config')
           .select('config')
           .eq('user_id', profile.id)
           .maybeSingle();
-
+        
         if (error) {
           console.error('Error fetching dashboard config:', error);
           return;
         }
-
+        
+        let initialWidgets: WidgetInstance[] = [];
+        
         if (data?.config) {
-          // Ensure each widget has a unique instanceId and default position
-          const processedWidgets = (data.config as WidgetInstance[]).map((widget, index) => ({
-            ...widget,
-            instanceId: widget.instanceId || `${widget.widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-            position: widget.position || { 
-              x: (index % 3) * 4, 
-              y: Math.floor(index / 3) * 4, 
-              w: 4, 
-              h: 4 
-            }
-          }));
+          // Parse config data safely
+          let configData: WidgetInstance[] = [];
+          try {
+            configData = Array.isArray(data.config) 
+              ? data.config as WidgetInstance[]
+              : typeof data.config === 'string' 
+                ? JSON.parse(data.config) 
+                : [];
+          } catch (e) {
+            console.error('Error parsing config data:', e);
+            configData = [];
+          }
           
-          setWidgetInstances(processedWidgets);
+          // Normalize widget IDs and apply default positions
+          initialWidgets = configData.map(widget => {
+            const normalizedWidgetId = normalizeWidgetId(widget.widgetId);
+            const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
+            
+            return {
+              ...widget,
+              widgetId: normalizedWidgetId,
+              instanceId: widget.instanceId || `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              position: widget.position || defaultPosition && {
+                x: defaultPosition.x,
+                y: defaultPosition.y,
+                w: defaultPosition.w,
+                h: defaultPosition.h
+              } || {
+                x: 0, y: 0, w: 4, h: 4
+              }
+            };
+          });
         } else {
-          // If no configuration found, use the default widgets
-          const defaultInstances = defaultWidgetIds.map((widgetId, index) => ({
-            instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-            widgetId,
-            position: { 
-              x: (index % 3) * 4, 
-              y: Math.floor(index / 3) * 4, 
-              w: 4, 
-              h: 4 
-            }
-          }));
-          
-          setWidgetInstances(defaultInstances);
+          // Use default widget configuration
+          initialWidgets = defaultWidgetIds.map((widgetId, index) => {
+            const normalizedWidgetId = normalizeWidgetId(widgetId);
+            const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
+            
+            return {
+              instanceId: `${normalizedWidgetId}-${Date.now()}-${index}`,
+              widgetId: normalizedWidgetId,
+              position: defaultPosition ? {
+                x: defaultPosition.x,
+                y: defaultPosition.y,
+                w: defaultPosition.w,
+                h: defaultPosition.h
+              } : {
+                x: 0,
+                y: Math.floor(index / 3) * 4,
+                w: 4,
+                h: 4
+              }
+            };
+          });
         }
+        
+        // Adjust positions to prevent overlaps
+        const adjustedWidgets = preventOverlaps(initialWidgets);
+        setWidgetInstances(adjustedWidgets);
       } catch (error) {
         console.error('Error processing dashboard config:', error);
       } finally {
         setIsLoading(false);
       }
     };
-
+    
     fetchConfig();
   }, [profile?.id]);
 
@@ -104,7 +233,6 @@ const Dashboard = () => {
     
     try {
       setIsLoading(true);
-      console.log('Saving widget configuration:', widgetInstances);
       
       // Create a properly structured object for the upsert operation
       const dashboardConfig: DashboardConfig = {
@@ -115,10 +243,10 @@ const Dashboard = () => {
       
       const { error } = await supabase
         .from('dashboard_config')
-        .upsert(dashboardConfig, { 
-          onConflict: 'user_id' 
+        .upsert(dashboardConfig, {
+          onConflict: 'user_id'
         });
-
+      
       if (error) {
         console.error('Error saving dashboard config:', error);
         toast({
@@ -143,12 +271,12 @@ const Dashboard = () => {
   };
 
   // Handle layout change for the grid
-  const onLayoutChange = (layout: any, layouts: any) => {
-    console.log("Layout changed:", layout);
+  const onLayoutChange = (layout: Layout[]) => {
+    if (!layout || layout.length === 0) return;
     
-    // Update widget instances with new positions from the layout
     const updatedWidgets = widgetInstances.map(widget => {
-      const layoutItem = layout.find((item: any) => item.i === widget.instanceId);
+      const layoutItem = layout.find(item => item.i === widget.instanceId);
+      
       if (layoutItem) {
         return {
           ...widget,
@@ -160,36 +288,72 @@ const Dashboard = () => {
           }
         };
       }
+      
       return widget;
     });
-
-    setWidgetInstances(updatedWidgets);
     
-    if (!isEditing) {
-      // If not in edit mode, automatically save on layout change
-      setWidgetInstances(updatedWidgets);
-    }
+    // Prevent overlaps when the layout changes
+    const adjustedWidgets = preventOverlaps(updatedWidgets);
+    setWidgetInstances(adjustedWidgets);
   };
+
+  // Handle widget height changes
+  const handleWidgetHeightChange = useCallback((instanceId: string, height: number) => {
+    setWidgetInstances(prev => {
+      const updated = prev.map(widget => {
+        if (widget.instanceId === instanceId && widget.position) {
+          // Only update if the height has actually changed
+          if (widget.position.h !== height) {
+            return {
+              ...widget,
+              position: {
+                ...widget.position,
+                h: height
+              }
+            };
+          }
+        }
+        return widget;
+      });
+      
+      // No need to run preventOverlaps on every height change
+      // That will be done when the layout actually changes via onLayoutChange
+      return updated;
+    });
+  }, []);
 
   // Add a new widget
   const addWidget = (widgetId: string) => {
+    const normalizedWidgetId = normalizeWidgetId(widgetId);
+    const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
+    
     const newInstance: WidgetInstance = {
-      instanceId: `${widgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      widgetId,
-      position: { 
-        x: (widgetInstances.length % 3) * 4, 
-        y: Math.floor(widgetInstances.length / 3) * 4, 
-        w: 4, 
-        h: 4 
+      instanceId: `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      widgetId: normalizedWidgetId,
+      position: defaultPosition ? {
+        x: defaultPosition.x,
+        y: defaultPosition.y,
+        w: defaultPosition.w,
+        h: defaultPosition.h
+      } : {
+        x: (widgetInstances.length % 3) * 4,
+        y: Math.floor(widgetInstances.length / 3) * 4,
+        w: 4,
+        h: 4
       }
     };
     
-    setWidgetInstances([...widgetInstances, newInstance]);
+    // Add the widget and prevent any overlaps
+    const updatedWidgets = [...widgetInstances, newInstance];
+    const adjustedWidgets = preventOverlaps(updatedWidgets);
+    setWidgetInstances(adjustedWidgets);
   };
 
   // Delete a widget
   const deleteWidget = (instanceId: string) => {
-    setWidgetInstances(widgetInstances.filter(widget => widget.instanceId !== instanceId));
+    const updatedWidgets = widgetInstances.filter(widget => widget.instanceId !== instanceId);
+    const adjustedWidgets = preventOverlaps(updatedWidgets);
+    setWidgetInstances(adjustedWidgets);
   };
 
   // Convert widgets to grid layout
@@ -204,33 +368,24 @@ const Dashboard = () => {
     }));
   };
 
-  // Map widget instances to their corresponding widget components
+  // Render widgets with height measurement
   const renderWidgets = () => {
-    // For debugging
-    console.log('Current widget instances:', widgetInstances);
-    console.log('Current layout:', getLayoutItems());
-
     return widgetInstances.map((instance) => {
       const widget = availableWidgets.find(w => w.id === instance.widgetId);
       
       if (!widget) return null;
       
       return (
-        <div key={instance.instanceId} className="widget-container">
-          <div className="relative h-full border rounded-lg shadow bg-card">
-            {isEditing && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute top-1 right-1 z-10 h-8 w-8 rounded-full bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
-                onClick={() => deleteWidget(instance.instanceId)}
-              >
-                <span className="sr-only">Delete widget</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
-              </Button>
-            )}
+        <div key={instance.instanceId}>
+          <WidgetWrapper
+            isEditing={isEditing}
+            onDelete={() => deleteWidget(instance.instanceId)}
+            onHeightChange={(height) => handleWidgetHeightChange(instance.instanceId, height)}
+            rowHeight={rowHeight}
+            marginY={marginY}
+          >
             {widget.component}
-          </div>
+          </WidgetWrapper>
         </div>
       );
     });
@@ -247,8 +402,8 @@ const Dashboard = () => {
         <div className="flex items-center gap-2">
           {isEditing ? (
             <>
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 onClick={() => setIsAddingWidget(true)}
               >
                 <Plus className="h-4 w-4 mr-1" /> Add Widget
@@ -265,7 +420,7 @@ const Dashboard = () => {
           )}
         </div>
       </div>
-
+      
       {isLoading ? (
         <div className="flex justify-center items-center p-12">
           <div className="text-center">
@@ -278,13 +433,14 @@ const Dashboard = () => {
           layouts={{ lg: getLayoutItems() }}
           breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
           cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
-          rowHeight={100}
-          margin={[16, 16]}
+          rowHeight={rowHeight}
+          margin={margin}
           containerPadding={[0, 0]}
-          onLayoutChange={(layout, layouts) => onLayoutChange(layout, layouts)}
+          onLayoutChange={onLayoutChange}
           isDraggable={isEditing}
           isResizable={isEditing}
           useCSSTransforms={true}
+          preventCollision={true}
         >
           {renderWidgets()}
         </ResponsiveGridLayout>
