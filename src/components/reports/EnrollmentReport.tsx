@@ -1,4 +1,3 @@
-
 import {
   BarChart,
   Bar,
@@ -544,7 +543,10 @@ export function EnrollmentReport() {
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => `${value.toFixed(1)}%`} />
+                  <Tooltip formatter={(value) => {
+                    // Check if value is a number before using toFixed
+                    return typeof value === 'number' ? `${value.toFixed(1)}%` : `${value}%`;
+                  }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
