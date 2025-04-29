@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -162,7 +163,7 @@ const Dashboard = () => {
           let configData: WidgetInstance[] = [];
           try {
             configData = Array.isArray(data.config) 
-              ? data.config as WidgetInstance[]
+              ? data.config as unknown as WidgetInstance[]
               : typeof data.config === 'string' 
                 ? JSON.parse(data.config) 
                 : [];
@@ -235,7 +236,7 @@ const Dashboard = () => {
       setIsLoading(true);
       
       // Create a properly structured object for the upsert operation
-      const dashboardConfig: DashboardConfig = {
+      const dashboardConfig = {
         user_id: profile.id,
         config: widgetInstances,
         updated_at: new Date().toISOString()
@@ -243,7 +244,11 @@ const Dashboard = () => {
       
       const { error } = await supabase
         .from('dashboard_config')
-        .upsert(dashboardConfig, {
+        .upsert({
+          user_id: dashboardConfig.user_id,
+          config: dashboardConfig.config as unknown as any,
+          updated_at: dashboardConfig.updated_at
+        }, {
           onConflict: 'user_id'
         });
       
