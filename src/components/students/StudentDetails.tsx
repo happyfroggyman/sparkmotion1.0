@@ -536,7 +536,7 @@ const StudentDetails = () => {
                 <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
               </div>
             ) : classes.length === 0 ? (
-              <p className="text-center text-muted-foreground">No available classes found.</p>
+              <p className="text-center text-muted-foreground">No available classes found for future dates. Please create some classes first.</p>
             ) : (
               <div className="space-y-2">
                 <Label htmlFor="class-select">Select Class</Label>
