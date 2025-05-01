@@ -7,9 +7,13 @@ import { ClassScheduler } from '@/components/classes/ClassScheduler';
 import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
 import { ClassTypesTab } from '@/components/classes/ClassTypesTab';
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 const ClassScheduling = () => {
-  const [activeTab, setActiveTab] = useState("schedule");
+  // Get the current location to determine if we need to set a specific active tab
+  const location = useLocation();
+  const defaultTab = location.state?.activeTab || "schedule";
+  const [activeTab, setActiveTab] = useState(defaultTab);
 
   return (
     <DashboardLayout>
