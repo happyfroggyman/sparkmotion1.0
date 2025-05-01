@@ -36,8 +36,7 @@ interface ClassData {
 
 interface ClassEnrollment {
   id: string;
-  class_id: string;
-  classes: ClassData;
+  class: ClassData;
 }
 
 const StudentDetails = () => {
@@ -84,40 +83,62 @@ const StudentDetails = () => {
       if (!studentId) return;
 
       try {
-        // Use the correct foreign key syntax with classes(...)
-        const { data, error } = await supabase
+        // Step 1: Fetch enrollments for the student
+        const { data: enrollmentsData, error: enrollmentsError } = await supabase
           .from('enrollments')
-          .select(`
-            id,
-            class_id,
-            classes(
-              id,
-              name,
-              start_time,
-              end_time,
-              date,
-              instructor
-            )
-          `)
+          .select('id, class_id')
           .eq('student_id', studentId);
 
-        if (error) {
-          throw error;
+        if (enrollmentsError) {
+          throw enrollmentsError;
         }
 
-        // Log the raw data for debugging purposes
-        console.log('Raw enrollment data:', data);
-        
-        // Filter out any enrollments with missing or invalid class data
-        const validEnrollments = data.filter(
-          (enrollment: any) => enrollment.classes && Object.keys(enrollment.classes).length > 0
-        );
-        
-        setEnrollments(validEnrollments as ClassEnrollment[]);
-        
-        if (validEnrollments.length !== data.length) {
+        console.log('Raw enrollments data:', enrollmentsData);
+
+        if (!enrollmentsData || enrollmentsData.length === 0) {
+          setEnrollments([]);
+          setLoadingEnrollments(false);
+          return;
+        }
+
+        // Step 2: Fetch class details for the enrollments
+        const classIds = enrollmentsData.map(enrollment => enrollment.class_id);
+        const { data: classesData, error: classesError } = await supabase
+          .from('classes')
+          .select('id, name, start_time, end_time, date, instructor')
+          .in('id', classIds);
+
+        if (classesError) {
+          throw classesError;
+        }
+
+        console.log('Raw classes data:', classesData);
+
+        // Step 3: Map enrollments to ClassEnrollment type
+        const transformedEnrollments = enrollmentsData.map(enrollment => {
+          const classData = classesData.find(cls => cls.id === enrollment.class_id);
+          if (!classData) {
+            console.warn(`No class data found for enrollment with class_id ${enrollment.class_id}`);
+            return null;
+          }
+          return {
+            id: enrollment.id,
+            class: {
+              id: classData.id,
+              name: classData.name,
+              start_time: classData.start_time,
+              end_time: classData.end_time,
+              date: classData.date,
+              instructor: classData.instructor,
+            },
+          };
+        }).filter((enrollment): enrollment is ClassEnrollment => enrollment !== null);
+
+        setEnrollments(transformedEnrollments);
+
+        if (transformedEnrollments.length !== enrollmentsData.length) {
           console.warn(`Some enrollments were filtered out due to missing class data. 
-          Original count: ${data.length}, Valid count: ${validEnrollments.length}`);
+          Original count: ${enrollmentsData.length}, Valid count: ${transformedEnrollments.length}`);
         }
       } catch (error: any) {
         console.error('Error fetching enrollments:', error.message);
@@ -324,13 +345,13 @@ const StudentDetails = () => {
                     <TableBody>
                       {enrollments.map((enrollment) => (
                         <TableRow key={enrollment.id}>
-                          <TableCell className="font-medium">{enrollment.classes.name}</TableCell>
-                          <TableCell>{formatDate(enrollment.classes.date)}</TableCell>
-                          <TableCell>{enrollment.classes.start_time} - {enrollment.classes.end_time}</TableCell>
-                          <TableCell>{enrollment.classes.instructor}</TableCell>
+                          <TableCell className="font-medium">{enrollment.class.name}</TableCell>
+                          <TableCell>{formatDate(enrollment.class.date)}</TableCell>
+                          <TableCell>{enrollment.class.start_time} - {enrollment.class.end_time}</TableCell>
+                          <TableCell>{enrollment.class.instructor}</TableCell>
                           <TableCell>
                             <Button size="sm" variant="outline" asChild>
-                              <Link to={`/classes/${enrollment.classes.id}/students`}>
+                              <Link to={`/classes/${enrollment.class.id}/students`}>
                                 View Class
                               </Link>
                             </Button>
