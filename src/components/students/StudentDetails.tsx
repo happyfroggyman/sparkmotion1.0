@@ -1,0 +1,221 @@
+
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { 
+  Card, 
+  CardHeader, 
+  CardTitle, 
+  CardDescription, 
+  CardContent 
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { ChevronLeft } from 'lucide-react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Student } from '@/types/supabase';
+
+const StudentDetails = () => {
+  const { studentId } = useParams<{ studentId: string }>();
+  const [student, setStudent] = useState<Student | null>(null);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchStudentDetails = async () => {
+      if (!studentId) return;
+
+      try {
+        const { data, error } = await supabase
+          .from('students')
+          .select('*')
+          .eq('id', studentId)
+          .single();
+
+        if (error) {
+          throw error;
+        }
+
+        setStudent(data as Student);
+      } catch (error: any) {
+        console.error('Error fetching student details:', error.message);
+        toast({
+          title: "Error",
+          description: "Failed to load student details. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStudentDetails();
+  }, [studentId, toast]);
+
+  // Function to get initials from name
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+
+  // Calculate age from date of birth
+  const calculateAge = (dateOfBirth?: string) => {
+    if (!dateOfBirth) return 'N/A';
+    
+    const birthDate = new Date(dateOfBirth);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDifference = today.getMonth() - birthDate.getMonth();
+    
+    if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    
+    return age;
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="flex flex-col space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold">Student Details</h1>
+          <Button variant="outline" asChild>
+            <Link to="/students">
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Back to Students
+            </Link>
+          </Button>
+        </div>
+
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
+          </div>
+        ) : !student ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Student Not Found</CardTitle>
+              <CardDescription>The student you are looking for does not exist or has been removed.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild>
+                <Link to="/students">Return to Student Roster</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>Personal Information</CardTitle>
+                <CardDescription>Basic details about the student</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col md:flex-row gap-6">
+                  <div className="flex flex-col items-center justify-center p-4">
+                    <Avatar className="h-24 w-24 mb-4">
+                      <AvatarFallback className="text-2xl">
+                        {getInitials(student.first_name, student.last_name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    {student.skill_level && (
+                      <Badge className="mt-2">{student.skill_level}</Badge>
+                    )}
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+                    <div>
+                      <p className="text-sm font-medium mb-1">Full Name</p>
+                      <p className="text-lg">{student.first_name} {student.last_name}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium mb-1">Gender</p>
+                      <p className="text-lg">{student.gender || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium mb-1">Date of Birth</p>
+                      <p className="text-lg">{student.date_of_birth || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium mb-1">Age</p>
+                      <p className="text-lg">{calculateAge(student.date_of_birth)} years</p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Contact Information</CardTitle>
+                <CardDescription>Contact details for the student</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm font-medium mb-1">Email</p>
+                    <p className="text-lg">{student.email || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">Phone</p>
+                    <p className="text-lg">{student.phone || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">Parent/Guardian</p>
+                    <p className="text-lg">{student.parent_name || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">Relationship</p>
+                    <p className="text-lg">{student.relationship || 'Not specified'}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Address</CardTitle>
+                <CardDescription>Student's address information</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="md:col-span-2">
+                    <p className="text-sm font-medium mb-1">Street Address</p>
+                    <p className="text-lg">{student.address || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">City</p>
+                    <p className="text-lg">{student.city || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">State</p>
+                    <p className="text-lg">{student.state || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">ZIP Code</p>
+                    <p className="text-lg">{student.zip || 'Not provided'}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {student.medical_info && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Medical Information</CardTitle>
+                  <CardDescription>Important health-related notes</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p>{student.medical_info}</p>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default StudentDetails;

@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { format } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 
 interface Student {
   id: string;
@@ -35,6 +35,8 @@ interface StudentListProps {
 }
 
 export function StudentList({ students, isLoading }: StudentListProps) {
+  const navigate = useNavigate();
+  
   // Function to get initials from name
   const getInitials = (firstName: string, lastName: string) => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
@@ -70,6 +72,11 @@ export function StudentList({ students, isLoading }: StudentListProps) {
     }
     
     return age;
+  };
+
+  // Handle student click to navigate to details page
+  const handleStudentClick = (studentId: string) => {
+    navigate(`/students/${studentId}`);
   };
 
   // For the empty state when no students exist yet
@@ -120,7 +127,11 @@ export function StudentList({ students, isLoading }: StudentListProps) {
               </TableRow>
             ) : (
               students.map((student) => (
-                <TableRow key={student.id}>
+                <TableRow 
+                  key={student.id} 
+                  className="cursor-pointer hover:bg-muted/60"
+                  onClick={() => handleStudentClick(student.id)}
+                >
                   <TableCell className="font-medium">
                     <div className="flex items-center space-x-3">
                       <Avatar>
