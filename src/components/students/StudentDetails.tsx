@@ -12,7 +12,7 @@ import {
   CardContent 
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, UserPlus } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Student } from '@/types/supabase';
@@ -328,8 +328,14 @@ const StudentDetails = () => {
                     <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
                   </div>
                 ) : enrollments.length === 0 ? (
-                  <div className="text-center py-8">
+                  <div className="text-center py-8 space-y-4">
                     <p className="text-muted-foreground">This student is not enrolled in any classes.</p>
+                    <Button asChild>
+                      <Link to={`/class-scheduling?studentId=${studentId}`}>
+                        <UserPlus className="mr-2 h-4 w-4" />
+                        Enroll in Class
+                      </Link>
+                    </Button>
                   </div>
                 ) : (
                   <Table>
