@@ -25,16 +25,19 @@ import {
   TableRow 
 } from '@/components/ui/table';
 
+interface ClassData {
+  id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+  date: string;
+  instructor: string;
+}
+
 interface ClassEnrollment {
   id: string;
-  class: {
-    id: string;
-    name: string;
-    start_time: string;
-    end_time: string;
-    date: string;
-    instructor: string;
-  };
+  class_id: string;
+  classes: ClassData;
 }
 
 const StudentDetails = () => {
@@ -81,11 +84,13 @@ const StudentDetails = () => {
       if (!studentId) return;
 
       try {
+        // Use the correct foreign key syntax with classes(...)
         const { data, error } = await supabase
           .from('enrollments')
           .select(`
             id,
-            class:class_id (
+            class_id,
+            classes(
               id,
               name,
               start_time,
@@ -100,7 +105,20 @@ const StudentDetails = () => {
           throw error;
         }
 
-        setEnrollments(data as ClassEnrollment[]);
+        // Log the raw data for debugging purposes
+        console.log('Raw enrollment data:', data);
+        
+        // Filter out any enrollments with missing or invalid class data
+        const validEnrollments = data.filter(
+          (enrollment: any) => enrollment.classes && Object.keys(enrollment.classes).length > 0
+        );
+        
+        setEnrollments(validEnrollments as ClassEnrollment[]);
+        
+        if (validEnrollments.length !== data.length) {
+          console.warn(`Some enrollments were filtered out due to missing class data. 
+          Original count: ${data.length}, Valid count: ${validEnrollments.length}`);
+        }
       } catch (error: any) {
         console.error('Error fetching enrollments:', error.message);
         toast({
@@ -306,13 +324,13 @@ const StudentDetails = () => {
                     <TableBody>
                       {enrollments.map((enrollment) => (
                         <TableRow key={enrollment.id}>
-                          <TableCell className="font-medium">{enrollment.class.name}</TableCell>
-                          <TableCell>{formatDate(enrollment.class.date)}</TableCell>
-                          <TableCell>{enrollment.class.start_time} - {enrollment.class.end_time}</TableCell>
-                          <TableCell>{enrollment.class.instructor}</TableCell>
+                          <TableCell className="font-medium">{enrollment.classes.name}</TableCell>
+                          <TableCell>{formatDate(enrollment.classes.date)}</TableCell>
+                          <TableCell>{enrollment.classes.start_time} - {enrollment.classes.end_time}</TableCell>
+                          <TableCell>{enrollment.classes.instructor}</TableCell>
                           <TableCell>
                             <Button size="sm" variant="outline" asChild>
-                              <Link to={`/classes/${enrollment.class.id}/students`}>
+                              <Link to={`/classes/${enrollment.classes.id}/students`}>
                                 View Class
                               </Link>
                             </Button>
