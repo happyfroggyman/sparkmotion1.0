@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,10 +17,17 @@ interface Student {
   skill_level?: string;
 }
 
+interface Instructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
 const ClassStudents = () => {
   const { classId } = useParams<{ classId: string }>();
   const [classDetails, setClassDetails] = useState<Class | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
+  const [instructor, setInstructor] = useState<Instructor | null>(null);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
@@ -46,6 +52,19 @@ const ClassStudents = () => {
         }
 
         setClassDetails(classData as Class);
+
+        // Fetch instructor information
+        if (classData && classData.instructor) {
+          const { data: instructorData, error: instructorError } = await supabase
+            .from('users')
+            .select('id, first_name, last_name')
+            .eq('id', classData.instructor)
+            .single();
+
+          if (!instructorError && instructorData) {
+            setInstructor(instructorData);
+          }
+        }
 
         // Fetch enrolled students through enrollments
         const { data: enrollmentsData, error: enrollmentsError } = await supabase
@@ -91,10 +110,15 @@ const ClassStudents = () => {
   };
 
   // Format instructor name (handles both ID and direct name)
-  const getInstructorName = (instructor: string) => {
-    // If instructor is a UUID, we would ideally fetch the name
-    // For now, just display the ID or name as is
-    return instructor;
+  const getInstructorName = () => {
+    // If we've fetched the instructor data, display their name
+    if (instructor) {
+      return `${instructor.first_name} ${instructor.last_name}`;
+    }
+    
+    // Otherwise, display the instructor field from the class record
+    // which could be a name or ID depending on how it was stored
+    return classDetails?.instructor || 'N/A';
   };
 
   if (loading) {
@@ -183,7 +207,7 @@ const ClassStudents = () => {
               </div>
               <div>
                 <p className="text-sm font-medium mb-1">Instructor</p>
-                <p className="text-lg">{getInstructorName(classDetails.instructor)}</p>
+                <p className="text-lg">{getInstructorName()}</p>
               </div>
               <div>
                 <p className="text-sm font-medium mb-1">Capacity</p>
