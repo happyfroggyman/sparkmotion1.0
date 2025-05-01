@@ -16,11 +16,33 @@ import { ChevronLeft } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Student } from '@/types/supabase';
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from '@/components/ui/table';
+
+interface ClassEnrollment {
+  id: string;
+  class: {
+    id: string;
+    name: string;
+    start_time: string;
+    end_time: string;
+    date: string;
+    instructor: string;
+  };
+}
 
 const StudentDetails = () => {
   const { studentId } = useParams<{ studentId: string }>();
   const [student, setStudent] = useState<Student | null>(null);
   const [loading, setLoading] = useState(true);
+  const [enrollments, setEnrollments] = useState<ClassEnrollment[]>([]);
+  const [loadingEnrollments, setLoadingEnrollments] = useState(true);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -54,6 +76,46 @@ const StudentDetails = () => {
     fetchStudentDetails();
   }, [studentId, toast]);
 
+  useEffect(() => {
+    const fetchEnrollments = async () => {
+      if (!studentId) return;
+
+      try {
+        const { data, error } = await supabase
+          .from('enrollments')
+          .select(`
+            id,
+            class:class_id (
+              id,
+              name,
+              start_time,
+              end_time,
+              date,
+              instructor
+            )
+          `)
+          .eq('student_id', studentId);
+
+        if (error) {
+          throw error;
+        }
+
+        setEnrollments(data as ClassEnrollment[]);
+      } catch (error: any) {
+        console.error('Error fetching enrollments:', error.message);
+        toast({
+          title: "Error",
+          description: "Failed to load class enrollments. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoadingEnrollments(false);
+      }
+    };
+
+    fetchEnrollments();
+  }, [studentId, toast]);
+
   // Function to get initials from name
   const getInitials = (firstName: string, lastName: string) => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
@@ -73,6 +135,22 @@ const StudentDetails = () => {
     }
     
     return age;
+  };
+
+  // Format date
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return 'N/A';
+    
+    try {
+      return new Date(dateString).toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+    } catch (e) {
+      return dateString;
+    }
   };
 
   return (
@@ -197,6 +275,53 @@ const StudentDetails = () => {
                     <p className="text-lg">{student.zip || 'Not provided'}</p>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Class Enrollments</CardTitle>
+                <CardDescription>Classes the student is registered for</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {loadingEnrollments ? (
+                  <div className="flex justify-center py-6">
+                    <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+                  </div>
+                ) : enrollments.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">This student is not enrolled in any classes.</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Class Name</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Time</TableHead>
+                        <TableHead>Instructor</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {enrollments.map((enrollment) => (
+                        <TableRow key={enrollment.id}>
+                          <TableCell className="font-medium">{enrollment.class.name}</TableCell>
+                          <TableCell>{formatDate(enrollment.class.date)}</TableCell>
+                          <TableCell>{enrollment.class.start_time} - {enrollment.class.end_time}</TableCell>
+                          <TableCell>{enrollment.class.instructor}</TableCell>
+                          <TableCell>
+                            <Button size="sm" variant="outline" asChild>
+                              <Link to={`/classes/${enrollment.class.id}/students`}>
+                                View Class
+                              </Link>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
 
