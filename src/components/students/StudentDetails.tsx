@@ -41,6 +41,7 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { enrollStudentInClass } from '@/utils/enrollment';
 
 interface ClassData {
   id: string;
@@ -205,6 +206,7 @@ const StudentDetails = () => {
         .from('classes')
         .select('id, name, date, start_time, end_time, instructor')
         .eq('gym_id', profile.gym_id)
+        .gte('date', new Date().toISOString().split('T')[0])
         .order('date', { ascending: true });
 
       if (error) {
@@ -262,59 +264,17 @@ const StudentDetails = () => {
     setEnrollLoading(true);
 
     try {
-      // Insert new enrollment
-      const { error: enrollError } = await supabase
-        .from('enrollments')
-        .insert({
-          student_id: studentId,
-          class_id: selectedClassId,
-          gym_id: profile.gym_id
-        });
+      const result = await enrollStudentInClass(studentId, selectedClassId, profile.gym_id);
 
-      if (enrollError) {
-        throw enrollError;
+      if (!result.success) {
+        throw new Error(result.error || "Failed to enroll student.");
       }
 
-      // Fetch the details of the newly enrolled class
-      const { data: classData, error: classError } = await supabase
-        .from('classes')
-        .select('id, name, start_time, end_time, date, instructor')
-        .eq('id', selectedClassId)
-        .single();
-
-      if (classError) {
-        throw classError;
+      // If enrollment was successful and we have the enrollment data
+      if (result.enrollment) {
+        setEnrollments(prev => [...prev, result.enrollment!]);
       }
 
-      // Get the latest enrollment ID
-      const { data: enrollmentData, error: enrollmentIdError } = await supabase
-        .from('enrollments')
-        .select('id')
-        .eq('student_id', studentId)
-        .eq('class_id', selectedClassId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .single();
-
-      if (enrollmentIdError) {
-        throw enrollmentIdError;
-      }
-
-      // Add the new enrollment to the existing enrollments list
-      const newEnrollment: ClassEnrollment = {
-        id: enrollmentData.id,
-        class: {
-          id: classData.id,
-          name: classData.name,
-          start_time: classData.start_time,
-          end_time: classData.end_time,
-          date: classData.date,
-          instructor: classData.instructor,
-        }
-      };
-
-      setEnrollments(current => [...current, newEnrollment]);
-      
       toast({
         title: "Success",
         description: "Student successfully enrolled in class.",
@@ -322,14 +282,11 @@ const StudentDetails = () => {
 
       setIsEnrollDialogOpen(false);
       setSelectedClassId('');
-
     } catch (error: any) {
       console.error('Error enrolling student:', error.message);
       toast({
         title: "Error",
-        description: error.message === "duplicate key value violates unique constraint" 
-          ? "Student is already enrolled in this class."
-          : "Failed to enroll student. Please try again.",
+        description: error.message,
         variant: "destructive",
       });
     } finally {
