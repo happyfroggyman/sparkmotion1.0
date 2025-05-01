@@ -1,92 +1,59 @@
 
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar, ClipboardCheck, List } from "lucide-react";
-import { ClassScheduler } from '@/components/classes/ClassScheduler';
-import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
-import { ClassTypesTab } from '@/components/classes/ClassTypesTab';
-import { useState } from 'react';
 
 const ClassScheduling = () => {
-  const [activeTab, setActiveTab] = useState("schedule");
+  const [scheduledClasses, setScheduledClasses] = useState([]);
+
+  useEffect(() => {
+    const fetchScheduledClasses = async () => {
+      const { data, error } = await supabase
+        .from('classes')
+        .select('id, name, date, class_types(name)')
+        .gte('date', new Date().toISOString())
+        .order('date', { ascending: true });
+
+      if (error) {
+        console.error('Error fetching scheduled classes:', error);
+        return;
+      }
+
+      setScheduledClasses(data);
+    };
+
+    fetchScheduledClasses();
+  }, []);
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-2">
-        <div>
-          <h1 className="text-3xl font-bold">Class Scheduling & Attendance</h1>
-          <p className="text-muted-foreground">Manage class schedules and track attendance</p>
-        </div>
+      <div className="container py-6">
+        <h1 className="text-3xl font-bold mb-6">Classes</h1>
+        <Card>
+          <CardHeader>
+            <CardTitle>Scheduled Classes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {scheduledClasses.length === 0 ? (
+              <p>No scheduled classes found.</p>
+            ) : (
+              <ul className="space-y-4">
+                {scheduledClasses.map((classItem) => (
+                  <li key={classItem.id} className="border p-4 rounded-lg hover:bg-muted transition-colors cursor-pointer">
+                    <Link to={`/classes/${classItem.id}/students`} className="block">
+                      <h3 className="text-lg font-semibold">{classItem.name}</h3>
+                      <p>Date: {new Date(classItem.date).toLocaleDateString()}</p>
+                      <p>Type: {classItem.class_types?.name || 'Not specified'}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
-
-      <Tabs defaultValue="schedule" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-3 w-full max-w-md mb-8">
-          <TabsTrigger value="schedule" className="flex items-center gap-2">
-            <Calendar className="h-4 w-4" />
-            <span className="hidden sm:inline">Schedule</span>
-          </TabsTrigger>
-          <TabsTrigger value="attendance" className="flex items-center gap-2">
-            <ClipboardCheck className="h-4 w-4" />
-            <span className="hidden sm:inline">Attendance</span>
-          </TabsTrigger>
-          <TabsTrigger value="types" className="flex items-center gap-2">
-            <List className="h-4 w-4" />
-            <span className="hidden sm:inline">Class Types</span>
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="schedule" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="h-5 w-5" />
-                Class Scheduling
-              </CardTitle>
-              <CardDescription>
-                Schedule and manage your gym classes
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ClassScheduler />
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="attendance" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ClipboardCheck className="h-5 w-5" />
-                Attendance Tracking
-              </CardTitle>
-              <CardDescription>
-                Track and manage attendance for classes and sessions
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <AttendanceTracker />
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="types" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <List className="h-5 w-5" />
-                Class Types
-              </CardTitle>
-              <CardDescription>
-                Manage your class type categories
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ClassTypesTab />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
     </DashboardLayout>
   );
 };

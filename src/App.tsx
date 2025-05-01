@@ -5,6 +5,7 @@ import Dashboard from '@/pages/Dashboard';
 import Calendar from '@/pages/Calendar';
 import Students from '@/pages/Students';
 import ClassScheduling from '@/pages/ClassScheduling';
+import ClassStudents from '@/pages/ClassStudents';
 import Progress from '@/pages/Progress';
 import Inventory from '@/pages/Inventory';
 import Reports from '@/pages/Reports';
@@ -48,6 +49,7 @@ function App() {
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/students" element={<Students />} />
             <Route path="/classes" element={<ClassScheduling />} />
+            <Route path="/classes/:classId/students" element={<ClassStudents />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/reports" element={<Reports />} />
