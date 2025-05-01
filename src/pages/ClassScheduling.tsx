@@ -7,13 +7,21 @@ import { ClassScheduler } from '@/components/classes/ClassScheduler';
 import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
 import { ClassTypesTab } from '@/components/classes/ClassTypesTab';
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 const ClassScheduling = () => {
-  // Get the current location to determine if we need to set a specific active tab
-  const location = useLocation();
-  const defaultTab = location.state?.activeTab || "schedule";
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [activeTab, setActiveTab] = useState("schedule");
+  const navigate = useNavigate();
+
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    
+    // If the user clicks on the class details tab, navigate to the classes/:classId/students page
+    if (value === "class-details") {
+      navigate('/classes');
+      return;
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -24,8 +32,8 @@ const ClassScheduling = () => {
         </div>
       </div>
 
-      <Tabs defaultValue="schedule" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-3 w-full max-w-md mb-8">
+      <Tabs defaultValue="schedule" value={activeTab} onValueChange={handleTabChange}>
+        <TabsList className="grid grid-cols-4 w-full max-w-md mb-8">
           <TabsTrigger value="schedule" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">Schedule</span>
@@ -37,6 +45,10 @@ const ClassScheduling = () => {
           <TabsTrigger value="types" className="flex items-center gap-2">
             <List className="h-4 w-4" />
             <span className="hidden sm:inline">Class Types</span>
+          </TabsTrigger>
+          <TabsTrigger value="class-details" className="flex items-center gap-2">
+            <Calendar className="h-4 w-4" />
+            <span className="hidden sm:inline">Class Details</span>
           </TabsTrigger>
         </TabsList>
 

@@ -13,11 +13,10 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Trash2, Users } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
 import { Class } from '@/types/Class';
-import { Link, useNavigate } from 'react-router-dom';
 
 type ClassType = Database['public']['Tables']['class_types']['Row'];
 type User = Database['public']['Tables']['users']['Row'];
@@ -45,7 +44,6 @@ export function ClassScheduler() {
   const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['classes', profile?.gym_id],
@@ -334,11 +332,6 @@ export function ClassScheduler() {
     return instructor;
   };
 
-  // New function to navigate to class students page
-  const handleViewStudents = (classId: string) => {
-    navigate(`/classes/${classId}/students`);
-  };
-
   return (
     <div className="space-y-6">
       <Card>
@@ -373,32 +366,16 @@ export function ClassScheduler() {
               </TableHeader>
               <TableBody>
                 {classes?.map(cls => (
-                  <TableRow key={cls.id} className="cursor-pointer hover:bg-muted/50">
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      <div className="font-medium">{cls.name}</div>
-                    </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
+                  <TableRow key={cls.id}>
+                    <TableCell>{cls.name}</TableCell>
+                    <TableCell>
                       {cls.is_recurring ? `Every ${cls.day_of_week}` : format(new Date(cls.date), 'MMM d, yyyy')}
                     </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      {`${cls.start_time} - ${cls.end_time}`}
-                    </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      {getInstructorDisplayName(cls.instructor)}
-                    </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      {cls.max_students}
-                    </TableCell>
+                    <TableCell>{`${cls.start_time} - ${cls.end_time}`}</TableCell>
+                    <TableCell>{getInstructorDisplayName(cls.instructor)}</TableCell>
+                    <TableCell>{cls.max_students}</TableCell>
                     <TableCell>
                       <div className="flex space-x-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => handleViewStudents(cls.id)}
-                        >
-                          <Users className="h-4 w-4 mr-1" /> 
-                          Students
-                        </Button>
                         <Button 
                           variant="ghost" 
                           size="sm" 

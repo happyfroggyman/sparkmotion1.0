@@ -24,7 +24,8 @@ import Index from '@/pages/Index';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MessageProvider } from '@/contexts/MessageContext';
-import ClassStudents from '@/components/classes/ClassStudents';
+import Classes from '@/pages/Classes';
+import ClassStudents from '@/pages/ClassStudents';
 
 function App() {
   return (
@@ -48,8 +49,9 @@ function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/students" element={<Students />} />
-            <Route path="/classes" element={<ClassScheduling />} />
+            <Route path="/classes" element={<Classes />} />
             <Route path="/classes/:classId/students" element={<ClassStudents />} />
+            <Route path="/classes" element={<ClassScheduling />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/reports" element={<Reports />} />
