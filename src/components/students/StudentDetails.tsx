@@ -3,8 +3,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { 
+import {
   Card, 
   CardHeader, 
   CardTitle, 
@@ -24,6 +25,22 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 
 interface ClassData {
   id: string;
@@ -39,12 +56,27 @@ interface ClassEnrollment {
   class: ClassData;
 }
 
+interface ClassOption {
+  id: string;
+  name: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  instructor: string;
+}
+
 const StudentDetails = () => {
   const { studentId } = useParams<{ studentId: string }>();
+  const { user, profile } = useAuth();
   const [student, setStudent] = useState<Student | null>(null);
   const [loading, setLoading] = useState(true);
   const [enrollments, setEnrollments] = useState<ClassEnrollment[]>([]);
   const [loadingEnrollments, setLoadingEnrollments] = useState(true);
+  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [selectedClassId, setSelectedClassId] = useState<string>('');
+  const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
+  const [enrollLoading, setEnrollLoading] = useState(false);
+  const [loadingClasses, setLoadingClasses] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -154,6 +186,156 @@ const StudentDetails = () => {
 
     fetchEnrollments();
   }, [studentId, toast]);
+
+  // Fetch available classes for the dialog
+  const fetchAvailableClasses = async () => {
+    if (!profile?.gym_id) {
+      toast({
+        title: "Error",
+        description: "Could not fetch gym information. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoadingClasses(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('classes')
+        .select('id, name, date, start_time, end_time, instructor')
+        .eq('gym_id', profile.gym_id)
+        .order('date', { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      setClasses(data || []);
+    } catch (error: any) {
+      console.error('Error fetching available classes:', error.message);
+      toast({
+        title: "Error",
+        description: "Failed to load available classes. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingClasses(false);
+    }
+  };
+
+  // Open enrollment dialog and fetch classes
+  const openEnrollmentDialog = () => {
+    fetchAvailableClasses();
+    setIsEnrollDialogOpen(true);
+  };
+
+  // Handle form submission to enroll the student
+  const handleEnrollSubmit = async () => {
+    if (!selectedClassId) {
+      toast({
+        title: "Error",
+        description: "Please select a class to enroll in.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!studentId) {
+      toast({
+        title: "Error",
+        description: "Student ID not found.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!profile?.gym_id) {
+      toast({
+        title: "Error",
+        description: "Gym information not found.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setEnrollLoading(true);
+
+    try {
+      // Insert new enrollment
+      const { error: enrollError } = await supabase
+        .from('enrollments')
+        .insert({
+          student_id: studentId,
+          class_id: selectedClassId,
+          gym_id: profile.gym_id
+        });
+
+      if (enrollError) {
+        throw enrollError;
+      }
+
+      // Fetch the details of the newly enrolled class
+      const { data: classData, error: classError } = await supabase
+        .from('classes')
+        .select('id, name, start_time, end_time, date, instructor')
+        .eq('id', selectedClassId)
+        .single();
+
+      if (classError) {
+        throw classError;
+      }
+
+      // Get the latest enrollment ID
+      const { data: enrollmentData, error: enrollmentIdError } = await supabase
+        .from('enrollments')
+        .select('id')
+        .eq('student_id', studentId)
+        .eq('class_id', selectedClassId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+
+      if (enrollmentIdError) {
+        throw enrollmentIdError;
+      }
+
+      // Add the new enrollment to the existing enrollments list
+      const newEnrollment: ClassEnrollment = {
+        id: enrollmentData.id,
+        class: {
+          id: classData.id,
+          name: classData.name,
+          start_time: classData.start_time,
+          end_time: classData.end_time,
+          date: classData.date,
+          instructor: classData.instructor,
+        }
+      };
+
+      setEnrollments(current => [...current, newEnrollment]);
+      
+      toast({
+        title: "Success",
+        description: "Student successfully enrolled in class.",
+      });
+
+      setIsEnrollDialogOpen(false);
+      setSelectedClassId('');
+
+    } catch (error: any) {
+      console.error('Error enrolling student:', error.message);
+      toast({
+        title: "Error",
+        description: error.message === "duplicate key value violates unique constraint" 
+          ? "Student is already enrolled in this class."
+          : "Failed to enroll student. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setEnrollLoading(false);
+    }
+  };
 
   // Function to get initials from name
   const getInitials = (firstName: string, lastName: string) => {
@@ -330,11 +512,9 @@ const StudentDetails = () => {
                 ) : enrollments.length === 0 ? (
                   <div className="text-center py-8 space-y-4">
                     <p className="text-muted-foreground">This student is not enrolled in any classes.</p>
-                    <Button asChild>
-                      <Link to={`/class-scheduling?studentId=${studentId}`}>
-                        <UserPlus className="mr-2 h-4 w-4" />
-                        Enroll in Class
-                      </Link>
+                    <Button onClick={openEnrollmentDialog}>
+                      <UserPlus className="mr-2 h-4 w-4" />
+                      Enroll in Class
                     </Button>
                   </div>
                 ) : (
@@ -384,6 +564,50 @@ const StudentDetails = () => {
           </>
         )}
       </div>
+
+      <Dialog open={isEnrollDialogOpen} onOpenChange={setIsEnrollDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Enroll Student in Class</DialogTitle>
+            <DialogDescription>
+              Select a class from the list below to enroll this student.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {loadingClasses ? (
+              <div className="flex justify-center py-4">
+                <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+              </div>
+            ) : classes.length === 0 ? (
+              <p className="text-center text-muted-foreground">No available classes found.</p>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="class-select">Select Class</Label>
+                <Select value={selectedClassId} onValueChange={setSelectedClassId}>
+                  <SelectTrigger id="class-select" className="w-full">
+                    <SelectValue placeholder="Choose a class" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classes.map((classOption) => (
+                      <SelectItem key={classOption.id} value={classOption.id}>
+                        {classOption.name} - {formatDate(classOption.date)} ({classOption.start_time} - {classOption.end_time})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEnrollDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleEnrollSubmit} disabled={enrollLoading || loadingClasses || !selectedClassId}>
+              {enrollLoading ? 'Enrolling...' : 'Enroll'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
