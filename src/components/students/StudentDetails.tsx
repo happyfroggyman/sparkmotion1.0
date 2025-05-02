@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, UserPlus, CalendarPlus, RepeatIcon, Pencil, Save, X } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Student } from '@/types/supabase';
 import { 
@@ -44,6 +44,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { enrollStudentInClass } from '@/utils/enrollment';
+import { ProfilePictureUpload } from './ProfilePictureUpload';
 
 interface ClassEnrollment {
   id: string;
@@ -485,6 +486,15 @@ const StudentDetails = () => {
     }
   };
 
+  const handleProfilePictureUpdate = (avatarUrl: string) => {
+    if (student) {
+      setStudent({
+        ...student,
+        avatar_url: avatarUrl || null
+      });
+    }
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({
@@ -635,6 +645,16 @@ const StudentDetails = () => {
                 {isEditing ? (
                   <form onSubmit={handleSubmit}>
                     <div className="space-y-4">
+                      {/* Profile Picture Upload */}
+                      <div className="flex justify-center mb-6">
+                        <ProfilePictureUpload
+                          studentId={student.id}
+                          currentAvatarUrl={student.avatar_url || null}
+                          studentName={`${student.first_name} ${student.last_name}`}
+                          onSuccess={handleProfilePictureUpdate}
+                        />
+                      </div>
+                      
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label htmlFor="first_name">First Name*</Label>
@@ -836,9 +856,13 @@ const StudentDetails = () => {
                   <div className="flex flex-col md:flex-row gap-6">
                     <div className="flex flex-col items-center justify-center p-4">
                       <Avatar className="h-24 w-24 mb-4">
-                        <AvatarFallback className="text-2xl">
-                          {getInitials(student.first_name, student.last_name)}
-                        </AvatarFallback>
+                        {student.avatar_url ? (
+                          <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} className="object-cover" />
+                        ) : (
+                          <AvatarFallback className="text-2xl">
+                            {getInitials(student.first_name, student.last_name)}
+                          </AvatarFallback>
+                        )}
                       </Avatar>
                       {student.skill_level && (
                         <Badge className="mt-2">{student.skill_level}</Badge>

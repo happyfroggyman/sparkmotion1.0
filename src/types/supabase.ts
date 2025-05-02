@@ -1,3 +1,4 @@
+
 export type UserRole = 'admin' | 'staff' | 'parent';
 
 export interface Gym {
@@ -27,6 +28,7 @@ export interface Student {
   last_name: string;
   dob: string | null;
   created_at: string;
+  avatar_url?: string | null;
   // Additional properties from the database
   date_of_birth?: string | null;
   gender?: string | null;
