@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -188,7 +187,7 @@ const StudentDetails = () => {
     fetchEnrollments();
   }, [studentId, toast]);
 
-  // Fetch available classes for the dialog
+  // Fetch available classes for the dialog with improved debugging
   const fetchAvailableClasses = async () => {
     if (!profile?.gym_id) {
       toast({
@@ -200,26 +199,87 @@ const StudentDetails = () => {
     }
 
     setLoadingClasses(true);
+    console.log('Attempting to fetch classes for gym:', profile.gym_id);
 
     try {
+      // Format today's date in YYYY-MM-DD format for comparison
+      const today = new Date();
+      const todayFormatted = today.toISOString().split('T')[0];
+
+      console.log('Today\'s date for filtering:', todayFormatted);
+
+      // First, let's check if there are any classes at all in this gym
+      const { data: allClassesData, error: allClassesError } = await supabase
+        .from('classes')
+        .select('id, name')
+        .eq('gym_id', profile.gym_id)
+        .limit(5);
+        
+      if (allClassesError) {
+        throw allClassesError;
+      }
+
+      console.log('All classes in this gym (sample):', allClassesData);
+
+      // Now fetch the classes with date filtering
       const { data, error } = await supabase
         .from('classes')
         .select('id, name, date, start_time, end_time, instructor')
         .eq('gym_id', profile.gym_id)
-        .gte('date', new Date().toISOString().split('T')[0])
+        .gte('date', todayFormatted)
         .order('date', { ascending: true });
 
       if (error) {
         throw error;
       }
       
-      console.log('Available classes query:', {
+      console.log('Classes query results:', {
         gym_id: profile.gym_id,
-        todayDate: new Date().toISOString().split('T')[0],
+        todayDate: todayFormatted,
+        query: `SELECT id, name, date, start_time, end_time, instructor FROM classes WHERE gym_id = '${profile.gym_id}' AND date >= '${todayFormatted}' ORDER BY date ASC`,
         results: data,
+        resultsCount: data?.length || 0
       });
 
       setClasses(data || []);
+      
+      // If no classes found, perhaps there's a date format issue - try alternative query
+      if (!data || data.length === 0) {
+        console.log('No classes found with date filtering. Attempting broader query...');
+        
+        // Check if there are any classes with future dates
+        const { data: futureClasses, error: futureError } = await supabase
+          .from('classes')
+          .select('id, name, date, start_time, end_time, instructor')
+          .eq('gym_id', profile.gym_id)
+          .limit(10);
+        
+        if (futureError) {
+          throw futureError;
+        }
+        
+        console.log('Future classes (without date filtering):', {
+          results: futureClasses,
+          dates: futureClasses?.map(c => c.date),
+          count: futureClasses?.length || 0
+        });
+        
+        // If we found classes without the date filter, we may have a date format issue
+        if (futureClasses && futureClasses.length > 0) {
+          const validFutureClasses = futureClasses.filter(c => {
+            try {
+              const classDate = new Date(c.date);
+              return classDate >= today;
+            } catch (e) {
+              console.error('Error parsing date:', c.date, e);
+              return false;
+            }
+          });
+          
+          console.log('Valid future classes after manual filtering:', validFutureClasses);
+          setClasses(validFutureClasses);
+        }
+      }
     } catch (error: any) {
       console.error('Error fetching available classes:', error.message);
       toast({
@@ -542,7 +602,23 @@ const StudentDetails = () => {
                 <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
               </div>
             ) : classes.length === 0 ? (
-              <p className="text-center text-muted-foreground">No available classes found for future dates. Please create some classes first.</p>
+              <>
+                <p className="text-center text-muted-foreground">No available classes found for future dates.</p>
+                <div className="text-sm text-muted-foreground space-y-2 mt-2">
+                  <p>Debugging information:</p>
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li>Gym ID: {profile?.gym_id || 'Not available'}</li>
+                    <li>Today's Date: {new Date().toISOString().split('T')[0]}</li>
+                    <li>Make sure you have classes with dates in the future</li>
+                    <li>Check that classes have the correct gym_id</li>
+                  </ul>
+                  <p className="mt-4">
+                    <Link to="/classes" className="text-primary hover:underline">
+                      Go to Classes page to create some
+                    </Link>
+                  </p>
+                </div>
+              </>
             ) : (
               <div className="space-y-2">
                 <Label htmlFor="class-select">Select Class</Label>
