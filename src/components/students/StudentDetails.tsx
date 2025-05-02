@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -40,20 +41,17 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { enrollStudentInClass } from '@/utils/enrollment';
-
-interface ClassData {
-  id: string;
-  name: string;
-  start_time: string;
-  end_time: string;
-  date: string;
-  instructor: string;
-}
 
 interface ClassEnrollment {
   id: string;
-  class: ClassData;
+  class: {
+    id: string;
+    name: string;
+    start_time: string;
+    end_time: string;
+    date: string;
+    instructor: string;
+  };
 }
 
 interface ClassOption {
@@ -72,11 +70,12 @@ const StudentDetails = () => {
   const [loading, setLoading] = useState(true);
   const [enrollments, setEnrollments] = useState<ClassEnrollment[]>([]);
   const [loadingEnrollments, setLoadingEnrollments] = useState(true);
+  const [loadingClasses, setLoadingClasses] = useState(false);
   const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [allClasses, setAllClasses] = useState<ClassOption[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
   const [enrollLoading, setEnrollLoading] = useState(false);
-  const [loadingClasses, setLoadingClasses] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -148,7 +147,7 @@ const StudentDetails = () => {
 
         // Step 3: Map enrollments to ClassEnrollment type
         const transformedEnrollments = enrollmentsData.map(enrollment => {
-          const classData = classesData.find(cls => cls.id === enrollment.class_id);
+          const classData = classesData?.find(cls => cls.id === enrollment.class_id);
           if (!classData) {
             console.warn(`No class data found for enrollment with class_id ${enrollment.class_id}`);
             return null;
@@ -167,11 +166,6 @@ const StudentDetails = () => {
         }).filter((enrollment): enrollment is ClassEnrollment => enrollment !== null);
 
         setEnrollments(transformedEnrollments);
-
-        if (transformedEnrollments.length !== enrollmentsData.length) {
-          console.warn(`Some enrollments were filtered out due to missing class data. 
-          Original count: ${enrollmentsData.length}, Valid count: ${transformedEnrollments.length}`);
-        }
       } catch (error: any) {
         console.error('Error fetching enrollments:', error.message);
         toast({
@@ -211,22 +205,23 @@ const StudentDetails = () => {
       // First, let's check if there are any classes at all in this gym
       const { data: allClassesData, error: allClassesError } = await supabase
         .from('classes')
-        .select('id, name')
+        .select('id, name, date, start_time, end_time, instructor')
         .eq('gym_id', profile.gym_id)
-        .limit(5);
+        .limit(10);
         
       if (allClassesError) {
         throw allClassesError;
       }
 
       console.log('All classes in this gym (sample):', allClassesData);
+      setAllClasses(allClassesData || []);
 
-      // Now fetch the classes with date filtering
+      // Now fetch only future classes for the select dropdown
       const { data, error } = await supabase
         .from('classes')
         .select('id, name, date, start_time, end_time, instructor')
         .eq('gym_id', profile.gym_id)
-        .gte('date', todayFormatted)
+        .gte('date', todayFormatted) // Use the formatted date string for comparison
         .order('date', { ascending: true });
 
       if (error) {
@@ -243,41 +238,17 @@ const StudentDetails = () => {
 
       setClasses(data || []);
       
-      // If no classes found, perhaps there's a date format issue - try alternative query
+      // If no classes found with date filter, use already fetched allClasses to display debugging info
       if (!data || data.length === 0) {
-        console.log('No classes found with date filtering. Attempting broader query...');
+        console.log('No classes found with date filtering.');
         
-        // Check if there are any classes with future dates
-        const { data: futureClasses, error: futureError } = await supabase
-          .from('classes')
-          .select('id, name, date, start_time, end_time, instructor')
-          .eq('gym_id', profile.gym_id)
-          .limit(10);
-        
-        if (futureError) {
-          throw futureError;
-        }
-        
-        console.log('Future classes (without date filtering):', {
-          results: futureClasses,
-          dates: futureClasses?.map(c => c.date),
-          count: futureClasses?.length || 0
-        });
-        
-        // If we found classes without the date filter, we may have a date format issue
-        if (futureClasses && futureClasses.length > 0) {
-          const validFutureClasses = futureClasses.filter(c => {
-            try {
-              const classDate = new Date(c.date);
-              return classDate >= today;
-            } catch (e) {
-              console.error('Error parsing date:', c.date, e);
-              return false;
-            }
-          });
-          
-          console.log('Valid future classes after manual filtering:', validFutureClasses);
-          setClasses(validFutureClasses);
+        // Log the date formats for debugging
+        if (allClassesData && allClassesData.length > 0) {
+          console.log('All class dates:', allClassesData.map(c => ({
+            date: c.date,
+            format: typeof c.date,
+            isBeforeToday: new Date(c.date) < today
+          })));
         }
       }
     } catch (error: any) {
@@ -318,29 +289,60 @@ const StudentDetails = () => {
       return;
     }
 
-    if (!profile?.gym_id) {
-      toast({
-        title: "Error",
-        description: "Gym information not found.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setEnrollLoading(true);
 
     try {
-      const result = await enrollStudentInClass(studentId, selectedClassId, profile.gym_id);
+      // Insert the new enrollment
+      const { error: insertError } = await supabase
+        .from('enrollments')
+        .insert({
+          student_id: studentId,
+          class_id: selectedClassId,
+          gym_id: profile?.gym_id
+        });
 
-      if (!result.success) {
-        throw new Error(result.error || "Failed to enroll student.");
+      if (insertError) {
+        throw new Error("Failed to enroll student: " + insertError.message);
       }
 
-      // If enrollment was successful and we have the enrollment data
-      if (result.enrollment) {
-        setEnrollments(prev => [...prev, result.enrollment!]);
+      // Get the newly enrolled class details
+      const { data: classData, error: classError } = await supabase
+        .from('classes')
+        .select('id, name, start_time, end_time, date, instructor')
+        .eq('id', selectedClassId)
+        .single();
+
+      if (classError) {
+        throw new Error("Failed to fetch class details: " + classError.message);
       }
 
+      // Get the enrollment ID
+      const { data: enrollmentData, error: enrollmentError } = await supabase
+        .from('enrollments')
+        .select('id')
+        .eq('student_id', studentId)
+        .eq('class_id', selectedClassId)
+        .single();
+
+      if (enrollmentError) {
+        throw new Error("Failed to fetch enrollment details: " + enrollmentError.message);
+      }
+
+      // Add the new enrollment to the state
+      const newEnrollment: ClassEnrollment = {
+        id: enrollmentData.id,
+        class: {
+          id: classData.id,
+          name: classData.name,
+          start_time: classData.start_time,
+          end_time: classData.end_time,
+          date: classData.date,
+          instructor: classData.instructor,
+        }
+      };
+
+      setEnrollments(prev => [...prev, newEnrollment]);
+      
       toast({
         title: "Success",
         description: "Student successfully enrolled in class.",
@@ -352,7 +354,7 @@ const StudentDetails = () => {
       console.error('Error enrolling student:', error.message);
       toast({
         title: "Error",
-        description: error.message,
+        description: error.message || "Failed to enroll student.",
         variant: "destructive",
       });
     } finally {
@@ -609,6 +611,14 @@ const StudentDetails = () => {
                   <ul className="list-disc pl-5 space-y-1">
                     <li>Gym ID: {profile?.gym_id || 'Not available'}</li>
                     <li>Today's Date: {new Date().toISOString().split('T')[0]}</li>
+                    {allClasses.length > 0 ? (
+                      <>
+                        <li>All class dates: {allClasses.map(c => c.date).join(', ')}</li>
+                        <li>Note: Classes with dates before today won't appear in the selection</li>
+                      </>
+                    ) : (
+                      <li>No classes found for this gym.</li>
+                    )}
                     <li>Make sure you have classes with dates in the future</li>
                     <li>Check that classes have the correct gym_id</li>
                   </ul>
