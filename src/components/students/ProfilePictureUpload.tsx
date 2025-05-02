@@ -1,11 +1,19 @@
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Upload, X, Camera } from 'lucide-react';
+import { Loader2, Upload, X, Camera, Crop } from 'lucide-react';
+import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
+} from '@/components/ui/dialog';
+import Cropper from 'react-easy-crop';
 
 interface ProfilePictureUploadProps {
   studentId: string;
@@ -26,6 +34,14 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
   const { profile } = useAuth();
   const { toast } = useToast();
   
+  // Crop related states
+  const [cropDialogOpen, setCropDialogOpen] = useState(false);
+  const [cropImage, setCropImage] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  
   // Get initials for avatar fallback
   const getInitials = (name: string) => {
     const nameParts = name.split(' ');
@@ -33,6 +49,60 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
       return `${nameParts[0].charAt(0)}${nameParts[1].charAt(0)}`.toUpperCase();
     }
     return name.charAt(0).toUpperCase();
+  };
+
+  const onCropComplete = useCallback((croppedArea: any, croppedAreaPixels: any) => {
+    setCroppedAreaPixels(croppedAreaPixels);
+  }, []);
+
+  // Create a canvas with the cropped image
+  const createCroppedImage = async () => {
+    if (!cropImage || !croppedAreaPixels) return null;
+    
+    try {
+      const image = new Image();
+      image.src = cropImage;
+      
+      await new Promise((resolve) => {
+        image.onload = resolve;
+      });
+      
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) return null;
+      
+      // Set canvas size to the cropped size
+      canvas.width = croppedAreaPixels.width;
+      canvas.height = croppedAreaPixels.height;
+      
+      // Draw the cropped image onto the canvas
+      ctx.drawImage(
+        image,
+        croppedAreaPixels.x,
+        croppedAreaPixels.y,
+        croppedAreaPixels.width,
+        croppedAreaPixels.height,
+        0,
+        0,
+        croppedAreaPixels.width,
+        croppedAreaPixels.height
+      );
+      
+      // Convert the canvas to a blob
+      return await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error('Canvas to Blob conversion failed'));
+          }
+        }, 'image/jpeg', 0.95);
+      });
+    } catch (e) {
+      console.error('Error creating cropped image:', e);
+      return null;
+    }
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -63,26 +133,53 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
       return;
     }
     
-    // Show preview
+    // Store the file for later upload after cropping
+    setSelectedFile(file);
+    
+    // Create URL for the crop dialog
     const reader = new FileReader();
     reader.onload = (e) => {
       if (e.target?.result) {
-        setPreviewUrl(e.target.result.toString());
+        setCropImage(e.target.result.toString());
+        setCropDialogOpen(true);
       }
     };
     reader.readAsDataURL(file);
+  };
+  
+  const handleCropCancel = () => {
+    setCropDialogOpen(false);
+    setCropImage(null);
+    setSelectedFile(null);
+  };
+  
+  const handleCropSave = async () => {
+    if (!selectedFile) return;
     
     setUploading(true);
+    setCropDialogOpen(false);
     
     try {
-      // Upload file to Supabase Storage
-      const fileExt = file.name.split('.').pop();
+      // Create the cropped image blob
+      const croppedImageBlob = await createCroppedImage();
+      
+      if (!croppedImageBlob) {
+        throw new Error("Failed to create cropped image");
+      }
+      
+      // Create a file from the blob
+      const fileExt = selectedFile.name.split('.').pop();
       const fileName = `${studentId}_${Date.now()}.${fileExt}`;
+      const croppedFile = new File([croppedImageBlob], fileName, { 
+        type: `image/${fileExt === 'jpg' ? 'jpeg' : fileExt}` 
+      });
+      
+      // Upload file to Supabase Storage
       const filePath = `${studentId}/${fileName}`;
       
       const { error: uploadError, data } = await supabase.storage
         .from('student-avatars')
-        .upload(filePath, file);
+        .upload(filePath, croppedFile);
         
       if (uploadError) {
         throw uploadError;
@@ -121,6 +218,8 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
     } finally {
       setUploading(false);
       setPreviewUrl(null);
+      setCropImage(null);
+      setSelectedFile(null);
     }
   };
   
@@ -237,6 +336,55 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
           </Button>
         )}
       </div>
+
+      {/* Image Cropping Dialog */}
+      <Dialog open={cropDialogOpen} onOpenChange={setCropDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Crop className="h-5 w-5" /> Crop Profile Picture
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="relative h-80 w-full my-4">
+            {cropImage && (
+              <Cropper
+                image={cropImage}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={onCropComplete}
+                objectFit="contain"
+              />
+            )}
+          </div>
+          
+          <div className="flex items-center justify-center gap-2">
+            <span className="text-sm text-gray-500">Zoom:</span>
+            <input
+              type="range"
+              value={zoom}
+              min={1}
+              max={3}
+              step={0.1}
+              aria-label="Zoom"
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="w-full max-w-xs"
+            />
+          </div>
+          
+          <DialogFooter className="mt-4 sm:justify-between">
+            <Button type="button" variant="outline" onClick={handleCropCancel}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleCropSave}>
+              Apply & Upload
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
