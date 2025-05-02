@@ -212,6 +212,12 @@ const StudentDetails = () => {
       if (error) {
         throw error;
       }
+      
+      console.log('Available classes query:', {
+        gym_id: profile.gym_id,
+        todayDate: new Date().toISOString().split('T')[0],
+        results: data,
+      });
 
       setClasses(data || []);
     } catch (error: any) {
@@ -559,7 +565,7 @@ const StudentDetails = () => {
             <Button variant="outline" onClick={() => setIsEnrollDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleEnrollSubmit} disabled={enrollLoading || loadingClasses || !selectedClassId}>
+            <Button onClick={handleEnrollSubmit} disabled={loadingClasses || !selectedClassId}>
               {enrollLoading ? 'Enrolling...' : 'Enroll'}
             </Button>
           </DialogFooter>
