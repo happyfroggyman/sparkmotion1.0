@@ -9,10 +9,11 @@ import {
   CardHeader, 
   CardTitle, 
   CardDescription, 
-  CardContent 
+  CardContent,
+  CardFooter
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, UserPlus, CalendarPlus, RepeatIcon } from 'lucide-react';
+import { ChevronLeft, UserPlus, CalendarPlus, RepeatIcon, Pencil, Save, X } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Student } from '@/types/supabase';
@@ -40,6 +41,8 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { enrollStudentInClass } from '@/utils/enrollment';
 
 interface ClassEnrollment {
@@ -66,6 +69,23 @@ interface ClassOption {
   nextOccurrenceDate?: string;
 }
 
+interface StudentFormData {
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | null;
+  gender: string | null;
+  skill_level: string | null;
+  email: string | null;
+  phone: string | null;
+  parent_name: string | null;
+  relationship: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  medical_info: string | null;
+}
+
 const StudentDetails = () => {
   const { studentId } = useParams<{ studentId: string }>();
   const { user, profile } = useAuth();
@@ -79,6 +99,24 @@ const StudentDetails = () => {
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
   const [enrollLoading, setEnrollLoading] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [formData, setFormData] = useState<StudentFormData>({
+    first_name: '',
+    last_name: '',
+    date_of_birth: null,
+    gender: null,
+    skill_level: null,
+    email: null,
+    phone: null,
+    parent_name: null,
+    relationship: null,
+    address: null,
+    city: null,
+    state: null,
+    zip: null,
+    medical_info: null
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
   // Calculate the next occurrence date for a recurring class
@@ -111,7 +149,6 @@ const StudentDetails = () => {
   useEffect(() => {
     const fetchStudentDetails = async () => {
       if (!studentId) return;
-
       try {
         const { data, error } = await supabase
           .from('students')
@@ -124,6 +161,24 @@ const StudentDetails = () => {
         }
 
         setStudent(data as Student);
+        
+        // Initialize form data from student
+        setFormData({
+          first_name: data.first_name || '',
+          last_name: data.last_name || '',
+          date_of_birth: data.date_of_birth || null,
+          gender: data.gender || null,
+          skill_level: data.skill_level || null,
+          email: data.email || null,
+          phone: data.phone || null,
+          parent_name: data.parent_name || null,
+          relationship: data.relationship || null,
+          address: data.address || null,
+          city: data.city || null,
+          state: data.state || null,
+          zip: data.zip || null,
+          medical_info: data.medical_info || null
+        });
       } catch (error: any) {
         console.error('Error fetching student details:', error.message);
         toast({
@@ -430,17 +485,119 @@ const StudentDetails = () => {
     }
   };
 
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleSelectChange = (name: string, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentId) return;
+    
+    setIsSubmitting(true);
+    
+    try {
+      const { error } = await supabase
+        .from('students')
+        .update({
+          first_name: formData.first_name,
+          last_name: formData.last_name,
+          date_of_birth: formData.date_of_birth,
+          gender: formData.gender,
+          skill_level: formData.skill_level,
+          email: formData.email,
+          phone: formData.phone,
+          parent_name: formData.parent_name,
+          relationship: formData.relationship,
+          address: formData.address,
+          city: formData.city,
+          state: formData.state,
+          zip: formData.zip,
+          medical_info: formData.medical_info
+        })
+        .eq('id', studentId);
+        
+      if (error) throw error;
+      
+      // Update the local student state with the new data
+      if (student) {
+        setStudent({
+          ...student,
+          ...formData
+        });
+      }
+      
+      toast({
+        title: "Success",
+        description: "Student information updated successfully",
+      });
+      
+      setIsEditing(false);
+    } catch (error: any) {
+      console.error('Error updating student:', error.message);
+      toast({
+        title: "Error",
+        description: `Failed to update student information: ${error.message}`,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCancel = () => {
+    // Reset form data to current student data
+    if (student) {
+      setFormData({
+        first_name: student.first_name || '',
+        last_name: student.last_name || '',
+        date_of_birth: student.date_of_birth || null,
+        gender: student.gender || null,
+        skill_level: student.skill_level || null,
+        email: student.email || null,
+        phone: student.phone || null,
+        parent_name: student.parent_name || null,
+        relationship: student.relationship || null,
+        address: student.address || null,
+        city: student.city || null,
+        state: student.state || null,
+        zip: student.zip || null,
+        medical_info: student.medical_info || null
+      });
+    }
+    setIsEditing(false);
+  };
+
   return (
     <DashboardLayout>
       <div className="flex flex-col space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold">Student Details</h1>
-          <Button variant="outline" asChild>
-            <Link to="/students">
-              <ChevronLeft className="h-4 w-4 mr-2" />
-              Back to Students
-            </Link>
-          </Button>
+          <div className="flex space-x-2">
+            {isEditing ? (
+              <Button variant="outline" onClick={handleCancel}>
+                <X className="h-4 w-4 mr-2" />
+                Cancel
+              </Button>
+            ) : (
+              <Button variant="outline" asChild>
+                <Link to="/students">
+                  <ChevronLeft className="h-4 w-4 mr-2" />
+                  Back to Students
+                </Link>
+              </Button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -462,160 +619,374 @@ const StudentDetails = () => {
         ) : (
           <>
             <Card>
-              <CardHeader>
-                <CardTitle>Personal Information</CardTitle>
-                <CardDescription>Basic details about the student</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex flex-col md:flex-row gap-6">
-                  <div className="flex flex-col items-center justify-center p-4">
-                    <Avatar className="h-24 w-24 mb-4">
-                      <AvatarFallback className="text-2xl">
-                        {getInitials(student.first_name, student.last_name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    {student.skill_level && (
-                      <Badge className="mt-2">{student.skill_level}</Badge>
-                    )}
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
-                    <div>
-                      <p className="text-sm font-medium mb-1">Full Name</p>
-                      <p className="text-lg">{student.first_name} {student.last_name}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium mb-1">Gender</p>
-                      <p className="text-lg">{student.gender || 'Not specified'}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium mb-1">Date of Birth</p>
-                      <p className="text-lg">{student.date_of_birth || 'Not specified'}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium mb-1">Age</p>
-                      <p className="text-lg">{calculateAge(student.date_of_birth)} years</p>
-                    </div>
-                  </div>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <div>
+                  <CardTitle>Personal Information</CardTitle>
+                  <CardDescription>Basic details about the student</CardDescription>
                 </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Contact Information</CardTitle>
-                <CardDescription>Contact details for the student</CardDescription>
+                {!isEditing && (
+                  <Button variant="outline" onClick={() => setIsEditing(true)}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Edit
+                  </Button>
+                )}
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm font-medium mb-1">Email</p>
-                    <p className="text-lg">{student.email || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium mb-1">Phone</p>
-                    <p className="text-lg">{student.phone || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium mb-1">Parent/Guardian</p>
-                    <p className="text-lg">{student.parent_name || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium mb-1">Relationship</p>
-                    <p className="text-lg">{student.relationship || 'Not specified'}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Address</CardTitle>
-                <CardDescription>Student's address information</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <p className="text-sm font-medium mb-1">Street Address</p>
-                    <p className="text-lg">{student.address || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium mb-1">City</p>
-                    <p className="text-lg">{student.city || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium mb-1">State</p>
-                    <p className="text-lg">{student.state || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium mb-1">ZIP Code</p>
-                    <p className="text-lg">{student.zip || 'Not provided'}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Class Enrollments</CardTitle>
-                <CardDescription>Classes the student is registered for</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {loadingEnrollments ? (
-                  <div className="flex justify-center py-6">
-                    <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
-                  </div>
-                ) : enrollments.length === 0 ? (
-                  <div className="text-center py-8 space-y-4">
-                    <p className="text-muted-foreground">This student is not enrolled in any classes.</p>
-                    <Button onClick={openEnrollmentDialog}>
-                      <UserPlus className="mr-2 h-4 w-4" />
-                      Enroll in Class
-                    </Button>
-                  </div>
+                {isEditing ? (
+                  <form onSubmit={handleSubmit}>
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="first_name">First Name*</Label>
+                          <Input 
+                            id="first_name"
+                            name="first_name"
+                            value={formData.first_name}
+                            onChange={handleInputChange}
+                            required
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="last_name">Last Name*</Label>
+                          <Input 
+                            id="last_name"
+                            name="last_name"
+                            value={formData.last_name}
+                            onChange={handleInputChange}
+                            required
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="date_of_birth">Date of Birth</Label>
+                          <Input 
+                            id="date_of_birth"
+                            name="date_of_birth"
+                            type="date"
+                            value={formData.date_of_birth || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="gender">Gender</Label>
+                          <Select 
+                            value={formData.gender || ''} 
+                            onValueChange={(value) => handleSelectChange('gender', value)}
+                          >
+                            <SelectTrigger id="gender">
+                              <SelectValue placeholder="Select gender" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="female">Female</SelectItem>
+                              <SelectItem value="male">Male</SelectItem>
+                              <SelectItem value="other">Other</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="skill_level">Skill Level</Label>
+                          <Select 
+                            value={formData.skill_level || ''} 
+                            onValueChange={(value) => handleSelectChange('skill_level', value)}
+                          >
+                            <SelectTrigger id="skill_level">
+                              <SelectValue placeholder="Select level" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="beginner">Beginner</SelectItem>
+                              <SelectItem value="intermediate">Intermediate</SelectItem>
+                              <SelectItem value="advanced">Advanced</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="email">Email</Label>
+                          <Input 
+                            id="email"
+                            name="email"
+                            type="email"
+                            value={formData.email || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="phone">Phone</Label>
+                          <Input 
+                            id="phone"
+                            name="phone"
+                            value={formData.phone || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="parent_name">Parent/Guardian Name</Label>
+                          <Input 
+                            id="parent_name"
+                            name="parent_name"
+                            value={formData.parent_name || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="relationship">Relationship</Label>
+                          <Input 
+                            id="relationship"
+                            name="relationship"
+                            value={formData.relationship || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="address">Address</Label>
+                        <Input 
+                          id="address"
+                          name="address"
+                          value={formData.address || ''}
+                          onChange={handleInputChange}
+                        />
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="city">City</Label>
+                          <Input 
+                            id="city"
+                            name="city"
+                            value={formData.city || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="state">State</Label>
+                          <Input 
+                            id="state"
+                            name="state"
+                            value={formData.state || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="zip">ZIP Code</Label>
+                          <Input 
+                            id="zip"
+                            name="zip"
+                            value={formData.zip || ''}
+                            onChange={handleInputChange}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="medical_info">Medical Information</Label>
+                        <Textarea 
+                          id="medical_info"
+                          name="medical_info"
+                          className="min-h-[100px]"
+                          value={formData.medical_info || ''}
+                          onChange={handleInputChange}
+                          placeholder="Enter any relevant medical information, allergies, or special needs"
+                        />
+                      </div>
+                      
+                      <div className="flex justify-end space-x-2 pt-4">
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          onClick={handleCancel}
+                        >
+                          Cancel
+                        </Button>
+                        <Button 
+                          type="submit"
+                          disabled={isSubmitting}
+                        >
+                          {isSubmitting ? (
+                            <>
+                              <span className="mr-2">Saving...</span>
+                              <div className="h-4 w-4 border-2 border-white border-t-transparent animate-spin rounded-full"></div>
+                            </>
+                          ) : (
+                            <>
+                              <Save className="mr-2 h-4 w-4" />
+                              Save Changes
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  </form>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Class Name</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Time</TableHead>
-                        <TableHead>Instructor</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {enrollments.map((enrollment) => (
-                        <TableRow key={enrollment.id}>
-                          <TableCell className="font-medium">{enrollment.class.name}</TableCell>
-                          <TableCell>{formatDate(enrollment.class.date)}</TableCell>
-                          <TableCell>{enrollment.class.start_time} - {enrollment.class.end_time}</TableCell>
-                          <TableCell>{enrollment.class.instructor}</TableCell>
-                          <TableCell>
-                            <Button size="sm" variant="outline" asChild>
-                              <Link to={`/classes/${enrollment.class.id}/students`}>
-                                View Class
-                              </Link>
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <div className="flex flex-col md:flex-row gap-6">
+                    <div className="flex flex-col items-center justify-center p-4">
+                      <Avatar className="h-24 w-24 mb-4">
+                        <AvatarFallback className="text-2xl">
+                          {getInitials(student.first_name, student.last_name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      {student.skill_level && (
+                        <Badge className="mt-2">{student.skill_level}</Badge>
+                      )}
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+                      <div>
+                        <p className="text-sm font-medium mb-1">Full Name</p>
+                        <p className="text-lg">{student.first_name} {student.last_name}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">Gender</p>
+                        <p className="text-lg">{student.gender || 'Not specified'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">Date of Birth</p>
+                        <p className="text-lg">{student.date_of_birth || 'Not specified'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">Age</p>
+                        <p className="text-lg">{calculateAge(student.date_of_birth)} years</p>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </Card>
 
-            {student.medical_info && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Medical Information</CardTitle>
-                  <CardDescription>Important health-related notes</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p>{student.medical_info}</p>
-                </CardContent>
-              </Card>
+            {!isEditing && (
+              <>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Contact Information</CardTitle>
+                    <CardDescription>Contact details for the student</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-sm font-medium mb-1">Email</p>
+                        <p className="text-lg">{student.email || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">Phone</p>
+                        <p className="text-lg">{student.phone || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">Parent/Guardian</p>
+                        <p className="text-lg">{student.parent_name || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">Relationship</p>
+                        <p className="text-lg">{student.relationship || 'Not specified'}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Address</CardTitle>
+                    <CardDescription>Student's address information</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="md:col-span-2">
+                        <p className="text-sm font-medium mb-1">Street Address</p>
+                        <p className="text-lg">{student.address || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">City</p>
+                        <p className="text-lg">{student.city || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">State</p>
+                        <p className="text-lg">{student.state || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">ZIP Code</p>
+                        <p className="text-lg">{student.zip || 'Not provided'}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Class Enrollments</CardTitle>
+                    <CardDescription>Classes the student is registered for</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {loadingEnrollments ? (
+                      <div className="flex justify-center py-6">
+                        <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+                      </div>
+                    ) : enrollments.length === 0 ? (
+                      <div className="text-center py-8 space-y-4">
+                        <p className="text-muted-foreground">This student is not enrolled in any classes.</p>
+                        <Button onClick={() => setIsEnrollDialogOpen(true)}>
+                          <UserPlus className="mr-2 h-4 w-4" />
+                          Enroll in Class
+                        </Button>
+                      </div>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Class Name</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Time</TableHead>
+                            <TableHead>Instructor</TableHead>
+                            <TableHead>Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {enrollments.map((enrollment) => (
+                            <TableRow key={enrollment.id}>
+                              <TableCell className="font-medium">{enrollment.class.name}</TableCell>
+                              <TableCell>{formatDate(enrollment.class.date)}</TableCell>
+                              <TableCell>{enrollment.class.start_time} - {enrollment.class.end_time}</TableCell>
+                              <TableCell>{enrollment.class.instructor}</TableCell>
+                              <TableCell>
+                                <Button size="sm" variant="outline" asChild>
+                                  <Link to={`/classes/${enrollment.class.id}/students`}>
+                                    View Class
+                                  </Link>
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {student.medical_info && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Medical Information</CardTitle>
+                      <CardDescription>Important health-related notes</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <p>{student.medical_info}</p>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
             )}
           </>
         )}
