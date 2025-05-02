@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Class } from '@/types/Class';
+import { DayClassesDialog } from './DayClassesDialog';
 
 const localizer = momentLocalizer(moment);
 
@@ -31,6 +32,9 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   const [events, setEvents] = useState<ClassEvent[]>([]);
   const [viewDate, setViewDate] = useState<Date>(new Date());
   const [view, setView] = useState<View>('month');
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [dayClasses, setDayClasses] = useState<Class[]>([]);
+  const [isDayDialogOpen, setIsDayDialogOpen] = useState(false);
 
   // Fetch classes from Supabase (only once on component mount)
   useEffect(() => {
@@ -152,6 +156,33 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     generateEvents();
   }, [classes, viewDate, view, filterInstructor]);
 
+  // Handle day click
+  const handleDayClick = (date: Date) => {
+    // Format the clicked date to YYYY-MM-DD for comparison
+    const clickedDate = moment(date).format('YYYY-MM-DD');
+    
+    // Filter classes for the selected day
+    const classesForDay: Class[] = [];
+    
+    classes.forEach(cls => {
+      // Check recurring classes
+      if (cls.is_recurring && cls.day_of_week) {
+        const dayOfWeek = moment(date).format('dddd');
+        if (cls.day_of_week === dayOfWeek) {
+          classesForDay.push(cls);
+        }
+      } 
+      // Check non-recurring classes
+      else if (cls.date === clickedDate) {
+        classesForDay.push(cls);
+      }
+    });
+    
+    setSelectedDate(date);
+    setDayClasses(classesForDay);
+    setIsDayDialogOpen(true);
+  };
+
   // Custom event component with styling
   const EventComponent = ({ event }: { event: ClassEvent }) => (
     <div className="p-1 text-xs overflow-hidden text-ellipsis whitespace-nowrap">
@@ -175,6 +206,19 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
         onView={(newView) => setView(newView)}
         defaultView="month"
         views={['month', 'week', 'day']}
+        onSelectSlot={({ start }) => handleDayClick(start)}
+        selectable={true}
+        onSelectEvent={(event) => {
+          // Also allow clicking directly on an event to show day dialog
+          handleDayClick(event.start);
+        }}
+      />
+      
+      <DayClassesDialog 
+        isOpen={isDayDialogOpen}
+        onClose={() => setIsDayDialogOpen(false)}
+        date={selectedDate}
+        classes={dayClasses}
       />
     </div>
   );
