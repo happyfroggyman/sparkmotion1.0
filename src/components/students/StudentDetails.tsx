@@ -270,6 +270,7 @@ const StudentDetails = () => {
   // Fetch available classes for the dialog with improved handling of recurring classes
   const fetchAvailableClasses = async () => {
     if (!profile?.gym_id) {
+      console.error("Error: No gym_id found in user profile", profile);
       toast({
         title: "Error",
         description: "Could not fetch gym information. Please try again.",
@@ -295,6 +296,7 @@ const StudentDetails = () => {
         .eq('gym_id', profile.gym_id);
         
       if (allClassesError) {
+        console.error("Error fetching classes:", allClassesError);
         throw allClassesError;
       }
 
@@ -961,7 +963,7 @@ const StudentDetails = () => {
                     ) : enrollments.length === 0 ? (
                       <div className="text-center py-8 space-y-4">
                         <p className="text-muted-foreground">This student is not enrolled in any classes.</p>
-                        <Button onClick={() => setIsEnrollDialogOpen(true)}>
+                        <Button onClick={openEnrollmentDialog}>
                           <UserPlus className="mr-2 h-4 w-4" />
                           Enroll in Class
                         </Button>
@@ -1051,6 +1053,7 @@ const StudentDetails = () => {
                     <h4 className="font-medium mb-2">Available Classes Information</h4>
                     <ul className="list-disc pl-5 space-y-1 text-gray-600">
                       <li>Today's date: <span className="font-mono">{new Date().toISOString().split('T')[0]}</span></li>
+                      <li>Gym ID: <span className="font-mono">{profile?.gym_id || 'Not available'}</span></li>
                       
                       {allClasses.length > 0 ? (
                         <>
