@@ -17,6 +17,30 @@ interface EnrollmentResult {
   };
 }
 
+// Calculate the next occurrence date for a recurring class
+const getNextOccurrenceDate = (classDate: string, dayOfWeek: string): string => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0); // Reset time part for date comparison
+  
+  const dayMap: Record<string, number> = {
+    'Sunday': 0, 'Monday': 1, 'Tuesday': 2, 'Wednesday': 3, 
+    'Thursday': 4, 'Friday': 5, 'Saturday': 6
+  };
+  
+  // Get day of week as number (0-6)
+  const dayNumber = dayMap[dayOfWeek];
+  
+  if (dayNumber === undefined) return classDate;
+  
+  // Calculate the next occurrence
+  const nextDate = new Date(today);
+  const daysUntilNext = (dayNumber - today.getDay() + 7) % 7;
+  nextDate.setDate(today.getDate() + (daysUntilNext === 0 ? 7 : daysUntilNext));
+  
+  // Format to YYYY-MM-DD
+  return nextDate.toISOString().split('T')[0];
+};
+
 export const enrollStudentInClass = async (
   studentId: string, 
   classId: string, 
@@ -45,7 +69,7 @@ export const enrollStudentInClass = async (
     // Step 2: Validate the class (e.g., check if it's in the future)
     const { data: classData, error: classError } = await supabase
       .from('classes')
-      .select('id, name, start_time, end_time, date, instructor, gym_id')
+      .select('id, name, start_time, end_time, date, instructor, gym_id, is_recurring, day_of_week')
       .eq('id', classId)
       .single();
 
@@ -60,8 +84,16 @@ export const enrollStudentInClass = async (
       };
     }
 
+    // For date comparison, use the next occurrence date for recurring classes
+    let effectiveDate = classData.date;
+    
+    if (classData.is_recurring && classData.day_of_week) {
+      effectiveDate = getNextOccurrenceDate(classData.date, classData.day_of_week);
+      console.log(`Class is recurring. Original date: ${classData.date}, Next occurrence: ${effectiveDate}`);
+    }
+
     // Convert date string to Date object for comparison
-    const classDate = new Date(classData.date);
+    const classDate = new Date(effectiveDate);
     const today = new Date();
     today.setHours(0, 0, 0, 0); // Reset time part for date comparison
     
