@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -13,7 +12,7 @@ import {
   CardContent 
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, UserPlus, CalendarPlus } from 'lucide-react';
+import { ChevronLeft, UserPlus, CalendarPlus, RepeatIcon } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Student } from '@/types/supabase';
@@ -41,6 +40,7 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { enrollStudentInClass } from '@/utils/enrollment';
 
 interface ClassEnrollment {
   id: string;
@@ -60,7 +60,10 @@ interface ClassOption {
   date: string;
   start_time: string;
   end_time: string;
+  is_recurring?: boolean;
+  day_of_week?: string;
   instructor?: string;
+  nextOccurrenceDate?: string;
 }
 
 const StudentDetails = () => {
@@ -77,6 +80,33 @@ const StudentDetails = () => {
   const [isEnrollDialogOpen, setIsEnrollDialogOpen] = useState(false);
   const [enrollLoading, setEnrollLoading] = useState(false);
   const { toast } = useToast();
+
+  // Calculate the next occurrence date for a recurring class
+  const getNextOccurrenceDate = (classDate: string, dayOfWeek: string | undefined): string => {
+    // If no day of week specified, we can't calculate next occurrence
+    if (!dayOfWeek) return classDate;
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Reset time part for date comparison
+    
+    const dayMap: Record<string, number> = {
+      'Sunday': 0, 'Monday': 1, 'Tuesday': 2, 'Wednesday': 3, 
+      'Thursday': 4, 'Friday': 5, 'Saturday': 6
+    };
+    
+    // Get day of week as number (0-6)
+    const dayNumber = dayMap[dayOfWeek];
+    
+    if (dayNumber === undefined) return classDate;
+    
+    // Calculate the next occurrence
+    const nextDate = new Date(today);
+    const daysUntilNext = (dayNumber - today.getDay() + 7) % 7;
+    nextDate.setDate(today.getDate() + (daysUntilNext === 0 ? 7 : daysUntilNext));
+    
+    // Format to YYYY-MM-DD
+    return nextDate.toISOString().split('T')[0];
+  };
 
   useEffect(() => {
     const fetchStudentDetails = async () => {
@@ -181,7 +211,7 @@ const StudentDetails = () => {
     fetchEnrollments();
   }, [studentId, toast]);
 
-  // Fetch available classes for the dialog with improved debugging
+  // Fetch available classes for the dialog with improved handling of recurring classes
   const fetchAvailableClasses = async () => {
     if (!profile?.gym_id) {
       toast({
@@ -202,10 +232,10 @@ const StudentDetails = () => {
 
       console.log('Today\'s date for filtering:', todayFormatted);
 
-      // First, let's check if there are any classes at all in this gym
+      // Fetch all classes for this gym, including recurring information
       const { data: allClassesData, error: allClassesError } = await supabase
         .from('classes')
-        .select('id, name, date, start_time, end_time, instructor')
+        .select('id, name, date, start_time, end_time, instructor, is_recurring, day_of_week')
         .eq('gym_id', profile.gym_id);
         
       if (allClassesError) {
@@ -217,36 +247,44 @@ const StudentDetails = () => {
       console.log('All class dates:', allClassesData?.map(cls => cls.date) || []);
       setAllClasses(allClassesData || []);
 
-      // Count classes that would be filtered out (past dates)
-      const pastClasses = allClassesData?.filter(cls => new Date(cls.date) < new Date(todayFormatted)) || [];
-      console.log('Number of past classes (filtered out):', pastClasses.length);
-      console.log('Past class dates:', pastClasses.map(cls => cls.date));
-
-      // Now fetch only future classes for the select dropdown
-      const { data, error } = await supabase
-        .from('classes')
-        .select('id, name, date, start_time, end_time, instructor')
-        .eq('gym_id', profile.gym_id)
-        .gte('date', todayFormatted) // Use the formatted date string for comparison
-        .order('date', { ascending: true });
-
-      if (error) {
-        throw error;
-      }
+      // Process classes to handle recurring ones
+      const availableClasses = allClassesData?.map(classItem => {
+        const isRecurring = classItem.is_recurring;
+        
+        // For recurring classes, calculate the next occurrence date
+        if (isRecurring) {
+          const nextOccurrenceDate = getNextOccurrenceDate(classItem.date, classItem.day_of_week);
+          
+          return {
+            ...classItem,
+            nextOccurrenceDate,
+            // Keep the original date for reference, but use next occurrence for filtering
+            originalDate: classItem.date,
+            date: nextOccurrenceDate
+          };
+        }
+        
+        return classItem;
+      }).filter(cls => {
+        // Filter out past dates for both regular and recurring classes
+        const classDate = new Date(cls.date);
+        classDate.setHours(0, 0, 0, 0); // Reset time part for comparison
+        
+        const todayDate = new Date(todayFormatted);
+        return classDate >= todayDate;
+      }) || [];
       
-      console.log('Future classes query results:', {
-        gym_id: profile.gym_id,
-        todayDate: todayFormatted,
-        results: data,
-        resultsCount: data?.length || 0
+      console.log('Available classes after processing recurring dates:', availableClasses);
+      console.log('Number of available classes:', availableClasses.length);
+      
+      // Sort by date
+      availableClasses.sort((a, b) => {
+        const dateA = new Date(a.date);
+        const dateB = new Date(b.date);
+        return dateA.getTime() - dateB.getTime();
       });
-
-      setClasses(data || []);
       
-      // If no future classes found, log this clearly
-      if (!data || data.length === 0) {
-        console.log('No future classes found. All existing classes are in the past.');
-      }
+      setClasses(availableClasses);
     } catch (error: any) {
       console.error('Error fetching available classes:', error.message);
       toast({
@@ -629,14 +667,24 @@ const StudentDetails = () => {
                             <ul className="list-disc ml-4 mt-1">
                               {allClasses.map((cls, idx) => (
                                 <li key={idx}>
-                                  {cls.name}: {cls.date} {cls.date < new Date().toISOString().split('T')[0] ? 
-                                    <span className="text-gray-500">(past date)</span> : 
-                                    <span className="text-green-500">(future date)</span>}
+                                  {cls.name}: {cls.date} 
+                                  {cls.is_recurring ? 
+                                    <span className="text-blue-500 ml-1 flex items-center text-xs">
+                                      <RepeatIcon size={12} className="mr-1" />
+                                      Recurring ({cls.day_of_week})
+                                    </span> : 
+                                    (cls.date < new Date().toISOString().split('T')[0] ? 
+                                      <span className="text-gray-500 ml-1">(past date)</span> : 
+                                      <span className="text-green-500 ml-1">(future date)</span>
+                                    )
+                                  }
                                 </li>
                               ))}
                             </ul>
                           </li>
-                          <li className="font-medium text-amber-700">All existing classes are in the past and cannot be enrolled in.</li>
+                          {classes.length === 0 && (
+                            <li className="font-medium text-amber-700 mt-2">All existing classes are in the past or need day_of_week specified for recurring classes.</li>
+                          )}
                         </>
                       ) : (
                         <li>No classes found for this gym.</li>
@@ -676,7 +724,15 @@ const StudentDetails = () => {
                   <SelectContent>
                     {classes.map((classOption) => (
                       <SelectItem key={classOption.id} value={classOption.id}>
-                        {classOption.name} - {formatDate(classOption.date)} ({classOption.start_time} - {classOption.end_time})
+                        {classOption.name}
+                        {classOption.is_recurring && (
+                          <span className="ml-1">- Recurring</span>
+                        )}
+                        {classOption.nextOccurrenceDate ? 
+                          <span className="ml-1">(Next: {formatDate(classOption.nextOccurrenceDate)})</span> : 
+                          <span className="ml-1">({formatDate(classOption.date)})</span>
+                        } 
+                        - {classOption.start_time} to {classOption.end_time}
                       </SelectItem>
                     ))}
                   </SelectContent>
