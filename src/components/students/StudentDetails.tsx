@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -119,6 +119,25 @@ const StudentDetails = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const location = useLocation();
+  
+  // Determine if we came from a class details page
+  const isFromClassDetails = location.pathname.includes('/students') && location.pathname.split('/').length === 3 && 
+    document.referrer.includes('/classes/') && document.referrer.includes('/students');
+  
+  // Extract class ID from referrer if coming from class details
+  const getClassIdFromReferrer = () => {
+    if (isFromClassDetails && document.referrer) {
+      const urlParts = document.referrer.split('/');
+      const classIdIndex = urlParts.findIndex(part => part === 'classes') + 1;
+      if (classIdIndex > 0 && classIdIndex < urlParts.length) {
+        return urlParts[classIdIndex];
+      }
+    }
+    return null;
+  };
+  
+  const classId = getClassIdFromReferrer();
 
   // Calculate the next occurrence date for a recurring class
   const getNextOccurrenceDate = (classDate: string, dayOfWeek: string | undefined): string => {
@@ -603,9 +622,9 @@ const StudentDetails = () => {
               </Button>
             ) : (
               <Button variant="outline" asChild>
-                <Link to="/students">
+                <Link to={isFromClassDetails && classId ? `/classes/${classId}/students` : "/students"}>
                   <ChevronLeft className="h-4 w-4 mr-2" />
-                  Back to Students
+                  {isFromClassDetails ? 'Back to Class' : 'Back to Students'}
                 </Link>
               </Button>
             )}
