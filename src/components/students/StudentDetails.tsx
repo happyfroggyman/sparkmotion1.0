@@ -326,56 +326,53 @@ const StudentDetails = () => {
     setEnrollLoading(true);
 
     try {
-      // Insert the new enrollment
-      const { error: insertError } = await supabase
-        .from('enrollments')
-        .insert({
-          student_id: studentId,
-          class_id: selectedClassId,
-          gym_id: profile?.gym_id
-        });
-
-      if (insertError) {
-        throw new Error("Failed to enroll student: " + insertError.message);
+      // Use our utility function to handle the enrollment
+      const result = await enrollStudentInClass(studentId, selectedClassId, profile?.gym_id);
+      
+      if (!result.success) {
+        throw new Error(result.error || "Failed to enroll student");
       }
 
-      // Get the newly enrolled class details
-      const { data: classData, error: classError } = await supabase
-        .from('classes')
-        .select('id, name, start_time, end_time, date, instructor')
-        .eq('id', selectedClassId)
-        .single();
+      // If enrollment was successful and we have the new enrollment
+      if (result.enrollment) {
+        setEnrollments(prev => [...prev, result.enrollment!]);
+      } else {
+        // Otherwise, refresh enrollments from the database
+        const { data: enrollmentsData, error: enrollmentsError } = await supabase
+          .from('enrollments')
+          .select('id, class_id')
+          .eq('student_id', studentId);
 
-      if (classError) {
-        throw new Error("Failed to fetch class details: " + classError.message);
-      }
+        if (enrollmentsError) throw enrollmentsError;
 
-      // Get the enrollment ID
-      const { data: enrollmentData, error: enrollmentError } = await supabase
-        .from('enrollments')
-        .select('id')
-        .eq('student_id', studentId)
-        .eq('class_id', selectedClassId)
-        .single();
+        if (enrollmentsData && enrollmentsData.length > 0) {
+          const classIds = enrollmentsData.map(enrollment => enrollment.class_id);
+          const { data: classesData, error: classesError } = await supabase
+            .from('classes')
+            .select('id, name, start_time, end_time, date, instructor')
+            .in('id', classIds);
 
-      if (enrollmentError) {
-        throw new Error("Failed to fetch enrollment details: " + enrollmentError.message);
-      }
+          if (classesError) throw classesError;
 
-      // Add the new enrollment to the state
-      const newEnrollment: ClassEnrollment = {
-        id: enrollmentData.id,
-        class: {
-          id: classData.id,
-          name: classData.name,
-          start_time: classData.start_time,
-          end_time: classData.end_time,
-          date: classData.date,
-          instructor: classData.instructor,
+          const transformedEnrollments = enrollmentsData.map(enrollment => {
+            const classData = classesData.find(cls => cls.id === enrollment.class_id);
+            if (!classData) return null;
+            return {
+              id: enrollment.id,
+              class: {
+                id: classData.id,
+                name: classData.name,
+                start_time: classData.start_time,
+                end_time: classData.end_time,
+                date: classData.date,
+                instructor: classData.instructor,
+              },
+            };
+          }).filter((enrollment): enrollment is ClassEnrollment => enrollment !== null);
+
+          setEnrollments(transformedEnrollments);
         }
-      };
-
-      setEnrollments(prev => [...prev, newEnrollment]);
+      }
       
       toast({
         title: "Success",
