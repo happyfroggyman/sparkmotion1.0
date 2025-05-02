@@ -13,7 +13,7 @@ import {
   CardContent 
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, UserPlus } from 'lucide-react';
+import { ChevronLeft, UserPlus, CalendarPlus } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Student } from '@/types/supabase';
@@ -60,7 +60,7 @@ interface ClassOption {
   date: string;
   start_time: string;
   end_time: string;
-  instructor: string;
+  instructor?: string;
 }
 
 const StudentDetails = () => {
@@ -206,15 +206,21 @@ const StudentDetails = () => {
       const { data: allClassesData, error: allClassesError } = await supabase
         .from('classes')
         .select('id, name, date, start_time, end_time, instructor')
-        .eq('gym_id', profile.gym_id)
-        .limit(10);
+        .eq('gym_id', profile.gym_id);
         
       if (allClassesError) {
         throw allClassesError;
       }
 
-      console.log('All classes in this gym (sample):', allClassesData);
+      console.log('All classes in this gym:', allClassesData);
+      console.log('Total number of classes:', allClassesData?.length || 0);
+      console.log('All class dates:', allClassesData?.map(cls => cls.date) || []);
       setAllClasses(allClassesData || []);
+
+      // Count classes that would be filtered out (past dates)
+      const pastClasses = allClassesData?.filter(cls => new Date(cls.date) < new Date(todayFormatted)) || [];
+      console.log('Number of past classes (filtered out):', pastClasses.length);
+      console.log('Past class dates:', pastClasses.map(cls => cls.date));
 
       // Now fetch only future classes for the select dropdown
       const { data, error } = await supabase
@@ -228,28 +234,18 @@ const StudentDetails = () => {
         throw error;
       }
       
-      console.log('Classes query results:', {
+      console.log('Future classes query results:', {
         gym_id: profile.gym_id,
         todayDate: todayFormatted,
-        query: `SELECT id, name, date, start_time, end_time, instructor FROM classes WHERE gym_id = '${profile.gym_id}' AND date >= '${todayFormatted}' ORDER BY date ASC`,
         results: data,
         resultsCount: data?.length || 0
       });
 
       setClasses(data || []);
       
-      // If no classes found with date filter, use already fetched allClasses to display debugging info
+      // If no future classes found, log this clearly
       if (!data || data.length === 0) {
-        console.log('No classes found with date filtering.');
-        
-        // Log the date formats for debugging
-        if (allClassesData && allClassesData.length > 0) {
-          console.log('All class dates:', allClassesData.map(c => ({
-            date: c.date,
-            format: typeof c.date,
-            isBeforeToday: new Date(c.date) < today
-          })));
-        }
+        console.log('No future classes found. All existing classes are in the past.');
       }
     } catch (error: any) {
       console.error('Error fetching available classes:', error.message);
@@ -605,28 +601,69 @@ const StudentDetails = () => {
               </div>
             ) : classes.length === 0 ? (
               <>
-                <p className="text-center text-muted-foreground">No available classes found for future dates.</p>
-                <div className="text-sm text-muted-foreground space-y-2 mt-2">
-                  <p>Debugging information:</p>
-                  <ul className="list-disc pl-5 space-y-1">
-                    <li>Gym ID: {profile?.gym_id || 'Not available'}</li>
-                    <li>Today's Date: {new Date().toISOString().split('T')[0]}</li>
-                    {allClasses.length > 0 ? (
-                      <>
-                        <li>All class dates: {allClasses.map(c => c.date).join(', ')}</li>
-                        <li>Note: Classes with dates before today won't appear in the selection</li>
-                      </>
-                    ) : (
-                      <li>No classes found for this gym.</li>
-                    )}
-                    <li>Make sure you have classes with dates in the future</li>
-                    <li>Check that classes have the correct gym_id</li>
-                  </ul>
-                  <p className="mt-4">
-                    <Link to="/classes" className="text-primary hover:underline">
-                      Go to Classes page to create some
-                    </Link>
-                  </p>
+                <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-md">
+                  <div className="flex">
+                    <div className="flex-shrink-0">
+                      <svg className="h-5 w-5 text-yellow-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                      </svg>
+                    </div>
+                    <div className="ml-3">
+                      <p className="text-sm text-yellow-700">
+                        No classes available for future dates (on or after {new Date().toISOString().split('T')[0]}).
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="text-sm space-y-4 mt-2">
+                  <div className="bg-gray-50 p-4 rounded-md">
+                    <h4 className="font-medium mb-2">Available Classes Information</h4>
+                    <ul className="list-disc pl-5 space-y-1 text-gray-600">
+                      <li>Today's date: <span className="font-mono">{new Date().toISOString().split('T')[0]}</span></li>
+                      
+                      {allClasses.length > 0 ? (
+                        <>
+                          <li>
+                            Existing classes: {allClasses.length} total
+                            <ul className="list-disc ml-4 mt-1">
+                              {allClasses.map((cls, idx) => (
+                                <li key={idx}>
+                                  {cls.name}: {cls.date} {cls.date < new Date().toISOString().split('T')[0] ? 
+                                    <span className="text-gray-500">(past date)</span> : 
+                                    <span className="text-green-500">(future date)</span>}
+                                </li>
+                              ))}
+                            </ul>
+                          </li>
+                          <li className="font-medium text-amber-700">All existing classes are in the past and cannot be enrolled in.</li>
+                        </>
+                      ) : (
+                        <li>No classes found for this gym.</li>
+                      )}
+                    </ul>
+                  </div>
+                  
+                  <div className="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-md">
+                    <div className="flex">
+                      <CalendarPlus className="h-5 w-5 text-blue-500" />
+                      <div className="ml-3">
+                        <p className="font-medium text-blue-700">What to do next?</p>
+                        <p className="text-blue-600 mt-1">Create a new class with a date on or after {new Date().toISOString().split('T')[0]}.</p>
+                        <div className="mt-3">
+                          <Button 
+                            asChild 
+                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                          >
+                            <Link to="/classes">
+                              <CalendarPlus className="mr-2 h-4 w-4" />
+                              Create a New Class
+                            </Link>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </>
             ) : (
@@ -651,7 +688,7 @@ const StudentDetails = () => {
             <Button variant="outline" onClick={() => setIsEnrollDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleEnrollSubmit} disabled={loadingClasses || !selectedClassId}>
+            <Button onClick={handleEnrollSubmit} disabled={classes.length === 0 || !selectedClassId}>
               {enrollLoading ? 'Enrolling...' : 'Enroll'}
             </Button>
           </DialogFooter>
