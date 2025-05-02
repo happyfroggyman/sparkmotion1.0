@@ -1,5 +1,6 @@
+
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -30,6 +31,7 @@ const ClassStudents = () => {
   const [instructor, setInstructor] = useState<Instructor | null>(null);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchClassDetails = async () => {
@@ -119,6 +121,11 @@ const ClassStudents = () => {
     // Otherwise, display the instructor field from the class record
     // which could be a name or ID depending on how it was stored
     return classDetails?.instructor || 'N/A';
+  };
+
+  // Handle click on student row to navigate to student details
+  const handleStudentClick = (studentId: string) => {
+    navigate(`/students/${studentId}`);
   };
 
   if (loading) {
@@ -237,7 +244,11 @@ const ClassStudents = () => {
                 </TableHeader>
                 <TableBody>
                   {students.map((student) => (
-                    <TableRow key={student.id}>
+                    <TableRow 
+                      key={student.id} 
+                      className="cursor-pointer hover:bg-muted/50"
+                      onClick={() => handleStudentClick(student.id)}
+                    >
                       <TableCell>{student.first_name}</TableCell>
                       <TableCell>{student.last_name}</TableCell>
                       <TableCell>{student.date_of_birth || 'N/A'}</TableCell>
