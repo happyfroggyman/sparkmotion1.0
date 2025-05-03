@@ -87,18 +87,25 @@ const ClassStudents = () => {
         // Log the raw data to understand its structure
         console.log('Raw enrollments data:', enrollmentsData);
         
-        // Extract student data from enrollments and flatten the array
+        // Extract and flatten the student data properly
         if (enrollmentsData && enrollmentsData.length > 0) {
-          const studentList = enrollmentsData.map(enrollment => enrollment.students);
-          console.log('Extracted student list:', studentList);
+          // Extract all student objects from the nested structure
+          const extractedStudents: Student[] = [];
           
-          // Ensure we have a flat array of students that match the Student interface
-          const validStudents = studentList.filter(student => 
-            student && typeof student === 'object' && 'id' in student && 'first_name' in student && 'last_name' in student
-          );
+          for (const enrollment of enrollmentsData) {
+            if (enrollment.students && typeof enrollment.students === 'object') {
+              // This is a single student object, not an array
+              const student = enrollment.students as Student;
+              if (student.id && student.first_name && student.last_name) {
+                extractedStudents.push(student);
+              }
+            }
+          }
           
-          console.log('Validated students:', validStudents);
-          setStudents(validStudents as Student[]);
+          console.log('Extracted students:', extractedStudents);
+          setStudents(extractedStudents);
+        } else {
+          setStudents([]);
         }
       } catch (error) {
         console.error('Unexpected error:', error);
