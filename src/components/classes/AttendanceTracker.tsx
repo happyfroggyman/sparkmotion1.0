@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -28,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Class } from '@/types/Class';
 
 interface Student {
@@ -35,6 +35,7 @@ interface Student {
   first_name: string;
   last_name: string;
   skill_level?: string;
+  avatar_url?: string;
 }
 
 interface Attendance {
@@ -109,7 +110,7 @@ export function AttendanceTracker() {
       console.log('Fetching student details for enrolled students');
       const { data, error } = await supabase
         .from('students')
-        .select('id, first_name, last_name, skill_level')
+        .select('id, first_name, last_name, skill_level, avatar_url')
         .in('id', enrolledStudentIds)
         .order('last_name');
         
@@ -345,6 +346,11 @@ export function AttendanceTracker() {
     );
   }
 
+  // Helper function to get initials from student name for avatar fallback
+  const getStudentInitials = (firstName: string, lastName: string): string => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
@@ -464,15 +470,29 @@ export function AttendanceTracker() {
                           key={student.id} 
                           className="p-3 border rounded-md flex flex-col sm:flex-row justify-between gap-4"
                         >
-                          <div>
-                            <div className="font-medium">
-                              {student.first_name} {student.last_name}
-                            </div>
-                            {student.skill_level && (
-                              <div className="text-xs text-muted-foreground">
-                                Skill Level: {student.skill_level}
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-10 w-10 border">
+                              {student.avatar_url ? (
+                                <AvatarImage 
+                                  src={student.avatar_url} 
+                                  alt={`${student.first_name} ${student.last_name}`} 
+                                />
+                              ) : (
+                                <AvatarFallback className="bg-muted">
+                                  {getStudentInitials(student.first_name, student.last_name)}
+                                </AvatarFallback>
+                              )}
+                            </Avatar>
+                            <div>
+                              <div className="font-medium">
+                                {student.first_name} {student.last_name}
                               </div>
-                            )}
+                              {student.skill_level && (
+                                <div className="text-xs text-muted-foreground">
+                                  Skill Level: {student.skill_level}
+                                </div>
+                              )}
+                            </div>
                           </div>
                           
                           <RadioGroup 
