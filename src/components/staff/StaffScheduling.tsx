@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -260,7 +259,6 @@ export function StaffScheduling() {
               <div key={member.id} className="grid grid-cols-8 gap-2 mb-2">
                 <div className="col-span-1 p-2 bg-muted rounded flex flex-col justify-center">
                   <div className="font-medium">{member.first_name} {member.last_name}</div>
-                  <div className="text-xs text-muted-foreground">{member.email}</div>
                 </div>
                 
                 {days.map(day => {
