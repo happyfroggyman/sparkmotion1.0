@@ -84,10 +84,21 @@ const ClassStudents = () => {
           return;
         }
 
-        // Extract student data from enrollments
+        // Log the raw data to understand its structure
+        console.log('Raw enrollments data:', enrollmentsData);
+        
+        // Extract student data from enrollments and flatten the array
         if (enrollmentsData && enrollmentsData.length > 0) {
           const studentList = enrollmentsData.map(enrollment => enrollment.students);
-          setStudents(studentList as Student[]);
+          console.log('Extracted student list:', studentList);
+          
+          // Ensure we have a flat array of students that match the Student interface
+          const validStudents = studentList.filter(student => 
+            student && typeof student === 'object' && 'id' in student && 'first_name' in student && 'last_name' in student
+          );
+          
+          console.log('Validated students:', validStudents);
+          setStudents(validStudents as Student[]);
         }
       } catch (error) {
         console.error('Unexpected error:', error);
