@@ -66,7 +66,7 @@ export const ClassStudents = () => {
           return;
         }
 
-        // Get enrollments for this class
+        // Get enrollments for this specific class only
         const { data: enrollments, error: enrollmentsError } = await supabase
           .from('enrollments')
           .select('student_id')
@@ -84,9 +84,9 @@ export const ClassStudents = () => {
           return;
         }
 
-        // Get student IDs from enrollments
+        // Get student IDs from enrollments for this class
         const studentIds = enrollments.map(enrollment => enrollment.student_id);
-        console.log(`Found ${studentIds.length} enrolled students, now filtering by gym_id ${gymId}`);
+        console.log(`Found ${studentIds.length} enrolled students, IDs:`, studentIds);
 
         // Fetch students that match both the student IDs from enrollments AND the gym_id
         const { data: studentsData, error: studentsError } = await supabase
@@ -100,7 +100,7 @@ export const ClassStudents = () => {
           throw studentsError;
         }
 
-        console.log(`Successfully fetched ${studentsData?.length || 0} students from gym ${gymId}`);
+        console.log(`Successfully fetched ${studentsData?.length || 0} students from gym ${gymId} that are enrolled in class ${id}`);
         setStudents(studentsData || []);
       } catch (error) {
         console.error('Error in fetchStudents:', error);
