@@ -2,10 +2,11 @@
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar, ClipboardCheck, List } from "lucide-react";
+import { Calendar, ClipboardCheck, List, PartyPopper } from "lucide-react";
 import { ClassScheduler } from '@/components/classes/ClassScheduler';
 import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
 import { ClassTypesTab } from '@/components/classes/ClassTypesTab';
+import { EventsTab } from '@/components/classes/EventsTab';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -25,10 +26,14 @@ const ClassScheduling = () => {
       </div>
 
       <Tabs defaultValue="schedule" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-3 w-full max-w-md mb-8">
+        <TabsList className="grid grid-cols-4 w-full max-w-md mb-8">
           <TabsTrigger value="schedule" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">Schedule</span>
+          </TabsTrigger>
+          <TabsTrigger value="events" className="flex items-center gap-2">
+            <PartyPopper className="h-4 w-4" />
+            <span className="hidden sm:inline">Events</span>
           </TabsTrigger>
           <TabsTrigger value="attendance" className="flex items-center gap-2">
             <ClipboardCheck className="h-4 w-4" />
@@ -53,6 +58,23 @@ const ClassScheduling = () => {
             </CardHeader>
             <CardContent>
               <ClassScheduler />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="events" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <PartyPopper className="h-5 w-5" />
+                Event Scheduling
+              </CardTitle>
+              <CardDescription>
+                Schedule and manage gym events like open gyms and birthday parties
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <EventsTab />
             </CardContent>
           </Card>
         </TabsContent>
