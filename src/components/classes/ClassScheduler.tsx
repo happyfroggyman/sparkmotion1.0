@@ -39,7 +39,7 @@ export function ClassScheduler() {
     day_of_week: undefined as string | undefined
   });
 
-  // New state for search functionality
+  // New state for search functionality - moved to the top
   const [searchTerm, setSearchTerm] = useState('');
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [classToDelete, setClassToDelete] = useState<string | null>(null);
@@ -49,86 +49,7 @@ export function ClassScheduler() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: classes, isLoading: classesLoading } = useQuery({
-    queryKey: ['classes', profile?.gym_id],
-    queryFn: async () => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
-      }
-
-      const { data, error } = await supabase
-        .from('classes')
-        .select('*')
-        .eq('gym_id', profile.gym_id) as { data: Class[] | null; error: any };
-
-      if (error) {
-        console.error('Error fetching classes:', error);
-        throw error;
-      }
-
-      return data as Class[];
-    },
-    enabled: !!profile?.gym_id,
-  });
-
-  // Move getInstructorDisplayName definition before filteredClasses
-  const getInstructorDisplayName = (instructor: string): string => {
-    if (!instructor) return 'Unknown';
-    
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(instructor);
-    
-    if (isUuid) {
-      const matchingStaff = staffUsers?.find(staff => staff.id === instructor);
-      return matchingStaff ? matchingStaff.fullName : instructor;
-    }
-    
-    return instructor;
-  };
-
-  // Filter classes based on search term - now moved after getInstructorDisplayName
-  const filteredClasses = classes?.filter(cls => {
-    if (!searchTerm.trim()) return true;
-    
-    const searchTermLower = searchTerm.toLowerCase();
-    // Now instructor name will be handled safely
-    const instructorName = cls.instructor ? getInstructorDisplayName(cls.instructor).toLowerCase() : '';
-    
-    return (
-      cls.name.toLowerCase().includes(searchTermLower) ||
-      instructorName.includes(searchTermLower) ||
-      (cls.is_recurring && cls.day_of_week?.toLowerCase().includes(searchTermLower)) ||
-      (!cls.is_recurring && cls.date?.includes(searchTermLower))
-    );
-  });
-
-  // New function to handle search input changes
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
-    console.log('Search term updated:', e.target.value);
-  };
-
-  const { data: classTypes, isLoading: classTypesLoading } = useQuery({
-    queryKey: ['class-types', profile?.gym_id],
-    queryFn: async () => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
-      }
-
-      const { data, error } = await supabase
-        .from('class_types')
-        .select('*')
-        .eq('gym_id', profile.gym_id) as { data: ClassType[] | null; error: any };
-
-      if (error) {
-        console.error('Error fetching class types:', error);
-        throw error;
-      }
-
-      return data as ClassType[];
-    },
-    enabled: !!profile?.gym_id,
-  });
-
+  // Query for staff users - moved before any references
   const { data: staffUsers, isLoading: staffLoading } = useQuery({
     queryKey: ['staff-users', profile?.gym_id],
     queryFn: async () => {
@@ -152,6 +73,105 @@ export function ClassScheduler() {
         id: user.id,
         fullName: `${user.first_name} ${user.last_name}`
       }));
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Query for classes - moved before any references
+  const { data: classes, isLoading: classesLoading } = useQuery({
+    queryKey: ['classes', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      const { data, error } = await supabase
+        .from('classes')
+        .select('*')
+        .eq('gym_id', profile.gym_id) as { data: Class[] | null; error: any };
+
+      if (error) {
+        console.error('Error fetching classes:', error);
+        throw error;
+      }
+
+      return data as Class[];
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Define getInstructorDisplayName after staffUsers query and before filteredClasses
+  const getInstructorDisplayName = (instructor: string): string => {
+    if (!instructor) return 'Unknown';
+    
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(instructor);
+    
+    if (isUuid && staffUsers) {
+      const matchingStaff = staffUsers.find(staff => staff.id === instructor);
+      return matchingStaff ? matchingStaff.fullName : instructor;
+    }
+    
+    return instructor;
+  };
+
+  // New function to handle search input changes
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+    console.log('Search term updated:', e.target.value);
+  };
+
+  // Filter classes based on search term - moved after staffUsers and getInstructorDisplayName
+  const filteredClasses = React.useMemo(() => {
+    // Only filter classes if they exist and staffUsers is loaded (not in loading state)
+    if (classesLoading || staffLoading || !classes) {
+      return [];
+    }
+
+    if (!searchTerm.trim()) {
+      return classes;
+    }
+
+    const searchTermLower = searchTerm.toLowerCase();
+    
+    return classes.filter(cls => {
+      // Safe handling of instructor name
+      let instructorName = '';
+      try {
+        if (cls.instructor) {
+          instructorName = getInstructorDisplayName(cls.instructor).toLowerCase();
+        }
+      } catch (error) {
+        console.error('Error getting instructor name:', error);
+      }
+      
+      return (
+        cls.name.toLowerCase().includes(searchTermLower) ||
+        instructorName.includes(searchTermLower) ||
+        (cls.is_recurring && cls.day_of_week?.toLowerCase().includes(searchTermLower)) ||
+        (!cls.is_recurring && cls.date && cls.date.includes(searchTermLower))
+      );
+    });
+  }, [classes, searchTerm, staffUsers, classesLoading, staffLoading]);
+
+  // Query for class types
+  const { data: classTypes, isLoading: classTypesLoading } = useQuery({
+    queryKey: ['class-types', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      const { data, error } = await supabase
+        .from('class_types')
+        .select('*')
+        .eq('gym_id', profile.gym_id) as { data: ClassType[] | null; error: any };
+
+      if (error) {
+        console.error('Error fetching class types:', error);
+        throw error;
+      }
+
+      return data as ClassType[];
     },
     enabled: !!profile?.gym_id,
   });
@@ -414,7 +434,7 @@ export function ClassScheduler() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {classesLoading ? (
+                {classesLoading || staffLoading ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center py-8">
                       <div className="flex justify-center items-center">
