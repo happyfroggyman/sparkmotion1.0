@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,7 +47,7 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
   };
   
   // Fetch classes for the dropdown
-  const { data: classes } = useQuery({
+  const { data: classes = [] } = useQuery({
     queryKey: ['classes-for-staff-schedule', profile?.gym_id, format(date, 'yyyy-MM-dd')],
     queryFn: async () => {
       if (!profile?.gym_id) return [];
@@ -72,7 +72,7 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
   const handleClassSelection = (classId: string) => {
     handleInputChange('class_id', classId);
     
-    const selectedClass = classes?.find(c => c.id === classId);
+    const selectedClass = classes.find(c => c.id === classId);
     if (selectedClass) {
       handleInputChange('start_time', selectedClass.start_time);
       handleInputChange('end_time', selectedClass.end_time);
@@ -111,9 +111,9 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value="">No specific class</SelectItem>
-                    {classes?.map((classItem) => (
+                    {classes.map((classItem) => (
                       <SelectItem key={classItem.id} value={classItem.id}>
-                        {classItem.name} ({classItem.start_time.substring(0, 5)} - {classItem.end_time.substring(0, 5)})
+                        {classItem.name} ({classItem.start_time?.substring(0, 5)} - {classItem.end_time?.substring(0, 5)})
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -126,7 +126,7 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
               <Input
                 id="start_time"
                 type="time"
-                value={editedSchedule.start_time.substring(0, 5)}
+                value={editedSchedule.start_time?.substring(0, 5) || ''}
                 onChange={(e) => handleTimeChange('start_time', e.target.value)}
               />
             </div>
@@ -136,7 +136,7 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
               <Input
                 id="end_time"
                 type="time"
-                value={editedSchedule.end_time.substring(0, 5)}
+                value={editedSchedule.end_time?.substring(0, 5) || ''}
                 onChange={(e) => handleTimeChange('end_time', e.target.value)}
               />
             </div>
@@ -172,4 +172,3 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
     </div>
   );
 }
-
