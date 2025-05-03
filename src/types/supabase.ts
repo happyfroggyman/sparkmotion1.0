@@ -70,6 +70,16 @@ export interface Enrollment {
   created_at: string;
 }
 
+export interface StaffSchedule {
+  id: string;
+  staff_id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  status: string;
+  class_id?: string;
+}
+
 // JWT claims interface
 export interface JWTClaims {
   role: UserRole;

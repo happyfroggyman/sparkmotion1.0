@@ -29,6 +29,7 @@ type Schedule = {
   start_time: string;
   end_time: string;
   status: string;
+  class_id?: string;
 };
 
 export function StaffScheduling() {
@@ -86,6 +87,34 @@ export function StaffScheduling() {
       return data as Schedule[];
     },
   });
+  
+  // Classes query to get class names for display
+  const { data: classes } = useQuery({
+    queryKey: ['classes-for-schedule-display', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return [];
+      
+      const { data, error } = await supabase
+        .from('classes')
+        .select('id, name')
+        .eq('gym_id', profile.gym_id);
+        
+      if (error) {
+        console.error('Error fetching classes for schedule display:', error);
+        return [];
+      }
+      
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+  });
+  
+  // Helper to get class name from id
+  const getClassName = (classId: string | undefined) => {
+    if (!classId || !classes) return null;
+    const classItem = classes.find(c => c.id === classId);
+    return classItem ? classItem.name : null;
+  };
   
   // Function to check if a staff member is scheduled on a particular day
   const getScheduleForStaffOnDay = (staffId: string, day: Date) => {
@@ -213,7 +242,8 @@ export function StaffScheduling() {
           .update({
             start_time: schedule.start_time,
             end_time: schedule.end_time,
-            status: schedule.status
+            status: schedule.status,
+            class_id: schedule.class_id || null
           })
           .eq('id', schedule.id);
           
@@ -232,7 +262,8 @@ export function StaffScheduling() {
             date: schedule.date,
             start_time: schedule.start_time,
             end_time: schedule.end_time,
-            status: schedule.status
+            status: schedule.status,
+            class_id: schedule.class_id || null
           });
           
         if (error) throw error;
@@ -364,6 +395,11 @@ export function StaffScheduling() {
                           <Badge className="mb-1">
                             {schedule.start_time.substring(0, 5)} - {schedule.end_time.substring(0, 5)}
                           </Badge>
+                          {schedule.class_id && (
+                            <span className="text-xs text-center font-medium mb-1">
+                              {getClassName(schedule.class_id)}
+                            </span>
+                          )}
                           <span className="text-xs text-center text-muted-foreground">
                             {schedule.status}
                           </span>
