@@ -10,12 +10,15 @@ import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/types/supabase';
 
 type Staff = {
   id: string;
   first_name: string;
   last_name: string;
-  role: string;
+  role: UserRole;
+  email: string;
 };
 
 type Schedule = {
@@ -31,6 +34,7 @@ export function StaffScheduling() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isGenerating, setIsGenerating] = useState(false);
   const { toast } = useToast();
+  const { profile } = useAuth();
   
   const startDate = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday
   const endDate = addDays(startDate, 6); // Sunday
@@ -38,18 +42,32 @@ export function StaffScheduling() {
   // Get the days of the current week
   const days = eachDayOfInterval({ start: startDate, end: endDate });
   
-  // Staff query
+  // Staff query - Fetch from users table with role='staff' and matching gym_id
   const { data: staff, isLoading: staffLoading } = useQuery({
-    queryKey: ['staff'],
+    queryKey: ['staff-members', profile?.gym_id],
     queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      console.log("Fetching staff for scheduling from users table with gym_id:", profile.gym_id);
+      
       const { data, error } = await supabase
-        .from('staff')
-        .select('*')
+        .from('users')
+        .select('id, first_name, last_name, email, role')
+        .eq('role', 'staff')
+        .eq('gym_id', profile.gym_id)
         .order('last_name');
         
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching staff for scheduling:', error);
+        throw error;
+      }
+      
+      console.log("Fetched staff data for scheduling:", data);
       return data as Staff[];
     },
+    enabled: !!profile?.gym_id,
   });
   
   // Schedules query
@@ -242,7 +260,7 @@ export function StaffScheduling() {
               <div key={member.id} className="grid grid-cols-8 gap-2 mb-2">
                 <div className="col-span-1 p-2 bg-muted rounded flex flex-col justify-center">
                   <div className="font-medium">{member.first_name} {member.last_name}</div>
-                  <div className="text-xs text-muted-foreground">{member.role}</div>
+                  <div className="text-xs text-muted-foreground">{member.email}</div>
                 </div>
                 
                 {days.map(day => {
