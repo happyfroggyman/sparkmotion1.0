@@ -28,6 +28,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Class } from '@/types/Class';
 
 interface Student {
@@ -496,84 +497,126 @@ export function AttendanceTracker() {
                           </div>
                           
                           <RadioGroup 
-                            className="flex space-x-2"
+                            className="flex items-center space-x-3"
                             value={studentAttendance?.status || ''}
                             onValueChange={(value) => handleAttendanceChange(
                               student.id, 
                               value as 'present' | 'absent' | 'late' | 'excused'
                             )}
                           >
-                            <div className="flex items-center space-x-1">
-                              <RadioGroupItem 
-                                id={`present-${student.id}`} 
-                                value="present" 
-                                className="sr-only"
-                              />
-                              <Label 
-                                htmlFor={`present-${student.id}`}
-                                className={`cursor-pointer rounded-full p-1 ${
-                                  studentAttendance?.status === 'present' 
-                                    ? 'bg-green-100 text-green-600' 
-                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                }`}
-                              >
-                                <Check className="h-5 w-5" />
-                              </Label>
-                            </div>
-                            
-                            <div className="flex items-center space-x-1">
-                              <RadioGroupItem 
-                                id={`absent-${student.id}`} 
-                                value="absent" 
-                                className="sr-only"
-                              />
-                              <Label 
-                                htmlFor={`absent-${student.id}`}
-                                className={`cursor-pointer rounded-full p-1 ${
-                                  studentAttendance?.status === 'absent' 
-                                    ? 'bg-red-100 text-red-600' 
-                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                }`}
-                              >
-                                <X className="h-5 w-5" />
-                              </Label>
-                            </div>
-                            
-                            <div className="flex items-center space-x-1">
-                              <RadioGroupItem 
-                                id={`late-${student.id}`} 
-                                value="late" 
-                                className="sr-only"
-                              />
-                              <Label 
-                                htmlFor={`late-${student.id}`}
-                                className={`cursor-pointer rounded-full p-1 ${
-                                  studentAttendance?.status === 'late' 
-                                    ? 'bg-yellow-100 text-yellow-600' 
-                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                }`}
-                              >
-                                <Info className="h-5 w-5" />
-                              </Label>
-                            </div>
-                            
-                            <div className="flex items-center space-x-1">
-                              <RadioGroupItem 
-                                id={`excused-${student.id}`} 
-                                value="excused" 
-                                className="sr-only"
-                              />
-                              <Label 
-                                htmlFor={`excused-${student.id}`}
-                                className={`cursor-pointer rounded-full p-1 ${
-                                  studentAttendance?.status === 'excused' 
-                                    ? 'bg-blue-100 text-blue-600' 
-                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                }`}
-                              >
-                                <ClipboardCheck className="h-5 w-5" />
-                              </Label>
-                            </div>
+                            <TooltipProvider>
+                              <div className="flex flex-col items-center">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="flex items-center space-x-1">
+                                      <RadioGroupItem 
+                                        id={`present-${student.id}`} 
+                                        value="present" 
+                                        className="sr-only"
+                                      />
+                                      <Label 
+                                        htmlFor={`present-${student.id}`}
+                                        className={`cursor-pointer rounded-md p-1.5 px-2 flex items-center gap-1 ${
+                                          studentAttendance?.status === 'present' 
+                                            ? 'bg-green-100 text-green-700 border border-green-300' 
+                                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                        }`}
+                                      >
+                                        <Check className="h-4 w-4" />
+                                        <span className="text-xs font-medium">Present</span>
+                                      </Label>
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom">
+                                    <p>Mark student as present</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </div>
+                              
+                              <div className="flex flex-col items-center">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="flex items-center space-x-1">
+                                      <RadioGroupItem 
+                                        id={`absent-${student.id}`} 
+                                        value="absent" 
+                                        className="sr-only"
+                                      />
+                                      <Label 
+                                        htmlFor={`absent-${student.id}`}
+                                        className={`cursor-pointer rounded-md p-1.5 px-2 flex items-center gap-1 ${
+                                          studentAttendance?.status === 'absent' 
+                                            ? 'bg-red-100 text-red-700 border border-red-300' 
+                                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                        }`}
+                                      >
+                                        <X className="h-4 w-4" />
+                                        <span className="text-xs font-medium">Absent</span>
+                                      </Label>
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom">
+                                    <p>Mark student as absent (unexcused)</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </div>
+                              
+                              <div className="flex flex-col items-center">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="flex items-center space-x-1">
+                                      <RadioGroupItem 
+                                        id={`late-${student.id}`} 
+                                        value="late" 
+                                        className="sr-only"
+                                      />
+                                      <Label 
+                                        htmlFor={`late-${student.id}`}
+                                        className={`cursor-pointer rounded-md p-1.5 px-2 flex items-center gap-1 ${
+                                          studentAttendance?.status === 'late' 
+                                            ? 'bg-orange-100 text-orange-700 border border-orange-300' 
+                                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                        }`}
+                                      >
+                                        <Info className="h-4 w-4" />
+                                        <span className="text-xs font-medium">Late</span>
+                                      </Label>
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom">
+                                    <p>Mark student as late to class</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </div>
+                              
+                              <div className="flex flex-col items-center">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="flex items-center space-x-1">
+                                      <RadioGroupItem 
+                                        id={`excused-${student.id}`} 
+                                        value="excused" 
+                                        className="sr-only"
+                                      />
+                                      <Label 
+                                        htmlFor={`excused-${student.id}`}
+                                        className={`cursor-pointer rounded-md p-1.5 px-2 flex items-center gap-1 ${
+                                          studentAttendance?.status === 'excused' 
+                                            ? 'bg-blue-100 text-blue-700 border border-blue-300' 
+                                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                        }`}
+                                      >
+                                        <ClipboardCheck className="h-4 w-4" />
+                                        <span className="text-xs font-medium">Excused</span>
+                                      </Label>
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom">
+                                    <p>Mark student as excused absence</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </div>
+                            </TooltipProvider>
                           </RadioGroup>
                         </div>
                       );
@@ -597,7 +640,7 @@ export function AttendanceTracker() {
                   <span>Absent</span>
                 </div>
                 <div className="flex items-center">
-                  <div className="w-3 h-3 rounded-full bg-yellow-500 mr-1"></div>
+                  <div className="w-3 h-3 rounded-full bg-orange-500 mr-1"></div>
                   <span>Late</span>
                 </div>
                 <div className="flex items-center">
