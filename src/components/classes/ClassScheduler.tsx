@@ -71,20 +71,41 @@ export function ClassScheduler() {
     enabled: !!profile?.gym_id,
   });
 
-  // Filter classes based on search term
+  // Move getInstructorDisplayName definition before filteredClasses
+  const getInstructorDisplayName = (instructor: string): string => {
+    if (!instructor) return 'Unknown';
+    
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(instructor);
+    
+    if (isUuid) {
+      const matchingStaff = staffUsers?.find(staff => staff.id === instructor);
+      return matchingStaff ? matchingStaff.fullName : instructor;
+    }
+    
+    return instructor;
+  };
+
+  // Filter classes based on search term - now moved after getInstructorDisplayName
   const filteredClasses = classes?.filter(cls => {
     if (!searchTerm.trim()) return true;
     
     const searchTermLower = searchTerm.toLowerCase();
-    const instructorName = getInstructorDisplayName(cls.instructor).toLowerCase();
+    // Now instructor name will be handled safely
+    const instructorName = cls.instructor ? getInstructorDisplayName(cls.instructor).toLowerCase() : '';
     
     return (
       cls.name.toLowerCase().includes(searchTermLower) ||
       instructorName.includes(searchTermLower) ||
       (cls.is_recurring && cls.day_of_week?.toLowerCase().includes(searchTermLower)) ||
-      (!cls.is_recurring && cls.date.includes(searchTermLower))
+      (!cls.is_recurring && cls.date?.includes(searchTermLower))
     );
   });
+
+  // New function to handle search input changes
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+    console.log('Search term updated:', e.target.value);
+  };
 
   const { data: classTypes, isLoading: classTypesLoading } = useQuery({
     queryKey: ['class-types', profile?.gym_id],
@@ -338,22 +359,6 @@ export function ClassScheduler() {
       deleteClassMutation.mutate(classToDelete);
       setClassToDelete(null);
     }
-  };
-
-  const getInstructorDisplayName = (instructor: string) => {
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(instructor);
-    
-    if (isUuid) {
-      const matchingStaff = staffUsers?.find(staff => staff.id === instructor);
-      return matchingStaff ? matchingStaff.fullName : instructor;
-    }
-    
-    return instructor;
-  };
-
-  // New function to handle search input changes
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
   };
 
   // New function to navigate to class students page
