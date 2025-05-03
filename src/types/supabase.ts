@@ -70,6 +70,21 @@ export interface Enrollment {
   created_at: string;
 }
 
+// Define the Event interface for the events table
+export interface Event {
+  id: string;
+  gym_id: string;
+  name: string;
+  type: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  description: string;
+  max_participants: number;
+  location: string;
+  created_at?: string;
+}
+
 // JWT claims interface
 export interface JWTClaims {
   role: UserRole;
