@@ -6,13 +6,15 @@ import { StudentForm } from '@/components/students/StudentForm';
 import { StudentList } from '@/components/students/StudentList';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { UserPlus } from 'lucide-react';
+import { UserPlus, Search } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { Input } from '@/components/ui/input';
 
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
   const { user, profile } = useAuth();
 
@@ -65,6 +67,27 @@ const Students = () => {
     });
   };
 
+  // Handle search input change
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+    console.log('Search term updated:', e.target.value);
+  };
+
+  // Filter students based on search term
+  const filteredStudents = students ? students.filter(student => {
+    if (!searchTerm.trim()) return true;
+    
+    const searchLower = searchTerm.toLowerCase();
+    
+    return (
+      student.first_name?.toLowerCase().includes(searchLower) ||
+      student.last_name?.toLowerCase().includes(searchLower) ||
+      student.email?.toLowerCase().includes(searchLower) ||
+      student.phone?.toLowerCase().includes(searchLower) ||
+      student.skill_level?.toLowerCase().includes(searchLower)
+    );
+  }) : [];
+
   return (
     <DashboardLayout>
       {/* Page Header */}
@@ -83,8 +106,21 @@ const Students = () => {
         </Button>
       </div>
       
+      {/* Search Bar */}
+      <div className="mb-6">
+        <div className="relative">
+          <Input
+            placeholder="Search students by name, email, phone or skill level..."
+            value={searchTerm}
+            onChange={handleSearchChange}
+            className="pl-10"
+          />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        </div>
+      </div>
+      
       {/* Student List */}
-      <StudentList students={students || []} isLoading={isLoading} />
+      <StudentList students={filteredStudents} isLoading={isLoading} />
       
       {/* New Student Dialog */}
       <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
