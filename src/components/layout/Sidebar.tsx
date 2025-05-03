@@ -14,7 +14,6 @@ import {
   Home,
   DollarSign,
   ClipboardList,
-  Flame
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -144,25 +143,6 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
             })}
           </ul>
         </nav>
-        
-        <div className="mt-auto p-3 pb-8"> {/* Increased padding, especially bottom padding */}
-          <div className="overflow-hidden"> {/* Wrapper with overflow-hidden */}
-            <Button
-              variant="outline"
-              className={cn(
-                "w-full bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white transition-all duration-200",
-                !expanded && !isMobile && "p-2",
-                "hover:scale-110",
-                "whitespace-nowrap overflow-hidden", /* Prevent text wrapping and clip overflow */
-                "mb-4" /* Increased bottom margin to lift button away from sidebar edge */
-              )}
-              onClick={toggleChatbox}
-            >
-              <Flame className="h-5 w-5 shrink-0 text-red-500" />
-              {(expanded || isMobile) && <span className="ml-2 truncate">Sparky</span>} {/* Added truncate class */}
-            </Button>
-          </div>
-        </div>
       </aside>
 
       {showChatbox && <AIChatbox onClose={toggleChatbox} />}

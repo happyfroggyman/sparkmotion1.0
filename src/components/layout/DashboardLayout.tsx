@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useLayout } from '@/contexts/LayoutContext';
 import { useLocation } from 'react-router-dom';
+import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -75,6 +76,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           </div>
         </main>
       </div>
+      
+      {/* Add floating chat button */}
+      <FloatingChatButton />
     </div>
   );
 }
