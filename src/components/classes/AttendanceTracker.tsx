@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -75,12 +76,41 @@ export function AttendanceTracker() {
     }
   });
   
-  const { data: students, isLoading: studentsLoading } = useQuery({
-    queryKey: ['students'],
+  // Query to get enrolled students for the selected class
+  const { data: enrolledStudentIds, isLoading: enrollmentsLoading } = useQuery({
+    queryKey: ['enrollments', selectedClass],
     queryFn: async () => {
+      if (!selectedClass) return [];
+      
+      console.log('Fetching enrollments for class:', selectedClass);
+      const { data, error } = await supabase
+        .from('enrollments')
+        .select('student_id')
+        .eq('class_id', selectedClass);
+        
+      if (error) {
+        console.error("Error fetching enrollments:", error);
+        throw error;
+      }
+      
+      const studentIds = data.map(enrollment => enrollment.student_id);
+      console.log('Enrolled student IDs:', studentIds);
+      return studentIds;
+    },
+    enabled: !!selectedClass
+  });
+  
+  // Query to get student details based on enrollment
+  const { data: students, isLoading: studentsLoading } = useQuery({
+    queryKey: ['students', enrolledStudentIds],
+    queryFn: async () => {
+      if (!enrolledStudentIds || enrolledStudentIds.length === 0) return [];
+      
+      console.log('Fetching student details for enrolled students');
       const { data, error } = await supabase
         .from('students')
         .select('id, first_name, last_name, skill_level')
+        .in('id', enrolledStudentIds)
         .order('last_name');
         
       if (error) {
@@ -88,8 +118,10 @@ export function AttendanceTracker() {
         throw error;
       }
       
+      console.log('Fetched enrolled students:', data);
       return data as Student[];
-    }
+    },
+    enabled: !!enrolledStudentIds && enrolledStudentIds.length > 0
   });
   
   const { data: attendance, isLoading: attendanceLoading } = useQuery({
@@ -274,9 +306,11 @@ export function AttendanceTracker() {
   };
   
   const filteredStudents = students?.filter(student => {
+    if (!searchQuery) return true;
+    
     const fullName = `${student.first_name} ${student.last_name}`.toLowerCase();
     return fullName.includes(searchQuery.toLowerCase());
-  });
+  }) || [];
   
   const markAllPresent = () => {
     if (!selectedClass || !selectedDate || !students) return;
@@ -291,7 +325,9 @@ export function AttendanceTracker() {
     });
   };
   
-  if (classesLoading || studentsLoading) {
+  const isLoading = classesLoading || enrollmentsLoading || studentsLoading || sessionLoading || attendanceLoading;
+  
+  if (isLoading) {
     return (
       <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -400,6 +436,7 @@ export function AttendanceTracker() {
                 size="sm" 
                 className="ml-2"
                 onClick={markAllPresent}
+                disabled={!filteredStudents.length}
               >
                 Mark All Present
               </Button>
@@ -411,130 +448,122 @@ export function AttendanceTracker() {
               <CardTitle className="flex items-center justify-between">
                 <span>Student Attendance</span>
                 <Badge>
-                  {attendance?.filter(a => a.status === 'present').length || 0} / {students?.length || 0} Present
+                  {attendance?.filter(a => a.status === 'present').length || 0} / {filteredStudents.length || 0} Present
                 </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {sessionLoading || attendanceLoading ? (
-                <div className="space-y-2">
-                  {Array(5).fill(0).map((_, i) => (
-                    <Skeleton key={i} className="h-16 w-full" />
-                  ))}
-                </div>
-              ) : (
-                filteredStudents && filteredStudents.length > 0 ? (
-                  <ScrollArea className="h-[400px]">
-                    <div className="space-y-2">
-                      {filteredStudents.map((student) => {
-                        const studentAttendance = getStudentAttendance(student.id);
-                        
-                        return (
-                          <div 
-                            key={student.id} 
-                            className="p-3 border rounded-md flex flex-col sm:flex-row justify-between gap-4"
-                          >
-                            <div>
-                              <div className="font-medium">
-                                {student.first_name} {student.last_name}
+              {filteredStudents && filteredStudents.length > 0 ? (
+                <ScrollArea className="h-[400px]">
+                  <div className="space-y-2">
+                    {filteredStudents.map((student) => {
+                      const studentAttendance = getStudentAttendance(student.id);
+                      
+                      return (
+                        <div 
+                          key={student.id} 
+                          className="p-3 border rounded-md flex flex-col sm:flex-row justify-between gap-4"
+                        >
+                          <div>
+                            <div className="font-medium">
+                              {student.first_name} {student.last_name}
+                            </div>
+                            {student.skill_level && (
+                              <div className="text-xs text-muted-foreground">
+                                Skill Level: {student.skill_level}
                               </div>
-                              {student.skill_level && (
-                                <div className="text-xs text-muted-foreground">
-                                  Skill Level: {student.skill_level}
-                                </div>
-                              )}
+                            )}
+                          </div>
+                          
+                          <RadioGroup 
+                            className="flex space-x-2"
+                            value={studentAttendance?.status || ''}
+                            onValueChange={(value) => handleAttendanceChange(
+                              student.id, 
+                              value as 'present' | 'absent' | 'late' | 'excused'
+                            )}
+                          >
+                            <div className="flex items-center space-x-1">
+                              <RadioGroupItem 
+                                id={`present-${student.id}`} 
+                                value="present" 
+                                className="sr-only"
+                              />
+                              <Label 
+                                htmlFor={`present-${student.id}`}
+                                className={`cursor-pointer rounded-full p-1 ${
+                                  studentAttendance?.status === 'present' 
+                                    ? 'bg-green-100 text-green-600' 
+                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                }`}
+                              >
+                                <Check className="h-5 w-5" />
+                              </Label>
                             </div>
                             
-                            <RadioGroup 
-                              className="flex space-x-2"
-                              value={studentAttendance?.status || ''}
-                              onValueChange={(value) => handleAttendanceChange(
-                                student.id, 
-                                value as 'present' | 'absent' | 'late' | 'excused'
-                              )}
-                            >
-                              <div className="flex items-center space-x-1">
-                                <RadioGroupItem 
-                                  id={`present-${student.id}`} 
-                                  value="present" 
-                                  className="sr-only"
-                                />
-                                <Label 
-                                  htmlFor={`present-${student.id}`}
-                                  className={`cursor-pointer rounded-full p-1 ${
-                                    studentAttendance?.status === 'present' 
-                                      ? 'bg-green-100 text-green-600' 
-                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                  }`}
-                                >
-                                  <Check className="h-5 w-5" />
-                                </Label>
-                              </div>
-                              
-                              <div className="flex items-center space-x-1">
-                                <RadioGroupItem 
-                                  id={`absent-${student.id}`} 
-                                  value="absent" 
-                                  className="sr-only"
-                                />
-                                <Label 
-                                  htmlFor={`absent-${student.id}`}
-                                  className={`cursor-pointer rounded-full p-1 ${
-                                    studentAttendance?.status === 'absent' 
-                                      ? 'bg-red-100 text-red-600' 
-                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                  }`}
-                                >
-                                  <X className="h-5 w-5" />
-                                </Label>
-                              </div>
-                              
-                              <div className="flex items-center space-x-1">
-                                <RadioGroupItem 
-                                  id={`late-${student.id}`} 
-                                  value="late" 
-                                  className="sr-only"
-                                />
-                                <Label 
-                                  htmlFor={`late-${student.id}`}
-                                  className={`cursor-pointer rounded-full p-1 ${
-                                    studentAttendance?.status === 'late' 
-                                      ? 'bg-yellow-100 text-yellow-600' 
-                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                  }`}
-                                >
-                                  <Info className="h-5 w-5" />
-                                </Label>
-                              </div>
-                              
-                              <div className="flex items-center space-x-1">
-                                <RadioGroupItem 
-                                  id={`excused-${student.id}`} 
-                                  value="excused" 
-                                  className="sr-only"
-                                />
-                                <Label 
-                                  htmlFor={`excused-${student.id}`}
-                                  className={`cursor-pointer rounded-full p-1 ${
-                                    studentAttendance?.status === 'excused' 
-                                      ? 'bg-blue-100 text-blue-600' 
-                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                  }`}
-                                >
-                                  <ClipboardCheck className="h-5 w-5" />
-                                </Label>
-                              </div>
-                            </RadioGroup>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </ScrollArea>
-                ) : (
-                  <div className="text-center py-10 text-muted-foreground">
-                    {searchQuery ? "No students match your search" : "No students found"}
+                            <div className="flex items-center space-x-1">
+                              <RadioGroupItem 
+                                id={`absent-${student.id}`} 
+                                value="absent" 
+                                className="sr-only"
+                              />
+                              <Label 
+                                htmlFor={`absent-${student.id}`}
+                                className={`cursor-pointer rounded-full p-1 ${
+                                  studentAttendance?.status === 'absent' 
+                                    ? 'bg-red-100 text-red-600' 
+                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                }`}
+                              >
+                                <X className="h-5 w-5" />
+                              </Label>
+                            </div>
+                            
+                            <div className="flex items-center space-x-1">
+                              <RadioGroupItem 
+                                id={`late-${student.id}`} 
+                                value="late" 
+                                className="sr-only"
+                              />
+                              <Label 
+                                htmlFor={`late-${student.id}`}
+                                className={`cursor-pointer rounded-full p-1 ${
+                                  studentAttendance?.status === 'late' 
+                                    ? 'bg-yellow-100 text-yellow-600' 
+                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                }`}
+                              >
+                                <Info className="h-5 w-5" />
+                              </Label>
+                            </div>
+                            
+                            <div className="flex items-center space-x-1">
+                              <RadioGroupItem 
+                                id={`excused-${student.id}`} 
+                                value="excused" 
+                                className="sr-only"
+                              />
+                              <Label 
+                                htmlFor={`excused-${student.id}`}
+                                className={`cursor-pointer rounded-full p-1 ${
+                                  studentAttendance?.status === 'excused' 
+                                    ? 'bg-blue-100 text-blue-600' 
+                                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                }`}
+                              >
+                                <ClipboardCheck className="h-5 w-5" />
+                              </Label>
+                            </div>
+                          </RadioGroup>
+                        </div>
+                      );
+                    })}
                   </div>
-                )
+                </ScrollArea>
+              ) : (
+                <div className="text-center py-10 text-muted-foreground">
+                  {searchQuery ? "No students match your search" : "No students enrolled in this class"}
+                </div>
               )}
             </CardContent>
             <CardFooter className="border-t pt-4 flex justify-between">
