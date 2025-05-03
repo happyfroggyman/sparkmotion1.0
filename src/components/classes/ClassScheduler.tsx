@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Trash2, Users } from 'lucide-react';
+import { Loader2, Search, Trash2, Users } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
 import { Class } from '@/types/Class';
@@ -39,6 +39,8 @@ export function ClassScheduler() {
     day_of_week: undefined as string | undefined
   });
 
+  // New state for search functionality
+  const [searchTerm, setSearchTerm] = useState('');
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [classToDelete, setClassToDelete] = useState<string | null>(null);
 
@@ -67,6 +69,21 @@ export function ClassScheduler() {
       return data as Class[];
     },
     enabled: !!profile?.gym_id,
+  });
+
+  // Filter classes based on search term
+  const filteredClasses = classes?.filter(cls => {
+    if (!searchTerm.trim()) return true;
+    
+    const searchTermLower = searchTerm.toLowerCase();
+    const instructorName = getInstructorDisplayName(cls.instructor).toLowerCase();
+    
+    return (
+      cls.name.toLowerCase().includes(searchTermLower) ||
+      instructorName.includes(searchTermLower) ||
+      (cls.is_recurring && cls.day_of_week?.toLowerCase().includes(searchTermLower)) ||
+      (!cls.is_recurring && cls.date.includes(searchTermLower))
+    );
   });
 
   const { data: classTypes, isLoading: classTypesLoading } = useQuery({
@@ -334,6 +351,11 @@ export function ClassScheduler() {
     return instructor;
   };
 
+  // New function to handle search input changes
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+  };
+
   // New function to navigate to class students page
   const handleViewStudents = (classId: string) => {
     navigate(`/classes/${classId}/students`);
@@ -355,8 +377,23 @@ export function ClassScheduler() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Scheduled Classes</CardTitle>
-          <CardDescription>View and manage your scheduled classes</CardDescription>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <CardTitle>Scheduled Classes</CardTitle>
+              <CardDescription>View and manage your scheduled classes</CardDescription>
+            </div>
+            
+            {/* Search input */}
+            <div className="relative w-full sm:w-64">
+              <Input
+                placeholder="Search classes..."
+                value={searchTerm}
+                onChange={handleSearchChange}
+                startIcon={<Search className="h-4 w-4" />}
+                className="pr-8"
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-[400px]">
@@ -372,56 +409,81 @@ export function ClassScheduler() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {classes?.map(cls => (
-                  <TableRow key={cls.id} className="cursor-pointer hover:bg-muted/50">
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      <div className="font-medium">{cls.name}</div>
-                    </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      {cls.is_recurring ? `Every ${cls.day_of_week}` : format(new Date(cls.date), 'MMM d, yyyy')}
-                    </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      {`${cls.start_time} - ${cls.end_time}`}
-                    </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      {getInstructorDisplayName(cls.instructor)}
-                    </TableCell>
-                    <TableCell onClick={() => handleViewStudents(cls.id)}>
-                      {cls.max_students}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex space-x-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => handleViewStudents(cls.id)}
-                        >
-                          <Users className="h-4 w-4 mr-1" /> 
-                          Students
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => handleEditClass(cls)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost" 
-                          size="sm"
-                          disabled={deleteLoading === cls.id}
-                          onClick={() => handleDeleteClick(cls.id)}
-                        >
-                          {deleteLoading === cls.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          )}
-                        </Button>
+                {classesLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      <div className="flex justify-center items-center">
+                        <Loader2 className="h-6 w-6 text-primary animate-spin mr-2" />
+                        <span>Loading classes...</span>
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : filteredClasses && filteredClasses.length > 0 ? (
+                  filteredClasses.map(cls => (
+                    <TableRow key={cls.id} className="cursor-pointer hover:bg-muted/50">
+                      <TableCell onClick={() => handleViewStudents(cls.id)}>
+                        <div className="font-medium">{cls.name}</div>
+                      </TableCell>
+                      <TableCell onClick={() => handleViewStudents(cls.id)}>
+                        {cls.is_recurring ? `Every ${cls.day_of_week}` : format(new Date(cls.date), 'MMM d, yyyy')}
+                      </TableCell>
+                      <TableCell onClick={() => handleViewStudents(cls.id)}>
+                        {`${cls.start_time?.substring(0, 5)} - ${cls.end_time?.substring(0, 5)}`}
+                      </TableCell>
+                      <TableCell onClick={() => handleViewStudents(cls.id)}>
+                        {getInstructorDisplayName(cls.instructor)}
+                      </TableCell>
+                      <TableCell onClick={() => handleViewStudents(cls.id)}>
+                        {cls.max_students}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => handleViewStudents(cls.id)}
+                          >
+                            <Users className="h-4 w-4 mr-1" /> 
+                            Students
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => handleEditClass(cls)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost" 
+                            size="sm"
+                            disabled={deleteLoading === cls.id}
+                            onClick={() => handleDeleteClick(cls.id)}
+                          >
+                            {deleteLoading === cls.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            )}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      {searchTerm ? (
+                        <div className="text-muted-foreground">
+                          No classes found matching "{searchTerm}". Try a different search term.
+                        </div>
+                      ) : (
+                        <div className="text-muted-foreground">
+                          No classes scheduled yet. Click "Add Class" to schedule a class.
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </ScrollArea>
