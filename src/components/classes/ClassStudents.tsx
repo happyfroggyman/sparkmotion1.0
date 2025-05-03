@@ -1,169 +1,267 @@
 
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
-import { useToast } from '@/hooks/use-toast';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Student } from '@/types/supabase';
+import { ChevronLeft } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useToast } from '@/hooks/use-toast';
+import { Class } from '@/types/Class';
 
-export const ClassStudents = () => {
-  const { id } = useParams<{ id: string }>();
-  const { profile } = useAuth();
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth?: string;
+  skill_level?: string;
+}
+
+interface Instructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
+const ClassStudents = () => {
+  const { classId } = useParams<{ classId: string }>();
+  const [classDetails, setClassDetails] = useState<Class | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
+  const [instructor, setInstructor] = useState<Instructor | null>(null);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
-  const gymId = profile?.gym_id;
+  const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchStudents = async () => {
-      if (!id || !gymId) return;
+    const fetchClassDetails = async () => {
       try {
-        console.log(`Fetching students for class ${id} with gym_id ${gymId}`);
-        
-        // First verify the class belongs to the admin's gym
+        // Fetch class details
         const { data: classData, error: classError } = await supabase
           .from('classes')
-          .select('gym_id')
-          .eq('id', id)
-          .eq('gym_id', gymId)
+          .select('*, class_types(name)')
+          .eq('id', classId)
           .single();
-        
+
         if (classError) {
-          console.error('Error fetching class:', classError);
+          console.error('Error fetching class details:', classError);
           toast({
-            variant: 'destructive',
             title: 'Error',
-            description: 'Could not verify class belongs to your gym',
-          });
-          setLoading(false);
-          return;
-        }
-        
-        if (!classData) {
-          console.error('Class not found or does not belong to your gym');
-          toast({
+            description: 'Could not fetch class details',
             variant: 'destructive',
-            title: 'Access Denied',
-            description: 'This class does not belong to your gym',
           });
-          setLoading(false);
           return;
         }
 
-        // Get enrollments for this specific class only
-        const { data: enrollments, error: enrollmentsError } = await supabase
+        setClassDetails(classData as Class);
+
+        // Fetch instructor information
+        if (classData && classData.instructor) {
+          const { data: instructorData, error: instructorError } = await supabase
+            .from('users')
+            .select('id, first_name, last_name')
+            .eq('id', classData.instructor)
+            .single();
+
+          if (!instructorError && instructorData) {
+            setInstructor(instructorData);
+          }
+        }
+
+        // Fetch enrolled students through enrollments
+        const { data: enrollmentsData, error: enrollmentsError } = await supabase
           .from('enrollments')
-          .select('student_id')
-          .eq('class_id', id);
+          .select('students(*)')
+          .eq('class_id', classId);
 
         if (enrollmentsError) {
           console.error('Error fetching enrollments:', enrollmentsError);
-          throw enrollmentsError;
-        }
-
-        if (!enrollments || enrollments.length === 0) {
-          console.log('No enrollments found for this class');
-          setStudents([]);
-          setLoading(false);
+          toast({
+            title: 'Error',
+            description: 'Could not fetch student enrollments',
+            variant: 'destructive',
+          });
           return;
         }
 
-        // Get student IDs from enrollments for this class
-        const studentIds = enrollments.map(enrollment => enrollment.student_id);
-        console.log(`Found ${studentIds.length} enrolled students, IDs:`, studentIds);
-
-        // Fetch students that match both the student IDs from enrollments AND the gym_id
-        const { data: studentsData, error: studentsError } = await supabase
-          .from('students')
-          .select('*')
-          .in('id', studentIds)
-          .eq('gym_id', gymId);
-
-        if (studentsError) {
-          console.error('Error fetching students:', studentsError);
-          throw studentsError;
+        // Extract student data from enrollments
+        if (enrollmentsData && enrollmentsData.length > 0) {
+          const studentList = enrollmentsData.map(enrollment => enrollment.students);
+          setStudents(studentList as Student[]);
         }
-
-        console.log(`Successfully fetched ${studentsData?.length || 0} students from gym ${gymId} that are enrolled in class ${id}`);
-        setStudents(studentsData || []);
       } catch (error) {
-        console.error('Error in fetchStudents:', error);
+        console.error('Unexpected error:', error);
         toast({
-          variant: 'destructive',
           title: 'Error',
-          description: 'Failed to load students',
+          description: 'An unexpected error occurred',
+          variant: 'destructive',
         });
       } finally {
         setLoading(false);
       }
     };
 
-    fetchStudents();
-  }, [id, gymId, toast]);
+    if (classId) {
+      fetchClassDetails();
+    }
+  }, [classId, toast]);
+
+  // Format date for display
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString();
+  };
+
+  // Format instructor name (handles both ID and direct name)
+  const getInstructorName = () => {
+    // If we've fetched the instructor data, display their name
+    if (instructor) {
+      return `${instructor.first_name} ${instructor.last_name}`;
+    }
+    
+    // Otherwise, display the instructor field from the class record
+    // which could be a name or ID depending on how it was stored
+    return classDetails?.instructor || 'N/A';
+  };
+
+  // Handle click on student row to navigate to student details
+  const handleStudentClick = (studentId: string) => {
+    navigate(`/students/${studentId}`);
+  };
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col space-y-4">
+          <div className="flex items-center space-x-2">
+            <Button variant="outline" asChild>
+              <Link to="/classes">
+                <ChevronLeft className="h-4 w-4 mr-2" />
+                Back to Classes
+              </Link>
+            </Button>
+          </div>
+          <div className="flex justify-center items-center p-12">
+            <p>Loading class details...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!classDetails) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col space-y-4">
+          <div className="flex items-center space-x-2">
+            <Button variant="outline" asChild>
+              <Link to="/classes">
+                <ChevronLeft className="h-4 w-4 mr-2" />
+                Back to Classes
+              </Link>
+            </Button>
+          </div>
+          <Card>
+            <CardContent className="pt-6">
+              <p>Class not found. The class may have been deleted or you don't have permission to view it.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  const classType = classDetails.class_type_id && (classDetails as any).class_types ? (classDetails as any).class_types.name : 'N/A';
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Student Attendance</CardTitle>
-        <CardDescription>Students enrolled in this class</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="flex justify-center py-8">
-            <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full"></div>
-          </div>
-        ) : students.length === 0 ? (
-          <div className="text-center py-8">
-            <p className="text-muted-foreground">No students are enrolled in this class from your gym.</p>
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Student Name</TableHead>
-                <TableHead className="hidden md:table-cell">Details</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {students.map((student) => (
-                <TableRow key={student.id}>
-                  <TableCell className="font-medium">
-                    {student.first_name} {student.last_name}
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {student.skill_level ? `Skill Level: ${student.skill_level}` : 'No skill level specified'}
-                  </TableCell>
-                  <TableCell>
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to={`/students/${student.id}`}>
-                        View Student
-                      </Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+    <DashboardLayout>
+      <div className="flex flex-col space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold">Class Details</h1>
+          <Button variant="outline" asChild>
+            <Link to="/classes">
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Back to Classes
+            </Link>
+          </Button>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Class Information</CardTitle>
+            <CardDescription>Details about {classDetails.name}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm font-medium mb-1">Name</p>
+                <p className="text-lg">{classDetails.name}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-1">Type</p>
+                <p className="text-lg">{classType}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-1">Date</p>
+                <p className="text-lg">
+                  {classDetails.is_recurring 
+                    ? `Every ${classDetails.day_of_week}` 
+                    : formatDate(classDetails.date)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-1">Time</p>
+                <p className="text-lg">{`${classDetails.start_time} - ${classDetails.end_time}`}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-1">Instructor</p>
+                <p className="text-lg">{getInstructorName()}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-1">Capacity</p>
+                <p className="text-lg">{`${students.length} / ${classDetails.max_students} students`}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Enrolled Students</CardTitle>
+            <CardDescription>Students currently enrolled in this class</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {students.length === 0 ? (
+              <p className="text-center py-6 text-muted-foreground">No students enrolled in this class yet.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>First Name</TableHead>
+                    <TableHead>Last Name</TableHead>
+                    <TableHead>Date of Birth</TableHead>
+                    <TableHead>Skill Level</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {students.map((student) => (
+                    <TableRow 
+                      key={student.id} 
+                      className="cursor-pointer hover:bg-muted/50"
+                      onClick={() => handleStudentClick(student.id)}
+                    >
+                      <TableCell>{student.first_name}</TableCell>
+                      <TableCell>{student.last_name}</TableCell>
+                      <TableCell>{student.date_of_birth || 'N/A'}</TableCell>
+                      <TableCell>{student.skill_level || 'N/A'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </DashboardLayout>
   );
 };
 
