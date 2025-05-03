@@ -1,9 +1,10 @@
+
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
-import { Calendar } from 'lucide-react';
+import { Calendar, Clock, Pencil } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
@@ -11,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types/supabase';
+import { StaffScheduleEditor } from './StaffScheduleEditor';
 
 type Staff = {
   id: string;
@@ -32,6 +34,7 @@ type Schedule = {
 export function StaffScheduling() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isGenerating, setIsGenerating] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
   const { toast } = useToast();
   const { profile } = useAuth();
   
@@ -176,6 +179,82 @@ export function StaffScheduling() {
   const nextWeek = () => {
     setCurrentDate(prevDate => addDays(prevDate, 7));
   };
+
+  // Function to handle editing schedule
+  const handleEditSchedule = (schedule: Schedule) => {
+    setEditingSchedule(schedule);
+  };
+
+  // Function to add a new schedule
+  const handleAddSchedule = (staffId: string, day: Date) => {
+    const newSchedule: Schedule = {
+      id: '',
+      staff_id: staffId,
+      date: format(day, 'yyyy-MM-dd'),
+      start_time: '09:00:00',
+      end_time: '17:00:00',
+      status: 'scheduled'
+    };
+    setEditingSchedule(newSchedule);
+  };
+
+  // Function to close schedule editor
+  const handleCloseEditor = () => {
+    setEditingSchedule(null);
+  };
+
+  // Function to save schedule changes
+  const handleSaveSchedule = async (schedule: Schedule) => {
+    try {
+      if (schedule.id) {
+        // Update existing schedule
+        const { error } = await supabase
+          .from('staff_schedules')
+          .update({
+            start_time: schedule.start_time,
+            end_time: schedule.end_time,
+            status: schedule.status
+          })
+          .eq('id', schedule.id);
+          
+        if (error) throw error;
+        
+        toast({
+          title: "Schedule updated",
+          description: "Staff schedule has been updated successfully."
+        });
+      } else {
+        // Insert new schedule
+        const { error } = await supabase
+          .from('staff_schedules')
+          .insert({
+            staff_id: schedule.staff_id,
+            date: schedule.date,
+            start_time: schedule.start_time,
+            end_time: schedule.end_time,
+            status: schedule.status
+          });
+          
+        if (error) throw error;
+        
+        toast({
+          title: "Schedule created",
+          description: "New staff schedule has been created."
+        });
+      }
+      
+      // Refetch the schedules
+      refetchSchedules();
+      setEditingSchedule(null);
+    } catch (error) {
+      console.error('Error saving schedule:', error);
+      toast({
+        title: "Error",
+        description: "Failed to save staff schedule.",
+        variant: "destructive"
+      });
+    }
+  };
   
   // If data is loading, show skeletons
   if (staffLoading || schedulesLoading) {
@@ -211,6 +290,17 @@ export function StaffScheduling() {
 
   return (
     <div className="space-y-4">
+      {editingSchedule && (
+        <StaffScheduleEditor
+          schedule={editingSchedule}
+          onSave={handleSaveSchedule}
+          onCancel={handleCloseEditor}
+          staffName={staff?.find(s => s.id === editingSchedule.staff_id)?.first_name + ' ' + 
+                      staff?.find(s => s.id === editingSchedule.staff_id)?.last_name}
+          date={new Date(editingSchedule.date)}
+        />
+      )}
+      
       <div className="flex flex-col sm:flex-row justify-between gap-4 mb-6">
         <div className="flex items-center gap-2">
           <Label>
@@ -266,7 +356,8 @@ export function StaffScheduling() {
                   return (
                     <div 
                       key={day.toString()} 
-                      className="col-span-1 p-2 border rounded flex flex-col justify-center items-center min-h-[80px]"
+                      className="col-span-1 p-2 border rounded flex flex-col justify-center items-center min-h-[80px] relative hover:bg-accent/10"
+                      onClick={() => schedule ? handleEditSchedule(schedule) : handleAddSchedule(member.id, day)}
                     >
                       {schedule ? (
                         <>
@@ -276,9 +367,20 @@ export function StaffScheduling() {
                           <span className="text-xs text-center text-muted-foreground">
                             {schedule.status}
                           </span>
+                          <button 
+                            className="absolute top-1 right-1 p-1 rounded-full bg-background hover:bg-accent"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditSchedule(schedule);
+                            }}
+                          >
+                            <Pencil className="h-3 w-3 text-muted-foreground" />
+                          </button>
                         </>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Off</span>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1 cursor-pointer">
+                          <Clock className="h-3 w-3" /> Add Schedule
+                        </span>
                       )}
                     </div>
                   );
