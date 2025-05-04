@@ -85,12 +85,13 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
       try {
         console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek);
         
-        // Query events for this specific date or recurring events for this day of week
+        // Query events for this specific date OR recurring events for this day of week
+        // Using single quotes around the dayOfWeek value in the query
         const { data, error } = await supabase
           .from('events')
           .select('*')
           .eq('gym_id', gymId)
-          .or(`date.eq.${formattedDate},and(is_recurring.eq.true,day_of_week.ilike.${dayOfWeek})`);
+          .or(`date.eq.${formattedDate},and(is_recurring.eq.true,day_of_week.eq.'${dayOfWeek}')`);
         
         if (error) {
           console.error('Error fetching events:', error);

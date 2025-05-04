@@ -174,7 +174,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
             currentDate.add(1, 'week');
           }
         }
-      } else {
+      } else if (cls.date) {
         // For non-recurring classes
         const classDate = moment(cls.date);
         
