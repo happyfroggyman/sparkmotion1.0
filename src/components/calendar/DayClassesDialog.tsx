@@ -46,23 +46,31 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   const [activeTab, setActiveTab] = useState<string>("classes");
   const [eventsLoading, setEventsLoading] = useState<boolean>(false);
 
-  // Always initialize these variables at the top level, not conditionally
-  let formattedDate = '';
-  let dayOfWeek = '';
-  let gymId = null;
+  // Always initialize variables at the top level
+  const formattedDate = date ? format(date, 'yyyy-MM-dd') : '';
+  const dayOfWeek = date ? format(date, 'EEEE').toLowerCase() : '';
+  const gymId = classes.length > 0 ? classes[0].gym_id : null;
 
-  // Process the date information if available
-  if (date) {
-    formattedDate = format(date, 'yyyy-MM-dd');
-    dayOfWeek = format(date, 'EEEE').toLowerCase();
-    gymId = classes.length > 0 ? classes[0].gym_id : null;
-  }
-
-  // Fetch events for the selected day - now hooks are called unconditionally
+  // Effect to reset events state when dialog opens
   useEffect(() => {
-    console.log('useEffect for events running with date:', date ? format(date, 'yyyy-MM-dd') : 'null');
+    if (isOpen) {
+      console.log('Dialog opened, resetting events state');
+      setEvents([]);
+    }
+  }, [isOpen]);
+
+  // Fetch events for the selected day
+  useEffect(() => {
+    console.log('useEffect for events running with:', {
+      isOpen,
+      date: date ? format(date, 'yyyy-MM-dd') : 'null',
+      gymId: gymId ? gymId : 'null',
+      formattedDate,
+      dayOfWeek
+    });
     
     const fetchEvents = async () => {
+      // Only fetch when the dialog is open AND we have date and gymId
       if (!isOpen || !date || !gymId) {
         console.log('Skipping events fetch: conditions not met', {
           isOpen,
@@ -100,11 +108,14 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     };
     
     fetchEvents();
-  }, [isOpen, date, classes, formattedDate, dayOfWeek, gymId]);
+  }, [isOpen, date, gymId, formattedDate, dayOfWeek]);
 
-  // Fetch instructor names - now hooks are called unconditionally
+  // Fetch instructor names
   useEffect(() => {
-    console.log('useEffect for instructors running');
+    console.log('useEffect for instructors running', {
+      isOpen,
+      classesLength: classes.length
+    });
     
     const fetchInstructorNames = async () => {
       if (!isOpen || classes.length === 0) {
@@ -151,7 +162,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     fetchInstructorNames();
   }, [isOpen, classes]);
 
-  // Calculate hasClasses and hasEvents - moved out of conditional rendering
+  // Calculate hasClasses and hasEvents
   const hasClasses = classes.length > 0;
   const hasEvents = events.length > 0;
   
