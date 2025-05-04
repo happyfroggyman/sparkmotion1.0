@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,18 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+interface Event {
+  id: string;
+  name: string;
+  type: string;
+  start_time: string;
+  end_time: string;
+  location: string;
+  is_recurring: boolean;
+  description?: string;
+}
 
 interface DayClassesDialogProps {
   isOpen: boolean;
@@ -28,6 +41,43 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
 }) => {
   const [instructorNames, setInstructorNames] = useState<InstructorMap>({});
   const [loading, setLoading] = useState<boolean>(false);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [activeTab, setActiveTab] = useState<string>("classes");
+
+  // Fetch events for the selected day
+  useEffect(() => {
+    const fetchEvents = async () => {
+      if (!isOpen || !date) return;
+
+      try {
+        const dayOfWeek = format(date, 'EEEE').toLowerCase();
+        const formattedDate = format(date, 'yyyy-MM-dd');
+        
+        // Get gym ID from the profile - we'll use the first class's gym_id as a proxy
+        const gymId = classes.length > 0 ? classes[0].gym_id : null;
+        
+        if (!gymId) return;
+        
+        // Query events for this specific date or recurring events for this day of week
+        const { data, error } = await supabase
+          .from('events')
+          .select('*')
+          .eq('gym_id', gymId)
+          .or(`date.eq.${formattedDate},and(is_recurring.eq.true,day_of_week.ilike.${dayOfWeek})`);
+        
+        if (error) {
+          console.error('Error fetching events:', error);
+          return;
+        }
+        
+        setEvents(data || []);
+      } catch (error) {
+        console.error('Error in fetchEvents:', error);
+      }
+    };
+    
+    fetchEvents();
+  }, [isOpen, date, classes]);
 
   useEffect(() => {
     const fetchInstructorNames = async () => {
@@ -104,56 +154,120 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     return a.start_time.localeCompare(b.start_time);
   });
 
+  // Helper to sort events by start time
+  const sortedEvents = [...events].sort((a, b) => {
+    return a.start_time.localeCompare(b.start_time);
+  });
+
+  const hasClasses = sortedClasses.length > 0;
+  const hasEvents = sortedEvents.length > 0;
+  
+  // If there are no classes but there are events, default to showing events tab
+  useEffect(() => {
+    if (!hasClasses && hasEvents) {
+      setActiveTab("events");
+    }
+  }, [hasClasses, hasEvents]);
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md md:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Classes for {formattedDate}</DialogTitle>
+          <DialogTitle>Schedule for {formattedDate}</DialogTitle>
         </DialogHeader>
         
-        <ScrollArea className="h-[60vh] md:h-[50vh]">
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
-            </div>
-          ) : sortedClasses.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">No classes scheduled for this day.</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Class Name</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Instructor</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedClasses.map((cls) => (
-                  <TableRow key={cls.id}>
-                    <TableCell className="font-medium">{cls.name}</TableCell>
-                    <TableCell>
-                      {formatTime(cls.start_time)} - {formatTime(cls.end_time)}
-                      {cls.is_recurring && (
-                        <Badge variant="outline" className="ml-2">Recurring</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>{getInstructorName(cls.instructor)}</TableCell>
-                    <TableCell>
-                      <Button size="sm" variant="outline" asChild>
-                        <Link to={`/classes/${cls.id}/students`}>
-                          View Students
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </ScrollArea>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid grid-cols-2">
+            <TabsTrigger value="classes">
+              Classes {hasClasses && <Badge variant="secondary" className="ml-2">{sortedClasses.length}</Badge>}
+            </TabsTrigger>
+            <TabsTrigger value="events">
+              Events {hasEvents && <Badge variant="secondary" className="ml-2">{sortedEvents.length}</Badge>}
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="classes">
+            <ScrollArea className="h-[60vh] md:h-[50vh]">
+              {loading ? (
+                <div className="flex justify-center py-8">
+                  <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+                </div>
+              ) : sortedClasses.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-muted-foreground">No classes scheduled for this day.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Class Name</TableHead>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Instructor</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedClasses.map((cls) => (
+                      <TableRow key={cls.id}>
+                        <TableCell className="font-medium">{cls.name}</TableCell>
+                        <TableCell>
+                          {formatTime(cls.start_time)} - {formatTime(cls.end_time)}
+                          {cls.is_recurring && (
+                            <Badge variant="outline" className="ml-2">Recurring</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>{getInstructorName(cls.instructor)}</TableCell>
+                        <TableCell>
+                          <Button size="sm" variant="outline" asChild>
+                            <Link to={`/classes/${cls.id}/students`}>
+                              View Students
+                            </Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </ScrollArea>
+          </TabsContent>
+          
+          <TabsContent value="events">
+            <ScrollArea className="h-[60vh] md:h-[50vh]">
+              {sortedEvents.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-muted-foreground">No events scheduled for this day.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Event Name</TableHead>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Location</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedEvents.map((event) => (
+                      <TableRow key={event.id}>
+                        <TableCell className="font-medium">{event.name}</TableCell>
+                        <TableCell>
+                          {formatTime(event.start_time)} - {formatTime(event.end_time)}
+                          {event.is_recurring && (
+                            <Badge variant="outline" className="ml-2">Recurring</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>{event.type}</TableCell>
+                        <TableCell>{event.location}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </ScrollArea>
+          </TabsContent>
+        </Tabs>
         
         <DialogFooter>
           <Button onClick={onClose}>Close</Button>
