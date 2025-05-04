@@ -24,15 +24,15 @@ type Event = {
   gym_id: string;
   name: string;
   type: string;
-  date: string;
+  date: string | null;
   start_time: string;
   end_time: string;
   description: string;
   max_participants: number;
   location: string;
   created_at?: string;
-  is_recurring?: boolean;
-  day_of_week?: string;
+  is_recurring: boolean;
+  day_of_week?: string | null;
 };
 
 // Event types options
@@ -88,17 +88,19 @@ export function EventsTab() {
         throw new Error('Gym ID not found');
       }
 
+      console.log('Fetching events for gym_id:', profile.gym_id);
       const { data, error } = await supabase
         .from('events')
         .select('*')
         .eq('gym_id', profile.gym_id)
-        .order('date', { ascending: true });
+        .order('date', { ascending: true, nullsFirst: false });
 
       if (error) {
         console.error('Error fetching events:', error);
         throw error;
       }
 
+      console.log('Fetched events:', data);
       return data as Event[];
     },
     enabled: !!profile?.gym_id,
@@ -121,13 +123,14 @@ export function EventsTab() {
       event.type.toLowerCase().includes(searchTermLower) ||
       event.description?.toLowerCase().includes(searchTermLower) ||
       event.location?.toLowerCase().includes(searchTermLower) ||
-      event.date?.includes(searchTermLower)
+      (event.date && event.date.includes(searchTermLower))
     );
   }, [events, searchTerm, eventsLoading]);
 
   // Add event mutation
   const addEventMutation = useMutation({
     mutationFn: async (eventData: Omit<Event, 'id' | 'created_at'>) => {
+      console.log('Adding event with data:', eventData);
       const { data, error } = await supabase
         .from('events')
         .insert(eventData)
@@ -161,6 +164,7 @@ export function EventsTab() {
   // Update event mutation
   const updateEventMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Event> }) => {
+      console.log('Updating event with id:', id, 'and data:', data);
       const { error } = await supabase
         .from('events')
         .update(data)
@@ -250,11 +254,18 @@ export function EventsTab() {
       return;
     }
     
+    // Prepare event data based on whether it's recurring or not
     const eventData = {
       ...eventForm,
       gym_id: profile.gym_id,
-      max_participants: Number(eventForm.max_participants)
+      max_participants: Number(eventForm.max_participants),
+      // For recurring events, set date to null and ensure day_of_week is set
+      // For non-recurring events, set day_of_week to null and ensure date is set
+      date: eventForm.is_recurring ? null : eventForm.date,
+      day_of_week: eventForm.is_recurring ? eventForm.day_of_week : null
     } as Omit<Event, 'id' | 'created_at'>;
+    
+    console.log('Prepared event data for submission:', eventData);
     
     if (isEditing && eventForm.id) {
       updateEventMutation.mutate({ id: eventForm.id, data: eventData });
@@ -357,7 +368,7 @@ export function EventsTab() {
                             <span>Every {event.day_of_week}</span>
                           </div>
                         ) : (
-                          format(new Date(event.date), 'MMM d, yyyy')
+                          event.date && format(new Date(event.date), 'MMM d, yyyy')
                         )}
                       </TableCell>
                       <TableCell>
@@ -465,7 +476,7 @@ export function EventsTab() {
               <div className="space-y-2">
                 <Label htmlFor="day_of_week">Day of Week</Label>
                 <Select 
-                  value={eventForm.day_of_week} 
+                  value={eventForm.day_of_week || 'Monday'} 
                   onValueChange={(value) => setEventForm({ ...eventForm, day_of_week: value })}
                 >
                   <SelectTrigger id="day_of_week">
@@ -486,7 +497,7 @@ export function EventsTab() {
                 <Input
                   id="date"
                   type="date"
-                  value={eventForm.date}
+                  value={eventForm.date || ''}
                   onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
                 />
               </div>

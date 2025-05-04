@@ -235,11 +235,13 @@ export type Database = {
       events: {
         Row: {
           created_at: string | null
-          date: string
+          date: string | null
+          day_of_week: string | null
           description: string | null
           end_time: string
           gym_id: string
           id: string
+          is_recurring: boolean
           location: string
           max_participants: number
           name: string
@@ -248,11 +250,13 @@ export type Database = {
         }
         Insert: {
           created_at?: string | null
-          date: string
+          date?: string | null
+          day_of_week?: string | null
           description?: string | null
           end_time: string
           gym_id: string
           id?: string
+          is_recurring?: boolean
           location: string
           max_participants: number
           name: string
@@ -261,11 +265,13 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
-          date?: string
+          date?: string | null
+          day_of_week?: string | null
           description?: string | null
           end_time?: string
           gym_id?: string
           id?: string
+          is_recurring?: boolean
           location?: string
           max_participants?: number
           name?: string
