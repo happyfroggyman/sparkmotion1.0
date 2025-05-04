@@ -232,6 +232,56 @@ export type Database = {
           },
         ]
       }
+      events: {
+        Row: {
+          created_at: string | null
+          date: string
+          description: string | null
+          end_time: string
+          gym_id: string
+          id: string
+          location: string
+          max_participants: number
+          name: string
+          start_time: string
+          type: string
+        }
+        Insert: {
+          created_at?: string | null
+          date: string
+          description?: string | null
+          end_time: string
+          gym_id: string
+          id?: string
+          location: string
+          max_participants: number
+          name: string
+          start_time: string
+          type: string
+        }
+        Update: {
+          created_at?: string | null
+          date?: string
+          description?: string | null
+          end_time?: string
+          gym_id?: string
+          id?: string
+          location?: string
+          max_participants?: number
+          name?: string
+          start_time?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gym_settings: {
         Row: {
           class_types: Json
