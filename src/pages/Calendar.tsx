@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ClassCalendar } from '@/components/calendar/ClassCalendar';
@@ -13,11 +14,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import GoogleCalendarIntegration from '@/components/calendar/GoogleCalendarIntegration';
+import { Switch } from '@/components/ui/switch';
 
 const Calendar = () => {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
   const [filterDialogOpen, setFilterDialogOpen] = useState(false);
   const [filterInstructor, setFilterInstructor] = useState('');
+  const [showEvents, setShowEvents] = useState(true);
   const [instructors, setInstructors] = useState<string[]>([]);
   const [calendarType, setCalendarType] = useState<'local' | 'google'>('local');
   const [newClass, setNewClass] = useState({
@@ -275,6 +278,15 @@ const Calendar = () => {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="show-events"
+                checked={showEvents}
+                onCheckedChange={setShowEvents}
+              />
+              <Label htmlFor="show-events">Show Events</Label>
             </div>
           </div>
           

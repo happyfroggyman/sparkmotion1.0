@@ -17,7 +17,24 @@ interface ClassEvent {
   start: Date;
   end: Date;
   allDay: boolean;
-  resource: Class;
+  resource: Class | Event;
+  eventType: 'class' | 'event';
+}
+
+interface Event {
+  id: string;
+  gym_id: string;
+  name: string;
+  type: string;
+  date: string | null;
+  start_time: string;
+  end_time: string;
+  description: string;
+  max_participants: number;
+  location: string;
+  created_at?: string;
+  is_recurring: boolean;
+  day_of_week?: string | null;
 }
 
 interface ClassCalendarProps {
@@ -29,14 +46,15 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   const { profile } = useAuth();
   const { toast } = useToast();
   const [classes, setClasses] = useState<Class[]>([]);
-  const [events, setEvents] = useState<ClassEvent[]>([]);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<ClassEvent[]>([]);
   const [viewDate, setViewDate] = useState<Date>(new Date());
   const [view, setView] = useState<View>('month');
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [dayClasses, setDayClasses] = useState<Class[]>([]);
   const [isDayDialogOpen, setIsDayDialogOpen] = useState(false);
 
-  // Fetch classes from Supabase (only once on component mount)
+  // Fetch classes from Supabase
   useEffect(() => {
     const fetchClasses = async () => {
       if (!profile?.gym_id) return;
@@ -72,23 +90,52 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     fetchClasses();
   }, [profile, onUpdateInstructors]);
 
-  // Generate events based on current view date whenever classes or view date changes
+  // Fetch events from Supabase
   useEffect(() => {
-    if (!classes.length) return;
+    const fetchEvents = async () => {
+      if (!profile?.gym_id) return;
 
-    const generateEvents = () => {
+      try {
+        const { data, error } = await supabase
+          .from('events')
+          .select('*')
+          .eq('gym_id', profile.gym_id);
+
+        if (error) {
+          throw error;
+        }
+
+        console.log('Fetched events for calendar:', data);
+        setEvents(data as Event[] || []);
+      } catch (error: any) {
+        toast({
+          title: 'Error',
+          description: `Failed to load events: ${error.message}`,
+          variant: 'destructive',
+        });
+      }
+    };
+
+    fetchEvents();
+  }, [profile?.gym_id]);
+
+  // Generate events based on current view date whenever classes, events, or view date changes
+  useEffect(() => {
+    if (!classes.length && !events.length) return;
+
+    const generateCalendarEvents = () => {
       const filteredClasses = filterInstructor 
         ? classes.filter(cls => cls.instructor === filterInstructor)
         : classes;
         
       // Determine view range based on current view and date
-      // Fix: Use string literals for startOf and endOf methods
       const viewStartDate = view === 'month' ? 'month' : (view === 'week' ? 'week' : 'day');
       const viewStart = moment(viewDate).startOf(viewStartDate).startOf('week');
       const viewEnd = moment(viewDate).endOf(viewStartDate).endOf('week');
       
       const newEvents: ClassEvent[] = [];
 
+      // Generate class events
       filteredClasses.forEach(cls => {
         if (cls.is_recurring && cls.day_of_week) {
           // For recurring classes, generate events for each matching day in the view range
@@ -114,12 +161,13 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
               const eventEnd = currentDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
               
               newEvents.push({
-                id: `${cls.id}-${currentDate.format('YYYY-MM-DD')}`,
+                id: `class-${cls.id}-${currentDate.format('YYYY-MM-DD')}`,
                 title: cls.name,
                 start: eventStart,
                 end: eventEnd,
                 allDay: false,
                 resource: cls,
+                eventType: 'class'
               });
               
               // Move to next week
@@ -139,22 +187,88 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
             const eventEnd = classDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
             
             newEvents.push({
-              id: cls.id,
+              id: `class-${cls.id}`,
               title: cls.name,
               start: eventStart,
               end: eventEnd,
               allDay: false,
               resource: cls,
+              eventType: 'class'
+            });
+          }
+        }
+      });
+
+      // Add events from the events table
+      events.forEach(event => {
+        if (event.is_recurring && event.day_of_week) {
+          // For recurring events, generate events for each matching day in the view range
+          const dayOfWeekIndex = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+            .findIndex(day => day === event.day_of_week?.toLowerCase());
+            
+          if (dayOfWeekIndex !== -1) {
+            // Start from view start and find the first occurrence of this day of week
+            let currentDate = viewStart.clone();
+            if (currentDate.day() !== dayOfWeekIndex) {
+              currentDate = currentDate.day(dayOfWeekIndex);
+              if (currentDate.isBefore(viewStart)) {
+                currentDate.add(1, 'week');
+              }
+            }
+            
+            // Generate events for all occurrences in the view range
+            while (currentDate.isSameOrBefore(viewEnd)) {
+              const [startHours, startMinutes] = event.start_time.split(':').map(Number);
+              const [endHours, endMinutes] = event.end_time.split(':').map(Number);
+              
+              const eventStart = currentDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+              const eventEnd = currentDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+              
+              newEvents.push({
+                id: `event-${event.id}-${currentDate.format('YYYY-MM-DD')}`,
+                title: `${event.name} (${event.type})`,
+                start: eventStart,
+                end: eventEnd,
+                allDay: false,
+                resource: event,
+                eventType: 'event'
+              });
+              
+              // Move to next week
+              currentDate.add(1, 'week');
+            }
+          }
+        } else if (event.date) {
+          // For non-recurring events
+          const eventDate = moment(event.date);
+          
+          // Only include if it falls within the view range
+          if (eventDate.isBetween(viewStart, viewEnd, null, '[]')) {
+            const [startHours, startMinutes] = event.start_time.split(':').map(Number);
+            const [endHours, endMinutes] = event.end_time.split(':').map(Number);
+            
+            const eventStart = eventDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+            const eventEnd = eventDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+            
+            newEvents.push({
+              id: `event-${event.id}`,
+              title: `${event.name} (${event.type})`,
+              start: eventStart,
+              end: eventEnd,
+              allDay: false,
+              resource: event,
+              eventType: 'event'
             });
           }
         }
       });
       
-      setEvents(newEvents);
+      console.log('Generated calendar events:', newEvents);
+      setCalendarEvents(newEvents);
     };
 
-    generateEvents();
-  }, [classes, viewDate, view, filterInstructor]);
+    generateCalendarEvents();
+  }, [classes, events, viewDate, view, filterInstructor]);
 
   // Handle day click
   const handleDayClick = (date: Date) => {
@@ -184,17 +298,21 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   };
 
   // Custom event component with styling
-  const EventComponent = ({ event }: { event: ClassEvent }) => (
-    <div className="p-1 text-xs overflow-hidden text-ellipsis whitespace-nowrap">
-      {event.title}
-    </div>
-  );
+  const EventComponent = ({ event }: { event: ClassEvent }) => {
+    const bgColor = event.eventType === 'event' ? 'bg-amber-500' : 'bg-blue-500';
+    
+    return (
+      <div className={`p-1 text-xs overflow-hidden text-ellipsis whitespace-nowrap text-white rounded ${bgColor}`}>
+        {event.title}
+      </div>
+    );
+  };
 
   return (
     <div className="h-full">
       <Calendar
         localizer={localizer}
-        events={events}
+        events={calendarEvents}
         startAccessor="start"
         endAccessor="end"
         style={{ height: '100%' }}
