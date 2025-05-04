@@ -16,6 +16,7 @@ import { Loader2, Search, Trash2, PartyPopper, Gift, Calendar } from 'lucide-rea
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from "@/components/ui/checkbox";
 
 // Define the Event type
 type Event = {
@@ -30,6 +31,8 @@ type Event = {
   max_participants: number;
   location: string;
   created_at?: string;
+  is_recurring?: boolean;
+  day_of_week?: string;
 };
 
 // Event types options
@@ -40,6 +43,17 @@ const EVENT_TYPES = [
   { value: 'camp', label: 'Camp' },
   { value: 'competition', label: 'Competition' },
   { value: 'other', label: 'Other' }
+];
+
+// Day of week options for recurring events
+const DAYS_OF_WEEK = [
+  { value: 'Monday', label: 'Monday' },
+  { value: 'Tuesday', label: 'Tuesday' },
+  { value: 'Wednesday', label: 'Wednesday' },
+  { value: 'Thursday', label: 'Thursday' },
+  { value: 'Friday', label: 'Friday' },
+  { value: 'Saturday', label: 'Saturday' },
+  { value: 'Sunday', label: 'Sunday' }
 ];
 
 export function EventsTab() {
@@ -53,7 +67,9 @@ export function EventsTab() {
     end_time: '11:00',
     description: '',
     max_participants: 20,
-    location: 'Main Gym'
+    location: 'Main Gym',
+    is_recurring: false,
+    day_of_week: 'Monday'
   });
   
   // Search state
@@ -200,7 +216,8 @@ export function EventsTab() {
     setIsEditing(true);
     setEventForm({
       ...event,
-      max_participants: event.max_participants || 20
+      max_participants: event.max_participants || 20,
+      is_recurring: !!event.is_recurring
     });
     setAddEventDialogOpen(true);
   };
@@ -215,7 +232,9 @@ export function EventsTab() {
       end_time: '11:00',
       description: '',
       max_participants: 20,
-      location: 'Main Gym'
+      location: 'Main Gym',
+      is_recurring: false,
+      day_of_week: 'Monday'
     });
   };
 
@@ -333,7 +352,13 @@ export function EventsTab() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        {format(new Date(event.date), 'MMM d, yyyy')}
+                        {event.is_recurring ? (
+                          <div className="flex items-center">
+                            <span>Every {event.day_of_week}</span>
+                          </div>
+                        ) : (
+                          format(new Date(event.date), 'MMM d, yyyy')
+                        )}
                       </TableCell>
                       <TableCell>
                         {`${event.start_time?.substring(0, 5)} - ${event.end_time?.substring(0, 5)}`}
@@ -423,7 +448,39 @@ export function EventsTab() {
               </Select>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex items-center space-x-2 py-2">
+              <Checkbox 
+                id="is_recurring" 
+                checked={eventForm.is_recurring}
+                onCheckedChange={(checked) => 
+                  setEventForm({ ...eventForm, is_recurring: checked as boolean })
+                }
+              />
+              <Label htmlFor="is_recurring" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                Recurring Event
+              </Label>
+            </div>
+            
+            {eventForm.is_recurring ? (
+              <div className="space-y-2">
+                <Label htmlFor="day_of_week">Day of Week</Label>
+                <Select 
+                  value={eventForm.day_of_week} 
+                  onValueChange={(value) => setEventForm({ ...eventForm, day_of_week: value })}
+                >
+                  <SelectTrigger id="day_of_week">
+                    <SelectValue placeholder="Select day of week" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DAYS_OF_WEEK.map((day) => (
+                      <SelectItem key={day.value} value={day.value}>
+                        {day.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
               <div className="space-y-2">
                 <Label htmlFor="date">Date</Label>
                 <Input
@@ -433,16 +490,32 @@ export function EventsTab() {
                   onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
                 />
               </div>
+            )}
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {!eventForm.is_recurring && (
+                <div className="space-y-2">
+                  <Label htmlFor="location">Location</Label>
+                  <Input
+                    id="location"
+                    value={eventForm.location}
+                    onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
+                    placeholder="Main Gym"
+                  />
+                </div>
+              )}
               
-              <div className="space-y-2">
-                <Label htmlFor="location">Location</Label>
-                <Input
-                  id="location"
-                  value={eventForm.location}
-                  onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
-                  placeholder="Main Gym"
-                />
-              </div>
+              {eventForm.is_recurring && (
+                <div className="md:col-span-2 space-y-2">
+                  <Label htmlFor="location">Location</Label>
+                  <Input
+                    id="location"
+                    value={eventForm.location}
+                    onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
+                    placeholder="Main Gym"
+                  />
+                </div>
+              )}
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
