@@ -20,6 +20,7 @@ interface Event {
   location: string;
   is_recurring: boolean;
   description?: string;
+  day_of_week?: string | null;
 }
 
 interface DayClassesDialogProps {
@@ -43,11 +44,14 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [activeTab, setActiveTab] = useState<string>("classes");
+  const [eventsLoading, setEventsLoading] = useState<boolean>(false);
 
   // Fetch events for the selected day
   useEffect(() => {
     const fetchEvents = async () => {
       if (!isOpen || !date) return;
+      
+      setEventsLoading(true);
 
       try {
         const dayOfWeek = format(date, 'EEEE').toLowerCase();
@@ -56,7 +60,10 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
         // Get gym ID from the profile - we'll use the first class's gym_id as a proxy
         const gymId = classes.length > 0 ? classes[0].gym_id : null;
         
-        if (!gymId) return;
+        if (!gymId) {
+          setEventsLoading(false);
+          return;
+        }
         
         // Query events for this specific date or recurring events for this day of week
         const { data, error } = await supabase
@@ -67,12 +74,16 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
         
         if (error) {
           console.error('Error fetching events:', error);
+          setEventsLoading(false);
           return;
         }
         
+        console.log('Events fetched for day dialog:', data);
         setEvents(data || []);
       } catch (error) {
         console.error('Error in fetchEvents:', error);
+      } finally {
+        setEventsLoading(false);
       }
     };
     
@@ -234,7 +245,11 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
           
           <TabsContent value="events">
             <ScrollArea className="h-[60vh] md:h-[50vh]">
-              {sortedEvents.length === 0 ? (
+              {eventsLoading ? (
+                <div className="flex justify-center py-8">
+                  <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+                </div>
+              ) : sortedEvents.length === 0 ? (
                 <div className="text-center py-8">
                   <p className="text-muted-foreground">No events scheduled for this day.</p>
                 </div>
