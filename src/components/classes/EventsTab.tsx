@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -55,6 +54,25 @@ const DAYS_OF_WEEK = [
   { value: 'Saturday', label: 'Saturday' },
   { value: 'Sunday', label: 'Sunday' }
 ];
+
+// Helper function to convert 24-hour time to 12-hour format
+const formatTo12Hour = (timeString: string): string => {
+  if (!timeString) return '';
+  
+  // Extract hours and minutes
+  const [hours, minutes] = timeString.split(':').map(num => parseInt(num, 10));
+  
+  if (isNaN(hours) || isNaN(minutes)) return timeString;
+  
+  // Determine AM/PM
+  const period = hours >= 12 ? 'PM' : 'AM';
+  
+  // Convert to 12-hour format
+  const displayHours = hours % 12 || 12;
+  
+  // Format the time string with leading zeros for minutes
+  return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
+};
 
 export function EventsTab() {
   const [addEventDialogOpen, setAddEventDialogOpen] = useState(false);
@@ -372,7 +390,7 @@ export function EventsTab() {
                         )}
                       </TableCell>
                       <TableCell>
-                        {`${event.start_time?.substring(0, 5)} - ${event.end_time?.substring(0, 5)}`}
+                        {`${formatTo12Hour(event.start_time)} - ${formatTo12Hour(event.end_time)}`}
                       </TableCell>
                       <TableCell>{event.location}</TableCell>
                       <TableCell>
