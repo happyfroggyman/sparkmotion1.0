@@ -46,24 +46,36 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   const [activeTab, setActiveTab] = useState<string>("classes");
   const [eventsLoading, setEventsLoading] = useState<boolean>(false);
 
-  // Fetch events for the selected day
+  // Always initialize these variables at the top level, not conditionally
+  let formattedDate = '';
+  let dayOfWeek = '';
+  let gymId = null;
+
+  // Process the date information if available
+  if (date) {
+    formattedDate = format(date, 'yyyy-MM-dd');
+    dayOfWeek = format(date, 'EEEE').toLowerCase();
+    gymId = classes.length > 0 ? classes[0].gym_id : null;
+  }
+
+  // Fetch events for the selected day - now hooks are called unconditionally
   useEffect(() => {
+    console.log('useEffect for events running with date:', date ? format(date, 'yyyy-MM-dd') : 'null');
+    
     const fetchEvents = async () => {
-      if (!isOpen || !date) return;
+      if (!isOpen || !date || !gymId) {
+        console.log('Skipping events fetch: conditions not met', {
+          isOpen,
+          date: date ? 'set' : 'null',
+          gymId: gymId ? 'set' : 'null'
+        });
+        return;
+      }
       
       setEventsLoading(true);
 
       try {
-        const dayOfWeek = format(date, 'EEEE').toLowerCase();
-        const formattedDate = format(date, 'yyyy-MM-dd');
-        
-        // Get gym ID from the profile - we'll use the first class's gym_id as a proxy
-        const gymId = classes.length > 0 ? classes[0].gym_id : null;
-        
-        if (!gymId) {
-          setEventsLoading(false);
-          return;
-        }
+        console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek);
         
         // Query events for this specific date or recurring events for this day of week
         const { data, error } = await supabase
@@ -88,11 +100,17 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     };
     
     fetchEvents();
-  }, [isOpen, date, classes]);
+  }, [isOpen, date, classes, formattedDate, dayOfWeek, gymId]);
 
+  // Fetch instructor names - now hooks are called unconditionally
   useEffect(() => {
+    console.log('useEffect for instructors running');
+    
     const fetchInstructorNames = async () => {
-      if (!isOpen || classes.length === 0) return;
+      if (!isOpen || classes.length === 0) {
+        console.log('Skipping instructor fetch: conditions not met');
+        return;
+      }
       
       setLoading(true);
       
@@ -115,6 +133,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
             return;
           }
           
+          console.log('Instructor data fetched:', data);
           const instructorMap: InstructorMap = {};
           data.forEach(user => {
             instructorMap[user.id] = `${user.first_name} ${user.last_name}`;
@@ -132,8 +151,18 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     fetchInstructorNames();
   }, [isOpen, classes]);
 
-  if (!date) return null;
+  // Calculate hasClasses and hasEvents - moved out of conditional rendering
+  const hasClasses = classes.length > 0;
+  const hasEvents = events.length > 0;
+  
+  // Effect to default to events tab if no classes but there are events
+  useEffect(() => {
+    if (!hasClasses && hasEvents) {
+      setActiveTab("events");
+    }
+  }, [hasClasses, hasEvents]);
 
+  // Helper functions
   const formatTime = (timeString: string) => {
     try {
       const [hours, minutes] = timeString.split(':');
@@ -145,8 +174,6 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
       return timeString;
     }
   };
-
-  const formattedDate = format(date, 'MMMM d, yyyy');
 
   // Get instructor name or fallback to the raw value
   const getInstructorName = (instructorId: string) => {
@@ -170,21 +197,11 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     return a.start_time.localeCompare(b.start_time);
   });
 
-  const hasClasses = sortedClasses.length > 0;
-  const hasEvents = sortedEvents.length > 0;
-  
-  // If there are no classes but there are events, default to showing events tab
-  useEffect(() => {
-    if (!hasClasses && hasEvents) {
-      setActiveTab("events");
-    }
-  }, [hasClasses, hasEvents]);
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md md:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Schedule for {formattedDate}</DialogTitle>
+          <DialogTitle>Schedule for {date ? format(date, 'MMMM d, yyyy') : ''}</DialogTitle>
         </DialogHeader>
         
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
