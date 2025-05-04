@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -87,28 +88,25 @@ export function EventsTab() {
     enabled: !!profile?.gym_id,
   });
 
-  // Filter events based on search term and type
+  // Filter events based on search term
   const filteredEvents = React.useMemo(() => {
     if (eventsLoading || !events) {
-      return { all: [], birthdayParties: [] };
+      return [];
+    }
+
+    if (!searchTerm.trim()) {
+      return events;
     }
 
     const searchTermLower = searchTerm.toLowerCase();
     
-    const filtered = searchTerm.trim() ?
-      events.filter(event => 
-        event.name.toLowerCase().includes(searchTermLower) ||
-        event.type.toLowerCase().includes(searchTermLower) ||
-        event.description?.toLowerCase().includes(searchTermLower) ||
-        event.location?.toLowerCase().includes(searchTermLower) ||
-        event.date?.includes(searchTermLower)
-      ) : events;
-    
-    // Split events into birthday parties and other events
-    return {
-      all: filtered,
-      birthdayParties: filtered.filter(event => event.type === 'birthday_party')
-    };
+    return events.filter(event => 
+      event.name.toLowerCase().includes(searchTermLower) ||
+      event.type.toLowerCase().includes(searchTermLower) ||
+      event.description?.toLowerCase().includes(searchTermLower) ||
+      event.location?.toLowerCase().includes(searchTermLower) ||
+      event.date?.includes(searchTermLower)
+    );
   }, [events, searchTerm, eventsLoading]);
 
   // Add event mutation
@@ -275,76 +273,6 @@ export function EventsTab() {
     return eventType ? eventType.label : type;
   };
 
-  // Render event table component to avoid duplication
-  const renderEventTable = (events: Event[], showEmptyMessage: string) => {
-    if (events.length === 0) {
-      return (
-        <div className="text-center py-8">
-          <div className="text-muted-foreground">
-            {searchTerm ? (
-              `No events found matching "${searchTerm}". Try a different search term.`
-            ) : (
-              showEmptyMessage
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Event Name</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Date</TableHead>
-            <TableHead>Time</TableHead>
-            <TableHead>Location</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {events.map(event => (
-            <TableRow key={event.id} className="cursor-pointer hover:bg-muted/50">
-              <TableCell className="font-medium">{event.name}</TableCell>
-              <TableCell>
-                <div className="flex items-center gap-1">
-                  {getEventTypeIcon(event.type)}
-                  <span>{getEventTypeDisplay(event.type)}</span>
-                </div>
-              </TableCell>
-              <TableCell>
-                {format(new Date(event.date), 'MMM d, yyyy')}
-              </TableCell>
-              <TableCell>
-                {`${event.start_time?.substring(0, 5)} - ${event.end_time?.substring(0, 5)}`}
-              </TableCell>
-              <TableCell>{event.location}</TableCell>
-              <TableCell>
-                <div className="flex space-x-2">
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => handleEditEvent(event)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost" 
-                    size="sm"
-                    onClick={() => handleDeleteClick(event.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    );
-  };
-
   return (
     <div className="space-y-6">
       <Card>
@@ -373,59 +301,81 @@ export function EventsTab() {
           </div>
           
           <ScrollArea className="h-[400px]">
-            {eventsLoading ? (
-              <div className="flex justify-center items-center py-8">
-                <Loader2 className="h-6 w-6 text-primary animate-spin mr-2" />
-                <span>Loading events...</span>
-              </div>
-            ) : (
-              renderEventTable(
-                filteredEvents.all, 
-                "No events scheduled yet. Click \"Add Event\" to create your first gym event."
-              )
-            )}
-          </ScrollArea>
-        </CardContent>
-      </Card>
-
-      {/* New Birthday Parties section */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-medium flex items-center">
-              <Gift className="h-5 w-5 mr-2 text-pink-500" />
-              Birthday Parties
-            </h3>
-            
-            <Button 
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEventForm({
-                  ...eventForm,
-                  type: 'birthday_party',
-                  name: 'Birthday Party',
-                });
-                setAddEventDialogOpen(true);
-              }}
-            >
-              <Gift className="h-4 w-4 mr-2" />
-              Add Birthday Party
-            </Button>
-          </div>
-          
-          <ScrollArea className="h-[300px]">
-            {eventsLoading ? (
-              <div className="flex justify-center items-center py-8">
-                <Loader2 className="h-6 w-6 text-primary animate-spin mr-2" />
-                <span>Loading birthday parties...</span>
-              </div>
-            ) : (
-              renderEventTable(
-                filteredEvents.birthdayParties,
-                "No birthday parties scheduled yet. Click \"Add Birthday Party\" to schedule one."
-              )
-            )}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Event Name</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Location</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {eventsLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      <div className="flex justify-center items-center">
+                        <Loader2 className="h-6 w-6 text-primary animate-spin mr-2" />
+                        <span>Loading events...</span>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : filteredEvents && filteredEvents.length > 0 ? (
+                  filteredEvents.map(event => (
+                    <TableRow key={event.id} className="cursor-pointer hover:bg-muted/50">
+                      <TableCell className="font-medium">{event.name}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          {getEventTypeIcon(event.type)}
+                          <span>{getEventTypeDisplay(event.type)}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {format(new Date(event.date), 'MMM d, yyyy')}
+                      </TableCell>
+                      <TableCell>
+                        {`${event.start_time?.substring(0, 5)} - ${event.end_time?.substring(0, 5)}`}
+                      </TableCell>
+                      <TableCell>{event.location}</TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => handleEditEvent(event)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => handleDeleteClick(event.id)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      {searchTerm ? (
+                        <div className="text-muted-foreground">
+                          No events found matching "{searchTerm}". Try a different search term.
+                        </div>
+                      ) : (
+                        <div className="text-muted-foreground">
+                          No events scheduled yet. Click "Add Event" to create your first gym event.
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
           </ScrollArea>
         </CardContent>
       </Card>
