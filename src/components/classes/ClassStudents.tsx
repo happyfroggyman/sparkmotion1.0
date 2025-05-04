@@ -95,7 +95,10 @@ const ClassStudents = () => {
           for (const enrollment of enrollmentsData) {
             if (enrollment.students && typeof enrollment.students === 'object') {
               // This is a single student object, not an array
-              const student = enrollment.students as Student;
+              // Convert to unknown first to avoid type error
+              const studentData = enrollment.students as unknown;
+              const student = studentData as Student;
+              
               if (student.id && student.first_name && student.last_name) {
                 extractedStudents.push(student);
               }
