@@ -355,9 +355,9 @@ const EventDetails = () => {
                                     disabled={removingStudent === student.registration_id}
                                   >
                                     {removingStudent === student.registration_id ? (
-                                      <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                      <div className="h-2 w-2 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                                     ) : (
-                                      <Trash2 className="h-3 w-3" />
+                                      <Trash2 className="h-2 w-2" />
                                     )}
                                   </Button>
                                 </TooltipTrigger>
