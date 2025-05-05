@@ -1,11 +1,10 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Calendar, Clock, MapPin, Users, UserPlus } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, MapPin, Users, UserPlus, UserX } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +34,7 @@ interface Student {
   last_name: string;
   registration_date: string;
   attended: boolean | null;
+  registration_id?: string; // Added to store the registration ID for removal
 }
 
 const EventDetails = () => {
@@ -44,6 +44,7 @@ const EventDetails = () => {
   const [registeredStudents, setRegisteredStudents] = useState<Student[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [showSignupDialog, setShowSignupDialog] = useState(false);
+  const [removingStudent, setRemovingStudent] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -113,6 +114,7 @@ const EventDetails = () => {
         last_name: item.students.last_name,
         registration_date: item.registration_date,
         attended: item.attended,
+        registration_id: item.id, // Store the registration ID
       }));
 
       setRegisteredStudents(transformedData);
@@ -125,6 +127,41 @@ const EventDetails = () => {
       });
     } finally {
       setLoadingStudents(false);
+    }
+  };
+
+  // New function to remove a student from the event
+  const handleRemoveStudent = async (registrationId: string, studentName: string) => {
+    setRemovingStudent(registrationId);
+    try {
+      const { error } = await supabase
+        .from('event_registrations')
+        .delete()
+        .eq('id', registrationId);
+
+      if (error) {
+        throw error;
+      }
+
+      toast({
+        title: 'Success',
+        description: `${studentName} has been removed from the event`,
+        variant: 'default',
+      });
+
+      // Refresh the student list
+      if (event) {
+        fetchRegisteredStudents(event.id);
+      }
+    } catch (error: any) {
+      console.error('Error removing student:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to remove student from event',
+        variant: 'destructive',
+      });
+    } finally {
+      setRemovingStudent(null);
     }
   };
 
@@ -289,6 +326,7 @@ const EventDetails = () => {
                         <TableHead>Name</TableHead>
                         <TableHead>Registration Date</TableHead>
                         <TableHead>Attendance</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -304,6 +342,22 @@ const EventDetails = () => {
                             ) : (
                               <Badge variant="destructive">Absent</Badge>
                             )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              className="text-red-500 hover:text-red-700"
+                              onClick={() => handleRemoveStudent(student.registration_id!, `${student.first_name} ${student.last_name}`)}
+                              disabled={removingStudent === student.registration_id}
+                            >
+                              {removingStudent === student.registration_id ? (
+                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                              ) : (
+                                <UserX className="h-4 w-4" />
+                              )}
+                              <span className="sr-only">Remove</span>
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
