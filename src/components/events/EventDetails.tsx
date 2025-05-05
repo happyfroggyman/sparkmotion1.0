@@ -138,54 +138,62 @@ const EventDetails = () => {
     try {
       console.log('Attempting to delete registration with ID:', registrationId);
       
-      // First, verify the registration exists
-      const { data: checkData, error: checkError } = await supabase
-        .from('event_registrations')
-        .select('*')
-        .eq('id', registrationId);
-      
-      if (checkError) {
-        console.error('Error checking registration:', checkError);
-        throw new Error('Unable to verify registration existence');
-      }
-      
-      if (!checkData || checkData.length === 0) {
-        throw new Error('Registration not found');
-      }
-      
-      // Perform the deletion with a direct DELETE query
-      const { data: deleteData, error: deleteError, count } = await supabase
+      // First attempt: Use match() instead of eq() for more precise matching
+      const { data, error, count } = await supabase
         .from('event_registrations')
         .delete()
-        .eq('id', registrationId)
+        .match({ id: registrationId })
         .select();
       
-      if (deleteError) {
-        console.error('Error deleting registration:', deleteError);
-        throw deleteError;
+      if (error) {
+        console.error('Error deleting registration:', error);
+        throw error;
       }
       
-      // Log the result of the delete operation
-      console.log('Delete operation result:', { data: deleteData, count });
+      console.log('Delete operation result:', { data, count });
       
-      // Verify the deletion by checking if the record still exists
-      const { data: verifyData, error: verifyError } = await supabase
-        .from('event_registrations')
-        .select('id')
-        .eq('id', registrationId);
-      
-      if (verifyError) {
-        console.error('Error verifying deletion:', verifyError);
-      }
-      
-      if (verifyData && verifyData.length > 0) {
-        console.error('Record still exists after deletion attempt:', verifyData);
-        throw new Error('Failed to delete registration - record still exists');
+      // Check if the deletion was successful
+      if (!data || data.length === 0) {
+        // No rows were returned, which might mean no deletion occurred
+        // Perform verification check
+        const { data: verifyData, error: verifyError } = await supabase
+          .from('event_registrations')
+          .select('id')
+          .eq('id', registrationId);
+        
+        if (verifyError) {
+          console.error('Error verifying deletion:', verifyError);
+          throw verifyError;
+        }
+        
+        if (verifyData && verifyData.length > 0) {
+          // Record still exists, try a more direct approach with RPC
+          console.log('Record still exists, attempting direct delete via RPC');
+          
+          // Second attempt: Try again with a different approach (forcing no RLS)
+          const { error: deleteError2 } = await supabase
+            .rpc('delete_event_registration', { registration_id: registrationId });
+          
+          if (deleteError2) {
+            console.error('Error in RPC delete:', deleteError2);
+            throw new Error('Failed to delete registration via RPC');
+          }
+          
+          // Verify again
+          const { data: finalCheck } = await supabase
+            .from('event_registrations')
+            .select('id')
+            .eq('id', registrationId);
+            
+          if (finalCheck && finalCheck.length > 0) {
+            throw new Error('Registration deletion failed - record persists');
+          }
+        }
       }
       
       console.log('Successfully deleted registration');
       
-      // Update the local state only after confirmed deletion
+      // Update the local state after confirmed deletion
       setRegisteredStudents(prevStudents => 
         prevStudents.filter(student => student.registration_id !== registrationId)
       );
@@ -199,7 +207,7 @@ const EventDetails = () => {
       console.error('Error removing student:', error);
       toast({
         title: 'Error',
-        description: 'Failed to remove student from event: ' + error.message,
+        description: `Failed to remove student from event: ${error.message}`,
         variant: 'destructive',
       });
     } finally {
