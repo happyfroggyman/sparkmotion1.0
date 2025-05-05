@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+
+import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,6 +10,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Event {
   id: string;
@@ -44,17 +46,45 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   const [events, setEvents] = useState<Event[]>([]);
   const [activeTab, setActiveTab] = useState<string>("classes");
   const [eventsLoading, setEventsLoading] = useState<boolean>(false);
+  const { profile } = useAuth();
+  const [localGymId, setLocalGymId] = useState<string | null>(null);
+  const fetchAttempts = useRef<number>(0);
+  const maxAttempts = 3;
 
   // Always initialize variables at the top level
   const formattedDate = date ? format(date, 'yyyy-MM-dd') : '';
   const dayOfWeek = date ? format(date, 'EEEE').toLowerCase() : '';
-  const gymId = classes.length > 0 ? classes[0].gym_id : null;
+  const gymId = localGymId || (classes.length > 0 ? classes[0].gym_id : null);
+  
+  // Fetch gym ID if needed
+  useEffect(() => {
+    const fetchGymId = async () => {
+      if (!isOpen || localGymId || !profile?.gym_id || fetchAttempts.current >= maxAttempts) {
+        return;
+      }
+
+      try {
+        fetchAttempts.current += 1;
+        console.log(`Attempting to fetch gymId directly from profile, attempt ${fetchAttempts.current}`);
+        if (profile.gym_id) {
+          console.log('Found gym_id in profile:', profile.gym_id);
+          setLocalGymId(profile.gym_id);
+          return;
+        }
+      } catch (error) {
+        console.error('Error getting gymId from profile:', error);
+      }
+    };
+
+    fetchGymId();
+  }, [isOpen, localGymId, profile]);
   
   // Effect to reset events state when dialog opens
   useEffect(() => {
     if (isOpen) {
       console.log('Dialog opened, resetting events state');
       setEvents([]);
+      fetchAttempts.current = 0;
     }
   }, [isOpen]);
 
@@ -82,16 +112,16 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
       setEventsLoading(true);
 
       try {
-        console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek);
+        console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek, 'gym ID:', gymId);
 
-        // First, try to fetch events with exact date
+        // Fetch events with exact date
         const dateQuery = await supabase
           .from('events')
           .select('*')
           .eq('gym_id', gymId)
           .eq('date', formattedDate);
           
-        // Then, fetch recurring events for this day of week
+        // Fetch recurring events for this day of week
         const recurringQuery = await supabase
           .from('events')
           .select('*')

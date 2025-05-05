@@ -84,6 +84,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         }
 
         if (data) {
+          console.log(`Fetched ${data.length} classes for calendar`);
           setClasses(data as Class[]);
           
           // Extract unique instructors for filtering
@@ -159,7 +160,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
     prevView.current = view;
     prevShowEvents.current = showEvents;
     
-    // Log only when we're actually regenerating
+    // Only log when we're actually regenerating
     console.log('Generating calendar events...', { showEvents });
 
     if (!classes.length && (!events.length || !showEvents)) return [];
