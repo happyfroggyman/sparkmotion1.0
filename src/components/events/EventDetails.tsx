@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -136,15 +135,21 @@ const EventDetails = () => {
   const handleRemoveStudent = async (registrationId: string, studentName: string) => {
     setRemovingStudent(registrationId);
     try {
+      // Debug log to verify the registrationId
+      console.log('Attempting to delete registration with ID:', registrationId);
+      
       const { error } = await supabase
         .from('event_registrations')
         .delete()
         .eq('id', registrationId);
 
       if (error) {
+        console.error('Error from delete operation:', error);
         throw error;
       }
 
+      console.log('Successfully deleted registration');
+      
       // Update the local state by filtering out the removed student
       setRegisteredStudents(prevStudents => 
         prevStudents.filter(student => student.registration_id !== registrationId)
