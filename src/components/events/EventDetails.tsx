@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -88,6 +89,7 @@ const EventDetails = () => {
   const fetchRegisteredStudents = async (eventId: string) => {
     setLoadingStudents(true);
     try {
+      // Fetch registrations with ALL fields including id - important for deletion
       const { data, error } = await supabase
         .from('event_registrations')
         .select(`
@@ -131,26 +133,59 @@ const EventDetails = () => {
     }
   };
 
-  // Completely revised handleRemoveStudent function
   const handleRemoveStudent = async (registrationId: string, studentName: string) => {
     setRemovingStudent(registrationId);
     try {
       console.log('Attempting to delete registration with ID:', registrationId);
       
-      // Simple direct delete operation without additional checks
-      const { error } = await supabase
+      // First, verify the registration exists
+      const { data: checkData, error: checkError } = await supabase
         .from('event_registrations')
-        .delete()
+        .select('*')
         .eq('id', registrationId);
       
-      if (error) {
-        console.error('Error deleting registration:', error);
-        throw error;
+      if (checkError) {
+        console.error('Error checking registration:', checkError);
+        throw new Error('Unable to verify registration existence');
+      }
+      
+      if (!checkData || checkData.length === 0) {
+        throw new Error('Registration not found');
+      }
+      
+      // Perform the deletion with a direct DELETE query
+      const { data: deleteData, error: deleteError, count } = await supabase
+        .from('event_registrations')
+        .delete()
+        .eq('id', registrationId)
+        .select();
+      
+      if (deleteError) {
+        console.error('Error deleting registration:', deleteError);
+        throw deleteError;
+      }
+      
+      // Log the result of the delete operation
+      console.log('Delete operation result:', { data: deleteData, count });
+      
+      // Verify the deletion by checking if the record still exists
+      const { data: verifyData, error: verifyError } = await supabase
+        .from('event_registrations')
+        .select('id')
+        .eq('id', registrationId);
+      
+      if (verifyError) {
+        console.error('Error verifying deletion:', verifyError);
+      }
+      
+      if (verifyData && verifyData.length > 0) {
+        console.error('Record still exists after deletion attempt:', verifyData);
+        throw new Error('Failed to delete registration - record still exists');
       }
       
       console.log('Successfully deleted registration');
       
-      // Update the local state by filtering out the removed student
+      // Update the local state only after confirmed deletion
       setRegisteredStudents(prevStudents => 
         prevStudents.filter(student => student.registration_id !== registrationId)
       );
@@ -164,7 +199,7 @@ const EventDetails = () => {
       console.error('Error removing student:', error);
       toast({
         title: 'Error',
-        description: 'Failed to remove student from event',
+        description: 'Failed to remove student from event: ' + error.message,
         variant: 'destructive',
       });
     } finally {
