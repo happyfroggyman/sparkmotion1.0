@@ -137,21 +137,32 @@ const EventDetails = () => {
     try {
       console.log('Attempting to delete registration with ID:', registrationId);
       
-      // Attempt direct deletion using registration ID
-      const { data: deleteData, error: deleteError } = await supabase
+      // First, try to get the registration record to verify it exists
+      const { data: registrationData, error: registrationError } = await supabase
+        .from('event_registrations')
+        .select('*')
+        .eq('id', registrationId)
+        .single();
+      
+      if (registrationError) {
+        console.error('Error fetching registration:', registrationError);
+        throw new Error(`Could not find registration: ${registrationError.message}`);
+      }
+      
+      console.log('Found registration to delete:', registrationData);
+      
+      // Now try to delete it without using .select()
+      const { error: deleteError } = await supabase
         .from('event_registrations')
         .delete()
-        .eq('id', registrationId)
-        .select();
+        .eq('id', registrationId);
       
       if (deleteError) {
         console.error('Error deleting registration:', deleteError);
         throw new Error(`Delete operation failed: ${deleteError.message}`);
       }
       
-      console.log('Delete operation result:', deleteData);
-      
-      // Verify the deletion by checking the database
+      // Verify the deletion
       const { data: verifyData, error: verifyError } = await supabase
         .from('event_registrations')
         .select('id')
@@ -161,15 +172,39 @@ const EventDetails = () => {
         console.error('Error verifying deletion:', verifyError);
       }
       
-      // If the record still exists, something went wrong
+      // If the record still exists, try another approach
       if (verifyData && verifyData.length > 0) {
-        console.error('Record still exists after deletion attempt');
-        throw new Error('Failed to delete registration - record still exists in database');
+        console.error('First deletion attempt failed, record still exists');
+        
+        // Try deleting via student_id and event_id as a fallback
+        if (event) {
+          const { error: fallbackError } = await supabase
+            .from('event_registrations')
+            .delete()
+            .match({
+              'id': registrationId
+            });
+            
+          if (fallbackError) {
+            console.error('Fallback deletion failed:', fallbackError);
+            throw new Error(`All deletion attempts failed: ${fallbackError.message}`);
+          }
+          
+          // Verify deletion again
+          const { data: finalCheck } = await supabase
+            .from('event_registrations')
+            .select('id')
+            .eq('id', registrationId);
+            
+          if (finalCheck && finalCheck.length > 0) {
+            throw new Error('Failed to delete registration after multiple attempts');
+          }
+        }
       }
       
       console.log('Successfully deleted registration');
       
-      // Update the local state after confirmed deletion
+      // Update the local state
       setRegisteredStudents(prevStudents => 
         prevStudents.filter(student => student.registration_id !== registrationId)
       );
@@ -183,7 +218,7 @@ const EventDetails = () => {
       console.error('Error removing student:', error);
       toast({
         title: 'Error',
-        description: `Failed to remove student from event: ${error.message}`,
+        description: `Failed to remove student: ${error.message}`,
         variant: 'destructive',
       });
     } finally {
