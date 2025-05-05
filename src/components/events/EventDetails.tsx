@@ -5,12 +5,13 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Calendar, Clock, MapPin, Users } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, MapPin, Users, UserPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import StudentSignupDialog from './StudentSignupDialog';
 
 interface Event {
   id: string;
@@ -42,6 +43,7 @@ const EventDetails = () => {
   const [loading, setLoading] = useState(true);
   const [registeredStudents, setRegisteredStudents] = useState<Student[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
+  const [showSignupDialog, setShowSignupDialog] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -157,6 +159,20 @@ const EventDetails = () => {
   const handleGoBack = () => {
     navigate(-1);
   };
+  
+  const handleOpenSignupDialog = () => {
+    setShowSignupDialog(true);
+  };
+  
+  const handleCloseSignupDialog = () => {
+    setShowSignupDialog(false);
+  };
+  
+  const handleStudentRegistered = () => {
+    if (event) {
+      fetchRegisteredStudents(event.id);
+    }
+  };
 
   if (loading) {
     return (
@@ -244,7 +260,24 @@ const EventDetails = () => {
               <Separator />
 
               <div>
-                <h3 className="text-lg font-semibold mb-2">Registered Students</h3>
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="text-lg font-semibold">Registered Students</h3>
+                  <Button 
+                    size="sm" 
+                    onClick={handleOpenSignupDialog}
+                    disabled={registeredStudents.length >= event.max_participants}
+                  >
+                    <UserPlus className="h-4 w-4 mr-2" /> 
+                    Register Student
+                  </Button>
+                </div>
+                
+                {registeredStudents.length >= event.max_participants && (
+                  <p className="text-yellow-500 text-sm mb-2">
+                    This event has reached its maximum capacity.
+                  </p>
+                )}
+                
                 {loadingStudents ? (
                   <div className="flex justify-center py-4">
                     <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
@@ -286,6 +319,17 @@ const EventDetails = () => {
             <Button onClick={handleGoBack}>Close</Button>
           </CardFooter>
         </Card>
+        
+        {/* Student Signup Dialog */}
+        {showSignupDialog && event && (
+          <StudentSignupDialog 
+            open={showSignupDialog}
+            onClose={handleCloseSignupDialog}
+            eventId={event.id}
+            gymId={event.gym_id}
+            onStudentRegistered={handleStudentRegistered}
+          />
+        )}
       </div>
     </DashboardLayout>
   );
