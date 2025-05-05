@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Calendar, momentLocalizer, View } from 'react-big-calendar';
 import moment from 'moment';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -52,6 +52,13 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [dayClasses, setDayClasses] = useState<Class[]>([]);
   const [isDayDialogOpen, setIsDayDialogOpen] = useState(false);
+  const renderCount = useRef(0);
+
+  // Debug re-renders
+  useEffect(() => {
+    renderCount.current += 1;
+    console.log(`ClassCalendar rendered ${renderCount.current} times`);
+  });
 
   // Fetch classes from Supabase
   useEffect(() => {
@@ -122,6 +129,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   const calendarEvents = useMemo(() => {
     if (!classes.length && !events.length) return [];
 
+    // This log will now only run when classes, events, viewDate, view, or filterInstructor change
     console.log('Generating calendar events...');
 
     const filteredClasses = filterInstructor 
@@ -265,7 +273,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     
     console.log('Generated calendar events:', newEvents.length);
     return newEvents;
-  }, [classes, events, viewDate, view, filterInstructor]);
+  }, [classes, events, viewDate, view, filterInstructor]); // Only regenerate when these dependencies change
 
   // Handle day click
   const handleDayClick = (date: Date) => {

@@ -50,7 +50,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   const formattedDate = date ? format(date, 'yyyy-MM-dd') : '';
   const dayOfWeek = date ? format(date, 'EEEE').toLowerCase() : '';
   const gymId = classes.length > 0 ? classes[0].gym_id : null;
-
+  
   // Effect to reset events state when dialog opens
   useEffect(() => {
     if (isOpen) {
@@ -84,6 +84,14 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
 
       try {
         console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek);
+        
+        // Debugging the query parameters
+        console.log('Query parameters:', {
+          gymId,
+          formattedDate,
+          dayOfWeek,
+          query: `date.eq.${formattedDate},and(is_recurring.eq.true,day_of_week.eq.'${dayOfWeek}')`
+        });
         
         // Query events for this specific date OR recurring events for this day of week
         // Using single quotes around the dayOfWeek value in the query
