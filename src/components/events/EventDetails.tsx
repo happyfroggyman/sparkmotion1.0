@@ -350,18 +350,14 @@ const EventDetails = () => {
                                 <TooltipTrigger asChild>
                                   <Button 
                                     variant="destructive" 
-                                    size="sm" 
-                                    className="flex items-center gap-1"
+                                    size="icon"
                                     onClick={() => handleRemoveStudent(student.registration_id!, `${student.first_name} ${student.last_name}`)}
                                     disabled={removingStudent === student.registration_id}
                                   >
                                     {removingStudent === student.registration_id ? (
-                                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                      <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                                     ) : (
-                                      <>
-                                        <Trash2 className="h-4 w-4" />
-                                        <span>Remove</span>
-                                      </>
+                                      <Trash2 className="h-3 w-3" />
                                     )}
                                   </Button>
                                 </TooltipTrigger>
