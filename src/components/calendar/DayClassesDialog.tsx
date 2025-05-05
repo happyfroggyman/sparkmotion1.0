@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -15,12 +16,18 @@ interface Event {
   id: string;
   name: string;
   type: string;
+  is_recurring: boolean;
+  day_of_week?: string | null;
+}
+
+interface EventInstance {
+  id: string;
+  event_id: string;
+  date: string;
   start_time: string;
   end_time: string;
-  location: string;
-  is_recurring: boolean;
-  description?: string;
-  day_of_week?: string | null;
+  created_at: string;
+  event: Event;
 }
 
 interface DayClassesDialogProps {
@@ -43,7 +50,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   const navigate = useNavigate();
   const [instructorNames, setInstructorNames] = useState<InstructorMap>({});
   const [loading, setLoading] = useState<boolean>(false);
-  const [events, setEvents] = useState<Event[]>([]);
+  const [eventInstances, setEventInstances] = useState<EventInstance[]>([]);
   const [activeTab, setActiveTab] = useState<string>("classes");
   const [eventsLoading, setEventsLoading] = useState<boolean>(false);
   const { profile } = useAuth();
@@ -83,22 +90,21 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   useEffect(() => {
     if (isOpen) {
       console.log('Dialog opened, resetting events state');
-      setEvents([]);
+      setEventInstances([]);
       fetchAttempts.current = 0;
     }
   }, [isOpen]);
 
-  // Fetch events for the selected day
+  // Fetch event instances for the selected day
   useEffect(() => {
     console.log('useEffect for events running with:', {
       isOpen,
       date: date ? format(date, 'yyyy-MM-dd') : 'null',
       gymId: gymId ? gymId : 'null',
-      formattedDate,
-      dayOfWeek
+      formattedDate
     });
     
-    const fetchEvents = async () => {
+    const fetchEventInstances = async () => {
       // Only fetch when the dialog is open AND we have date and gymId
       if (!isOpen || !date || !gymId) {
         console.log('Skipping events fetch: conditions not met', {
@@ -112,53 +118,92 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
       setEventsLoading(true);
 
       try {
-        console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek, 'gym ID:', gymId);
+        console.log('Fetching event instances for date:', formattedDate, 'gym ID:', gymId);
 
-        // Fetch events with exact date
-        const dateQuery = await supabase
-          .from('events')
-          .select('*')
-          .eq('gym_id', gymId)
-          .eq('date', formattedDate);
+        // Fetch event instances for this date
+        const { data: instances, error: instancesError } = await supabase
+          .from('event_instances')
+          .select(`
+            id,
+            event_id,
+            date,
+            start_time,
+            end_time,
+            created_at,
+            events:event_id (
+              id,
+              name,
+              type,
+              is_recurring,
+              day_of_week,
+              location
+            )
+          `)
+          .eq('date', formattedDate)
+          .order('start_time');
           
-        // Fetch recurring events for this day of week
-        const recurringQuery = await supabase
-          .from('events')
-          .select('*')
-          .eq('gym_id', gymId)
-          .eq('is_recurring', true)
-          .ilike('day_of_week', dayOfWeek);
-        
-        console.log('Date query results:', dateQuery.data);
-        console.log('Recurring query results:', recurringQuery.data);
-        
-        if (recurringQuery.error) {
-          console.error('Error in recurring events query:', recurringQuery.error);
+        if (instancesError) {
+          console.error('Error fetching event instances:', instancesError);
+          throw instancesError;
         }
         
-        // Combine results
-        const combinedData = [
-          ...(dateQuery.data || []),
-          ...(recurringQuery.data || [])
-        ];
+        console.log('Fetched event instances:', instances);
         
-        // Remove duplicates if any
-        const uniqueData = combinedData.filter(
-          (event, index, self) => 
-            index === self.findIndex(e => e.id === event.id)
-        );
+        // Transform the data to include the event details
+        const transformedInstances = instances.map(instance => ({
+          id: instance.id,
+          event_id: instance.event_id,
+          date: instance.date,
+          start_time: instance.start_time,
+          end_time: instance.end_time,
+          created_at: instance.created_at,
+          event: instance.events
+        }));
         
-        console.log('Combined unique events:', uniqueData);
-        setEvents(uniqueData);
+        // Filter instances to only include those from this gym
+        const filteredInstances = transformedInstances.filter(instance => {
+          // Get the event's gym_id from the joined event data
+          return instance.event && instance.event.id; // We'll check the gym_id in a separate query
+        });
+        
+        if (filteredInstances.length > 0) {
+          // Fetch the events to check their gym_id
+          const eventIds = filteredInstances.map(instance => instance.event_id);
+          const { data: eventsData, error: eventsError } = await supabase
+            .from('events')
+            .select('id, gym_id')
+            .in('id', eventIds)
+            .eq('gym_id', gymId);
+            
+          if (eventsError) {
+            console.error('Error fetching events for gym_id check:', eventsError);
+            throw eventsError;
+          }
+          
+          // Create a map of event IDs that belong to this gym
+          const gymEventIds = new Set(eventsData.map(event => event.id));
+          
+          // Final filter to only include instances whose parent event belongs to this gym
+          const gymInstances = filteredInstances.filter(instance => 
+            gymEventIds.has(instance.event_id)
+          );
+          
+          console.log('Filtered instances for this gym:', gymInstances);
+          setEventInstances(gymInstances);
+        } else {
+          console.log('No event instances found for this date and gym');
+          setEventInstances([]);
+        }
       } catch (error) {
-        console.error('Error in fetchEvents:', error);
+        console.error('Error in fetchEventInstances:', error);
+        setEventInstances([]);
       } finally {
         setEventsLoading(false);
       }
     };
     
-    fetchEvents();
-  }, [isOpen, date, gymId, formattedDate, dayOfWeek]);
+    fetchEventInstances();
+  }, [isOpen, date, gymId, formattedDate]);
 
   // Fetch instructor names
   useEffect(() => {
@@ -214,7 +259,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
 
   // Calculate hasClasses and hasEvents
   const hasClasses = classes.length > 0;
-  const hasEvents = events.length > 0;
+  const hasEvents = eventInstances.length > 0;
   
   // Effect to default to events tab if no classes but there are events
   useEffect(() => {
@@ -261,11 +306,6 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     return a.start_time.localeCompare(b.start_time);
   });
 
-  // Helper to sort events by start time
-  const sortedEvents = [...events].sort((a, b) => {
-    return a.start_time.localeCompare(b.start_time);
-  });
-
   // Navigate to event details
   const handleEventClick = (eventId: string) => {
     onClose(); // Close the dialog first
@@ -285,7 +325,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
               Classes {hasClasses && <Badge variant="secondary" className="ml-2">{sortedClasses.length}</Badge>}
             </TabsTrigger>
             <TabsTrigger value="events">
-              Events {hasEvents && <Badge variant="secondary" className="ml-2">{sortedEvents.length}</Badge>}
+              Events {hasEvents && <Badge variant="secondary" className="ml-2">{eventInstances.length}</Badge>}
             </TabsTrigger>
           </TabsList>
           
@@ -341,7 +381,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
                 <div className="flex justify-center py-8">
                   <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
                 </div>
-              ) : sortedEvents.length === 0 ? (
+              ) : eventInstances.length === 0 ? (
                 <div className="text-center py-8">
                   <p className="text-muted-foreground">No events scheduled for this day.</p>
                 </div>
@@ -356,21 +396,21 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {sortedEvents.map((event) => (
+                    {eventInstances.map((instance) => (
                       <TableRow 
-                        key={event.id}
+                        key={instance.id}
                         className="cursor-pointer hover:bg-muted/50"
-                        onClick={() => handleEventClick(event.id)}
+                        onClick={() => handleEventClick(instance.event.id)}
                       >
-                        <TableCell className="font-medium">{event.name}</TableCell>
+                        <TableCell className="font-medium">{instance.event.name}</TableCell>
                         <TableCell>
-                          {formatTime(event.start_time)} - {formatTime(event.end_time)}
-                          {event.is_recurring && (
+                          {formatTime(instance.start_time)} - {formatTime(instance.end_time)}
+                          {instance.event.is_recurring && (
                             <Badge variant="outline" className="ml-2">Recurring</Badge>
                           )}
                         </TableCell>
-                        <TableCell>{formatEventType(event.type)}</TableCell>
-                        <TableCell>{event.location}</TableCell>
+                        <TableCell>{formatEventType(instance.event.type)}</TableCell>
+                        <TableCell>{instance.event.location}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -1,83 +1,90 @@
 
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { 
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Search } from 'lucide-react';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
-import { supabase } from '@/integrations/supabase/client';
+import { 
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue 
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { supabase } from '@/integrations/supabase/client';
+import { format } from 'date-fns';
 
 interface Student {
   id: string;
   first_name: string;
   last_name: string;
-  avatar_url?: string | null;
 }
 
 interface StudentSignupDialogProps {
   open: boolean;
   onClose: () => void;
   eventId: string;
+  eventInstanceId: string; // New prop for the event instance
   gymId: string;
-  onStudentRegistered: () => void;
+  onStudentRegistered?: () => void;
 }
 
-const StudentSignupDialog = ({ 
-  open, 
-  onClose, 
-  eventId, 
+const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
+  open,
+  onClose,
+  eventId,
+  eventInstanceId,
   gymId,
-  onStudentRegistered 
-}: StudentSignupDialogProps) => {
+  onStudentRegistered
+}) => {
   const [students, setStudents] = useState<Student[]>([]);
-  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [registering, setRegistering] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const { toast } = useToast();
 
-  // Fetch students from this gym
   useEffect(() => {
-    if (open && gymId) {
-      fetchStudents();
+    if (open) {
+      fetchAvailableStudents();
     }
-  }, [open, gymId]);
+  }, [open, eventId, eventInstanceId, gymId]);
 
-  const fetchStudents = async () => {
+  const fetchAvailableStudents = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      // First, get all students for this gym
+      const { data: allStudents, error: studentsError } = await supabase
         .from('students')
-        .select('id, first_name, last_name, avatar_url')
-        .eq('gym_id', gymId);
+        .select('id, first_name, last_name')
+        .eq('gym_id', gymId)
+        .order('first_name');
 
-      if (error) {
-        throw error;
-      }
+      if (studentsError) throw studentsError;
 
-      // Get already registered students
-      const { data: registeredData, error: registeredError } = await supabase
+      // Then, get students who are already registered for this specific event instance
+      const { data: registeredStudents, error: registeredError } = await supabase
         .from('event_registrations')
         .select('student_id')
-        .eq('event_id', eventId);
+        .eq('event_instance_id', eventInstanceId);
 
-      if (registeredError) {
-        throw registeredError;
-      }
+      if (registeredError) throw registeredError;
 
-      // Filter out already registered students
-      const registeredIds = registeredData?.map(reg => reg.student_id) || [];
-      const availableStudents = data?.filter(student => !registeredIds.includes(student.id)) || [];
+      // Filter out students who are already registered
+      const registeredIds = registeredStudents.map(r => r.student_id);
+      const availableStudents = allStudents.filter(s => !registeredIds.includes(s.id));
 
+      console.log(`Found ${availableStudents.length} available students out of ${allStudents.length} total students`);
       setStudents(availableStudents);
-      setFilteredStudents(availableStudents);
+      
+      // Set the first student as selected if available
+      if (availableStudents.length > 0) {
+        setSelectedStudentId(availableStudents[0].id);
+      } else {
+        setSelectedStudentId('');
+      }
     } catch (error: any) {
-      console.error('Error fetching students:', error);
+      console.error('Error fetching available students:', error);
       toast({
         title: 'Error',
-        description: 'Could not load students',
+        description: 'Could not load available students',
         variant: 'destructive',
       });
     } finally {
@@ -85,60 +92,56 @@ const StudentSignupDialog = ({
     }
   };
 
-  // Handle search
-  useEffect(() => {
-    if (searchQuery.trim() === '') {
-      setFilteredStudents(students);
-    } else {
-      const query = searchQuery.toLowerCase();
-      const filtered = students.filter(
-        student => 
-          student.first_name.toLowerCase().includes(query) || 
-          student.last_name.toLowerCase().includes(query)
-      );
-      setFilteredStudents(filtered);
+  const handleSignup = async () => {
+    if (!selectedStudentId) {
+      toast({
+        title: 'Error',
+        description: 'Please select a student',
+        variant: 'destructive',
+      });
+      return;
     }
-  }, [searchQuery, students]);
 
-  // Register student for event
-  const handleRegisterStudent = async (studentId: string) => {
-    setRegistering(true);
+    setSubmitting(true);
     try {
-      const { error } = await supabase
+      // Create registration with event_instance_id instead of event_id
+      const { data, error } = await supabase
         .from('event_registrations')
         .insert({
-          event_id: eventId,
-          student_id: studentId,
+          event_id: eventId, // Keep for backward compatibility
+          event_instance_id: eventInstanceId, // New field
+          student_id: selectedStudentId,
           registration_date: new Date().toISOString(),
-        });
+          attended: false
+        })
+        .select();
 
       if (error) {
         throw error;
       }
 
+      console.log('Registration created:', data);
+      
       toast({
         title: 'Success',
-        description: 'Student registered successfully',
-        variant: 'default', // Changed from 'success' to 'default' to match available variants
+        description: 'Student registered for the event',
       });
       
-      onStudentRegistered();
+      if (onStudentRegistered) {
+        onStudentRegistered();
+      }
+      
       onClose();
     } catch (error: any) {
       console.error('Error registering student:', error);
       toast({
         title: 'Error',
-        description: 'Could not register student',
+        description: error.message || 'Failed to register student',
         variant: 'destructive',
       });
     } finally {
-      setRegistering(false);
+      setSubmitting(false);
     }
-  };
-
-  // Get initials for avatar fallback
-  const getInitials = (firstName: string, lastName: string) => {
-    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
   };
 
   return (
@@ -146,67 +149,53 @@ const StudentSignupDialog = ({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Register Student for Event</DialogTitle>
+          <DialogDescription>
+            Select a student to register for this event.
+          </DialogDescription>
         </DialogHeader>
         
-        <div className="py-4">
-          <Input
-            startIcon={<Search className="h-4 w-4" />}
-            placeholder="Search students..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="mb-4"
-          />
-          
+        <div className="grid gap-4 py-4">
           {loading ? (
             <div className="flex justify-center py-4">
               <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
             </div>
-          ) : filteredStudents.length > 0 ? (
-            <div className="max-h-72 overflow-y-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredStudents.map((student) => (
-                    <TableRow key={student.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar>
-                            <AvatarImage src={student.avatar_url || ''} alt={`${student.first_name} ${student.last_name}`} />
-                            <AvatarFallback>{getInitials(student.first_name, student.last_name)}</AvatarFallback>
-                          </Avatar>
-                          <span>{student.first_name} {student.last_name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button 
-                          size="sm" 
-                          onClick={() => handleRegisterStudent(student.id)}
-                          disabled={registering}
-                        >
-                          Register
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+          ) : students.length === 0 ? (
+            <p>No available students. All students are already registered for this event.</p>
           ) : (
-            <p className="text-center text-muted-foreground py-4">
-              {students.length > 0 
-                ? "No students found matching your search" 
-                : "No available students to register"}
-            </p>
+            <div className="grid gap-2">
+              <Label htmlFor="student">Select Student</Label>
+              <Select
+                value={selectedStudentId}
+                onValueChange={setSelectedStudentId}
+              >
+                <SelectTrigger id="student">
+                  <SelectValue placeholder="Select a student" />
+                </SelectTrigger>
+                <SelectContent>
+                  {students.map((student) => (
+                    <SelectItem key={student.id} value={student.id}>
+                      {student.first_name} {student.last_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
         </div>
-
+        
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button 
+            variant="outline" 
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleSignup}
+            disabled={loading || submitting || students.length === 0}
+          >
+            {submitting ? 'Registering...' : 'Register'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
