@@ -39,12 +39,11 @@ interface Student {
   registration_id?: string; // Added to store the registration ID for removal
 }
 
-// Define the Registration interface to include gym_id
+// Define the Registration interface without gym_id
 interface Registration {
   id: string;
   event_id: string;
   student_id: string;
-  gym_id: string;
   registration_date: string;
   attended: boolean | null;
   notes: string | null;
@@ -100,14 +99,13 @@ const EventDetails = () => {
   const fetchRegisteredStudents = async (eventId: string) => {
     setLoadingStudents(true);
     try {
-      // Fetch registrations with ALL fields including id and gym_id - important for deletion
+      // Fetch registrations without gym_id (it doesn't exist in this table)
       const { data, error } = await supabase
         .from('event_registrations')
         .select(`
           id,
           registration_date,
           attended,
-          gym_id,
           students:student_id (
             id,
             first_name,
