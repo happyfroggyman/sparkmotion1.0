@@ -873,6 +873,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_event_registration: {
+        Args: { registration_id: string }
+        Returns: undefined
+      }
       generate_unique_code: {
         Args: Record<PropertyKey, never>
         Returns: string

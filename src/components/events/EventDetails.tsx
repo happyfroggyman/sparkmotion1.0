@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -138,57 +137,35 @@ const EventDetails = () => {
     try {
       console.log('Attempting to delete registration with ID:', registrationId);
       
-      // First attempt: Use match() instead of eq() for more precise matching
-      const { data, error, count } = await supabase
-        .from('event_registrations')
-        .delete()
-        .match({ id: registrationId })
-        .select();
+      // Call our Supabase Edge Function to delete the registration
+      const { data, error } = await supabase.functions.invoke('delete_event_registration', {
+        body: { registration_id: registrationId }
+      });
       
       if (error) {
-        console.error('Error deleting registration:', error);
-        throw error;
+        console.error('Error invoking edge function:', error);
+        throw new Error(`Edge function error: ${error.message}`);
       }
       
-      console.log('Delete operation result:', { data, count });
+      if (!data?.success) {
+        throw new Error(`Failed to delete registration: ${data?.error || 'Unknown error'}`);
+      }
       
-      // Check if the deletion was successful
-      if (!data || data.length === 0) {
-        // No rows were returned, which might mean no deletion occurred
-        // Perform verification check
-        const { data: verifyData, error: verifyError } = await supabase
-          .from('event_registrations')
-          .select('id')
-          .eq('id', registrationId);
-        
-        if (verifyError) {
-          console.error('Error verifying deletion:', verifyError);
-          throw verifyError;
-        }
-        
-        if (verifyData && verifyData.length > 0) {
-          // Record still exists, try a more direct approach with RPC
-          console.log('Record still exists, attempting direct delete via RPC');
-          
-          // Second attempt: Try again with a different approach (forcing no RLS)
-          const { error: deleteError2 } = await supabase
-            .rpc('delete_event_registration', { registration_id: registrationId });
-          
-          if (deleteError2) {
-            console.error('Error in RPC delete:', deleteError2);
-            throw new Error('Failed to delete registration via RPC');
-          }
-          
-          // Verify again
-          const { data: finalCheck } = await supabase
-            .from('event_registrations')
-            .select('id')
-            .eq('id', registrationId);
-            
-          if (finalCheck && finalCheck.length > 0) {
-            throw new Error('Registration deletion failed - record persists');
-          }
-        }
+      console.log('Edge function response:', data);
+      
+      // Verify the deletion by checking the database
+      const { data: verifyData, error: verifyError } = await supabase
+        .from('event_registrations')
+        .select('id')
+        .eq('id', registrationId);
+      
+      if (verifyError) {
+        console.error('Error verifying deletion:', verifyError);
+      }
+      
+      // If the record still exists, something went wrong
+      if (verifyData && verifyData.length > 0) {
+        throw new Error('Registration record still exists after deletion attempt');
       }
       
       console.log('Successfully deleted registration');
