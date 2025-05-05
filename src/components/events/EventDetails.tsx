@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -351,6 +352,7 @@ const EventDetails = () => {
                                   <Button 
                                     variant="destructive" 
                                     size="icon"
+                                    className="h-5 w-5 p-0"
                                     onClick={() => handleRemoveStudent(student.registration_id!, `${student.first_name} ${student.last_name}`)}
                                     disabled={removingStudent === student.registration_id}
                                   >
