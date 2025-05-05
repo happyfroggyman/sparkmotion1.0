@@ -15,7 +15,7 @@ import {
   CardTitle 
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useNavigate } from 'react-router-dom';
 
 interface Student {
@@ -27,6 +27,7 @@ interface Student {
   skill_level?: string;
   email?: string;
   phone?: string;
+  avatar_url?: string;
 }
 
 interface StudentListProps {
@@ -135,6 +136,9 @@ export function StudentList({ students, isLoading }: StudentListProps) {
                   <TableCell className="font-medium">
                     <div className="flex items-center space-x-3">
                       <Avatar>
+                        {student.avatar_url ? (
+                          <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
+                        ) : null}
                         <AvatarFallback>
                           {getInitials(student.first_name, student.last_name)}
                         </AvatarFallback>
