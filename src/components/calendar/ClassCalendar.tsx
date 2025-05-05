@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Calendar, momentLocalizer, View } from 'react-big-calendar';
 import moment from 'moment';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -53,23 +53,29 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   const [dayClasses, setDayClasses] = useState<Class[]>([]);
   const [isDayDialogOpen, setIsDayDialogOpen] = useState(false);
   const renderCount = useRef(0);
+  const prevFilterInstructor = useRef(filterInstructor);
+  const prevViewDate = useRef(viewDate);
+  const prevView = useRef(view);
 
-  // Debug re-renders
+  // Debug re-renders only when dependencies change
   useEffect(() => {
     renderCount.current += 1;
     console.log(`ClassCalendar rendered ${renderCount.current} times`);
   });
 
+  // Memoize profile.gym_id to prevent re-renders
+  const gymId = useMemo(() => profile?.gym_id, [profile?.gym_id]);
+
   // Fetch classes from Supabase
   useEffect(() => {
     const fetchClasses = async () => {
-      if (!profile?.gym_id) return;
+      if (!gymId) return;
 
       try {
         const { data, error } = await supabase
           .from('classes')
           .select('*')
-          .eq('gym_id', profile.gym_id);
+          .eq('gym_id', gymId);
 
         if (error) {
           throw error;
@@ -94,18 +100,18 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     };
 
     fetchClasses();
-  }, [profile, onUpdateInstructors]);
+  }, [gymId, onUpdateInstructors, toast]);
 
   // Fetch events from Supabase
   useEffect(() => {
     const fetchEvents = async () => {
-      if (!profile?.gym_id) return;
+      if (!gymId) return;
 
       try {
         const { data, error } = await supabase
           .from('events')
           .select('*')
-          .eq('gym_id', profile.gym_id);
+          .eq('gym_id', gymId);
 
         if (error) {
           throw error;
@@ -123,15 +129,32 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     };
 
     fetchEvents();
-  }, [profile?.gym_id]);
+  }, [gymId, toast]);
 
-  // Generate events using useMemo to prevent unnecessary recalculations
+  // Generate events using useMemo - only run when dependencies actually change
   const calendarEvents = useMemo(() => {
-    if (!classes.length && !events.length) return [];
+    // Check if we actually need to regenerate calendar events
+    if (
+      prevFilterInstructor.current === filterInstructor &&
+      prevViewDate.current.getMonth() === viewDate.getMonth() &&
+      prevViewDate.current.getFullYear() === viewDate.getFullYear() &&
+      prevView.current === view &&
+      !classes.length && 
+      !events.length
+    ) {
+      return [];
+    }
 
-    // This log will now only run when classes, events, viewDate, view, or filterInstructor change
+    // Update refs for future comparisons
+    prevFilterInstructor.current = filterInstructor;
+    prevViewDate.current = viewDate;
+    prevView.current = view;
+    
+    // Log only when we're actually regenerating
     console.log('Generating calendar events...');
 
+    if (!classes.length && !events.length) return [];
+    
     const filteredClasses = filterInstructor 
       ? classes.filter(cls => cls.instructor === filterInstructor)
       : classes;
@@ -273,10 +296,10 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     
     console.log('Generated calendar events:', newEvents.length);
     return newEvents;
-  }, [classes, events, viewDate, view, filterInstructor]); // Only regenerate when these dependencies change
+  }, [classes, events, viewDate, view, filterInstructor]);
 
-  // Handle day click
-  const handleDayClick = (date: Date) => {
+  // Memoize the handleDayClick function
+  const handleDayClick = useCallback((date: Date) => {
     // Format the clicked date to YYYY-MM-DD for comparison
     const clickedDate = moment(date).format('YYYY-MM-DD');
     
@@ -300,7 +323,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     setSelectedDate(date);
     setDayClasses(classesForDay);
     setIsDayDialogOpen(true);
-  };
+  }, [classes]);
 
   // Custom event component with styling
   const EventComponent = ({ event }: { event: ClassEvent }) => {
@@ -312,6 +335,21 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
       </div>
     );
   };
+
+  // Memoize navigation handlers
+  const handleNavigate = useCallback((newDate: Date) => {
+    setViewDate(newDate);
+  }, []);
+
+  const handleViewChange = useCallback((newView: View) => {
+    setView(newView);
+  }, []);
+
+  // Memoize event selection handler
+  const handleSelectEvent = useCallback((event: any) => {
+    // Also allow clicking directly on an event to show day dialog
+    handleDayClick(event.start);
+  }, [handleDayClick]);
 
   return (
     <div className="h-full">
@@ -325,16 +363,13 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
           event: EventComponent,
         }}
         date={viewDate}
-        onNavigate={(newDate) => setViewDate(newDate)}
-        onView={(newView) => setView(newView)}
+        onNavigate={handleNavigate}
+        onView={handleViewChange}
         defaultView="month"
         views={['month', 'week', 'day']}
         onSelectSlot={({ start }) => handleDayClick(start)}
         selectable={true}
-        onSelectEvent={(event) => {
-          // Also allow clicking directly on an event to show day dialog
-          handleDayClick(event.start);
-        }}
+        onSelectEvent={handleSelectEvent}
       />
       
       <DayClassesDialog 

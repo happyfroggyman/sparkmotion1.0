@@ -85,30 +85,48 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
       try {
         console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek);
         
-        // Debugging the query parameters
-        console.log('Query parameters:', {
-          gymId,
-          formattedDate,
-          dayOfWeek,
-          query: `date.eq.${formattedDate},and(is_recurring.eq.true,day_of_week.eq.'${dayOfWeek}')`
-        });
-        
-        // Query events for this specific date OR recurring events for this day of week
-        // Using single quotes around the dayOfWeek value in the query
-        const { data, error } = await supabase
+        // First try to fetch events with exact query conditions for debugging
+        console.log('Testing recurring events query...');
+        const recurringTest = await supabase
           .from('events')
           .select('*')
           .eq('gym_id', gymId)
-          .or(`date.eq.${formattedDate},and(is_recurring.eq.true,day_of_week.eq.'${dayOfWeek}')`);
+          .eq('is_recurring', true)
+          .ilike('day_of_week', dayOfWeek);
         
-        if (error) {
-          console.error('Error fetching events:', error);
-          setEventsLoading(false);
-          return;
-        }
+        console.log('Recurring events test results:', recurringTest.data, 'Error:', recurringTest.error);
         
-        console.log('Events fetched for day dialog:', data);
-        setEvents(data || []);
+        // Now let's try the full query with separate conditions
+        const dateQuery = await supabase
+          .from('events')
+          .select('*')
+          .eq('gym_id', gymId)
+          .eq('date', formattedDate);
+          
+        const recurringQuery = await supabase
+          .from('events')
+          .select('*')
+          .eq('gym_id', gymId)
+          .eq('is_recurring', true)
+          .ilike('day_of_week', dayOfWeek);
+        
+        console.log('Date query results:', dateQuery.data);
+        console.log('Recurring query results:', recurringQuery.data);
+        
+        // Combine results
+        const combinedData = [
+          ...(dateQuery.data || []),
+          ...(recurringQuery.data || [])
+        ];
+        
+        // Remove duplicates if any
+        const uniqueData = combinedData.filter(
+          (event, index, self) => 
+            index === self.findIndex(e => e.id === event.id)
+        );
+        
+        console.log('Combined unique events:', uniqueData);
+        setEvents(uniqueData);
       } catch (error) {
         console.error('Error in fetchEvents:', error);
       } finally {

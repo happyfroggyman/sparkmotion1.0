@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useCallback, memo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ClassCalendar } from '@/components/calendar/ClassCalendar';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import GoogleCalendarIntegration from '@/components/calendar/GoogleCalendarIntegration';
 import { Switch } from '@/components/ui/switch';
+
+// Memoized ClassCalendar component to prevent unnecessary re-renders
+const MemoizedClassCalendar = memo(ClassCalendar);
 
 const Calendar = () => {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
@@ -100,9 +103,10 @@ const Calendar = () => {
     addClassMutation.mutate();
   };
   
-  const handleUpdateInstructors = (instructors: string[]) => {
+  // Memoize the update instructors handler
+  const handleUpdateInstructors = useCallback((instructors: string[]) => {
     setInstructors(instructors);
-  };
+  }, []);
 
   return (
     <DashboardLayout>
@@ -146,7 +150,7 @@ const Calendar = () => {
       {/* Calendar Content */}
       <div className="rounded-lg border border-border overflow-hidden h-[calc(100vh-15rem)]">
         {calendarType === 'local' ? (
-          <ClassCalendar 
+          <MemoizedClassCalendar 
             filterInstructor={filterInstructor}
             onUpdateInstructors={handleUpdateInstructors}
           />
