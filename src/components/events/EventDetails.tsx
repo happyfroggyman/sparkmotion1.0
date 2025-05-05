@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 
 interface Event {
   id: string;
@@ -27,10 +28,20 @@ interface Event {
   created_at: string;
 }
 
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+  registration_date: string;
+  attended: boolean | null;
+}
+
 const EventDetails = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const [event, setEvent] = useState<Event | null>(null);
   const [loading, setLoading] = useState(true);
+  const [registeredStudents, setRegisteredStudents] = useState<Student[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -52,6 +63,9 @@ const EventDetails = () => {
 
         console.log('Fetched event details:', data);
         setEvent(data);
+
+        // After fetching event details, fetch registered students
+        fetchRegisteredStudents(data.id);
       } catch (error: any) {
         console.error('Error fetching event details:', error);
         toast({
@@ -66,6 +80,51 @@ const EventDetails = () => {
 
     fetchEventDetails();
   }, [eventId, toast]);
+
+  const fetchRegisteredStudents = async (eventId: string) => {
+    setLoadingStudents(true);
+    try {
+      const { data, error } = await supabase
+        .from('event_registrations')
+        .select(`
+          id,
+          registration_date,
+          attended,
+          students:student_id (
+            id,
+            first_name,
+            last_name
+          )
+        `)
+        .eq('event_id', eventId);
+
+      if (error) {
+        throw error;
+      }
+
+      console.log('Fetched registered students:', data);
+
+      // Transform the data to match the Student interface
+      const transformedData: Student[] = data.map((item: any) => ({
+        id: item.students.id,
+        first_name: item.students.first_name,
+        last_name: item.students.last_name,
+        registration_date: item.registration_date,
+        attended: item.attended,
+      }));
+
+      setRegisteredStudents(transformedData);
+    } catch (error: any) {
+      console.error('Error fetching registered students:', error);
+      toast({
+        title: 'Error',
+        description: 'Could not load registered students',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoadingStudents(false);
+    }
+  };
 
   // Format event type to be properly capitalized
   const formatEventType = (type: string) => {
@@ -180,6 +239,46 @@ const EventDetails = () => {
                 <p className="text-muted-foreground">
                   {event.description || 'No description provided.'}
                 </p>
+              </div>
+
+              <Separator />
+
+              <div>
+                <h3 className="text-lg font-semibold mb-2">Registered Students</h3>
+                {loadingStudents ? (
+                  <div className="flex justify-center py-4">
+                    <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+                  </div>
+                ) : registeredStudents.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Registration Date</TableHead>
+                        <TableHead>Attendance</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {registeredStudents.map((student) => (
+                        <TableRow key={student.id}>
+                          <TableCell>{student.first_name} {student.last_name}</TableCell>
+                          <TableCell>{format(new Date(student.registration_date), 'MMM d, yyyy')}</TableCell>
+                          <TableCell>
+                            {student.attended === null ? (
+                              <Badge variant="outline">Not recorded</Badge>
+                            ) : student.attended ? (
+                              <Badge variant="success">Present</Badge>
+                            ) : (
+                              <Badge variant="destructive">Absent</Badge>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <p className="text-muted-foreground">No students registered for this event yet.</p>
+                )}
               </div>
             </div>
           </CardContent>
