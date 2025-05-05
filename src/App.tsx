@@ -26,6 +26,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MessageProvider } from '@/contexts/MessageContext';
 import ClassStudents from '@/components/classes/ClassStudents';
 import StudentDetails from '@/components/students/StudentDetails';
+import EventDetails from '@/pages/EventDetails';
 
 function App() {
   return (
@@ -52,6 +53,7 @@ function App() {
             <Route path="/students/:studentId" element={<StudentDetails />} />
             <Route path="/classes" element={<ClassScheduling />} />
             <Route path="/classes/:classId/students" element={<ClassStudents />} />
+            <Route path="/events/:eventId" element={<EventDetails />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/reports" element={<Reports />} />

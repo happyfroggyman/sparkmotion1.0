@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -7,7 +6,7 @@ import { format } from 'date-fns';
 import { Class } from '@/types/Class';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from '@/contexts/AuthContext';
@@ -41,6 +40,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
   date, 
   classes 
 }) => {
+  const navigate = useNavigate();
   const [instructorNames, setInstructorNames] = useState<InstructorMap>({});
   const [loading, setLoading] = useState<boolean>(false);
   const [events, setEvents] = useState<Event[]>([]);
@@ -266,6 +266,12 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     return a.start_time.localeCompare(b.start_time);
   });
 
+  // Navigate to event details
+  const handleEventClick = (eventId: string) => {
+    onClose(); // Close the dialog first
+    navigate(`/events/${eventId}`);
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md md:max-w-2xl">
@@ -351,7 +357,11 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
                   </TableHeader>
                   <TableBody>
                     {sortedEvents.map((event) => (
-                      <TableRow key={event.id}>
+                      <TableRow 
+                        key={event.id}
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => handleEventClick(event.id)}
+                      >
                         <TableCell className="font-medium">{event.name}</TableCell>
                         <TableCell>
                           {formatTime(event.start_time)} - {formatTime(event.end_time)}

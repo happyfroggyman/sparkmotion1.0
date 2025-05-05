@@ -1,0 +1,195 @@
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { ArrowLeft, Calendar, Clock, MapPin, Users } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+
+interface Event {
+  id: string;
+  name: string;
+  type: string;
+  date: string | null;
+  start_time: string;
+  end_time: string;
+  is_recurring: boolean;
+  day_of_week: string | null;
+  location: string;
+  description: string | null;
+  max_participants: number;
+  gym_id: string;
+  created_at: string;
+}
+
+const EventDetails = () => {
+  const { eventId } = useParams<{ eventId: string }>();
+  const [event, setEvent] = useState<Event | null>(null);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchEventDetails = async () => {
+      if (!eventId) return;
+
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('events')
+          .select('*')
+          .eq('id', eventId)
+          .single();
+
+        if (error) {
+          throw error;
+        }
+
+        console.log('Fetched event details:', data);
+        setEvent(data);
+      } catch (error: any) {
+        console.error('Error fetching event details:', error);
+        toast({
+          title: 'Error',
+          description: 'Could not load event details',
+          variant: 'destructive',
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchEventDetails();
+  }, [eventId, toast]);
+
+  // Format event type to be properly capitalized
+  const formatEventType = (type: string) => {
+    if (!type) return '';
+    return type
+      .split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
+  // Format time for display
+  const formatTime = (timeString: string) => {
+    try {
+      const [hours, minutes] = timeString.split(':');
+      return new Date(0, 0, 0, parseInt(hours), parseInt(minutes)).toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    } catch (e) {
+      return timeString;
+    }
+  };
+
+  // Format day of week for display
+  const formatDayOfWeek = (day: string | null) => {
+    if (!day) return '';
+    return day.charAt(0).toUpperCase() + day.slice(1);
+  };
+
+  const handleGoBack = () => {
+    navigate(-1);
+  };
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex justify-center items-center h-[calc(100vh-200px)]">
+          <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!event) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)]">
+          <h1 className="text-2xl font-bold mb-4">Event not found</h1>
+          <Button onClick={handleGoBack}>Go Back</Button>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="container max-w-4xl py-6">
+        <Button
+          variant="outline"
+          className="mb-6"
+          onClick={handleGoBack}
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" /> Back
+        </Button>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex justify-between items-start">
+              <div>
+                <CardTitle className="text-2xl font-bold">{event.name}</CardTitle>
+                <CardDescription className="mt-1">
+                  {formatEventType(event.type)}
+                  {event.is_recurring && (
+                    <Badge variant="outline" className="ml-2">Recurring</Badge>
+                  )}
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4">
+              <div className="flex items-center">
+                <Calendar className="h-5 w-5 mr-2 text-muted-foreground" />
+                <span>
+                  {event.is_recurring 
+                    ? `Every ${formatDayOfWeek(event.day_of_week)}` 
+                    : event.date 
+                      ? format(new Date(event.date), 'MMMM d, yyyy')
+                      : 'Date not specified'}
+                </span>
+              </div>
+
+              <div className="flex items-center">
+                <Clock className="h-5 w-5 mr-2 text-muted-foreground" />
+                <span>{formatTime(event.start_time)} - {formatTime(event.end_time)}</span>
+              </div>
+
+              <div className="flex items-center">
+                <MapPin className="h-5 w-5 mr-2 text-muted-foreground" />
+                <span>{event.location}</span>
+              </div>
+
+              <div className="flex items-center">
+                <Users className="h-5 w-5 mr-2 text-muted-foreground" />
+                <span>Maximum Participants: {event.max_participants}</span>
+              </div>
+
+              <Separator />
+
+              <div>
+                <h3 className="text-lg font-semibold mb-2">Description</h3>
+                <p className="text-muted-foreground">
+                  {event.description || 'No description provided.'}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+          <CardFooter>
+            <Button onClick={handleGoBack}>Close</Button>
+          </CardFooter>
+        </Card>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default EventDetails;
