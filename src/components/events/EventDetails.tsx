@@ -138,18 +138,48 @@ const EventDetails = () => {
       // Debug log to verify the registrationId
       console.log('Attempting to delete registration with ID:', registrationId);
       
-      // Remove the select('count') that was causing the error
-      const { error } = await supabase
+      // First, verify the registration exists
+      const { data: checkData, error: checkError } = await supabase
+        .from('event_registrations')
+        .select('id')
+        .eq('id', registrationId)
+        .single();
+      
+      if (checkError) {
+        console.error('Error checking registration existence:', checkError);
+        throw new Error('Could not verify if registration exists');
+      }
+      
+      if (!checkData) {
+        throw new Error('Registration not found');
+      }
+      
+      console.log('Registration found, proceeding with deletion:', checkData);
+      
+      // Perform the delete operation (without select('count'))
+      const { error: deleteError } = await supabase
         .from('event_registrations')
         .delete()
         .eq('id', registrationId);
 
-      if (error) {
-        console.error('Error from delete operation:', error);
-        throw error;
+      if (deleteError) {
+        console.error('Error from delete operation:', deleteError);
+        throw deleteError;
       }
 
-      console.log('Successfully deleted registration');
+      // Verify deletion was successful by checking if the record still exists
+      const { data: verifyData, error: verifyError } = await supabase
+        .from('event_registrations')
+        .select('id')
+        .eq('id', registrationId);
+        
+      if (verifyError) {
+        console.error('Error verifying deletion:', verifyError);
+      } else if (verifyData && verifyData.length > 0) {
+        throw new Error('Deletion verification failed - record still exists');
+      }
+      
+      console.log('Successfully deleted registration - verified record no longer exists');
       
       // Update the local state by filtering out the removed student
       setRegisteredStudents(prevStudents => 
