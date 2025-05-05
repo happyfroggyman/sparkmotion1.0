@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -84,25 +83,15 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
 
       try {
         console.log('Fetching events for date:', formattedDate, 'day of week:', dayOfWeek);
-        
-        // First try to fetch events with exact query conditions for debugging
-        console.log('Testing recurring events query...');
-        const recurringTest = await supabase
-          .from('events')
-          .select('*')
-          .eq('gym_id', gymId)
-          .eq('is_recurring', true)
-          .ilike('day_of_week', dayOfWeek);
-        
-        console.log('Recurring events test results:', recurringTest.data, 'Error:', recurringTest.error);
-        
-        // Now let's try the full query with separate conditions
+
+        // First, try to fetch events with exact date
         const dateQuery = await supabase
           .from('events')
           .select('*')
           .eq('gym_id', gymId)
           .eq('date', formattedDate);
           
+        // Then, fetch recurring events for this day of week
         const recurringQuery = await supabase
           .from('events')
           .select('*')
@@ -112,6 +101,10 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
         
         console.log('Date query results:', dateQuery.data);
         console.log('Recurring query results:', recurringQuery.data);
+        
+        if (recurringQuery.error) {
+          console.error('Error in recurring events query:', recurringQuery.error);
+        }
         
         // Combine results
         const combinedData = [

@@ -153,6 +153,7 @@ const Calendar = () => {
           <MemoizedClassCalendar 
             filterInstructor={filterInstructor}
             onUpdateInstructors={handleUpdateInstructors}
+            showEvents={showEvents}
           />
         ) : (
           <GoogleCalendarIntegration />
