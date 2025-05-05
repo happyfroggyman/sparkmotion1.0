@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Calendar, momentLocalizer, View } from 'react-big-calendar';
 import moment from 'moment';
@@ -185,8 +184,8 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         console.log(`Fetched ${instancesData?.length || 0} event instances`);
         
         // Merge event details with instances
-        const instancesWithEventDetails = instancesData.map(instance => {
-          const parentEvent = eventsData.find(event => event.id === instance.event_id);
+        const instancesWithEventDetails = (instancesData || []).map(instance => {
+          const parentEvent = eventsData?.find(event => event.id === instance.event_id);
           return {
             ...instance,
             event: parentEvent
@@ -196,23 +195,20 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         setEventInstances(instancesWithEventDetails);
         
         // Generate any missing instances if needed
-        if (instancesData.length === 0 || instancesData.some(i => !i.event_id)) {
+        if (instancesData?.length === 0 || instancesData?.some(i => !i.event_id)) {
           console.log('Generating event instances for the view range');
           try {
-            const { data: generatedCount, error: genError } = await supabase.rpc(
-              'generate_event_instances',
-              { 
-                start_date: startDateStr,
-                end_date: endDateStr
-              }
+            // Call the edge function instead of the database function directly
+            const { data: generationResponse, error: fetchError } = await supabase.functions.invoke(
+              'generate-event-instances'
             );
             
-            if (genError) throw genError;
+            if (fetchError) throw fetchError;
             
-            console.log(`Generated ${generatedCount} new event instances`);
+            console.log(`Generated event instances response:`, generationResponse);
             
             // If we generated new instances, fetch them again
-            if (generatedCount > 0) {
+            if (generationResponse && generationResponse.generated > 0) {
               const { data: refreshedInstances, error: refreshError } = await supabase
                 .from('event_instances')
                 .select(`
@@ -228,11 +224,11 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
                 
               if (refreshError) throw refreshError;
               
-              console.log(`Refreshed with ${refreshedInstances.length} event instances`);
+              console.log(`Refreshed with ${refreshedInstances?.length} event instances`);
               
               // Merge event details with instances
-              const refreshedWithDetails = refreshedInstances.map(instance => {
-                const parentEvent = eventsData.find(event => event.id === instance.event_id);
+              const refreshedWithDetails = (refreshedInstances || []).map(instance => {
+                const parentEvent = eventsData?.find(event => event.id === instance.event_id);
                 return {
                   ...instance,
                   event: parentEvent

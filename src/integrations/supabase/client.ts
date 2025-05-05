@@ -357,9 +357,80 @@ interface Database extends GeneratedDatabase {
           created_at?: string;
         };
       };
+      event_instances: {
+        Row: {
+          id: string;
+          event_id: string;
+          date: string;
+          start_time: string;
+          end_time: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          date: string;
+          start_time: string;
+          end_time: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          date?: string;
+          start_time?: string;
+          end_time?: string;
+          created_at?: string;
+        };
+      };
+      event_registrations: {
+        Row: {
+          id: string;
+          event_id?: string; // Now optional
+          event_instance_id?: string; // New field
+          student_id: string;
+          registration_date: string;
+          attended: boolean | null;
+          notes: string | null;
+        };
+        Insert: {
+          id?: string;
+          event_id?: string;
+          event_instance_id?: string;
+          student_id: string;
+          registration_date?: string;
+          attended?: boolean | null;
+          notes?: string | null;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          event_instance_id?: string;
+          student_id?: string;
+          registration_date?: string;
+          attended?: boolean | null;
+          notes?: string | null;
+        };
+      };
     } & GeneratedDatabase["public"]["Tables"];
     Views: GeneratedDatabase["public"]["Views"];
-    Functions: GeneratedDatabase["public"]["Functions"];
+    Functions: GeneratedDatabase["public"]["Functions"] & {
+      generate_event_instances: {
+        Args: {
+          start_date: string;
+          end_date: string;
+        };
+        Returns: number;
+      };
+      cleanup_expired_event_instances: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      migrate_event_registrations_to_instances: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+    };
     Enums: GeneratedDatabase["public"]["Enums"];
     CompositeTypes: GeneratedDatabase["public"]["CompositeTypes"];
   };

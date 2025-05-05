@@ -46,6 +46,7 @@ interface EventInstance {
   start_time: string;
   end_time: string;
   created_at: string;
+  event?: Event; // Optional joined event data
 }
 
 interface Student {
@@ -537,7 +538,7 @@ const EventDetails = () => {
           </CardHeader>
           <CardContent>
             <div className="grid gap-4">
-              {event.is_recurring && upcomingInstances.length > 0 && (
+              {event?.is_recurring && upcomingInstances.length > 0 && (
                 <div className="mb-4">
                   <label htmlFor="instance-select" className="block text-sm font-medium mb-2">
                     Select Event Date:
@@ -562,9 +563,9 @@ const EventDetails = () => {
                 <span>
                   {currentInstance 
                     ? format(new Date(currentInstance.date), 'MMMM d, yyyy')
-                    : event.is_recurring 
+                    : event?.is_recurring 
                       ? `Every ${formatDayOfWeek(event.day_of_week)}` 
-                      : event.date 
+                      : event?.date 
                         ? format(new Date(event.date), 'MMMM d, yyyy')
                         : 'Date not specified'}
                 </span>
@@ -575,7 +576,7 @@ const EventDetails = () => {
                 <span>
                   {currentInstance
                     ? `${formatTime(currentInstance.start_time)} - ${formatTime(currentInstance.end_time)}`
-                    : `${formatTime(event.start_time)} - ${formatTime(event.end_time)}`}
+                    : `${formatTime(event?.start_time || '')} - ${formatTime(event?.end_time || '')}`}
                 </span>
               </div>
 

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -18,6 +17,7 @@ interface Event {
   type: string;
   is_recurring: boolean;
   day_of_week?: string | null;
+  location: string; // Added location property
 }
 
 interface EventInstance {
@@ -120,7 +120,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
       try {
         console.log('Fetching event instances for date:', formattedDate, 'gym ID:', gymId);
 
-        // Fetch event instances for this date
+        // Fetch event instances for this date with their events data
         const { data: instances, error: instancesError } = await supabase
           .from('event_instances')
           .select(`
@@ -130,7 +130,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
             start_time,
             end_time,
             created_at,
-            events:event_id (
+            event:event_id (
               id,
               name,
               type,
@@ -139,8 +139,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
               location
             )
           `)
-          .eq('date', formattedDate)
-          .order('start_time');
+          .eq('date', formattedDate);
           
         if (instancesError) {
           console.error('Error fetching event instances:', instancesError);
@@ -149,26 +148,10 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
         
         console.log('Fetched event instances:', instances);
         
-        // Transform the data to include the event details
-        const transformedInstances = instances.map(instance => ({
-          id: instance.id,
-          event_id: instance.event_id,
-          date: instance.date,
-          start_time: instance.start_time,
-          end_time: instance.end_time,
-          created_at: instance.created_at,
-          event: instance.events
-        }));
-        
-        // Filter instances to only include those from this gym
-        const filteredInstances = transformedInstances.filter(instance => {
-          // Get the event's gym_id from the joined event data
-          return instance.event && instance.event.id; // We'll check the gym_id in a separate query
-        });
-        
-        if (filteredInstances.length > 0) {
+        // Filter to only include instances for this gym
+        if (instances && instances.length > 0) {
           // Fetch the events to check their gym_id
-          const eventIds = filteredInstances.map(instance => instance.event_id);
+          const eventIds = instances.map(instance => instance.event_id);
           const { data: eventsData, error: eventsError } = await supabase
             .from('events')
             .select('id, gym_id')
@@ -181,10 +164,10 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
           }
           
           // Create a map of event IDs that belong to this gym
-          const gymEventIds = new Set(eventsData.map(event => event.id));
+          const gymEventIds = new Set(eventsData?.map(event => event.id) || []);
           
           // Final filter to only include instances whose parent event belongs to this gym
-          const gymInstances = filteredInstances.filter(instance => 
+          const gymInstances = instances.filter(instance => 
             gymEventIds.has(instance.event_id)
           );
           
