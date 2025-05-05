@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -36,6 +37,17 @@ interface Student {
   registration_date: string;
   attended: boolean | null;
   registration_id?: string; // Added to store the registration ID for removal
+}
+
+// Define the Registration interface to include gym_id
+interface Registration {
+  id: string;
+  event_id: string;
+  student_id: string;
+  gym_id: string;
+  registration_date: string;
+  attended: boolean | null;
+  notes: string | null;
 }
 
 const EventDetails = () => {
@@ -88,13 +100,14 @@ const EventDetails = () => {
   const fetchRegisteredStudents = async (eventId: string) => {
     setLoadingStudents(true);
     try {
-      // Fetch registrations with ALL fields including id - important for deletion
+      // Fetch registrations with ALL fields including id and gym_id - important for deletion
       const { data, error } = await supabase
         .from('event_registrations')
         .select(`
           id,
           registration_date,
           attended,
+          gym_id,
           students:student_id (
             id,
             first_name,
@@ -155,32 +168,27 @@ const EventDetails = () => {
       
       console.log('Found registration to delete:', registrationData);
       
-      // If the event record has gym_id, verify it matches the registration
-      if (event && registrationData.gym_id && registrationData.gym_id !== event.gym_id) {
-        console.error('Gym ID mismatch between event and registration');
-        throw new Error('Security validation failed: gym_id mismatch');
-      }
+      // Run a direct deletion using the registration ID
+      const { error: deleteError } = await supabase
+        .from('event_registrations')
+        .delete()
+        .eq('id', registrationId);
       
-      // Try direct SQL deletion using the database function (bypasses RLS)
-      // This requires a database function to be created in Supabase
-      const { error: functionError } = await supabase
-        .rpc('delete_event_registration', {
-          registration_id: registrationId
-        });
+      if (deleteError) {
+        console.error('Delete operation failed:', deleteError);
         
-      if (functionError) {
-        console.error('Error using RPC delete function:', functionError);
-        console.log('Falling back to direct delete');
-        
-        // Fallback: Try direct deletion
-        const { error: deleteError } = await supabase
+        // If deletion by ID failed, try deleting by multiple fields
+        console.log('Attempting deletion with multiple fields...');
+        const { error: fallbackError } = await supabase
           .from('event_registrations')
           .delete()
-          .eq('id', registrationId);
+          .eq('id', registrationId)
+          .eq('event_id', registrationData.event_id)
+          .eq('student_id', registrationData.student_id);
         
-        if (deleteError) {
-          console.error('Direct deletion failed:', deleteError);
-          throw new Error(`Delete operation failed: ${deleteError.message}`);
+        if (fallbackError) {
+          console.error('Fallback deletion failed:', fallbackError);
+          throw new Error(`All deletion attempts failed: ${fallbackError.message}`);
         }
       }
       
@@ -194,38 +202,13 @@ const EventDetails = () => {
         console.error('Error verifying deletion:', verifyError);
       }
       
-      // If the record still exists, log detailed info and try one more approach
+      // If the record still exists, log an error
       if (verifyData && verifyData.length > 0) {
         console.error('Deletion verification failed - record still exists');
-        
-        // Get more information about the record for debugging
-        const { data: detailedRecord } = await supabase
-          .from('event_registrations')
-          .select('*')
-          .eq('id', registrationId)
-          .single();
-          
-        console.log('Detailed record that failed deletion:', detailedRecord);
-        
-        // Final attempt: try using match with all fields
-        if (event && registrationData) {
-          const { error: finalAttemptError } = await supabase
-            .from('event_registrations')
-            .delete()
-            .match({
-              'id': registrationId,
-              'event_id': registrationData.event_id,
-              'student_id': registrationData.student_id
-            });
-            
-          if (finalAttemptError) {
-            console.error('Final deletion attempt failed:', finalAttemptError);
-            throw new Error(`All deletion attempts failed: ${finalAttemptError.message}`);
-          }
-        }
+        throw new Error('Failed to delete registration - record still exists in database');
       }
       
-      console.log('Successfully deleted registration (or operation completed)');
+      console.log('Successfully deleted registration');
       
       // Force refresh data after deletion
       if (event) {
