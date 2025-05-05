@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -139,20 +138,18 @@ const EventDetails = () => {
       // Debug log to verify the registrationId
       console.log('Attempting to delete registration with ID:', registrationId);
       
-      // The key fix: Instead of filtering by student_id and event_id, 
-      // delete directly using the registration_id which is the primary key
-      const { error, count } = await supabase
+      // Remove the select('count') that was causing the error
+      const { error } = await supabase
         .from('event_registrations')
         .delete()
-        .eq('id', registrationId)
-        .select('count');
+        .eq('id', registrationId);
 
       if (error) {
         console.error('Error from delete operation:', error);
         throw error;
       }
 
-      console.log('Successfully deleted registration. Count:', count);
+      console.log('Successfully deleted registration');
       
       // Update the local state by filtering out the removed student
       setRegisteredStudents(prevStudents => 
