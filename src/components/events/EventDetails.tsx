@@ -13,6 +13,16 @@ import { useToast } from '@/hooks/use-toast';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import StudentSignupDialog from './StudentSignupDialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { 
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from "@/components/ui/alert-dialog";
 
 interface Event {
   id: string;
@@ -57,6 +67,8 @@ const EventDetails = () => {
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [showSignupDialog, setShowSignupDialog] = useState(false);
   const [removingStudent, setRemovingStudent] = useState<string | null>(null);
+  const [studentToRemove, setStudentToRemove] = useState<{id: string, name: string, registrationId: string} | null>(null);
+  const [showRemoveDialog, setShowRemoveDialog] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -150,10 +162,24 @@ const EventDetails = () => {
     }
   };
 
-  const handleRemoveStudent = async (registrationId: string, studentName: string) => {
+  const handleOpenRemoveDialog = (registrationId: string, studentName: string, studentId: string) => {
+    setStudentToRemove({
+      id: studentId,
+      name: studentName,
+      registrationId: registrationId
+    });
+    setShowRemoveDialog(true);
+  };
+
+  const handleRemoveStudent = async () => {
+    if (!studentToRemove) return;
+    
+    const { registrationId, name } = studentToRemove;
     setRemovingStudent(registrationId);
+    setShowRemoveDialog(false);
+    
     try {
-      console.log(`Starting removal process for student "${studentName}" with registration ID: ${registrationId}`);
+      console.log(`Starting removal process for student "${name}" with registration ID: ${registrationId}`);
       
       // Verify the registration exists before attempting to delete
       const { data: registrationData, error: registrationError } = await supabase
@@ -167,7 +193,7 @@ const EventDetails = () => {
           console.error('Registration not found in database:', registrationError);
           toast({
             title: 'Error',
-            description: `Registration record no longer exists for ${studentName}`,
+            description: `Registration record no longer exists for ${name}`,
             variant: 'destructive',
           });
           // Refresh the students list to ensure UI is in sync with database
@@ -213,7 +239,7 @@ const EventDetails = () => {
       
       toast({
         title: 'Success',
-        description: `${studentName} has been removed from the event`,
+        description: `${name} has been removed from the event`,
         variant: 'default',
       });
       
@@ -378,14 +404,14 @@ const EventDetails = () => {
                   <Button 
                     size="sm" 
                     onClick={handleOpenSignupDialog}
-                    disabled={registeredStudents.length >= event.max_participants}
+                    disabled={registeredStudents.length >= (event?.max_participants || 0)}
                   >
                     <UserPlus className="h-4 w-4 mr-2" /> 
                     Register Student
                   </Button>
                 </div>
                 
-                {registeredStudents.length >= event.max_participants && (
+                {registeredStudents.length >= (event?.max_participants || 0) && (
                   <p className="text-yellow-500 text-sm mb-2">
                     This event has reached its maximum capacity.
                   </p>
@@ -427,7 +453,11 @@ const EventDetails = () => {
                                     variant="destructive" 
                                     size="icon"
                                     className="h-5 w-5 p-0"
-                                    onClick={() => handleRemoveStudent(student.registration_id!, `${student.first_name} ${student.last_name}`)}
+                                    onClick={() => handleOpenRemoveDialog(
+                                      student.registration_id!, 
+                                      `${student.first_name} ${student.last_name}`,
+                                      student.id
+                                    )}
                                     disabled={removingStudent === student.registration_id}
                                   >
                                     {removingStudent === student.registration_id ? (
@@ -468,6 +498,23 @@ const EventDetails = () => {
             onStudentRegistered={handleStudentRegistered}
           />
         )}
+
+        {/* Student Removal Confirmation Dialog */}
+        <AlertDialog open={showRemoveDialog} onOpenChange={setShowRemoveDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove Student</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to remove {studentToRemove?.name} from this event? 
+                This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleRemoveStudent}>Remove</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );
