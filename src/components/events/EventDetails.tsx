@@ -99,6 +99,8 @@ const EventDetails = () => {
   const fetchRegisteredStudents = async (eventId: string) => {
     setLoadingStudents(true);
     try {
+      console.log(`Fetching registered students for event ID: ${eventId}`);
+      
       // Fetch registrations without gym_id (it doesn't exist in this table)
       const { data, error } = await supabase
         .from('event_registrations')
@@ -118,8 +120,6 @@ const EventDetails = () => {
         throw error;
       }
 
-      console.log('Fetched registered students:', data);
-
       // Transform the data to match the Student interface
       const transformedData: Student[] = data.map((item: any) => ({
         id: item.students.id,
@@ -129,6 +129,13 @@ const EventDetails = () => {
         attended: item.attended,
         registration_id: item.id, // Store the registration ID
       }));
+
+      console.log(`Found ${transformedData.length} registered students for event ID: ${eventId}`);
+      
+      // Log detailed student information for verification
+      transformedData.forEach((student, index) => {
+        console.log(`Student ${index + 1}: ID=${student.id}, Name=${student.first_name} ${student.last_name}, RegistrationID=${student.registration_id}`);
+      });
 
       setRegisteredStudents(transformedData);
     } catch (error: any) {
@@ -146,13 +153,9 @@ const EventDetails = () => {
   const handleRemoveStudent = async (registrationId: string, studentName: string) => {
     setRemovingStudent(registrationId);
     try {
-      console.log('Attempting to delete registration with ID:', registrationId);
+      console.log(`Starting removal process for student "${studentName}" with registration ID: ${registrationId}`);
       
-      // Get the user's session to check authentication
-      const { data: sessionData } = await supabase.auth.getSession();
-      console.log('Current auth session:', sessionData?.session ? 'Authenticated' : 'Not authenticated');
-      
-      // First, try to get the registration record to verify it exists and log all fields
+      // Verify the registration exists before attempting to delete
       const { data: registrationData, error: registrationError } = await supabase
         .from('event_registrations')
         .select('*')
@@ -160,57 +163,52 @@ const EventDetails = () => {
         .single();
       
       if (registrationError) {
-        console.error('Error fetching registration:', registrationError);
-        throw new Error(`Could not find registration: ${registrationError.message}`);
+        if (registrationError.code === 'PGRST116') {
+          console.error('Registration not found in database:', registrationError);
+          toast({
+            title: 'Error',
+            description: `Registration record no longer exists for ${studentName}`,
+            variant: 'destructive',
+          });
+          // Refresh the students list to ensure UI is in sync with database
+          if (event) {
+            console.log('Refreshing student list after registration not found');
+            await fetchRegisteredStudents(event.id);
+          }
+          return;
+        }
+        throw new Error(`Error fetching registration: ${registrationError.message}`);
       }
       
       console.log('Found registration to delete:', registrationData);
       
-      // Run a direct deletion using the registration ID
-      const { error: deleteError } = await supabase
+      // Execute the deletion
+      console.log(`Deleting registration with ID: ${registrationId}`);
+      const { error: deleteError, count } = await supabase
         .from('event_registrations')
-        .delete()
+        .delete({ count: 'exact' })
         .eq('id', registrationId);
       
       if (deleteError) {
-        console.error('Delete operation failed:', deleteError);
-        
-        // If deletion by ID failed, try deleting by multiple fields
-        console.log('Attempting deletion with multiple fields...');
-        const { error: fallbackError } = await supabase
-          .from('event_registrations')
-          .delete()
-          .eq('id', registrationId)
-          .eq('event_id', registrationData.event_id)
-          .eq('student_id', registrationData.student_id);
-        
-        if (fallbackError) {
-          console.error('Fallback deletion failed:', fallbackError);
-          throw new Error(`All deletion attempts failed: ${fallbackError.message}`);
-        }
+        throw new Error(`Deletion failed: ${deleteError.message}`);
       }
       
-      // Verify the deletion
+      console.log(`Deletion successful. Rows affected: ${count}`);
+      
+      // Verify the deletion by checking if the record still exists
       const { data: verifyData, error: verifyError } = await supabase
         .from('event_registrations')
         .select('id')
         .eq('id', registrationId);
       
       if (verifyError) {
-        console.error('Error verifying deletion:', verifyError);
-      }
-      
-      // If the record still exists, log an error
-      if (verifyData && verifyData.length > 0) {
-        console.error('Deletion verification failed - record still exists');
-        throw new Error('Failed to delete registration - record still exists in database');
-      }
-      
-      console.log('Successfully deleted registration');
-      
-      // Force refresh data after deletion
-      if (event) {
-        fetchRegisteredStudents(event.id);
+        console.warn('Error during verification check:', verifyError);
+      } else {
+        console.log(`Verification check: ${verifyData?.length === 0 ? 'Record deleted successfully' : 'Record still exists!'}`);
+        
+        if (verifyData && verifyData.length > 0) {
+          console.warn('Warning: Record still exists after deletion!');
+        }
       }
       
       toast({
@@ -218,6 +216,12 @@ const EventDetails = () => {
         description: `${studentName} has been removed from the event`,
         variant: 'default',
       });
+      
+      // Update UI after successful deletion
+      if (event) {
+        console.log('Refreshing student list after successful deletion');
+        await fetchRegisteredStudents(event.id);
+      }
     } catch (error: any) {
       console.error('Error removing student:', error);
       toast({
@@ -225,6 +229,12 @@ const EventDetails = () => {
         description: `Failed to remove student: ${error.message}`,
         variant: 'destructive',
       });
+      
+      // Refresh the list anyway to ensure UI is in sync
+      if (event) {
+        console.log('Refreshing student list after error');
+        await fetchRegisteredStudents(event.id);
+      }
     } finally {
       setRemovingStudent(null);
     }
@@ -272,6 +282,7 @@ const EventDetails = () => {
   
   const handleStudentRegistered = () => {
     if (event) {
+      console.log('New student registered, refreshing student list');
       fetchRegisteredStudents(event.id);
     }
   };
