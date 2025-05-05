@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -6,11 +7,13 @@ import { Search } from 'lucide-react';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 interface Student {
   id: string;
   first_name: string;
   last_name: string;
+  avatar_url?: string | null;
 }
 
 interface StudentSignupDialogProps {
@@ -47,7 +50,7 @@ const StudentSignupDialog = ({
     try {
       const { data, error } = await supabase
         .from('students')
-        .select('id, first_name, last_name')
+        .select('id, first_name, last_name, avatar_url')
         .eq('gym_id', gymId);
 
       if (error) {
@@ -133,6 +136,11 @@ const StudentSignupDialog = ({
     }
   };
 
+  // Get initials for avatar fallback
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
@@ -158,14 +166,22 @@ const StudentSignupDialog = ({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
+                    <TableHead>Student</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredStudents.map((student) => (
                     <TableRow key={student.id}>
-                      <TableCell>{student.first_name} {student.last_name}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar>
+                            <AvatarImage src={student.avatar_url || ''} alt={`${student.first_name} ${student.last_name}`} />
+                            <AvatarFallback>{getInitials(student.first_name, student.last_name)}</AvatarFallback>
+                          </Avatar>
+                          <span>{student.first_name} {student.last_name}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
                         <Button 
                           size="sm" 
