@@ -132,7 +132,7 @@ const EventDetails = () => {
     }
   };
 
-  // New function to remove a student from the event
+  // Modified function to remove a student from the event
   const handleRemoveStudent = async (registrationId: string, studentName: string) => {
     setRemovingStudent(registrationId);
     try {
@@ -145,16 +145,16 @@ const EventDetails = () => {
         throw error;
       }
 
+      // Update the local state by filtering out the removed student
+      setRegisteredStudents(prevStudents => 
+        prevStudents.filter(student => student.registration_id !== registrationId)
+      );
+
       toast({
         title: 'Success',
         description: `${studentName} has been removed from the event`,
         variant: 'default',
       });
-
-      // Refresh the student list
-      if (event) {
-        fetchRegisteredStudents(event.id);
-      }
     } catch (error: any) {
       console.error('Error removing student:', error);
       toast({
