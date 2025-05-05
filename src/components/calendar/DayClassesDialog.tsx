@@ -248,6 +248,14 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
     return instructorId;
   };
 
+  // Format event type to be properly capitalized, converting snake_case to Title Case
+  const formatEventType = (type: string) => {
+    return type
+      .split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
   // Helper to sort classes by start time
   const sortedClasses = [...classes].sort((a, b) => {
     return a.start_time.localeCompare(b.start_time);
@@ -351,7 +359,7 @@ export const DayClassesDialog: React.FC<DayClassesDialogProps> = ({
                             <Badge variant="outline" className="ml-2">Recurring</Badge>
                           )}
                         </TableCell>
-                        <TableCell>{event.type}</TableCell>
+                        <TableCell>{formatEventType(event.type)}</TableCell>
                         <TableCell>{event.location}</TableCell>
                       </TableRow>
                     ))}
