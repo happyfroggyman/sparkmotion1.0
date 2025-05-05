@@ -40,9 +40,10 @@ interface Event {
 interface ClassCalendarProps {
   filterInstructor?: string;
   onUpdateInstructors?: (instructors: string[]) => void;
+  showEvents?: boolean;
 }
 
-export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCalendarProps) {
+export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvents = true }: ClassCalendarProps) {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [classes, setClasses] = useState<Class[]>([]);
@@ -56,11 +57,12 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   const prevFilterInstructor = useRef(filterInstructor);
   const prevViewDate = useRef(viewDate);
   const prevView = useRef(view);
+  const prevShowEvents = useRef(showEvents);
 
   // Debug re-renders only when dependencies change
   useEffect(() => {
     renderCount.current += 1;
-    console.log(`ClassCalendar rendered ${renderCount.current} times`);
+    console.log(`ClassCalendar rendered ${renderCount.current} times`, { showEvents });
   });
 
   // Memoize profile.gym_id to prevent re-renders
@@ -105,7 +107,12 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
   // Fetch events from Supabase
   useEffect(() => {
     const fetchEvents = async () => {
-      if (!gymId) return;
+      if (!gymId || !showEvents) {
+        // Skip fetching events if showEvents is false
+        console.log('Skipping events fetch:', showEvents ? 'gymId not available' : 'showEvents is false');
+        setEvents([]);
+        return;
+      }
 
       try {
         const { data, error } = await supabase
@@ -129,7 +136,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     };
 
     fetchEvents();
-  }, [gymId, toast]);
+  }, [gymId, toast, showEvents]);
 
   // Generate events using useMemo - only run when dependencies actually change
   const calendarEvents = useMemo(() => {
@@ -139,6 +146,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
       prevViewDate.current.getMonth() === viewDate.getMonth() &&
       prevViewDate.current.getFullYear() === viewDate.getFullYear() &&
       prevView.current === view &&
+      prevShowEvents.current === showEvents &&
       !classes.length && 
       !events.length
     ) {
@@ -149,11 +157,12 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
     prevFilterInstructor.current = filterInstructor;
     prevViewDate.current = viewDate;
     prevView.current = view;
+    prevShowEvents.current = showEvents;
     
     // Log only when we're actually regenerating
-    console.log('Generating calendar events...');
+    console.log('Generating calendar events...', { showEvents });
 
-    if (!classes.length && !events.length) return [];
+    if (!classes.length && (!events.length || !showEvents)) return [];
     
     const filteredClasses = filterInstructor 
       ? classes.filter(cls => cls.instructor === filterInstructor)
@@ -230,33 +239,60 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
       }
     });
 
-    // Add events from the events table
-    events.forEach(event => {
-      if (event.is_recurring && event.day_of_week) {
-        // For recurring events, generate events for each matching day in the view range
-        const dayOfWeekIndex = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-          .findIndex(day => day === event.day_of_week?.toLowerCase());
-          
-        if (dayOfWeekIndex !== -1) {
-          // Start from view start and find the first occurrence of this day of week
-          let currentDate = viewStart.clone();
-          if (currentDate.day() !== dayOfWeekIndex) {
-            currentDate = currentDate.day(dayOfWeekIndex);
-            if (currentDate.isBefore(viewStart)) {
+    // Add events from the events table if showEvents is true
+    if (showEvents) {
+      events.forEach(event => {
+        if (event.is_recurring && event.day_of_week) {
+          // For recurring events, generate events for each matching day in the view range
+          const dayOfWeekIndex = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+            .findIndex(day => day === event.day_of_week?.toLowerCase());
+            
+          if (dayOfWeekIndex !== -1) {
+            // Start from view start and find the first occurrence of this day of week
+            let currentDate = viewStart.clone();
+            if (currentDate.day() !== dayOfWeekIndex) {
+              currentDate = currentDate.day(dayOfWeekIndex);
+              if (currentDate.isBefore(viewStart)) {
+                currentDate.add(1, 'week');
+              }
+            }
+            
+            // Generate events for all occurrences in the view range
+            while (currentDate.isSameOrBefore(viewEnd)) {
+              const [startHours, startMinutes] = event.start_time.split(':').map(Number);
+              const [endHours, endMinutes] = event.end_time.split(':').map(Number);
+              
+              const eventStart = currentDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+              const eventEnd = currentDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+              
+              newEvents.push({
+                id: `event-${event.id}-${currentDate.format('YYYY-MM-DD')}`,
+                title: `${event.name} (${event.type})`,
+                start: eventStart,
+                end: eventEnd,
+                allDay: false,
+                resource: event,
+                eventType: 'event'
+              });
+              
+              // Move to next week
               currentDate.add(1, 'week');
             }
           }
+        } else if (event.date) {
+          // For non-recurring events
+          const eventDate = moment(event.date);
           
-          // Generate events for all occurrences in the view range
-          while (currentDate.isSameOrBefore(viewEnd)) {
+          // Only include if it falls within the view range
+          if (eventDate.isBetween(viewStart, viewEnd, null, '[]')) {
             const [startHours, startMinutes] = event.start_time.split(':').map(Number);
             const [endHours, endMinutes] = event.end_time.split(':').map(Number);
             
-            const eventStart = currentDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
-            const eventEnd = currentDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+            const eventStart = eventDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+            const eventEnd = eventDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
             
             newEvents.push({
-              id: `event-${event.id}-${currentDate.format('YYYY-MM-DD')}`,
+              id: `event-${event.id}`,
               title: `${event.name} (${event.type})`,
               start: eventStart,
               end: eventEnd,
@@ -264,39 +300,14 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors }: ClassCa
               resource: event,
               eventType: 'event'
             });
-            
-            // Move to next week
-            currentDate.add(1, 'week');
           }
         }
-      } else if (event.date) {
-        // For non-recurring events
-        const eventDate = moment(event.date);
-        
-        // Only include if it falls within the view range
-        if (eventDate.isBetween(viewStart, viewEnd, null, '[]')) {
-          const [startHours, startMinutes] = event.start_time.split(':').map(Number);
-          const [endHours, endMinutes] = event.end_time.split(':').map(Number);
-          
-          const eventStart = eventDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
-          const eventEnd = eventDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
-          
-          newEvents.push({
-            id: `event-${event.id}`,
-            title: `${event.name} (${event.type})`,
-            start: eventStart,
-            end: eventEnd,
-            allDay: false,
-            resource: event,
-            eventType: 'event'
-          });
-        }
-      }
-    });
+      });
+    }
     
     console.log('Generated calendar events:', newEvents.length);
     return newEvents;
-  }, [classes, events, viewDate, view, filterInstructor]);
+  }, [classes, events, viewDate, view, filterInstructor, showEvents]);
 
   // Memoize the handleDayClick function
   const handleDayClick = useCallback((date: Date) => {
