@@ -137,21 +137,19 @@ const EventDetails = () => {
     try {
       console.log('Attempting to delete registration with ID:', registrationId);
       
-      // Call our Supabase Edge Function to delete the registration
-      const { data, error } = await supabase.functions.invoke('delete_event_registration', {
-        body: { registration_id: registrationId }
-      });
+      // Attempt direct deletion using registration ID
+      const { data: deleteData, error: deleteError } = await supabase
+        .from('event_registrations')
+        .delete()
+        .eq('id', registrationId)
+        .select();
       
-      if (error) {
-        console.error('Error invoking edge function:', error);
-        throw new Error(`Edge function error: ${error.message}`);
+      if (deleteError) {
+        console.error('Error deleting registration:', deleteError);
+        throw new Error(`Delete operation failed: ${deleteError.message}`);
       }
       
-      if (!data?.success) {
-        throw new Error(`Failed to delete registration: ${data?.error || 'Unknown error'}`);
-      }
-      
-      console.log('Edge function response:', data);
+      console.log('Delete operation result:', deleteData);
       
       // Verify the deletion by checking the database
       const { data: verifyData, error: verifyError } = await supabase
@@ -165,7 +163,8 @@ const EventDetails = () => {
       
       // If the record still exists, something went wrong
       if (verifyData && verifyData.length > 0) {
-        throw new Error('Registration record still exists after deletion attempt');
+        console.error('Record still exists after deletion attempt');
+        throw new Error('Failed to delete registration - record still exists in database');
       }
       
       console.log('Successfully deleted registration');
