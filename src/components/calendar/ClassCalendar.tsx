@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Calendar, momentLocalizer, View } from 'react-big-calendar';
 import moment from 'moment';
@@ -95,11 +96,19 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
 
         if (data) {
           console.log(`Fetched ${data.length} classes for calendar`);
-          setClasses(data as Class[]);
+          
+          // Map the database fields to match our required Class type
+          // Ensuring is_recurring is always set (not optional)
+          const mappedClasses: Class[] = data.map(cls => ({
+            ...cls,
+            is_recurring: cls.is_recurring ?? false, // Default to false if null/undefined
+          }));
+          
+          setClasses(mappedClasses);
           
           // Extract unique instructors for filtering
           if (onUpdateInstructors) {
-            const instructors = [...new Set(data.map(cls => cls.instructor))];
+            const instructors = [...new Set(mappedClasses.map(cls => cls.instructor))];
             onUpdateInstructors(instructors);
           }
         }

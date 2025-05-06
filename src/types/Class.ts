@@ -16,7 +16,7 @@ export interface Class {
   max_students: number;
   created_at: string;
   class_type_id?: string;
-  is_recurring?: boolean;
+  is_recurring: boolean; // Changed from optional to required
   day_of_week?: string;
   
   // For compatibility with the legacy schema
