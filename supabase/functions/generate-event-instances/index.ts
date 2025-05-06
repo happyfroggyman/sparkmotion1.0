@@ -1,6 +1,6 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.38.4'
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,39 +19,40 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-    // Calculate date range for generating instances (current date to 4 weeks ahead)
-    const today = new Date()
-    const fourWeeksLater = new Date(today)
-    fourWeeksLater.setDate(fourWeeksLater.getDate() + 28)
+    // Calculate date range (current date to 4 weeks in the future)
+    const startDate = new Date()
+    const endDate = new Date(startDate)
+    endDate.setDate(endDate.getDate() + 28) // 4 weeks
 
     // Format dates for the function call
-    const startDate = today.toISOString().split('T')[0]
-    const endDate = fourWeeksLater.toISOString().split('T')[0]
+    const startDateStr = startDate.toISOString().split('T')[0]
+    const endDateStr = endDate.toISOString().split('T')[0]
 
-    console.log(`Generating event instances from ${startDate} to ${endDate}`)
+    console.log(`Generating event instances from ${startDateStr} to ${endDateStr}`)
 
     // Call the database function to generate event instances
     const { data, error } = await supabase.rpc('generate_event_instances', {
-      start_date: startDate,
-      end_date: endDate
+      start_date: startDateStr,
+      end_date: endDateStr
     })
 
     if (error) throw error
 
     console.log(`Generated ${data} new event instances`)
 
-    // Cleanup expired event instances
-    const { data: cleanupData, error: cleanupError } = await supabase.rpc('cleanup_expired_event_instances')
+    // Run the migration function to associate existing registrations with instances
+    const { data: migrateData, error: migrateError } = await supabase.rpc('migrate_event_registrations_to_instances')
     
-    if (cleanupError) throw cleanupError
+    if (migrateError) throw migrateError
     
-    console.log(`Cleaned up ${cleanupData} expired event instances`)
+    console.log(`Migrated ${migrateData} event registrations to instances`)
 
     return new Response(
       JSON.stringify({ 
-        message: 'Event instances generated and expired instances cleaned up',
+        success: true,
         generated: data,
-        cleaned: cleanupData
+        migrated: migrateData,
+        message: `Generated ${data} event instances and migrated ${migrateData} registrations` 
       }),
       { 
         headers: { 
@@ -64,7 +65,10 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error:', error.message)
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ 
+        success: false,
+        error: error.message 
+      }),
       { 
         headers: { 
           ...corsHeaders,

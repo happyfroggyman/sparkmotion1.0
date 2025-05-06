@@ -1,7 +1,7 @@
 
 import { Database } from '@/integrations/supabase/types';
 
-// Define the DatabaseClass type alias
+// Define the DatabaseClass type
 type DatabaseClass = Database['public']['Tables']['classes']['Row'];
 
 // Export the Class interface that extends the DatabaseClass

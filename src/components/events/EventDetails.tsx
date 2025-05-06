@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -6,7 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Calendar, Clock, MapPin, Users, UserPlus, UserX, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { format } from 'date-fns';
+import { format, parseISO, isAfter } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
@@ -22,6 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Event {
   id: string;
@@ -55,18 +57,7 @@ interface Student {
   last_name: string;
   registration_date: string;
   attended: boolean | null;
-  registration_id?: string; // Added to store the registration ID for removal
-}
-
-// Define the Registration interface with event_instance_id
-interface Registration {
-  id: string;
-  event_id?: string; // Keep for backward compatibility
-  event_instance_id?: string; // New field
-  student_id: string;
-  registration_date: string;
-  attended: boolean | null;
-  notes: string | null;
+  registration_id?: string;
 }
 
 const EventDetails = () => {
@@ -84,6 +75,7 @@ const EventDetails = () => {
   const [showRemoveDialog, setShowRemoveDialog] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { profile } = useAuth();
 
   useEffect(() => {
     const fetchEventDetails = async () => {
@@ -105,14 +97,41 @@ const EventDetails = () => {
         console.log('Fetched event details:', data);
         setEvent(data);
 
-        // Fetch or create event instances for the event
-        await fetchEventInstances(data.id, data.is_recurring);
+        // Check if event_instances table exists and fetch instances
+        try {
+          // First try to generate instances to ensure we have data
+          await supabase.functions.invoke('generate-event-instances', {
+            method: 'POST',
+          });
+          
+          console.log('Successfully generated event instances');
+          
+          // Fetch or create event instances for the event
+          await fetchEventInstances(data.id, data.is_recurring);
+        } catch (instanceError: any) {
+          console.error('Error handling event instances:', instanceError);
+          
+          // If the table doesn't exist, show a more user-friendly error
+          if (instanceError.message && instanceError.message.includes("relation") && instanceError.message.includes("does not exist")) {
+            toast({
+              title: "Database Setup Required",
+              description: "The event_instances table needs to be created. Please run the SQL migration.",
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "Error",
+              description: "Could not load event instances. Please try again later.",
+              variant: "destructive",
+            });
+          }
+        }
       } catch (error: any) {
         console.error('Error fetching event details:', error);
         toast({
-          title: 'Error',
-          description: 'Could not load event details',
-          variant: 'destructive',
+          title: "Error",
+          description: "Could not load event details",
+          variant: "destructive",
         });
       } finally {
         setLoading(false);
@@ -125,16 +144,23 @@ const EventDetails = () => {
   // Fetch or create event instances for a given event
   const fetchEventInstances = async (eventId: string, isRecurring: boolean) => {
     try {
+      const today = new Date().toISOString().split('T')[0];
+      
       // For recurring events, fetch upcoming instances
       if (isRecurring) {
         const { data: instances, error } = await supabase
           .from('event_instances')
           .select('*')
           .eq('event_id', eventId)
-          .gte('date', new Date().toISOString().split('T')[0])
+          .gte('date', today)
           .order('date', { ascending: true });
 
-        if (error) throw error;
+        if (error) {
+          if (error.code === '42P01') { // Table doesn't exist error code
+            throw new Error("The event_instances table does not exist. Please run the SQL migration.");
+          }
+          throw error;
+        }
 
         console.log('Fetched event instances:', instances);
         
@@ -146,124 +172,73 @@ const EventDetails = () => {
           // Fetch registered students for the current instance
           await fetchRegisteredStudents(eventId, instances[0].id);
         } else {
-          // If no instances were found, generate them
-          console.log('No instances found, attempting to generate instances');
-          await generateInstances(eventId);
+          console.log('No upcoming instances found for event:', eventId);
+          // For recurring events with no instances, we'll just show registrations for the event
+          await fetchRegisteredStudents(eventId);
         }
       } else {
-        // For non-recurring events, create a single instance if it doesn't exist
+        // For non-recurring events, get or create a single instance
         const { data: existingInstance, error: checkError } = await supabase
           .from('event_instances')
           .select('*')
           .eq('event_id', eventId)
           .maybeSingle();
           
-        if (checkError) throw checkError;
+        if (checkError && checkError.code !== 'PGRST116') {
+          throw checkError;
+        }
         
         if (existingInstance) {
           console.log('Found existing instance for non-recurring event:', existingInstance);
           setCurrentInstance(existingInstance);
           setSelectedInstanceId(existingInstance.id);
+          setUpcomingInstances([existingInstance]);
           
           // Fetch registered students for this instance
           await fetchRegisteredStudents(eventId, existingInstance.id);
-        } else {
-          // Create a new instance for this non-recurring event
-          const { data: eventData } = await supabase
-            .from('events')
-            .select('date, start_time, end_time')
-            .eq('id', eventId)
-            .single();
-            
-          if (!eventData || !eventData.date) {
-            throw new Error('Event data not found or date is missing');
+        } else if (event) {
+          console.log('No instance found for non-recurring event. Creating one...');
+          try {
+            // Try to create a single instance for this non-recurring event
+            if (event.date) {
+              const { data: newInstance, error: createError } = await supabase
+                .from('event_instances')
+                .insert({
+                  event_id: eventId,
+                  date: event.date,
+                  start_time: event.start_time,
+                  end_time: event.end_time
+                })
+                .select()
+                .single();
+                
+              if (createError) throw createError;
+              
+              console.log('Created new instance for non-recurring event:', newInstance);
+              setCurrentInstance(newInstance);
+              setSelectedInstanceId(newInstance.id);
+              setUpcomingInstances([newInstance]);
+              
+              // Fetch registered students for the new instance
+              await fetchRegisteredStudents(eventId, newInstance.id);
+            } else {
+              // If there's no date for a non-recurring event, just get registrations for the event
+              await fetchRegisteredStudents(eventId);
+            }
+          } catch (createError) {
+            console.error('Error creating instance for non-recurring event:', createError);
+            // Fall back to fetching registrations for the event directly
+            await fetchRegisteredStudents(eventId);
           }
-          
-          const { data: newInstance, error: createError } = await supabase
-            .from('event_instances')
-            .insert({
-              event_id: eventId,
-              date: eventData.date,
-              start_time: eventData.start_time,
-              end_time: eventData.end_time
-            })
-            .select()
-            .single();
-            
-          if (createError) throw createError;
-          
-          console.log('Created new instance for non-recurring event:', newInstance);
-          setCurrentInstance(newInstance);
-          setSelectedInstanceId(newInstance.id);
-          
-          // Fetch registered students for the new instance
-          await fetchRegisteredStudents(eventId, newInstance.id);
+        } else {
+          // Just fetch registrations for the event
+          await fetchRegisteredStudents(eventId);
         }
       }
     } catch (error: any) {
       console.error('Error handling event instances:', error);
-      toast({
-        title: 'Error',
-        description: 'Could not load event instances',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  // Generate instances for an event using the database function
-  const generateInstances = async (eventId: string) => {
-    try {
-      // Call our function to generate instances for the next 4 weeks
-      const today = new Date().toISOString().split('T')[0];
-      const fourWeeksLater = new Date();
-      fourWeeksLater.setDate(fourWeeksLater.getDate() + 28);
-      
-      const { data, error } = await supabase.rpc(
-        'generate_event_instances',
-        { 
-          start_date: today,
-          end_date: fourWeeksLater.toISOString().split('T')[0]
-        }
-      );
-      
-      if (error) throw error;
-      
-      console.log(`Generated ${data} new event instances`);
-      
-      // Fetch the newly generated instances
-      const { data: instances, error: fetchError } = await supabase
-        .from('event_instances')
-        .select('*')
-        .eq('event_id', eventId)
-        .gte('date', today)
-        .order('date', { ascending: true });
-        
-      if (fetchError) throw fetchError;
-      
-      console.log('Fetched newly generated instances:', instances);
-      
-      if (instances && instances.length > 0) {
-        setUpcomingInstances(instances);
-        setCurrentInstance(instances[0]);
-        setSelectedInstanceId(instances[0].id);
-        
-        // Fetch registered students for the current instance
-        await fetchRegisteredStudents(eventId, instances[0].id);
-      } else {
-        console.error('No instances were generated');
-        toast({
-          title: 'Error',
-          description: 'Could not generate event instances',
-          variant: 'destructive',
-        });
-      }
-    } catch (error: any) {
-      console.error('Error generating instances:', error);
-      toast({
-        title: 'Error',
-        description: `Failed to generate instances: ${error.message}`,
-        variant: 'destructive',
-      });
+      // If we can't access instances, just get registrations for the event
+      await fetchRegisteredStudents(eventId);
     }
   };
 
@@ -297,11 +272,44 @@ const EventDetails = () => {
       const { data, error } = await query;
 
       if (error) {
+        if (error.code === '42703' && error.message?.includes('event_instance_id')) {
+          console.log('event_instance_id column does not exist, falling back to event_id query');
+          // If the event_instance_id column doesn't exist yet, fall back to just querying by event_id
+          const { data: fallbackData, error: fallbackError } = await supabase
+            .from('event_registrations')
+            .select(`
+              id,
+              registration_date,
+              attended,
+              students:student_id (
+                id,
+                first_name,
+                last_name
+              )
+            `)
+            .eq('event_id', eventId);
+            
+          if (fallbackError) throw fallbackError;
+          
+          // Transform the data to match the Student interface
+          const transformedData: Student[] = (fallbackData || []).map((item: any) => ({
+            id: item.students.id,
+            first_name: item.students.first_name,
+            last_name: item.students.last_name,
+            registration_date: item.registration_date,
+            attended: item.attended,
+            registration_id: item.id, // Store the registration ID
+          }));
+          
+          setRegisteredStudents(transformedData);
+          console.log(`Found ${transformedData.length} registered students with fallback query`);
+          return;
+        }
         throw error;
       }
 
       // Transform the data to match the Student interface
-      const transformedData: Student[] = data.map((item: any) => ({
+      const transformedData: Student[] = (data || []).map((item: any) => ({
         id: item.students.id,
         first_name: item.students.first_name,
         last_name: item.students.last_name,
@@ -321,10 +329,11 @@ const EventDetails = () => {
     } catch (error: any) {
       console.error('Error fetching registered students:', error);
       toast({
-        title: 'Error',
-        description: 'Could not load registered students',
-        variant: 'destructive',
+        title: "Error",
+        description: "Could not load registered students",
+        variant: "destructive",
       });
+      setRegisteredStudents([]);
     } finally {
       setLoadingStudents(false);
     }
@@ -369,14 +378,16 @@ const EventDetails = () => {
         if (registrationError.code === 'PGRST116') {
           console.error('Registration not found in database:', registrationError);
           toast({
-            title: 'Error',
+            title: "Error",
             description: `Registration record no longer exists for ${name}`,
-            variant: 'destructive',
+            variant: "destructive",
           });
           // Refresh the students list to ensure UI is in sync with database
           if (event && currentInstance) {
             console.log('Refreshing student list after registration not found');
             await fetchRegisteredStudents(event.id, currentInstance.id);
+          } else if (event) {
+            await fetchRegisteredStudents(event.id);
           }
           return;
         }
@@ -415,28 +426,32 @@ const EventDetails = () => {
       }
       
       toast({
-        title: 'Success',
+        title: "Success",
         description: `${name} has been removed from the event`,
-        variant: 'default',
+        variant: "default",
       });
       
       // Update UI after successful deletion
       if (event && currentInstance) {
         console.log('Refreshing student list after successful deletion');
         await fetchRegisteredStudents(event.id, currentInstance.id);
+      } else if (event) {
+        await fetchRegisteredStudents(event.id);
       }
     } catch (error: any) {
       console.error('Error removing student:', error);
       toast({
-        title: 'Error',
+        title: "Error",
         description: `Failed to remove student: ${error.message}`,
-        variant: 'destructive',
+        variant: "destructive",
       });
       
       // Refresh the list anyway to ensure UI is in sync
       if (event && currentInstance) {
         console.log('Refreshing student list after error');
         await fetchRegisteredStudents(event.id, currentInstance.id);
+      } else if (event) {
+        await fetchRegisteredStudents(event.id);
       }
     } finally {
       setRemovingStudent(null);
@@ -465,6 +480,15 @@ const EventDetails = () => {
     }
   };
 
+  // Format date for display
+  const formatDate = (dateString: string) => {
+    try {
+      return format(new Date(dateString), 'EEEE, MMMM d, yyyy');
+    } catch (e) {
+      return dateString;
+    }
+  };
+
   // Format day of week for display
   const formatDayOfWeek = (day: string | null) => {
     if (!day) return '';
@@ -484,9 +508,13 @@ const EventDetails = () => {
   };
   
   const handleStudentRegistered = () => {
-    if (event && currentInstance) {
-      console.log('New student registered, refreshing student list');
-      fetchRegisteredStudents(event.id, currentInstance.id);
+    if (event) {
+      if (currentInstance) {
+        console.log('New student registered, refreshing student list');
+        fetchRegisteredStudents(event.id, currentInstance.id);
+      } else {
+        fetchRegisteredStudents(event.id);
+      }
     }
   };
 
@@ -562,9 +590,9 @@ const EventDetails = () => {
                 <Calendar className="h-5 w-5 mr-2 text-muted-foreground" />
                 <span>
                   {currentInstance 
-                    ? format(new Date(currentInstance.date), 'MMMM d, yyyy')
+                    ? formatDate(currentInstance.date)
                     : event?.is_recurring 
-                      ? `Every ${formatDayOfWeek(event.day_of_week)}` 
+                      ? `Every ${formatDayOfWeek(event.day_of_week)}`
                       : event?.date 
                         ? format(new Date(event.date), 'MMMM d, yyyy')
                         : 'Date not specified'}
@@ -594,9 +622,9 @@ const EventDetails = () => {
 
               <div>
                 <h3 className="text-lg font-semibold mb-2">Description</h3>
-                <p className="text-muted-foreground">
+                <div className="text-muted-foreground">
                   {event.description || 'No description provided.'}
-                </p>
+                </div>
               </div>
 
               <Separator />
@@ -607,7 +635,7 @@ const EventDetails = () => {
                   <Button 
                     size="sm" 
                     onClick={handleOpenSignupDialog}
-                    disabled={!currentInstance || registeredStudents.length >= (event?.max_participants || 0)}
+                    disabled={!profile?.gym_id || !currentInstance || registeredStudents.length >= (event?.max_participants || 0)}
                   >
                     <UserPlus className="h-4 w-4 mr-2" /> 
                     Register Student
@@ -615,9 +643,9 @@ const EventDetails = () => {
                 </div>
                 
                 {registeredStudents.length >= (event?.max_participants || 0) && (
-                  <p className="text-yellow-500 text-sm mb-2">
+                  <div className="text-yellow-500 text-sm mb-2">
                     This event has reached its maximum capacity.
-                  </p>
+                  </div>
                 )}
                 
                 {loadingStudents ? (
@@ -640,13 +668,15 @@ const EventDetails = () => {
                           <TableCell>{student.first_name} {student.last_name}</TableCell>
                           <TableCell>{format(new Date(student.registration_date), 'MMM d, yyyy')}</TableCell>
                           <TableCell>
-                            {student.attended === null ? (
-                              <Badge variant="outline">Not recorded</Badge>
-                            ) : student.attended ? (
-                              <Badge variant="success">Present</Badge>
-                            ) : (
-                              <Badge variant="destructive">Absent</Badge>
-                            )}
+                            <div className="inline-block">
+                              {student.attended === null ? (
+                                <Badge variant="outline">Not recorded</Badge>
+                              ) : student.attended ? (
+                                <Badge variant="success">Present</Badge>
+                              ) : (
+                                <Badge variant="destructive">Absent</Badge>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-right">
                             <TooltipProvider>
@@ -655,23 +685,23 @@ const EventDetails = () => {
                                   <Button 
                                     variant="destructive" 
                                     size="icon"
-                                    className="h-5 w-5 p-0"
+                                    className="h-7 w-7"
                                     onClick={() => handleOpenRemoveDialog(
                                       student.registration_id!, 
                                       `${student.first_name} ${student.last_name}`,
                                       student.id
                                     )}
-                                    disabled={removingStudent === student.registration_id}
+                                    disabled={!!removingStudent}
                                   >
                                     {removingStudent === student.registration_id ? (
-                                      <div className="h-2 w-2 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                      <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                                     ) : (
-                                      <Trash2 className="h-2 w-2" />
+                                      <Trash2 className="h-3 w-3" />
                                     )}
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>
-                                  <p>Remove student from event</p>
+                                  <div>Remove student from event</div>
                                 </TooltipContent>
                               </Tooltip>
                             </TooltipProvider>
@@ -681,9 +711,41 @@ const EventDetails = () => {
                     </TableBody>
                   </Table>
                 ) : (
-                  <p className="text-muted-foreground">No students registered for this event yet.</p>
+                  <div className="text-muted-foreground py-4 text-center">No students registered for this event yet.</div>
                 )}
               </div>
+              
+              {event.is_recurring && upcomingInstances.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <h3 className="text-lg font-semibold mb-2">Upcoming Instances</h3>
+                    <div className="overflow-auto max-h-60">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Time</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {upcomingInstances.map((instance) => (
+                            <TableRow 
+                              key={instance.id}
+                              className={selectedInstanceId === instance.id ? "bg-muted" : ""}
+                              onClick={() => handleChangeInstance(instance.id)}
+                              style={{ cursor: 'pointer' }}
+                            >
+                              <TableCell>{formatDate(instance.date)}</TableCell>
+                              <TableCell>{formatTime(instance.start_time)} - {formatTime(instance.end_time)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </CardContent>
           <CardFooter>
@@ -692,13 +754,13 @@ const EventDetails = () => {
         </Card>
         
         {/* Student Signup Dialog */}
-        {showSignupDialog && event && currentInstance && (
+        {showSignupDialog && event && currentInstance && profile?.gym_id && (
           <StudentSignupDialog 
             open={showSignupDialog}
             onClose={handleCloseSignupDialog}
             eventId={event.id}
             eventInstanceId={currentInstance.id}
-            gymId={event.gym_id}
+            gymId={profile.gym_id}
             onStudentRegistered={handleStudentRegistered}
           />
         )}
