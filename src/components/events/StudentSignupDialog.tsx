@@ -1,16 +1,11 @@
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { 
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue 
-} from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { format } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface Student {
   id: string;
@@ -22,45 +17,44 @@ interface StudentSignupDialogProps {
   open: boolean;
   onClose: () => void;
   eventId: string;
-  eventInstanceId: string; // New prop for the event instance
+  eventInstanceId: string;
   gymId: string;
   onStudentRegistered?: () => void;
 }
 
-const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
-  open,
-  onClose,
-  eventId,
-  eventInstanceId,
-  gymId,
-  onStudentRegistered
-}) => {
+const StudentSignupDialog = ({ 
+  open, 
+  onClose, 
+  eventId, 
+  eventInstanceId, 
+  gymId, 
+  onStudentRegistered 
+}: StudentSignupDialogProps) => {
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [registering, setRegistering] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     if (open) {
-      fetchAvailableStudents();
+      fetchStudents();
     }
-  }, [open, eventId, eventInstanceId, gymId]);
+  }, [open, gymId]);
 
-  const fetchAvailableStudents = async () => {
+  const fetchStudents = async () => {
     setLoading(true);
     try {
-      // First, get all students for this gym
-      const { data: allStudents, error: studentsError } = await supabase
+      // Fetch all students for this gym
+      const { data, error } = await supabase
         .from('students')
         .select('id, first_name, last_name')
-        .eq('gym_id', gymId)
-        .order('first_name');
+        .eq('gym_id', gymId);
 
-      if (studentsError) throw studentsError;
+      if (error) throw error;
 
-      // Then, get students who are already registered for this specific event instance
-      const { data: registeredStudents, error: registeredError } = await supabase
+      // Fetch students already registered for this event instance
+      const { data: registeredData, error: registeredError } = await supabase
         .from('event_registrations')
         .select('student_id')
         .eq('event_instance_id', eventInstanceId);
@@ -68,23 +62,20 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
       if (registeredError) throw registeredError;
 
       // Filter out students who are already registered
-      const registeredIds = registeredStudents.map(r => r.student_id);
-      const availableStudents = allStudents.filter(s => !registeredIds.includes(s.id));
+      const registeredStudentIds = registeredData.map(reg => reg.student_id);
+      const availableStudents = data.filter(student => !registeredStudentIds.includes(student.id));
 
-      console.log(`Found ${availableStudents.length} available students out of ${allStudents.length} total students`);
       setStudents(availableStudents);
       
-      // Set the first student as selected if available
+      // If there are available students, select the first one by default
       if (availableStudents.length > 0) {
         setSelectedStudentId(availableStudents[0].id);
-      } else {
-        setSelectedStudentId('');
       }
     } catch (error: any) {
-      console.error('Error fetching available students:', error);
+      console.error('Error fetching students:', error);
       toast({
         title: 'Error',
-        description: 'Could not load available students',
+        description: error.message || 'Failed to load students',
         variant: 'destructive',
       });
     } finally {
@@ -92,41 +83,40 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
     }
   };
 
-  const handleSignup = async () => {
+  const handleRegister = async () => {
     if (!selectedStudentId) {
       toast({
-        title: 'Error',
-        description: 'Please select a student',
+        title: 'Selection Required',
+        description: 'Please select a student to register',
         variant: 'destructive',
       });
       return;
     }
 
-    setSubmitting(true);
+    setRegistering(true);
     try {
-      // Create registration with event_instance_id instead of event_id
+      console.log(`Registering student ${selectedStudentId} for event instance ${eventInstanceId}`);
+      
+      // Create registration using the event_instance_id instead of event_id
       const { data, error } = await supabase
         .from('event_registrations')
         .insert({
-          event_id: eventId, // Keep for backward compatibility
-          event_instance_id: eventInstanceId, // New field
           student_id: selectedStudentId,
+          event_instance_id: eventInstanceId,
           registration_date: new Date().toISOString(),
-          attended: false
+          attended: null,
+          notes: null
         })
         .select();
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
-      console.log('Registration created:', data);
-      
       toast({
         title: 'Success',
-        description: 'Student registered for the event',
+        description: 'Student registered successfully',
       });
-      
+
+      // Callback to notify parent component of successful registration
       if (onStudentRegistered) {
         onStudentRegistered();
       }
@@ -135,17 +125,17 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
     } catch (error: any) {
       console.error('Error registering student:', error);
       toast({
-        title: 'Error',
-        description: error.message || 'Failed to register student',
+        title: 'Registration Failed',
+        description: error.message || 'Failed to register student for event',
         variant: 'destructive',
       });
     } finally {
-      setSubmitting(false);
+      setRegistering(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Register Student for Event</DialogTitle>
@@ -153,22 +143,24 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
             Select a student to register for this event.
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="grid gap-4 py-4">
-          {loading ? (
-            <div className="flex justify-center py-4">
-              <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
-            </div>
-          ) : students.length === 0 ? (
-            <p>No available students. All students are already registered for this event.</p>
-          ) : (
+
+        {loading ? (
+          <div className="flex justify-center py-6">
+            <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+          </div>
+        ) : students.length === 0 ? (
+          <div className="py-6 text-center">
+            <p className="text-muted-foreground">All students are already registered for this event.</p>
+          </div>
+        ) : (
+          <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="student">Select Student</Label>
-              <Select
-                value={selectedStudentId}
+              <Label htmlFor="student">Student</Label>
+              <Select 
+                value={selectedStudentId} 
                 onValueChange={setSelectedStudentId}
               >
-                <SelectTrigger id="student">
+                <SelectTrigger>
                   <SelectValue placeholder="Select a student" />
                 </SelectTrigger>
                 <SelectContent>
@@ -180,21 +172,18 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
                 </SelectContent>
               </Select>
             </div>
-          )}
-        </div>
-        
+          </div>
+        )}
+
         <DialogFooter>
-          <Button 
-            variant="outline" 
-            onClick={onClose}
-          >
+          <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button 
-            onClick={handleSignup}
-            disabled={loading || submitting || students.length === 0}
+            onClick={handleRegister}
+            disabled={registering || students.length === 0 || !selectedStudentId}
           >
-            {submitting ? 'Registering...' : 'Register'}
+            {registering ? 'Registering...' : 'Register'}
           </Button>
         </DialogFooter>
       </DialogContent>
