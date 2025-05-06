@@ -99,9 +99,11 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
           
           // Map the database fields to match our required Class type
           // Ensuring is_recurring is always set (not optional)
+          // Ensuring day_of_week is always a string (not null)
           const mappedClasses: Class[] = data.map(cls => ({
             ...cls,
             is_recurring: cls.is_recurring ?? false, // Default to false if null/undefined
+            day_of_week: cls.day_of_week || '', // Default to empty string if null/undefined
           }));
           
           setClasses(mappedClasses);
