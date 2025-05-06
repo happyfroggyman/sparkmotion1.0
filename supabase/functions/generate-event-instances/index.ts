@@ -36,14 +36,20 @@ serve(async (req) => {
       end_date: endDateStr
     })
 
-    if (error) throw error
+    if (error) {
+      console.error('Error generating event instances:', error)
+      throw error
+    }
 
     console.log(`Generated ${data} new event instances`)
 
     // Run the migration function to associate existing registrations with instances
     const { data: migrateData, error: migrateError } = await supabase.rpc('migrate_event_registrations_to_instances')
     
-    if (migrateError) throw migrateError
+    if (migrateError) {
+      console.error('Error migrating registrations:', migrateError)
+      throw migrateError
+    }
     
     console.log(`Migrated ${migrateData} event registrations to instances`)
 

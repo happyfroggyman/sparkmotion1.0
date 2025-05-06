@@ -87,21 +87,13 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
             .select('student_id')
             .eq('event_instance_id', eventInstanceId);
 
-          if (error) {
-            // If we get a column does not exist error, the migration hasn't been run yet
-            if (error.code === '42703' && error.message?.includes('event_instance_id')) {
-              console.log('event_instance_id column does not exist, falling back to event_id query');
-              fetchRegisteredStudentsByEventId();
-              return;
-            }
-            throw error;
-          }
+          if (error) throw error;
 
           console.log(`Found ${data?.length} registrations for event instance ${eventInstanceId}`);
           setRegisteredStudentIds(data?.map(reg => reg.student_id) || []);
         } catch (error: any) {
           console.error('Error fetching registrations by instance_id:', error);
-          // Fall back to event_id query
+          // Fall back to event_id query if needed
           fetchRegisteredStudentsByEventId();
         }
       } else {
@@ -164,29 +156,10 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
         registration_date: new Date().toISOString()
       };
 
-      // If we have an instance ID and the column exists, use it
       if (eventInstanceId) {
-        try {
-          // First, check if the event_instance_id column exists
-          const { error: checkError } = await supabase
-            .from('event_registrations')
-            .select('event_instance_id')
-            .limit(1);
-
-          // If we don't get a column doesn't exist error, we can use the column
-          if (!checkError || checkError.code !== '42703') {
-            registrationData.event_instance_id = eventInstanceId;
-          } else {
-            // Fall back to using event_id
-            registrationData.event_id = eventId;
-          }
-        } catch (error) {
-          console.warn('Error checking for event_instance_id column:', error);
-          // Continue by setting event_id
-          registrationData.event_id = eventId;
-        }
+        registrationData.event_instance_id = eventInstanceId;
       } else {
-        // No instance ID, use event_id
+        // Fallback to event_id if no instance ID is available
         registrationData.event_id = eventId;
       }
 
