@@ -156,9 +156,6 @@ const EventDetails = () => {
           .order('date', { ascending: true });
 
         if (error) {
-          if (error.code === '42P01') { // Table doesn't exist error code
-            throw new Error("The event_instances table does not exist. Please run the SQL migration.");
-          }
           throw error;
         }
 
@@ -173,8 +170,39 @@ const EventDetails = () => {
           await fetchRegisteredStudents(eventId, instances[0].id);
         } else {
           console.log('No upcoming instances found for event:', eventId);
-          // For recurring events with no instances, we'll just show registrations for the event
-          await fetchRegisteredStudents(eventId);
+          
+          // Try to generate instances using the edge function
+          try {
+            await supabase.functions.invoke('generate-event-instances', {
+              method: 'POST',
+            });
+            
+            // Try fetching instances again after generation
+            const { data: newInstances, error: newError } = await supabase
+              .from('event_instances')
+              .select('*')
+              .eq('event_id', eventId)
+              .gte('date', today)
+              .order('date', { ascending: true });
+              
+            if (newError) throw newError;
+            
+            if (newInstances && newInstances.length > 0) {
+              setUpcomingInstances(newInstances);
+              setCurrentInstance(newInstances[0]);
+              setSelectedInstanceId(newInstances[0].id);
+              
+              // Fetch registered students for the current instance
+              await fetchRegisteredStudents(eventId, newInstances[0].id);
+            } else {
+              // If still no instances, just show registrations for the event
+              await fetchRegisteredStudents(eventId);
+            }
+          } catch (genError: any) {
+            console.error('Error generating event instances:', genError);
+            // For recurring events with no instances, we'll just show registrations for the event
+            await fetchRegisteredStudents(eventId);
+          }
         }
       } else {
         // For non-recurring events, get or create a single instance

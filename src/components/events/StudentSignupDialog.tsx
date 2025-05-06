@@ -20,7 +20,7 @@ interface StudentSignupDialogProps {
   open: boolean;
   onClose: () => void;
   eventId: string;
-  eventInstanceId?: string;
+  eventInstanceId: string;
   gymId: string;
   onStudentRegistered: () => void;
 }
@@ -160,7 +160,6 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
     setSubmitting(true);
     try {
       const registrationData: any = {
-        event_id: eventId,
         student_id: selectedStudent,
         registration_date: new Date().toISOString()
       };
@@ -177,11 +176,18 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
           // If we don't get a column doesn't exist error, we can use the column
           if (!checkError || checkError.code !== '42703') {
             registrationData.event_instance_id = eventInstanceId;
+          } else {
+            // Fall back to using event_id
+            registrationData.event_id = eventId;
           }
         } catch (error) {
           console.warn('Error checking for event_instance_id column:', error);
-          // Continue without setting event_instance_id
+          // Continue by setting event_id
+          registrationData.event_id = eventId;
         }
+      } else {
+        // No instance ID, use event_id
+        registrationData.event_id = eventId;
       }
 
       console.log('Registering student with data:', registrationData);
