@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useLocation } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -119,7 +119,7 @@ const StudentDetails = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
-  const location = useLocation();
+  const navigate = useNavigate();
   
   // Determine if we came from a class details page
   const isFromClassDetails = location.pathname.includes('/students') && location.pathname.split('/').length === 3 && 
@@ -621,11 +621,9 @@ const StudentDetails = () => {
                 Cancel
               </Button>
             ) : (
-              <Button variant="outline" asChild>
-                <Link to={isFromClassDetails && classId ? `/classes/${classId}/students` : "/students"}>
-                  <ChevronLeft className="h-4 w-4 mr-2" />
-                  {isFromClassDetails ? 'Back to Class' : 'Back to Students'}
-                </Link>
+              <Button variant="outline" onClick={() => navigate(-1)}>
+                <ChevronLeft className="h-4 w-4 mr-2" />
+                Back
               </Button>
             )}
           </div>
