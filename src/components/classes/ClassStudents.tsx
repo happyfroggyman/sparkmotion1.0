@@ -9,6 +9,7 @@ import { ChevronLeft } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { Class } from '@/types/Class';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 interface Student {
   id: string;
@@ -16,6 +17,7 @@ interface Student {
   last_name: string;
   date_of_birth?: string;
   skill_level?: string;
+  avatar_url?: string; // Add avatar_url to the interface
 }
 
 interface Instructor {
@@ -144,6 +146,11 @@ const ClassStudents = () => {
     return classDetails?.instructor || 'N/A';
   };
 
+  // Get student initials for avatar fallback
+  const getStudentInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+
   // Handle click on student row to navigate to student details
   const handleStudentClick = (studentId: string) => {
     navigate(`/students/${studentId}`);
@@ -257,8 +264,7 @@ const ClassStudents = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>First Name</TableHead>
-                    <TableHead>Last Name</TableHead>
+                    <TableHead>Student</TableHead>
                     <TableHead>Date of Birth</TableHead>
                     <TableHead>Skill Level</TableHead>
                   </TableRow>
@@ -270,8 +276,23 @@ const ClassStudents = () => {
                       className="cursor-pointer hover:bg-muted/50"
                       onClick={() => handleStudentClick(student.id)}
                     >
-                      <TableCell>{student.first_name}</TableCell>
-                      <TableCell>{student.last_name}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center space-x-3">
+                          <Avatar className="h-8 w-8">
+                            {student.avatar_url ? (
+                              <AvatarImage 
+                                src={student.avatar_url} 
+                                alt={`${student.first_name} ${student.last_name}`} 
+                              />
+                            ) : (
+                              <AvatarFallback>
+                                {getStudentInitials(student.first_name, student.last_name)}
+                              </AvatarFallback>
+                            )}
+                          </Avatar>
+                          <span>{student.first_name} {student.last_name}</span>
+                        </div>
+                      </TableCell>
                       <TableCell>{student.date_of_birth || 'N/A'}</TableCell>
                       <TableCell>{student.skill_level || 'N/A'}</TableCell>
                     </TableRow>
