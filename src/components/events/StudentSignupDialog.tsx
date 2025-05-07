@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -8,12 +7,14 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 interface Student {
   id: string;
   first_name: string;
   last_name: string;
   gym_id: string;
+  avatar_url?: string | null;
 }
 
 interface StudentSignupDialogProps {
@@ -62,7 +63,7 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
 
       const { data, error } = await supabase
         .from('students')
-        .select('id, first_name, last_name, gym_id')
+        .select('id, first_name, last_name, gym_id, avatar_url')
         .eq('gym_id', gymId);
 
       if (error) throw error;
@@ -177,6 +178,11 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
     }
   };
 
+  // Get initials from student name for avatar fallback
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+
   const filteredStudents = students.filter(student => {
     const fullName = `${student.first_name} ${student.last_name}`.toLowerCase();
     return fullName.includes(search.toLowerCase()) && !registeredStudentIds.includes(student.id);
@@ -217,11 +223,19 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
                 {filteredStudents.map((student) => (
                   <div
                     key={student.id}
-                    className={`flex items-center space-x-2 rounded-md p-2 cursor-pointer ${
+                    className={`flex items-center space-x-3 rounded-md p-2 cursor-pointer ${
                       selectedStudent === student.id ? "bg-accent text-accent-foreground" : "hover:bg-muted"
                     }`}
                     onClick={() => setSelectedStudent(student.id)}
                   >
+                    <Avatar className="h-8 w-8">
+                      {student.avatar_url ? (
+                        <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
+                      ) : null}
+                      <AvatarFallback>
+                        {getInitials(student.first_name, student.last_name)}
+                      </AvatarFallback>
+                    </Avatar>
                     <div className="flex-1">
                       <div className="font-medium">{student.first_name} {student.last_name}</div>
                     </div>
