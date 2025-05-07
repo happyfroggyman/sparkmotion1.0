@@ -46,7 +46,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { enrollStudentInClass } from '@/utils/enrollment';
 import { ProfilePictureUpload } from './ProfilePictureUpload';
 import { format, parseISO } from 'date-fns';
-import { getInitials } from '@/lib/utils';
+import { getInitials, getFullName } from '@/lib/utils';
+
+interface Instructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
 
 interface ClassEnrollment {
   id: string;
@@ -57,6 +63,7 @@ interface ClassEnrollment {
     end_time: string;
     date: string;
     instructor: string;
+    instructorDetails?: Instructor;
   };
 }
 
@@ -107,6 +114,7 @@ const StudentDetails = () => {
   const [student, setStudent] = useState<Student | null>(null);
   const [loading, setLoading] = useState(true);
   const [enrollments, setEnrollments] = useState<ClassEnrollment[]>([]);
+  const [instructors, setInstructors] = useState<Record<string, Instructor>>({});
   const [loadingEnrollments, setLoadingEnrollments] = useState(true);
   const [loadingClasses, setLoadingClasses] = useState(false);
   const [classes, setClasses] = useState<ClassOption[]>([]);
@@ -231,6 +239,35 @@ const StudentDetails = () => {
   }, [studentId, toast]);
 
   useEffect(() => {
+    const fetchInstructors = async () => {
+      if (!profile?.gym_id) return;
+      
+      try {
+        const { data, error } = await supabase
+          .from('users')
+          .select('id, first_name, last_name')
+          .eq('gym_id', profile.gym_id)
+          .eq('role', 'staff')
+          .order('last_name', { ascending: true });
+          
+        if (error) throw error;
+        
+        // Create a map of instructor IDs to their details
+        const instructorsMap: Record<string, Instructor> = {};
+        data?.forEach(instructor => {
+          instructorsMap[instructor.id] = instructor;
+        });
+        
+        setInstructors(instructorsMap);
+      } catch (error: any) {
+        console.error('Error fetching instructors:', error.message);
+      }
+    };
+    
+    fetchInstructors();
+  }, [profile?.gym_id]);
+
+  useEffect(() => {
     const fetchEnrollments = async () => {
       if (!studentId) return;
 
@@ -282,6 +319,7 @@ const StudentDetails = () => {
               end_time: classData.end_time,
               date: classData.date,
               instructor: classData.instructor,
+              instructorDetails: instructors[classData.instructor] || undefined
             },
           };
         }).filter((enrollment): enrollment is ClassEnrollment => enrollment !== null);
@@ -299,8 +337,11 @@ const StudentDetails = () => {
       }
     };
 
-    fetchEnrollments();
-  }, [studentId, toast]);
+    // Re-fetch enrollments when instructors change
+    if (Object.keys(instructors).length > 0) {
+      fetchEnrollments();
+    }
+  }, [studentId, toast, instructors]);
 
   // Fetch available classes for the dialog with improved handling of recurring classes
   const fetchAvailableClasses = async () => {
@@ -1131,7 +1172,15 @@ const StudentDetails = () => {
                               <TableCell className="font-medium">{enrollment.class.name}</TableCell>
                               <TableCell>{formatDate(enrollment.class.date)}</TableCell>
                               <TableCell>{formatTime(enrollment.class.start_time)} - {formatTime(enrollment.class.end_time)}</TableCell>
-                              <TableCell>{enrollment.class.instructor}</TableCell>
+                              <TableCell>
+                                {enrollment.class.instructorDetails 
+                                  ? getFullName(
+                                      enrollment.class.instructorDetails.first_name, 
+                                      enrollment.class.instructorDetails.last_name
+                                    )
+                                  : enrollment.class.instructor
+                                }
+                              </TableCell>
                               <TableCell>
                                 <Button size="sm" variant="outline" asChild>
                                   <Link to={`/classes/${enrollment.class.id}/students`}>
