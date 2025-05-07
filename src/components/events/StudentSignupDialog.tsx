@@ -45,6 +45,10 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
     if (open) {
       fetchStudents();
       fetchRegisteredStudents();
+    } else {
+      // Clear selections when dialog closes
+      setSelectedStudent(null);
+      setSearch('');
     }
   }, [open, eventId, eventInstanceId]);
 

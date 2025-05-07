@@ -189,30 +189,17 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         setEvents(eventsData as Event[] || []);
         console.log('Fetched events for calendar:', eventsData?.length || 0);
 
-        // Determine date range for the current view
-        const viewStartDate = new Date(viewDate);
-        const viewEndDate = new Date(viewDate);
-        
-        if (view === 'month') {
-          viewStartDate.setDate(1); // First day of month
-          viewEndDate.setMonth(viewEndDate.getMonth() + 1, 0); // Last day of month
-        } else if (view === 'week') {
-          const day = viewStartDate.getDay();
-          viewStartDate.setDate(viewStartDate.getDate() - day); // First day of week (Sunday)
-          viewEndDate.setDate(viewEndDate.getDate() + (6 - day)); // Last day of week (Saturday)
-        }
-        
-        // Adjust to include padding days
-        viewStartDate.setDate(viewStartDate.getDate() - 7); // One week before
-        viewEndDate.setDate(viewEndDate.getDate() + 7); // One week after
+        // Get current date and date 6 months from now
+        const now = moment().startOf('day');
+        const sixMonthsLater = moment().add(6, 'months').endOf('day');
         
         // Format dates for Supabase query
-        const startDateStr = viewStartDate.toISOString().split('T')[0];
-        const endDateStr = viewEndDate.toISOString().split('T')[0];
+        const startDateStr = now.format('YYYY-MM-DD');
+        const endDateStr = sixMonthsLater.format('YYYY-MM-DD');
         
         console.log(`Fetching event instances from ${startDateStr} to ${endDateStr}`);
         
-        // Fetch event instances for the date range
+        // Fetch event instances for the date range (current date to 6 months ahead)
         const { data: instancesData, error: instancesError } = await supabase
           .from('event_instances')
           .select(`
@@ -268,7 +255,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
     };
 
     fetchEvents();
-  }, [gymId, toast, showEvents, viewDate, view]);
+  }, [gymId, toast, showEvents]);
 
   // Generate events using useMemo - only run when dependencies actually change
   const calendarEvents = useMemo(() => {

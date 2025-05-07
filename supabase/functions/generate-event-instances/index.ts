@@ -19,10 +19,10 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-    // Calculate date range (current date to 4 weeks in the future)
+    // Calculate date range (current date to 6 months in the future)
     const startDate = new Date()
     const endDate = new Date(startDate)
-    endDate.setDate(endDate.getDate() + 60) // 2 months
+    endDate.setMonth(endDate.getMonth() + 6) // 6 months
 
     // Format dates for the function call
     const startDateStr = startDate.toISOString().split('T')[0]
@@ -44,21 +44,25 @@ serve(async (req) => {
     console.log(`Generated ${data} new event instances`)
 
     // Run the migration function to associate existing registrations with instances
-    const { data: migrateData, error: migrateError } = await supabase.rpc('migrate_event_registrations_to_instances')
-    
-    if (migrateError) {
-      console.error('Error migrating registrations:', migrateError)
-      throw migrateError
+    try {
+      const { data: migrateData, error: migrateError } = await supabase.rpc('migrate_event_registrations_to_instances')
+      
+      if (migrateError) {
+        console.error('Error migrating registrations:', migrateError)
+        // Don't throw here, just log the error and continue
+      } else {
+        console.log(`Migrated ${migrateData} event registrations to instances`)
+      }
+    } catch (migrateError) {
+      console.error('Exception during migration:', migrateError)
+      // Don't throw here, just log the error and continue
     }
-    
-    console.log(`Migrated ${migrateData} event registrations to instances`)
 
     return new Response(
       JSON.stringify({ 
         success: true,
         generated: data,
-        migrated: migrateData,
-        message: `Generated ${data} event instances and migrated ${migrateData} registrations` 
+        message: `Generated ${data} event instances` 
       }),
       { 
         headers: { 
