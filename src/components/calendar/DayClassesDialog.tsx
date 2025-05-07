@@ -181,6 +181,11 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
     onClose();
     navigate(`/events/${eventId}`);
   };
+  
+  const handleViewClassDetails = (classId: string) => {
+    onClose();
+    navigate(`/classes/${classId}/students`);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -199,7 +204,11 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
               <h3 className="text-lg font-medium mb-2">Classes</h3>
               <div className="space-y-3">
                 {classesWithInstructors.map((cls) => (
-                  <Card key={cls.id} className="border-l-4 border-l-blue-500">
+                  <Card 
+                    key={cls.id} 
+                    className="border-l-4 border-l-blue-500 cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() => handleViewClassDetails(cls.id)}
+                  >
                     <CardContent className="p-3">
                       <div className="flex justify-between items-start">
                         <div>
