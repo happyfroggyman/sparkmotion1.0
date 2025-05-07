@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Calendar, Clock, MapPin, Users, UserPlus, UserX, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { format, parseISO, isAfter } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
@@ -388,11 +388,16 @@ const EventDetails = () => {
     }
   };
 
-  // Format date for display
+  // Format date for display - This function now handles timezone properly
   const formatDate = (dateString: string) => {
     try {
-      return format(new Date(dateString), 'EEEE, MMMM d, yyyy');
+      // Create the date object using the date string
+      // The date string should be in ISO format (YYYY-MM-DD)
+      // By appending 'T12:00:00' we create a date at noon to avoid any timezone issues
+      const dateWithTime = `${dateString}T12:00:00`;
+      return format(new Date(dateWithTime), 'EEEE, MMMM d, yyyy');
     } catch (e) {
+      console.error('Error formatting date:', e, dateString);
       return dateString;
     }
   };
