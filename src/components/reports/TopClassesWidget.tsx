@@ -4,13 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/components/ui/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
+import { User } from 'lucide-react';
 
-interface TopClass {
-  class_id: string;
-  class_name: string;
+interface ClassWithEnrollment {
+  id: string;
+  name: string;
+  instructor: string;
+  status: 'Available' | 'Almost Full' | 'Full';
   enrollment_count: number;
+  capacity?: number;
 }
 
 interface TopClassesWidgetProps {
@@ -18,7 +21,7 @@ interface TopClassesWidgetProps {
 }
 
 const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
-  const [topClasses, setTopClasses] = useState<TopClass[]>([]);
+  const [topClasses, setTopClasses] = useState<ClassWithEnrollment[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -31,7 +34,7 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
         // Step 1: Fetch classes for the given gym_id
         const { data: classesData, error: classesError } = await supabase
           .from('classes')
-          .select('id, name')
+          .select('id, name, instructor, capacity')
           .eq('gym_id', gymId);
 
         if (classesError) throw classesError;
@@ -57,32 +60,39 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
         if (enrollmentsError) throw enrollmentsError;
         console.log('Raw enrollments data:', enrollmentsData);
 
-        // Step 3: Aggregate enrollments by class
-        const classCounts = enrollmentsData.reduce((acc: { [key: string]: { class_id: string; class_name: string; count: number } }, enrollment: any) => {
-          const classId = enrollment.class_id;
-          const classDetail = classesData.find((cls: any) => cls.id === classId);
-          const className = classDetail?.name || 'Unknown Class';
+        // Step 3: Calculate enrollment counts and status for each class
+        const classesWithEnrollment = classesData.map((classItem: any) => {
+          const enrollments = enrollmentsData.filter((e: any) => e.class_id === classItem.id);
+          const enrollmentCount = enrollments.length;
+          const capacity = classItem.capacity || 20; // Default capacity if not set
           
-          if (!acc[classId]) {
-            acc[classId] = { class_id: classId, class_name: className, count: 0 };
+          let status: 'Available' | 'Almost Full' | 'Full' = 'Available';
+          
+          // Calculate fill percentage
+          const fillPercent = (enrollmentCount / capacity) * 100;
+          
+          if (fillPercent >= 100) {
+            status = 'Full';
+          } else if (fillPercent >= 75) {
+            status = 'Almost Full';
           }
-          acc[classId].count += 1;
-          return acc;
-        }, {});
+          
+          return {
+            id: classItem.id,
+            name: classItem.name,
+            instructor: classItem.instructor || 'Not assigned',
+            status,
+            enrollment_count: enrollmentCount,
+            capacity
+          };
+        });
 
-        console.log('Aggregated class counts:', classCounts);
-
-        // Step 4: Convert to array and sort by enrollment count
-        const sortedClasses = Object.values(classCounts)
-          .map((item) => ({
-            class_id: item.class_id,
-            class_name: item.class_name,
-            enrollment_count: item.count,
-          }))
+        // Sort by enrollment count
+        const sortedClasses = classesWithEnrollment
           .sort((a, b) => b.enrollment_count - a.enrollment_count)
           .slice(0, 5); // Top 5 classes
 
-        console.log('Sorted top classes:', sortedClasses);
+        console.log('Top classes with enrollment data:', sortedClasses);
         setTopClasses(sortedClasses);
       } catch (error: any) {
         console.error('Error fetching top classes:', error.message);
@@ -100,43 +110,55 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
   }, [gymId, toast]);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Top Classes</CardTitle>
+    <Card className="overflow-hidden">
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-center">
+          <div>
+            <CardTitle>Top Classes</CardTitle>
+            <p className="text-sm text-muted-foreground">Classes with highest enrollment</p>
+          </div>
+          <User className="h-5 w-5 text-muted-foreground" />
+        </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-0">
         {loading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-6 w-full" />
-            <Skeleton className="h-6 w-full" />
+          <div className="p-6 space-y-2">
             <Skeleton className="h-6 w-full" />
             <Skeleton className="h-6 w-full" />
             <Skeleton className="h-6 w-full" />
           </div>
         ) : topClasses.length === 0 ? (
-          <p className="text-muted-foreground text-center py-4">No classes with enrollments found.</p>
+          <p className="text-muted-foreground text-center p-6">No classes with enrollments found.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Class Name</TableHead>
-                <TableHead className="text-right">Enrollments</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {topClasses.map((topClass) => (
-                <TableRow key={topClass.class_id}>
-                  <TableCell
-                    className="cursor-pointer text-primary hover:underline font-medium"
-                    onClick={() => navigate(`/classes/${topClass.class_id}`)}
-                  >
-                    {topClass.class_name}
-                  </TableCell>
-                  <TableCell className="text-right">{topClass.enrollment_count}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className="divide-y">
+            <div className="grid grid-cols-3 px-6 py-3 text-sm text-muted-foreground font-medium">
+              <div>Class</div>
+              <div>Status</div>
+              <div>Instructor</div>
+            </div>
+            
+            {topClasses.map((classItem) => (
+              <div 
+                key={classItem.id} 
+                className="grid grid-cols-3 px-6 py-4 hover:bg-muted/50 cursor-pointer"
+                onClick={() => navigate(`/classes/${classItem.id}`)}
+              >
+                <div className="font-medium">{classItem.name}</div>
+                <div>
+                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                    classItem.status === 'Full' 
+                      ? 'bg-red-100 text-red-800' 
+                      : classItem.status === 'Almost Full'
+                        ? 'bg-gray-100 text-gray-800'
+                        : 'bg-indigo-100 text-indigo-800'
+                  }`}>
+                    {classItem.status}
+                  </span>
+                </div>
+                <div>{classItem.instructor}</div>
+              </div>
+            ))}
+          </div>
         )}
       </CardContent>
     </Card>
