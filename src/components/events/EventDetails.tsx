@@ -72,7 +72,6 @@ const EventDetails = () => {
   const [removingStudent, setRemovingStudent] = useState<string | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<{id: string, name: string, registrationId: string} | null>(null);
   const [showRemoveDialog, setShowRemoveDialog] = useState(false);
-  const [generatingInstances, setGeneratingInstances] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { profile } = useAuth();
@@ -114,37 +113,6 @@ const EventDetails = () => {
     fetchEventDetails();
   }, [eventId, toast]);
 
-  const generateEventInstances = async () => {
-    setGeneratingInstances(true);
-    try {
-      console.log('Attempting to generate event instances...');
-      
-      const { data, error } = await supabase.functions.invoke('generate-event-instances', {
-        method: 'POST',
-      });
-      
-      if (error) throw new Error(error.message);
-      
-      console.log('Event instance generation response:', data);
-      toast({
-        title: "Success",
-        description: `Generated ${data.generated} event instances and migrated ${data.migrated} registrations`,
-      });
-      
-      return true;
-    } catch (error: any) {
-      console.error('Error generating event instances:', error.message);
-      toast({
-        title: "Error",
-        description: "Failed to generate event instances. Please try again later.",
-        variant: "destructive",
-      });
-      return false;
-    } finally {
-      setGeneratingInstances(false);
-    }
-  };
-
   // Fetch or create event instances for a given event
   const handleEventInstances = async (eventId: string, isRecurring: boolean) => {
     try {
@@ -174,36 +142,8 @@ const EventDetails = () => {
           await fetchRegisteredStudents(eventId, instances[0].id);
         } else {
           console.log('No upcoming instances found for event:', eventId);
-          
-          // Try to generate instances
-          const success = await generateEventInstances();
-          
-          if (success) {
-            // Try fetching instances again after generation
-            const { data: newInstances, error: newError } = await supabase
-              .from('event_instances')
-              .select('*')
-              .eq('event_id', eventId)
-              .gte('date', today)
-              .order('date', { ascending: true });
-              
-            if (newError) throw newError;
-            
-            if (newInstances && newInstances.length > 0) {
-              setUpcomingInstances(newInstances);
-              setCurrentInstance(newInstances[0]);
-              setSelectedInstanceId(newInstances[0].id);
-              
-              // Fetch registered students for the current instance
-              await fetchRegisteredStudents(eventId, newInstances[0].id);
-            } else {
-              // If still no instances, just show registrations for the event
-              await fetchRegisteredStudents(eventId);
-            }
-          } else {
-            // If generation failed, just show registrations for the event
-            await fetchRegisteredStudents(eventId);
-          }
+          // Just show registrations for the event
+          await fetchRegisteredStudents(eventId);
         }
       } else {
         // For non-recurring events, get or create a single instance
@@ -225,40 +165,8 @@ const EventDetails = () => {
           
           // Fetch registered students for this instance
           await fetchRegisteredStudents(eventId, existingInstance.id);
-        } else if (event) {
-          console.log('No instance found for non-recurring event. Creating one...');
-          
-          // Try to generate instances to create one for this event
-          const success = await generateEventInstances();
-          
-          if (success) {
-            // Try fetching the instance again
-            const { data: newInstance, error: newError } = await supabase
-              .from('event_instances')
-              .select('*')
-              .eq('event_id', eventId)
-              .maybeSingle();
-              
-            if (newError) throw newError;
-            
-            if (newInstance) {
-              console.log('Found instance after generation:', newInstance);
-              setCurrentInstance(newInstance);
-              setSelectedInstanceId(newInstance.id);
-              setUpcomingInstances([newInstance]);
-              
-              // Fetch registered students for the new instance
-              await fetchRegisteredStudents(eventId, newInstance.id);
-            } else {
-              // If still no instance, just get registrations for the event
-              await fetchRegisteredStudents(eventId);
-            }
-          } else {
-            // If generation failed, just show registrations for the event
-            await fetchRegisteredStudents(eventId);
-          }
         } else {
-          // Just fetch registrations for the event
+          // If no instance, just show registrations for the event 
           await fetchRegisteredStudents(eventId);
         }
       }
@@ -458,36 +366,6 @@ const EventDetails = () => {
     }
   };
 
-  const handleGenerateInstances = async () => {
-    const success = await generateEventInstances();
-    
-    if (success && eventId) {
-      // Refresh instances for this event
-      const today = new Date().toISOString().split('T')[0];
-      
-      const { data: instances, error } = await supabase
-        .from('event_instances')
-        .select('*')
-        .eq('event_id', eventId)
-        .gte('date', today)
-        .order('date', { ascending: true });
-        
-      if (error) {
-        console.error('Error fetching instances after generation:', error);
-        return;
-      }
-      
-      if (instances && instances.length > 0) {
-        setUpcomingInstances(instances);
-        setCurrentInstance(instances[0]);
-        setSelectedInstanceId(instances[0].id);
-        
-        // Refresh student registrations
-        await fetchRegisteredStudents(eventId, instances[0].id);
-      }
-    }
-  };
-
   // Format event type to be properly capitalized
   const formatEventType = (type: string) => {
     if (!type) return '';
@@ -533,7 +411,7 @@ const EventDetails = () => {
     if (!currentInstance) {
       toast({
         title: "No Event Instance",
-        description: "Please generate event instances first before registering students.",
+        description: "No event instance is available. Check back later as instances are automatically generated daily.",
         variant: "destructive",
       });
       return;
@@ -600,20 +478,6 @@ const EventDetails = () => {
                   )}
                 </CardDescription>
               </div>
-              <Button 
-                variant="outline" 
-                onClick={handleGenerateInstances}
-                disabled={generatingInstances}
-              >
-                {generatingInstances ? (
-                  <div className="flex items-center">
-                    <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full mr-2"></div>
-                    Generating...
-                  </div>
-                ) : (
-                  <>Generate Instances</>
-                )}
-              </Button>
             </div>
           </CardHeader>
           <CardContent>
