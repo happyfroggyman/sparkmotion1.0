@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -14,7 +13,7 @@ import {
   CardFooter
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, UserPlus, CalendarPlus, RepeatIcon, Pencil, Save, X } from 'lucide-react';
+import { ChevronLeft, UserPlus, CalendarPlus, RepeatIcon, Pencil, Save, X, Calendar } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Student } from '@/types/supabase';
@@ -46,6 +45,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { enrollStudentInClass } from '@/utils/enrollment';
 import { ProfilePictureUpload } from './ProfilePictureUpload';
+import { format, parseISO } from 'date-fns';
 
 interface ClassEnrollment {
   id: string;
@@ -88,6 +88,18 @@ interface StudentFormData {
   medical_info: string | null;
 }
 
+interface StudentEvent {
+  id: string;
+  event_name: string;
+  event_date: string;
+  event_time: string;
+  event_type: string;
+  location: string;
+  registration_date: string;
+  event_instance_id: string;
+  event_id: string;
+}
+
 const StudentDetails = () => {
   const { studentId } = useParams<{ studentId: string }>();
   const { user, profile } = useAuth();
@@ -119,6 +131,8 @@ const StudentDetails = () => {
     medical_info: null
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [studentEvents, setStudentEvents] = useState<StudentEvent[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
   
@@ -471,10 +485,83 @@ const StudentDetails = () => {
     }
   };
 
-  // Function to get initials from name
-  const getInitials = (firstName: string, lastName: string) => {
-    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
-  };
+  // Fetch student event registrations
+  useEffect(() => {
+    const fetchStudentEvents = async () => {
+      if (!studentId) return;
+      
+      setLoadingEvents(true);
+      try {
+        // Fetch event registrations that have event instance data
+        const { data, error } = await supabase
+          .from('event_registrations')
+          .select(`
+            id,
+            registration_date,
+            event_instance_id,
+            event_instances:event_instance_id (
+              id,
+              date,
+              start_time,
+              end_time,
+              event_id,
+              events:event_id (
+                id,
+                name,
+                type,
+                location
+              )
+            )
+          `)
+          .eq('student_id', studentId);
+          
+        if (error) throw error;
+        
+        console.log('Student event registrations:', data);
+        
+        if (!data || data.length === 0) {
+          setStudentEvents([]);
+          return;
+        }
+        
+        // Transform the data to match StudentEvent structure
+        const transformedData = data.map(registration => {
+          const instance = registration.event_instances;
+          const event = instance?.events;
+          
+          if (!instance || !event) return null;
+          
+          return {
+            id: registration.id,
+            event_name: event.name,
+            event_date: instance.date,
+            event_time: `${instance.start_time} - ${instance.end_time}`,
+            event_type: event.type,
+            location: event.location,
+            registration_date: registration.registration_date,
+            event_instance_id: instance.id,
+            event_id: event.id
+          };
+        }).filter(Boolean) as StudentEvent[];
+        
+        console.log('Transformed student events:', transformedData);
+        setStudentEvents(transformedData);
+        
+      } catch (error: any) {
+        console.error('Error fetching student events:', error.message);
+        toast({
+          title: "Error",
+          description: "Failed to load student event registrations",
+          variant: "destructive",
+        });
+        setStudentEvents([]);
+      } finally {
+        setLoadingEvents(false);
+      }
+    };
+    
+    fetchStudentEvents();
+  }, [studentId, toast]);
 
   // Calculate age from date of birth
   const calculateAge = (dateOfBirth?: string) => {
@@ -506,6 +593,17 @@ const StudentDetails = () => {
     } catch (e) {
       return dateString;
     }
+  };
+
+  // Format event type for display
+  const formatEventType = (type: string): string => {
+    if (!type) return '';
+    
+    // Split the string by underscores and capitalize each word
+    return type
+      .split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
   };
 
   const handleProfilePictureUpdate = (avatarUrl: string) => {
@@ -1008,6 +1106,58 @@ const StudentDetails = () => {
                                 <Button size="sm" variant="outline" asChild>
                                   <Link to={`/classes/${enrollment.class.id}/students`}>
                                     View Class
+                                  </Link>
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Event Registrations</CardTitle>
+                    <CardDescription>Events the student has registered for</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {loadingEvents ? (
+                      <div className="flex justify-center py-6">
+                        <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+                      </div>
+                    ) : studentEvents.length === 0 ? (
+                      <div className="text-center py-8 space-y-4">
+                        <p className="text-muted-foreground">This student is not registered for any events.</p>
+                      </div>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Event Name</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Time</TableHead>
+                            <TableHead>Type</TableHead>
+                            <TableHead>Location</TableHead>
+                            <TableHead>Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {studentEvents.map((event) => (
+                            <TableRow key={event.id}>
+                              <TableCell className="font-medium">{event.event_name}</TableCell>
+                              <TableCell>{formatDate(event.event_date)}</TableCell>
+                              <TableCell>{event.event_time}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{formatEventType(event.event_type)}</Badge>
+                              </TableCell>
+                              <TableCell>{event.location}</TableCell>
+                              <TableCell>
+                                <Button size="sm" variant="outline" asChild>
+                                  <Link to={`/events/${event.event_id}`}>
+                                    <Calendar className="mr-2 h-4 w-4" />
+                                    View Event
                                   </Link>
                                 </Button>
                               </TableCell>
