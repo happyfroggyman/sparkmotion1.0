@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Calendar, momentLocalizer, View } from 'react-big-calendar';
 import moment from 'moment';
@@ -257,6 +256,17 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
     fetchEvents();
   }, [gymId, toast, showEvents]);
 
+  // Format event type from snake_case to Title Case
+  const formatEventType = (type: string): string => {
+    if (!type) return '';
+    
+    // Split the string by underscores and capitalize each word
+    return type
+      .split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
   // Generate events using useMemo - only run when dependencies actually change
   const calendarEvents = useMemo(() => {
     // Check if we actually need to regenerate calendar events
@@ -387,9 +397,12 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
           const eventStart = instanceDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
           const eventEnd = instanceDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
           
+          // Format the event type for display
+          const formattedType = formatEventType(instance.event.type);
+          
           newEvents.push({
             id: `event-instance-${instance.id}`,
-            title: `${instance.event.name} (${instance.event.type})`,
+            title: `${instance.event.name} (${formattedType})`,
             start: eventStart,
             end: eventEnd,
             allDay: false,

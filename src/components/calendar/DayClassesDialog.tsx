@@ -164,6 +164,17 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
     }
   };
 
+  // Format event type from snake_case to Title Case
+  const formatEventType = (type: string): string => {
+    if (!type) return '';
+    
+    // Split the string by underscores and capitalize each word
+    return type
+      .split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
   const formatTime = (timeString: string) => {
     try {
       const [hours, minutes] = timeString.split(':');
@@ -255,7 +266,7 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
                               {instance.event.location}
                             </div>
                           </div>
-                          <Badge variant="outline">{instance.event.type}</Badge>
+                          <Badge variant="outline">{formatEventType(instance.event.type)}</Badge>
                         </div>
                       ) : (
                         <div>Event data not available</div>
