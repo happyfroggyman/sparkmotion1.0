@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -63,10 +64,10 @@ const StudentDetails: React.FC = () => {
 
         // Fetch classes the student is enrolled in
         const { data: classData, error: classError } = await supabase
-          .from('class_enrollments')
+          .from('enrollments')
           .select(`
             class_id,
-            class:classes (
+            classes (
               name,
               schedule
             )
@@ -78,11 +79,12 @@ const StudentDetails: React.FC = () => {
         // Parse the schedule string into date, start_time, and end_time
         const parsedClasses = classData?.map(enrollment => {
           try {
-            const schedule = JSON.parse(enrollment.class?.schedule || '{}');
+            const schedule = JSON.parse(enrollment.classes?.schedule || '{}');
             return {
               ...enrollment,
               class: {
-                ...enrollment.class,
+                ...enrollment.classes,
+                name: enrollment.classes?.name || 'Unknown Class',
                 date: schedule.date,
                 start_time: schedule.start_time,
                 end_time: schedule.end_time,
@@ -93,7 +95,6 @@ const StudentDetails: React.FC = () => {
             return {
               ...enrollment,
               class: {
-                ...enrollment.class,
                 name: 'Error Parsing Schedule',
                 date: 'Error',
                 start_time: 'Error',
@@ -120,8 +121,6 @@ const StudentDetails: React.FC = () => {
   }, [studentId, toast]);
 
   // Find the isClassEnrollment type predicate function and modify it
-  // The error is in this function where instructorDetails is required in the return type
-  // but optional in the ClassEnrollment type
   function isClassEnrollment(item: any): item is ClassEnrollment {
     return (
       item.class && 
