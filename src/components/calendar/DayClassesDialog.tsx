@@ -17,6 +17,7 @@ interface Class {
   start_time: string;
   end_time: string;
   instructor: string;
+  instructor_name?: string; // Added to store the instructor name
   date: string;
   max_students: number;
   is_recurring: boolean;
@@ -44,6 +45,12 @@ interface EventInstance {
   event?: Event; // Optional joined event data
 }
 
+interface Instructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
 interface DayClassesDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -57,12 +64,49 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
   const navigate = useNavigate();
   const [eventInstances, setEventInstances] = useState<EventInstance[]>([]);
   const [loading, setLoading] = useState(false);
+  const [classesWithInstructors, setClassesWithInstructors] = useState<Class[]>([]);
 
   useEffect(() => {
     if (isOpen && date && profile?.gym_id) {
       fetchEventInstances();
+      updateClassesWithInstructorNames();
     }
-  }, [isOpen, date, profile?.gym_id]);
+  }, [isOpen, date, profile?.gym_id, classes]);
+
+  const updateClassesWithInstructorNames = async () => {
+    if (!classes.length) return;
+    
+    try {
+      // Get unique instructor IDs
+      const instructorIds = [...new Set(classes.map(cls => cls.instructor))];
+      
+      // Fetch instructors data
+      const { data: instructors, error } = await supabase
+        .from('users')
+        .select('id, first_name, last_name')
+        .in('id', instructorIds);
+      
+      if (error) throw error;
+      
+      // Create a map of instructor IDs to names
+      const instructorMap = (instructors || []).reduce((acc: Record<string, string>, instructor) => {
+        acc[instructor.id] = `${instructor.first_name} ${instructor.last_name}`;
+        return acc;
+      }, {});
+      
+      // Update classes with instructor names
+      const updatedClasses = classes.map(cls => ({
+        ...cls,
+        instructor_name: instructorMap[cls.instructor] || cls.instructor // Fallback to ID if name not found
+      }));
+      
+      setClassesWithInstructors(updatedClasses);
+    } catch (error: any) {
+      console.error('Error fetching instructor names:', error);
+      // Still use the classes we have, just without instructor names
+      setClassesWithInstructors(classes);
+    }
+  };
 
   const fetchEventInstances = async () => {
     if (!date || !profile?.gym_id) return;
@@ -150,11 +194,11 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
 
         <div className="space-y-4 mt-4">
           {/* Classes Section */}
-          {classes.length > 0 && (
+          {classesWithInstructors.length > 0 && (
             <div>
               <h3 className="text-lg font-medium mb-2">Classes</h3>
               <div className="space-y-3">
-                {classes.map((cls) => (
+                {classesWithInstructors.map((cls) => (
                   <Card key={cls.id} className="border-l-4 border-l-blue-500">
                     <CardContent className="p-3">
                       <div className="flex justify-between items-start">
@@ -166,7 +210,7 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
                           </div>
                           <div className="flex items-center text-sm text-muted-foreground mt-1">
                             <Users className="h-3 w-3 mr-1" />
-                            Instructor: {cls.instructor}
+                            Instructor: {cls.instructor_name || cls.instructor}
                           </div>
                         </div>
                         <Badge>{cls.is_recurring ? 'Recurring' : 'One-time'}</Badge>
@@ -218,7 +262,7 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
             </div>
           )}
 
-          {classes.length === 0 && eventInstances.length === 0 && !loading && (
+          {classesWithInstructors.length === 0 && eventInstances.length === 0 && !loading && (
             <div className="text-center py-4 text-muted-foreground">
               No classes or events scheduled for this day.
             </div>
