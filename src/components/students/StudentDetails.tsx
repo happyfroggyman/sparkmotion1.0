@@ -580,18 +580,27 @@ const StudentDetails = () => {
     return age;
   };
 
-  // Format date
+  // Format date - UPDATED to handle date strings without timezone shift
   const formatDate = (dateString?: string) => {
     if (!dateString) return 'N/A';
     
     try {
-      return new Date(dateString).toLocaleDateString('en-US', {
+      // Parse the date without adjusting for timezone
+      // Split by T to handle ISO strings if they come in that format
+      const datePart = dateString.split('T')[0];
+      const [year, month, day] = datePart.split('-').map(Number);
+      
+      // Create a date using local timezone (avoids timezone shifts)
+      const date = new Date(year, month - 1, day);
+      
+      return date.toLocaleDateString('en-US', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
         day: 'numeric',
       });
     } catch (e) {
+      console.error('Error formatting date:', e, dateString);
       return dateString;
     }
   };
