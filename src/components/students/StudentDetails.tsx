@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -322,7 +323,19 @@ const StudentDetails = () => {
               instructorDetails: instructors[classData.instructor] || undefined
             },
           };
-        }).filter((enrollment): enrollment is ClassEnrollment => enrollment !== null);
+        }).filter((enrollment): enrollment is ClassEnrollment => 
+          enrollment !== null && 
+          typeof enrollment === 'object' && 
+          'id' in enrollment && 
+          'class' in enrollment && 
+          typeof enrollment.class === 'object' && 
+          'id' in enrollment.class && 
+          'name' in enrollment.class && 
+          'start_time' in enrollment.class && 
+          'end_time' in enrollment.class && 
+          'date' in enrollment.class && 
+          'instructor' in enrollment.class
+        );
 
         setEnrollments(transformedEnrollments);
       } catch (error: any) {
