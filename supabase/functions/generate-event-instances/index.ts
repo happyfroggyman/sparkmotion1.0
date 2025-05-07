@@ -43,6 +43,22 @@ serve(async (req) => {
 
     console.log(`Generated ${data} new event instances`)
 
+    // Run the database function to clean up expired instances
+    // This is a new step to manage instance lifecycle
+    try {
+      const { data: cleanupData, error: cleanupError } = await supabase.rpc('cleanup_expired_event_instances')
+      
+      if (cleanupError) {
+        console.error('Error cleaning up expired instances:', cleanupError)
+        // Don't throw here, just log the error and continue
+      } else {
+        console.log(`Cleaned up ${cleanupData} expired event instances`)
+      }
+    } catch (cleanupError) {
+      console.error('Exception during cleanup:', cleanupError)
+      // Don't throw here, just log the error and continue
+    }
+
     // Run the migration function to associate existing registrations with instances
     try {
       const { data: migrateData, error: migrateError } = await supabase.rpc('migrate_event_registrations_to_instances')
