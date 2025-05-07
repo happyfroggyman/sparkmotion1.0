@@ -83,34 +83,22 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
 
   const fetchRegisteredStudents = async () => {
     try {
-      // Prioritize fetching by event_instance_id if available
       if (eventInstanceId) {
-        try {
-          const { data, error } = await supabase
-            .from('event_registrations')
-            .select('student_id')
-            .eq('event_instance_id', eventInstanceId);
+        const { data, error } = await supabase
+          .from('event_registrations')
+          .select('student_id')
+          .eq('event_instance_id', eventInstanceId);
 
-          if (error) {
-            console.error('Error fetching registrations by event_instance_id:', error);
-            throw error;
-          }
-
-          console.log(`Found ${data?.length} registrations for event instance ${eventInstanceId}`);
-          setRegisteredStudentIds(data?.map(reg => reg.student_id) || []);
-          return;
-        } catch (error: any) {
-          if (error.code === '42703') {
-            // If the column doesn't exist (should be fixed now), fall back to event_id
-            console.warn('event_instance_id column not found, falling back to event_id');
-            fetchRegisteredStudentsByEventId();
-          } else {
-            throw error;
-          }
+        if (error) {
+          console.error('Error fetching registrations by event_instance_id:', error);
+          throw error;
         }
+
+        console.log(`Found ${data?.length} registrations for event instance ${eventInstanceId}`);
+        setRegisteredStudentIds(data?.map(reg => reg.student_id) || []);
       } else {
-        // Fall back to event_id if no instance ID is provided
-        fetchRegisteredStudentsByEventId();
+        console.warn('No event instance ID provided, unable to fetch registered students');
+        setRegisteredStudentIds([]);
       }
     } catch (error: any) {
       console.error('Error fetching registered students:', error.message);
@@ -119,27 +107,7 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
         description: "Failed to load registered students.",
         variant: "destructive"
       });
-    }
-  };
-
-  const fetchRegisteredStudentsByEventId = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('event_registrations')
-        .select('student_id')
-        .eq('event_id', eventId);
-
-      if (error) throw error;
-
-      console.log(`Found ${data?.length} registrations for event ${eventId}`);
-      setRegisteredStudentIds(data?.map(reg => reg.student_id) || []);
-    } catch (error: any) {
-      console.error('Error fetching registrations by event_id:', error.message);
-      toast({
-        title: "Error",
-        description: "Failed to load registered students.",
-        variant: "destructive"
-      });
+      setRegisteredStudentIds([]);
     }
   };
 
@@ -148,6 +116,15 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
       toast({
         title: "Error",
         description: "Please select a student to register.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!eventInstanceId) {
+      toast({
+        title: "Error",
+        description: "No event instance ID provided. Cannot register student.",
         variant: "destructive"
       });
       return;
@@ -164,21 +141,13 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
 
     setSubmitting(true);
     try {
-      const registrationData: any = {
+      const registrationData = {
         student_id: selectedStudent,
+        event_instance_id: eventInstanceId,
         registration_date: new Date().toISOString()
       };
 
-      // Always prioritize event_instance_id if available (should be primary method now)
-      if (eventInstanceId) {
-        registrationData.event_instance_id = eventInstanceId;
-        console.log('Using event_instance_id for registration:', eventInstanceId);
-      } else {
-        // Only fall back to event_id if no instance ID is available
-        registrationData.event_id = eventId;
-        console.log('Falling back to event_id for registration:', eventId);
-      }
-
+      console.log('Using event_instance_id for registration:', eventInstanceId);
       console.log('Registering student with data:', registrationData);
 
       const { data, error } = await supabase
