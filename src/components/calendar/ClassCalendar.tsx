@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Calendar, momentLocalizer, View } from 'react-big-calendar';
 import moment from 'moment';
@@ -422,14 +423,14 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
     // Format the clicked date to YYYY-MM-DD for comparison
     const clickedDate = moment(date).format('YYYY-MM-DD');
     
-    // Filter classes for the selected day
+    // Filter classes for the selected day - IMPORTANT FIX HERE
     const classesForDay: Class[] = [];
     
     classes.forEach(cls => {
       // Check recurring classes
       if (cls.is_recurring && cls.day_of_week) {
-        const dayOfWeek = moment(date).format('dddd');
-        if (cls.day_of_week.toLowerCase() === dayOfWeek.toLowerCase()) {
+        const dayOfWeek = moment(date).format('dddd').toLowerCase();
+        if (cls.day_of_week.toLowerCase() === dayOfWeek) {
           classesForDay.push(cls);
         }
       } 
@@ -438,6 +439,8 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         classesForDay.push(cls);
       }
     });
+    
+    console.log(`Found ${classesForDay.length} classes for ${clickedDate}`);
     
     setSelectedDate(date);
     setDayClasses(classesForDay);

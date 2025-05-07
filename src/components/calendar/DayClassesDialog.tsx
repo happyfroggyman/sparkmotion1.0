@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -65,8 +66,19 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
   const [loading, setLoading] = useState(false);
   const [classesWithInstructors, setClassesWithInstructors] = useState<Class[]>([]);
 
+  // Reset state when date changes or dialog opens/closes
   useEffect(() => {
+    if (!isOpen) {
+      setEventInstances([]);
+      setClassesWithInstructors([]);
+      return;
+    }
+    
     if (isOpen && date && profile?.gym_id) {
+      // Reset states when a new date is selected
+      setClassesWithInstructors([]);
+      setEventInstances([]);
+      
       fetchEventInstances();
       updateClassesWithInstructorNames();
     }
