@@ -596,6 +596,26 @@ const StudentDetails = () => {
     }
   };
 
+  // Format time to 12 hour format
+  const formatTime = (time?: string): string => {
+    if (!time) return 'N/A';
+    
+    try {
+      // Create a date object with today's date and the time
+      const date = new Date();
+      const [hours, minutes] = time.split(':').map(Number);
+      date.setHours(hours, minutes);
+      
+      return date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      });
+    } catch (e) {
+      return time; // Fall back to the original time string if parsing fails
+    }
+  };
+
   // Format event type for display
   const formatEventType = (type: string): string => {
     if (!type) return '';
@@ -1101,7 +1121,7 @@ const StudentDetails = () => {
                             <TableRow key={enrollment.id}>
                               <TableCell className="font-medium">{enrollment.class.name}</TableCell>
                               <TableCell>{formatDate(enrollment.class.date)}</TableCell>
-                              <TableCell>{enrollment.class.start_time} - {enrollment.class.end_time}</TableCell>
+                              <TableCell>{formatTime(enrollment.class.start_time)} - {formatTime(enrollment.class.end_time)}</TableCell>
                               <TableCell>{enrollment.class.instructor}</TableCell>
                               <TableCell>
                                 <Button size="sm" variant="outline" asChild>
@@ -1145,25 +1165,30 @@ const StudentDetails = () => {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {studentEvents.map((event) => (
-                            <TableRow key={event.id}>
-                              <TableCell className="font-medium">{event.event_name}</TableCell>
-                              <TableCell>{formatDate(event.event_date)}</TableCell>
-                              <TableCell>{event.event_time}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline">{formatEventType(event.event_type)}</Badge>
-                              </TableCell>
-                              <TableCell>{event.location}</TableCell>
-                              <TableCell>
-                                <Button size="sm" variant="outline" asChild>
-                                  <Link to={`/events/${event.event_id}`}>
-                                    <Calendar className="mr-2 h-4 w-4" />
-                                    View Event
-                                  </Link>
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                          {studentEvents.map((event) => {
+                            // Parse start and end time from event_time string
+                            const [startTime, endTime] = event.event_time.split(' - ');
+                            
+                            return (
+                              <TableRow key={event.id}>
+                                <TableCell className="font-medium">{event.event_name}</TableCell>
+                                <TableCell>{formatDate(event.event_date)}</TableCell>
+                                <TableCell>{formatTime(startTime)} - {formatTime(endTime)}</TableCell>
+                                <TableCell>
+                                  <Badge variant="outline">{formatEventType(event.event_type)}</Badge>
+                                </TableCell>
+                                <TableCell>{event.location}</TableCell>
+                                <TableCell>
+                                  <Button size="sm" variant="outline" asChild>
+                                    <Link to={`/events/${event.event_id}`}>
+                                      <Calendar className="mr-2 h-4 w-4" />
+                                      View Event
+                                    </Link>
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     )}
