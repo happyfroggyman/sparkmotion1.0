@@ -232,6 +232,41 @@ export type Database = {
           },
         ]
       }
+      event_instances: {
+        Row: {
+          created_at: string | null
+          date: string
+          end_time: string
+          event_id: string
+          id: string
+          start_time: string
+        }
+        Insert: {
+          created_at?: string | null
+          date: string
+          end_time: string
+          event_id: string
+          id?: string
+          start_time: string
+        }
+        Update: {
+          created_at?: string | null
+          date?: string
+          end_time?: string
+          event_id?: string
+          id?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_instances_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_registrations: {
         Row: {
           attended: boolean | null
@@ -877,6 +912,10 @@ export type Database = {
         Args: { registration_id: string }
         Returns: undefined
       }
+      generate_event_instances: {
+        Args: { start_date_param: string; end_date_param: string }
+        Returns: number
+      }
       generate_unique_code: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -888,6 +927,10 @@ export type Database = {
       get_user_role: {
         Args: { user_id: string }
         Returns: string
+      }
+      migrate_event_registrations_to_instances: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       user_is_admin: {
         Args: { user_id: string }

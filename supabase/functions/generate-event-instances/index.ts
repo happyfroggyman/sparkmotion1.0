@@ -22,7 +22,7 @@ serve(async (req) => {
     // Calculate date range (current date to 4 weeks in the future)
     const startDate = new Date()
     const endDate = new Date(startDate)
-    endDate.setDate(endDate.getDate() + 28) // 4 weeks
+    endDate.setDate(endDate.getDate() + 60) // 2 months
 
     // Format dates for the function call
     const startDateStr = startDate.toISOString().split('T')[0]
@@ -32,8 +32,8 @@ serve(async (req) => {
 
     // Call the database function to generate event instances
     const { data, error } = await supabase.rpc('generate_event_instances', {
-      start_date: startDateStr,
-      end_date: endDateStr
+      start_date_param: startDateStr,
+      end_date_param: endDateStr
     })
 
     if (error) {

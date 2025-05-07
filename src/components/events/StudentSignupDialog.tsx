@@ -156,10 +156,11 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
         registration_date: new Date().toISOString()
       };
 
+      // Always prioritize event_instance_id if available
       if (eventInstanceId) {
         registrationData.event_instance_id = eventInstanceId;
       } else {
-        // Fallback to event_id if no instance ID is available
+        // Only fall back to event_id if no instance ID is available
         registrationData.event_id = eventId;
       }
 

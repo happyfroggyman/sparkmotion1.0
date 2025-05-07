@@ -69,6 +69,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
   const prevViewDate = useRef(viewDate);
   const prevView = useRef(view);
   const prevShowEvents = useRef(showEvents);
+  const [generatingInstances, setGeneratingInstances] = useState(false);
 
   // Debug re-renders only when dependencies change
   useEffect(() => {
@@ -78,6 +79,43 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
 
   // Memoize profile.gym_id to prevent re-renders
   const gymId = useMemo(() => profile?.gym_id, [profile?.gym_id]);
+
+  // Ensure event instances are generated when first loading the calendar
+  useEffect(() => {
+    const generateEventInstances = async () => {
+      if (!gymId || generatingInstances) return;
+      
+      setGeneratingInstances(true);
+      try {
+        console.log('Generating event instances through edge function');
+        
+        const { data: response, error } = await supabase.functions.invoke(
+          'generate-event-instances',
+          {
+            method: 'POST',
+          }
+        );
+
+        if (error) throw new Error(error.message);
+        
+        console.log('Event generation response:', response);
+        if (response.success) {
+          console.log(`Successfully generated ${response.generated} event instances`);
+        }
+      } catch (error: any) {
+        console.error('Error generating event instances:', error);
+        toast({
+          title: "Warning",
+          description: "There was an issue generating event instances. Some events may not appear on the calendar.",
+          variant: "destructive",
+        });
+      } finally {
+        setGeneratingInstances(false);
+      }
+    };
+    
+    generateEventInstances();
+  }, [gymId, toast]);
 
   // Fetch classes from Supabase
   useEffect(() => {
@@ -189,6 +227,17 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
           .lte('date', endDateStr);
           
         if (instancesError) {
+          // Handle the case where the table doesn't exist yet
+          if (instancesError.code === '42P01') {
+            console.error('event_instances table does not exist yet');
+            toast({
+              title: "Database Setup",
+              description: "The event_instances table is being set up. Please try again later.",
+              variant: "destructive",
+            });
+            setEventInstances([]);
+            return;
+          }
           throw instancesError;
         }
         
@@ -204,60 +253,17 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         });
         
         setEventInstances(instancesWithEventDetails);
-        
-        // Generate any missing instances if needed
-        if (instancesData?.length === 0 || instancesData?.some(i => !i.event_id)) {
-          console.log('Generating event instances for the view range');
-          try {
-            // Call the edge function instead of the database function directly
-            const { data: generationResponse, error: fetchError } = await supabase.functions.invoke(
-              'generate-event-instances'
-            );
-            
-            if (fetchError) throw fetchError;
-            
-            console.log(`Generated event instances response:`, generationResponse);
-            
-            // If we generated new instances, fetch them again
-            if (generationResponse && generationResponse.generated > 0) {
-              const { data: refreshedInstances, error: refreshError } = await supabase
-                .from('event_instances')
-                .select(`
-                  id, 
-                  event_id, 
-                  date, 
-                  start_time, 
-                  end_time, 
-                  created_at
-                `)
-                .gte('date', startDateStr)
-                .lte('date', endDateStr);
-                
-              if (refreshError) throw refreshError;
-              
-              console.log(`Refreshed with ${refreshedInstances?.length} event instances`);
-              
-              // Merge event details with instances
-              const refreshedWithDetails = (refreshedInstances || []).map(instance => {
-                const parentEvent = eventsData?.find(event => event.id === instance.event_id);
-                return {
-                  ...instance,
-                  event: parentEvent
-                };
-              });
-              
-              setEventInstances(refreshedWithDetails);
-            }
-          } catch (genError: any) {
-            console.error('Error generating event instances:', genError);
-          }
-        }
       } catch (error: any) {
+        console.error('Error fetching events or instances:', error);
         toast({
           title: 'Error',
           description: `Failed to load events: ${error.message}`,
           variant: 'destructive',
         });
+        
+        // Set empty arrays to avoid undefined errors
+        setEvents([]);
+        setEventInstances([]);
       }
     };
 
@@ -466,6 +472,15 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
 
   return (
     <div className="h-full">
+      {generatingInstances && (
+        <div className="mb-4 p-2 bg-yellow-50 border border-yellow-300 rounded">
+          <p className="text-yellow-800 text-sm flex items-center">
+            <span className="mr-2 inline-block h-4 w-4 border-2 border-yellow-600 border-t-transparent rounded-full animate-spin"></span>
+            Generating event instances...
+          </p>
+        </div>
+      )}
+      
       <Calendar
         localizer={localizer}
         events={calendarEvents}
