@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -304,7 +303,7 @@ const StudentDetails = () => {
 
         console.log('Raw classes data:', classesData);
 
-        // Step 3: Map enrollments to ClassEnrollment type
+        // Step 3: Map enrollments to ClassEnrollment type with corrected type predicate
         const transformedEnrollments = enrollmentsData.map(enrollment => {
           const classData = classesData?.find(cls => cls.id === enrollment.class_id);
           if (!classData) {
@@ -1191,7 +1190,7 @@ const StudentDetails = () => {
                                       enrollment.class.instructorDetails.first_name, 
                                       enrollment.class.instructorDetails.last_name
                                     )
-                                  : enrollment.class.instructor
+                                  : enrollment.class.instructor || 'Unknown'
                                 }
                               </TableCell>
                               <TableCell>
