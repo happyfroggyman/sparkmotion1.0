@@ -153,7 +153,6 @@ const ClassStudents = () => {
 
   // Handle click on student row to navigate to student details
   const handleStudentClick = (studentId: string) => {
-    // The current URL already includes the class ID, making it easy to navigate back
     navigate(`/students/${studentId}`);
   };
 
