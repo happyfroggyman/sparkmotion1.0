@@ -62,29 +62,41 @@ const StudentDetails: React.FC = () => {
 
         setStudent(studentData);
 
-        // Fetch classes the student is enrolled in
-        const { data: classData, error: classError } = await supabase
+        // First, get the classes the student is enrolled in
+        const { data: enrollmentData, error: enrollmentError } = await supabase
           .from('enrollments')
-          .select(`
-            class_id,
-            classes (
-              name,
-              schedule
-            )
-          `)
+          .select('class_id')
           .eq('student_id', studentId);
 
+        if (enrollmentError) throw enrollmentError;
+        
+        console.log('Student enrollments:', enrollmentData);
+        
+        if (!enrollmentData || enrollmentData.length === 0) {
+          setClasses([]);
+          setLoading(false);
+          return;
+        }
+        
+        // Get the class IDs
+        const classIds = enrollmentData.map(enrollment => enrollment.class_id);
+        
+        // Then fetch class details separately
+        const { data: classData, error: classError } = await supabase
+          .from('classes')
+          .select('id, name, schedule')
+          .in('id', classIds);
+        
         if (classError) throw classError;
-
+        
         // Parse the schedule string into date, start_time, and end_time
-        const parsedClasses = classData?.map(enrollment => {
+        const parsedClasses = classData?.map(classItem => {
           try {
-            const schedule = JSON.parse(enrollment.classes?.schedule || '{}');
+            const schedule = JSON.parse(classItem?.schedule || '{}');
             return {
-              ...enrollment,
+              class_id: classItem.id,
               class: {
-                ...enrollment.classes,
-                name: enrollment.classes?.name || 'Unknown Class',
+                name: classItem.name || 'Unknown Class',
                 date: schedule.date,
                 start_time: schedule.start_time,
                 end_time: schedule.end_time,
@@ -93,9 +105,9 @@ const StudentDetails: React.FC = () => {
           } catch (error) {
             console.error("Error parsing schedule:", error);
             return {
-              ...enrollment,
+              class_id: classItem.id,
               class: {
-                name: 'Error Parsing Schedule',
+                name: classItem.name || 'Error Parsing Schedule',
                 date: 'Error',
                 start_time: 'Error',
                 end_time: 'Error',
@@ -104,6 +116,7 @@ const StudentDetails: React.FC = () => {
           }
         }) || [];
 
+        console.log('Parsed class data:', parsedClasses);
         setClasses(parsedClasses);
       } catch (error: any) {
         console.error("Error fetching student details:", error);

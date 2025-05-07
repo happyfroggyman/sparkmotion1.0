@@ -28,27 +28,40 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
       if (!gymId) return;
       setLoading(true);
       try {
-        // First get all enrollments grouped by class
-        const { data, error } = await supabase
+        // Step 1: Fetch classes for the given gym_id
+        const { data: classesData, error: classesError } = await supabase
+          .from('classes')
+          .select('id, name')
+          .eq('gym_id', gymId);
+
+        if (classesError) throw classesError;
+        console.log('Fetched classes for gym_id:', gymId, classesData);
+
+        if (!classesData || classesData.length === 0) {
+          console.log('No classes found for gym_id:', gymId);
+          setTopClasses([]);
+          setLoading(false);
+          return;
+        }
+
+        // Get the class IDs
+        const classIds = classesData.map((cls: any) => cls.id);
+        console.log('Class IDs:', classIds);
+
+        // Step 2: Fetch enrollments for these class IDs
+        const { data: enrollmentsData, error: enrollmentsError } = await supabase
           .from('enrollments')
-          .select(`
-            class_id,
-            classes!inner (
-              id,
-              name,
-              gym_id
-            )
-          `)
-          .eq('classes.gym_id', gymId);
+          .select('class_id')
+          .in('class_id', classIds);
 
-        if (error) throw error;
+        if (enrollmentsError) throw enrollmentsError;
+        console.log('Raw enrollments data:', enrollmentsData);
 
-        console.log('Enrollment data:', data);
-
-        // Aggregate enrollments by class
-        const classCounts = data.reduce((acc: { [key: string]: { class_id: string; class_name: string; count: number } }, enrollment: any) => {
+        // Step 3: Aggregate enrollments by class
+        const classCounts = enrollmentsData.reduce((acc: { [key: string]: { class_id: string; class_name: string; count: number } }, enrollment: any) => {
           const classId = enrollment.class_id;
-          const className = enrollment.classes?.name || 'Unknown Class';
+          const classDetail = classesData.find((cls: any) => cls.id === classId);
+          const className = classDetail?.name || 'Unknown Class';
           
           if (!acc[classId]) {
             acc[classId] = { class_id: classId, class_name: className, count: 0 };
@@ -57,7 +70,9 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
           return acc;
         }, {});
 
-        // Convert to array and sort by enrollment count
+        console.log('Aggregated class counts:', classCounts);
+
+        // Step 4: Convert to array and sort by enrollment count
         const sortedClasses = Object.values(classCounts)
           .map((item) => ({
             class_id: item.class_id,
@@ -67,7 +82,7 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
           .sort((a, b) => b.enrollment_count - a.enrollment_count)
           .slice(0, 5); // Top 5 classes
 
-        console.log('Top classes:', sortedClasses);
+        console.log('Sorted top classes:', sortedClasses);
         setTopClasses(sortedClasses);
       } catch (error: any) {
         console.error('Error fetching top classes:', error.message);
@@ -99,7 +114,7 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = ({ gymId }) => {
             <Skeleton className="h-6 w-full" />
           </div>
         ) : topClasses.length === 0 ? (
-          <p className="text-muted-foreground text-center py-4">No classes found.</p>
+          <p className="text-muted-foreground text-center py-4">No classes with enrollments found.</p>
         ) : (
           <Table>
             <TableHeader>
