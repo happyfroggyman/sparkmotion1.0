@@ -1,6 +1,5 @@
-
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -156,16 +155,19 @@ const ClassStudents = () => {
     navigate(`/students/${studentId}`);
   };
 
+  // Handle going back to previous page
+  const handleGoBack = () => {
+    navigate(-1); // Navigate back to previous page
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
         <div className="flex flex-col space-y-4">
           <div className="flex items-center space-x-2">
-            <Button variant="outline" asChild>
-              <Link to="/classes">
-                <ChevronLeft className="h-4 w-4 mr-2" />
-                Back to Classes
-              </Link>
+            <Button variant="outline" onClick={handleGoBack}>
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Back
             </Button>
           </div>
           <div className="flex justify-center items-center p-12">
@@ -181,11 +183,9 @@ const ClassStudents = () => {
       <DashboardLayout>
         <div className="flex flex-col space-y-4">
           <div className="flex items-center space-x-2">
-            <Button variant="outline" asChild>
-              <Link to="/classes">
-                <ChevronLeft className="h-4 w-4 mr-2" />
-                Back to Classes
-              </Link>
+            <Button variant="outline" onClick={handleGoBack}>
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Back
             </Button>
           </div>
           <Card>
@@ -205,11 +205,9 @@ const ClassStudents = () => {
       <div className="flex flex-col space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold">Class Details</h1>
-          <Button variant="outline" asChild>
-            <Link to="/classes">
-              <ChevronLeft className="h-4 w-4 mr-2" />
-              Back to Classes
-            </Link>
+          <Button variant="outline" onClick={handleGoBack}>
+            <ChevronLeft className="h-4 w-4 mr-2" />
+            Back
           </Button>
         </div>
 

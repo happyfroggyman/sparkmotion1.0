@@ -408,8 +408,9 @@ const EventDetails = () => {
     return day.charAt(0).toUpperCase() + day.slice(1);
   };
 
+  // Handle going back to previous page
   const handleGoBack = () => {
-    navigate(-1);
+    navigate(-1); // Navigate back to previous page
   };
   
   const handleOpenSignupDialog = () => {
