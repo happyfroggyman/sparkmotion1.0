@@ -46,6 +46,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { enrollStudentInClass } from '@/utils/enrollment';
 import { ProfilePictureUpload } from './ProfilePictureUpload';
 import { format, parseISO } from 'date-fns';
+import { getInitials } from '@/lib/utils';
 
 interface ClassEnrollment {
   id: string;
