@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -237,7 +236,11 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
               <h3 className="text-lg font-medium mb-2">Events</h3>
               <div className="space-y-3">
                 {eventInstances.map((instance) => (
-                  <Card key={instance.id} className="border-l-4 border-l-amber-500">
+                  <Card 
+                    key={instance.id} 
+                    className="border-l-4 border-l-amber-500 cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() => handleViewEventDetails(instance.event_id)}
+                  >
                     <CardContent className="p-3">
                       {instance.event ? (
                         <div className="flex justify-between items-start">
@@ -251,13 +254,6 @@ export function DayClassesDialog({ isOpen, onClose, date, classes }: DayClassesD
                               <MapPin className="h-3 w-3 mr-1" />
                               {instance.event.location}
                             </div>
-                            <Button 
-                              variant="link" 
-                              className="p-0 h-auto text-sm mt-1"
-                              onClick={() => handleViewEventDetails(instance.event_id)}
-                            >
-                              View Details
-                            </Button>
                           </div>
                           <Badge variant="outline">{instance.event.type}</Badge>
                         </div>
