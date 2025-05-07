@@ -83,7 +83,7 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
 
   const fetchRegisteredStudents = async () => {
     try {
-      // If we have an instance ID, use that for the query
+      // Prioritize fetching by event_instance_id if available
       if (eventInstanceId) {
         try {
           const { data, error } = await supabase
@@ -91,16 +91,25 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
             .select('student_id')
             .eq('event_instance_id', eventInstanceId);
 
-          if (error) throw error;
+          if (error) {
+            console.error('Error fetching registrations by event_instance_id:', error);
+            throw error;
+          }
 
           console.log(`Found ${data?.length} registrations for event instance ${eventInstanceId}`);
           setRegisteredStudentIds(data?.map(reg => reg.student_id) || []);
+          return;
         } catch (error: any) {
-          console.error('Error fetching registrations by instance_id:', error);
-          // Fall back to event_id query if needed
-          fetchRegisteredStudentsByEventId();
+          if (error.code === '42703') {
+            // If the column doesn't exist (should be fixed now), fall back to event_id
+            console.warn('event_instance_id column not found, falling back to event_id');
+            fetchRegisteredStudentsByEventId();
+          } else {
+            throw error;
+          }
         }
       } else {
+        // Fall back to event_id if no instance ID is provided
         fetchRegisteredStudentsByEventId();
       }
     } catch (error: any) {
@@ -160,12 +169,14 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
         registration_date: new Date().toISOString()
       };
 
-      // Always prioritize event_instance_id if available
+      // Always prioritize event_instance_id if available (should be primary method now)
       if (eventInstanceId) {
         registrationData.event_instance_id = eventInstanceId;
+        console.log('Using event_instance_id for registration:', eventInstanceId);
       } else {
         // Only fall back to event_id if no instance ID is available
         registrationData.event_id = eventId;
+        console.log('Falling back to event_id for registration:', eventId);
       }
 
       console.log('Registering student with data:', registrationData);

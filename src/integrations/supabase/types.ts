@@ -271,6 +271,7 @@ export type Database = {
         Row: {
           attended: boolean | null
           event_id: string
+          event_instance_id: string | null
           id: string
           notes: string | null
           registration_date: string
@@ -279,6 +280,7 @@ export type Database = {
         Insert: {
           attended?: boolean | null
           event_id: string
+          event_instance_id?: string | null
           id?: string
           notes?: string | null
           registration_date?: string
@@ -287,6 +289,7 @@ export type Database = {
         Update: {
           attended?: boolean | null
           event_id?: string
+          event_instance_id?: string | null
           id?: string
           notes?: string | null
           registration_date?: string
@@ -298,6 +301,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_registrations_event_instance_id_fkey"
+            columns: ["event_instance_id"]
+            isOneToOne: false
+            referencedRelation: "event_instances"
             referencedColumns: ["id"]
           },
           {
