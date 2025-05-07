@@ -63,7 +63,7 @@ interface ClassEnrollment {
     end_time: string;
     date: string;
     instructor: string;
-    instructorDetails?: Instructor;
+    instructorDetails?: Instructor; // Optional property
   };
 }
 
@@ -319,7 +319,7 @@ const StudentDetails = () => {
               end_time: classData.end_time,
               date: classData.date,
               instructor: classData.instructor,
-              instructorDetails: instructors[classData.instructor] || undefined
+              instructorDetails: instructors[classData.instructor]
             },
           };
         }).filter((enrollment): enrollment is ClassEnrollment => 
@@ -336,6 +336,7 @@ const StudentDetails = () => {
           'instructor' in enrollment.class
         );
 
+        console.log('Transformed enrollments:', transformedEnrollments);
         setEnrollments(transformedEnrollments);
       } catch (error: any) {
         console.error('Error fetching enrollments:', error.message);
