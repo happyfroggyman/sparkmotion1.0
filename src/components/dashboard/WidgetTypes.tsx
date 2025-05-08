@@ -1,4 +1,3 @@
-
 import { ReactNode } from 'react';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { QuickActions } from '@/components/dashboard/QuickActions';

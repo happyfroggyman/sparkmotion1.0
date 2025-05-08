@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -105,18 +104,21 @@ const StudentDetails: React.FC = () => {
     const [student, setStudent] = useState<Student | null>(null);
     const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const { api } = useAuth() as { api: any }; // Fixed type casting
+    const auth = useAuth();
+    const api = auth && 'api' in auth ? auth.api : null;
     const { toast } = useToast();
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (studentId) {
+        if (studentId && api) {
             fetchStudentDetails(studentId);
             fetchStudentClasses(studentId);
         }
-    }, [studentId]);
+    }, [studentId, api]);
 
     const fetchStudentDetails = async (studentId: string) => {
+        if (!api) return;
+        
         setIsLoading(true);
         try {
             const response = await api.get(`/students/${studentId}`);
@@ -134,6 +136,8 @@ const StudentDetails: React.FC = () => {
     };
 
     const fetchStudentClasses = async (studentId: string) => {
+        if (!api) return;
+        
         setIsLoading(true);
         try {
             const response = await api.get(`/students/${studentId}/classes`);
