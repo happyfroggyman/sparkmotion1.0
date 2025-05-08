@@ -1,4 +1,3 @@
-
 export type UserRole = 'admin' | 'staff' | 'parent';
 
 export interface Gym {
@@ -51,7 +50,7 @@ export interface Class {
   schedule: string;
   created_at: string;
   // Additional properties from the database schema
-  day_of_week?: number;
+  day_of_week?: string;
   instructor_id?: string;
   start_time?: string;
   end_time?: string;
