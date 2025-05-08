@@ -1,11 +1,13 @@
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Send, Flame, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from "@/hooks/use-toast";
 
 interface ChatMessage {
   id: string;
@@ -25,12 +27,22 @@ export function AIChatbot() {
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { profile } = useAuth();
 
-  const handleSendMessage = () => {
-    if (!input.trim()) return;
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleSendMessage = async () => {
+    if (!input.trim() || isLoading) return;
 
     const userMessage: ChatMessage = {
-      id: Date.now().toString(),
+      id: `user-${Date.now()}`,
       role: 'user',
       content: input,
       timestamp: new Date(),
@@ -40,25 +52,69 @@ export function AIChatbot() {
     setInput('');
     setIsLoading(true);
     
-    setTimeout(() => {
-      const responses = [
-        "I can help you with that! Let me check our system.",
-        "Based on our records, there are 3 beginner classes available next week.",
-        "The student attendance rate has increased by 15% this month compared to last month.",
-        "I've found 5 students who haven't renewed their membership yet. Would you like me to generate an email reminder?",
-        "I can see there's a scheduling conflict on Thursday. Would you like me to suggest alternative times?",
-      ];
-      
+    try {
+      // Determine user role and gym ID
+      const userRole = profile?.role || 'staff';
+      const gymId = profile?.gym_id || '';
+
+      if (!gymId) {
+        console.warn("No gym_id found for user, using default value");
+      }
+
+      // Call our Supabase edge function
+      const { data, error } = await supabase.functions.invoke('deepseek-assistant', {
+        body: {
+          userInput: userMessage.content,
+          userRole,
+          gymId
+        }
+      });
+
+      if (error) {
+        console.error("Error from deepseek-assistant function:", error);
+        throw new Error(error.message || 'Failed to get response from assistant');
+      }
+
+      if (!data) {
+        throw new Error("No data received from assistant");
+      }
+
+      if (data.error) {
+        console.error("DeepSeek API error:", data.error);
+        throw new Error(data.error);
+      }
+
+      // Create assistant message
       const assistantMessage: ChatMessage = {
-        id: Date.now().toString(),
-        role: 'assistant',
-        content: responses[Math.floor(Math.random() * responses.length)],
+        id: `assistant-${Date.now()}`,
+        role: "assistant",
+        content: data?.response || "Sorry, I couldn't process your request at the moment.",
+        timestamp: new Date(),
+      };
+
+      setMessages(prevMessages => [...prevMessages, assistantMessage]);
+    } catch (error: any) {
+      console.error('Error calling assistant API:', error);
+      
+      // Create error message
+      const errorMessage: ChatMessage = {
+        id: `assistant-${Date.now()}`,
+        role: "assistant",
+        content: "I'm having trouble connecting to my systems. Please try again later.",
         timestamp: new Date(),
       };
       
-      setMessages((prev) => [...prev, assistantMessage]);
+      setMessages(prevMessages => [...prevMessages, errorMessage]);
+      
+      // Show toast with technical error for debugging
+      toast({
+        title: "Assistant Error",
+        description: `${error.message || "Unknown error"}`,
+        variant: "destructive",
+      });
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -117,6 +173,7 @@ export function AIChatbot() {
               </div>
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
       </CardContent>
       <CardFooter className="flex-none p-4 border-t">
@@ -127,6 +184,8 @@ export function AIChatbot() {
             onKeyDown={handleKeyDown}
             placeholder="Ask me anything about your gym..."
             className="min-h-10 flex-1 resize-none"
+            disabled={isLoading}
+            rows={2}
           />
           <Button 
             type="submit" 
@@ -138,6 +197,11 @@ export function AIChatbot() {
             <span className="sr-only">Send</span>
           </Button>
         </div>
+        {isLoading && (
+          <div className="text-sm text-muted-foreground mt-2">
+            Sparky is thinking...
+          </div>
+        )}
       </CardFooter>
     </Card>
   );
