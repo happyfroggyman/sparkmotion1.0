@@ -12,7 +12,6 @@ import {
   Bar
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FileChartLine, DollarSign } from "lucide-react";
 
 // Mock data for revenue reports
@@ -29,14 +28,6 @@ const MEMBERSHIP_REVENUE = [
   { name: 'Monthly', value: 45 },
   { name: 'Quarterly', value: 25 },
   { name: 'Annual', value: 30 },
-];
-
-const TOP_SELLING_ITEMS = [
-  { name: 'Premium Water Bottle', quantity: 68, revenue: 1360 },
-  { name: 'Performance T-Shirt', quantity: 54, revenue: 1080 },
-  { name: 'Gym Bag', quantity: 42, revenue: 1260 },
-  { name: 'Yoga Mat', quantity: 38, revenue: 950 },
-  { name: 'Protein Supplements', quantity: 35, revenue: 1225 },
 ];
 
 export function RevenueReport() {
@@ -141,36 +132,6 @@ export function RevenueReport() {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <div>
-            <CardTitle>Top Selling Items</CardTitle>
-            <CardDescription>Best performing merchandise</CardDescription>
-          </div>
-          <DollarSign className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Revenue</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {TOP_SELLING_ITEMS.map((item) => (
-                <TableRow key={item.name}>
-                  <TableCell className="font-medium">{item.name}</TableCell>
-                  <TableCell>{item.quantity}</TableCell>
-                  <TableCell>{formatCurrency(item.revenue)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
     </div>
   );
 }

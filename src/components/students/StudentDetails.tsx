@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -105,23 +106,22 @@ const StudentDetails: React.FC = () => {
     const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const auth = useAuth();
-    const api = auth && 'api' in auth ? auth.api : null;
     const { toast } = useToast();
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (studentId && api) {
+        if (studentId && auth && auth.api) {
             fetchStudentDetails(studentId);
             fetchStudentClasses(studentId);
         }
-    }, [studentId, api]);
+    }, [studentId, auth]);
 
     const fetchStudentDetails = async (studentId: string) => {
-        if (!api) return;
+        if (!auth || !auth.api) return;
         
         setIsLoading(true);
         try {
-            const response = await api.get(`/students/${studentId}`);
+            const response = await auth.api.get(`/students/${studentId}`);
             setStudent(response.data);
         } catch (error) {
             console.error("Error fetching student details:", error);
@@ -136,11 +136,11 @@ const StudentDetails: React.FC = () => {
     };
 
     const fetchStudentClasses = async (studentId: string) => {
-        if (!api) return;
+        if (!auth || !auth.api) return;
         
         setIsLoading(true);
         try {
-            const response = await api.get(`/students/${studentId}/classes`);
+            const response = await auth.api.get(`/students/${studentId}/classes`);
             setClasses(response.data);
         } catch (error) {
             console.error("Error fetching student classes:", error);
