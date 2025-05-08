@@ -64,3 +64,17 @@ export function formatTimeTo12Hour(time?: string): string {
   return `${hours12}:${minutes.toString().padStart(2, '0')} ${period}`;
 }
 
+/**
+ * Format date with day of week
+ * @param dateString - Date string in ISO format (YYYY-MM-DD)
+ * @returns Formatted date with day of week (e.g., "Mon, 2023-05-08")
+ */
+export function formatDateWithDayOfWeek(dateString?: string): string {
+  if (!dateString) return 'N/A';
+  
+  const date = new Date(dateString);
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayOfWeek = dayNames[date.getDay()];
+  
+  return `${dayOfWeek}, ${dateString}`;
+}

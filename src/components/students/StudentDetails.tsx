@@ -16,7 +16,7 @@ import { Pencil } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { getInitials, getFullName, formatEventType, formatTimeTo12Hour } from '@/lib/utils';
+import { getInitials, getFullName, formatEventType, formatTimeTo12Hour, formatDateWithDayOfWeek } from '@/lib/utils';
 
 // Define types for Student
 interface Student {
@@ -476,7 +476,7 @@ const StudentDetails: React.FC = () => {
                       className="cursor-pointer hover:bg-muted/50"
                     >
                       <TableCell>{enrollment.class.name}</TableCell>
-                      <TableCell>{enrollment.class.date}</TableCell>
+                      <TableCell>{formatDateWithDayOfWeek(enrollment.class.date)}</TableCell>
                       <TableCell>{`${formatTimeTo12Hour(enrollment.class.start_time)} - ${formatTimeTo12Hour(enrollment.class.end_time)}`}</TableCell>
                       <TableCell>{getInstructorName(enrollment)}</TableCell>
                     </TableRow>
