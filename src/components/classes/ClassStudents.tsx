@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Class } from '@/types/Class';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { formatTimeTo12Hour } from '@/lib/utils';
 
 interface Student {
   id: string;
@@ -236,7 +237,7 @@ const ClassStudents = () => {
               </div>
               <div>
                 <p className="text-sm font-medium mb-1">Time</p>
-                <p className="text-lg">{`${classDetails.start_time} - ${classDetails.end_time}`}</p>
+                <p className="text-lg">{`${formatTimeTo12Hour(classDetails.start_time)} - ${formatTimeTo12Hour(classDetails.end_time)}`}</p>
               </div>
               <div>
                 <p className="text-sm font-medium mb-1">Instructor</p>

@@ -16,7 +16,7 @@ import { Pencil } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { getInitials, getFullName, formatEventType } from '@/lib/utils';
+import { getInitials, getFullName, formatEventType, formatTimeTo12Hour } from '@/lib/utils';
 
 // Define types for Student
 interface Student {
@@ -424,7 +424,7 @@ const StudentDetails: React.FC = () => {
                     <TableRow key={enrollment.id}>
                       <TableCell>{enrollment.class.name}</TableCell>
                       <TableCell>{enrollment.class.date}</TableCell>
-                      <TableCell>{`${enrollment.class.start_time} - ${enrollment.class.end_time}`}</TableCell>
+                      <TableCell>{`${formatTimeTo12Hour(enrollment.class.start_time)} - ${formatTimeTo12Hour(enrollment.class.end_time)}`}</TableCell>
                       <TableCell>{enrollment.class.instructor}</TableCell>
                       <TableCell>
                         <Button 
@@ -469,7 +469,7 @@ const StudentDetails: React.FC = () => {
                     <TableRow key={registration.id}>
                       <TableCell>{registration.event.name}</TableCell>
                       <TableCell>{registration.event.date}</TableCell>
-                      <TableCell>{`${registration.event.start_time} - ${registration.event.end_time}`}</TableCell>
+                      <TableCell>{`${formatTimeTo12Hour(registration.event.start_time)} - ${formatTimeTo12Hour(registration.event.end_time)}`}</TableCell>
                       <TableCell>{registration.event.location}</TableCell>
                       <TableCell>
                         <Badge variant="outline">{formatEventType(registration.event.type)}</Badge>

@@ -42,3 +42,25 @@ export function formatEventType(eventType?: string | null): string {
     .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
 }
+
+/**
+ * Format time from 24-hour to 12-hour format
+ * @param time - Time string in 24-hour format (HH:MM:SS)
+ * @returns Time string in 12-hour format (HH:MM AM/PM)
+ */
+export function formatTimeTo12Hour(time?: string): string {
+  if (!time) return 'N/A';
+  
+  // Extract hours and minutes
+  const [hours, minutes] = time.split(':').map(Number);
+  
+  // Determine AM/PM
+  const period = hours >= 12 ? 'PM' : 'AM';
+  
+  // Convert hours to 12-hour format
+  const hours12 = hours % 12 || 12;
+  
+  // Format the time as HH:MM AM/PM
+  return `${hours12}:${minutes.toString().padStart(2, '0')} ${period}`;
+}
+
