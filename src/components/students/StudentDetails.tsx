@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -265,6 +266,11 @@ const StudentDetails: React.FC = () => {
     navigate(`/classes/${classId}/students`);
   };
 
+  // Handle click on event row to navigate to event details
+  const handleEventClick = (eventId: string) => {
+    navigate(`/events/${eventId}`);
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -465,7 +471,11 @@ const StudentDetails: React.FC = () => {
                 </TableHeader>
                 <TableBody>
                   {events.map((registration) => (
-                    <TableRow key={registration.id}>
+                    <TableRow 
+                      key={registration.id}
+                      onClick={() => handleEventClick(registration.event.id)}
+                      className="cursor-pointer hover:bg-muted/50"
+                    >
                       <TableCell>{registration.event.name}</TableCell>
                       <TableCell>{registration.event.date}</TableCell>
                       <TableCell>{`${formatTimeTo12Hour(registration.event.start_time)} - ${formatTimeTo12Hour(registration.event.end_time)}`}</TableCell>
