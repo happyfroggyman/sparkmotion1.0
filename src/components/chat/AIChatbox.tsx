@@ -2,9 +2,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Drawer, DrawerContent } from '@/components/ui/drawer';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface Message {
   id: string;
@@ -13,7 +16,11 @@ interface Message {
   timestamp: Date;
 }
 
-export function AIChatbox() {
+interface AIChatboxProps {
+  onClose?: () => void;
+}
+
+export function AIChatbox({ onClose }: AIChatboxProps) {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome-message",
@@ -26,6 +33,7 @@ export function AIChatbox() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { profile } = useAuth();
+  const isMobile = useIsMobile();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -97,9 +105,18 @@ export function AIChatbox() {
     }
   };
 
-  return (
-    <div className="flex flex-col h-[60vh]">
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-card rounded-t-lg">
+  const chatContent = (
+    <>
+      <div className="flex items-center justify-between p-4 border-b">
+        <h2 className="text-xl font-semibold">Sparky Assistant</h2>
+        {onClose && (
+          <Button variant="ghost" size="icon" onClick={onClose}>
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </Button>
+        )}
+      </div>
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-card">
         {messages.map((message) => (
           <div
             key={message.id}
@@ -130,7 +147,7 @@ export function AIChatbox() {
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="border-t p-4 bg-background rounded-b-lg">
+      <form onSubmit={handleSubmit} className="border-t p-4 bg-background">
         <div className="flex space-x-2">
           <Textarea
             placeholder="Ask Sparky anything..."
@@ -157,6 +174,25 @@ export function AIChatbox() {
           </div>
         )}
       </form>
-    </div>
+    </>
+  );
+
+  // Render differently based on device type
+  if (isMobile) {
+    return (
+      <Drawer open={true} onOpenChange={(open) => !open && onClose && onClose()}>
+        <DrawerContent className="h-[80vh] max-h-[80vh] flex flex-col">
+          {chatContent}
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  return (
+    <Dialog open={true} onOpenChange={(open) => !open && onClose && onClose()}>
+      <DialogContent className="max-w-md h-[600px] flex flex-col p-0">
+        {chatContent}
+      </DialogContent>
+    </Dialog>
   );
 }
