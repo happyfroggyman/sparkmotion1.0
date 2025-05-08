@@ -516,7 +516,7 @@ const StudentDetails: React.FC = () => {
                       className="cursor-pointer hover:bg-muted/50"
                     >
                       <TableCell>{registration.event.name}</TableCell>
-                      <TableCell>{registration.event.date}</TableCell>
+                      <TableCell>{formatDateWithDayOfWeek(registration.event.date)}</TableCell>
                       <TableCell>{`${formatTimeTo12Hour(registration.event.start_time)} - ${formatTimeTo12Hour(registration.event.end_time)}`}</TableCell>
                       <TableCell>{registration.event.location}</TableCell>
                       <TableCell>
