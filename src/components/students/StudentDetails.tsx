@@ -60,10 +60,27 @@ interface ClassEnrollment {
   };
 }
 
+interface EventRegistration {
+  id: string;
+  attended: boolean | null;
+  registration_date: string;
+  notes: string | null;
+  event: {
+    id: string;
+    name: string;
+    date: string;
+    start_time: string;
+    end_time: string;
+    location: string;
+    type: string;
+  };
+}
+
 const StudentDetails: React.FC = () => {
   const { studentId } = useParams<{ studentId: string }>();
   const [student, setStudent] = useState<Student | null>(null);
   const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
+  const [events, setEvents] = useState<EventRegistration[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -72,6 +89,7 @@ const StudentDetails: React.FC = () => {
     if (studentId) {
       fetchStudentDetails(studentId);
       fetchStudentClasses(studentId);
+      fetchStudentEvents(studentId);
     }
   }, [studentId]);
 
@@ -154,6 +172,70 @@ const StudentDetails: React.FC = () => {
         description: "Failed to load student's classes.",
         variant: "destructive",
       });
+    }
+  };
+
+  const fetchStudentEvents = async (studentId: string) => {
+    try {
+      // Get event registrations for the student
+      const { data: registrations, error: registrationsError } = await supabase
+        .from('event_registrations')
+        .select('id, registration_date, attended, notes, event_instance_id')
+        .eq('student_id', studentId);
+        
+      if (registrationsError) throw registrationsError;
+      
+      if (!registrations || registrations.length === 0) {
+        setEvents([]);
+        return;
+      }
+      
+      console.log("Event registrations:", registrations);
+      
+      // Get all event instance IDs
+      const instanceIds = registrations.map(reg => reg.event_instance_id);
+      
+      // Fetch event instances with their associated event data
+      const { data: instances, error: instancesError } = await supabase
+        .from('event_instances')
+        .select('id, date, start_time, end_time, event_id, events(id, name, location, type)')
+        .in('id', instanceIds);
+        
+      if (instancesError) throw instancesError;
+      console.log("Event instances:", instances);
+      
+      // Map the data to our EventRegistration format
+      const formattedEvents: EventRegistration[] = registrations.map(registration => {
+        const instance = instances.find(inst => inst.id === registration.event_instance_id);
+        if (!instance) return null;
+        
+        return {
+          id: registration.id,
+          attended: registration.attended,
+          registration_date: registration.registration_date,
+          notes: registration.notes,
+          event: {
+            id: instance.events.id,
+            name: instance.events.name,
+            date: instance.date,
+            start_time: instance.start_time,
+            end_time: instance.end_time,
+            location: instance.events.location,
+            type: instance.events.type
+          }
+        };
+      }).filter(Boolean) as EventRegistration[];
+      
+      setEvents(formattedEvents);
+      console.log("Formatted events:", formattedEvents);
+    } catch (error) {
+      console.error("Error fetching student events:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load student's events.",
+        variant: "destructive",
+      });
+      setEvents([]);
     }
   };
 
@@ -360,6 +442,54 @@ const StudentDetails: React.FC = () => {
               </Table>
             ) : (
               <p>No classes enrolled.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Event Registrations Card */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Event Registrations</CardTitle>
+            <CardDescription>Events the student is registered for</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {events && events.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Event Name</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {events.map((registration) => (
+                    <TableRow key={registration.id}>
+                      <TableCell>{registration.event.name}</TableCell>
+                      <TableCell>{registration.event.date}</TableCell>
+                      <TableCell>{`${registration.event.start_time} - ${registration.event.end_time}`}</TableCell>
+                      <TableCell>{registration.event.location}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{registration.event.type}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        {registration.attended === true ? (
+                          <Badge variant="success" className="bg-green-100 text-green-800">Attended</Badge>
+                        ) : registration.attended === false ? (
+                          <Badge variant="destructive" className="bg-red-100 text-red-800">Missed</Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-gray-100">Upcoming</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p>No events registered.</p>
             )}
           </CardContent>
         </Card>
