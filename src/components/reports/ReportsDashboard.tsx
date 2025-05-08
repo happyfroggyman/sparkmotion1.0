@@ -5,7 +5,7 @@ import { EnrollmentReport } from "@/components/reports/EnrollmentReport";
 import { RevenueReport } from "@/components/reports/RevenueReport";
 import { PerformanceReport } from "@/components/reports/PerformanceReport";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, DollarSign, TrendingUp } from "lucide-react";
+import { BarChart, Users, DollarSign, TrendingUp } from "lucide-react";
 
 export function ReportsDashboard() {
   const [activeTab, setActiveTab] = useState("enrollment");

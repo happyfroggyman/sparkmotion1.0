@@ -17,6 +17,7 @@ import {
   Radar
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { GraduationCap, FileChartLine } from "lucide-react";
@@ -114,27 +115,68 @@ export function PerformanceReport() {
         </CardFooter>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Student Skill Metrics</CardTitle>
-          <CardDescription>Current vs Target Skills</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="80%" data={SKILL_METRICS}>
-                <PolarGrid />
-                <PolarAngleAxis dataKey="subject" />
-                <PolarRadiusAxis domain={[0, 100]} />
-                <Radar name="Current Level" dataKey="A" stroke="#8884d8" fill="#8884d8" fillOpacity={0.6} />
-                <Radar name="3 Months Ago" dataKey="B" stroke="#82ca9d" fill="#82ca9d" fillOpacity={0.6} />
-                <Legend />
-                <Tooltip />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div>
+              <CardTitle>Top Instructors</CardTitle>
+              <CardDescription>Based on student ratings</CardDescription>
+            </div>
+            <GraduationCap className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Instructor</TableHead>
+                  <TableHead>Specialty</TableHead>
+                  <TableHead>Rating</TableHead>
+                  <TableHead>Students</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {INSTRUCTOR_RATINGS.map((instructor) => (
+                  <TableRow key={instructor.name}>
+                    <TableCell className="font-medium">{instructor.name}</TableCell>
+                    <TableCell>{instructor.subject}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span>{instructor.rating}</span>
+                        <Badge variant={instructor.rating >= 4.8 ? "default" : "secondary"}>
+                          {instructor.rating >= 4.8 ? "Top" : "Good"}
+                        </Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell>{instructor.students}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Student Skill Metrics</CardTitle>
+            <CardDescription>Current vs Target Skills</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart cx="50%" cy="50%" outerRadius="80%" data={SKILL_METRICS}>
+                  <PolarGrid />
+                  <PolarAngleAxis dataKey="subject" />
+                  <PolarRadiusAxis domain={[0, 100]} />
+                  <Radar name="Current Level" dataKey="A" stroke="#8884d8" fill="#8884d8" fillOpacity={0.6} />
+                  <Radar name="3 Months Ago" dataKey="B" stroke="#82ca9d" fill="#82ca9d" fillOpacity={0.6} />
+                  <Legend />
+                  <Tooltip />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       <Card>
         <CardHeader>
