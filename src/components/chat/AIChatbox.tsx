@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Drawer, DrawerContent } from '@/components/ui/drawer';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { toast } from "@/hooks/use-toast";
 
 interface Message {
   id: string;
@@ -66,6 +67,10 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
       const userRole = profile?.role || 'staff';
       const gymId = profile?.gym_id || '';
 
+      if (!gymId) {
+        console.warn("No gym_id found for user, using default value");
+      }
+
       // Call our Supabase edge function
       const { data, error } = await supabase.functions.invoke('deepseek-assistant', {
         body: {
@@ -76,7 +81,17 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
       });
 
       if (error) {
-        throw new Error(error.message || 'Failed to get response');
+        console.error("Error from deepseek-assistant function:", error);
+        throw new Error(error.message || 'Failed to get response from assistant');
+      }
+
+      if (!data) {
+        throw new Error("No data received from assistant");
+      }
+
+      if (data.error) {
+        console.error("DeepSeek API error:", data.error);
+        throw new Error(data.error);
       }
 
       // Create assistant message
@@ -88,7 +103,7 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
       };
 
       setMessages(prevMessages => [...prevMessages, assistantMessage]);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error calling assistant API:', error);
       
       // Create error message
@@ -100,6 +115,13 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
       };
       
       setMessages(prevMessages => [...prevMessages, errorMessage]);
+      
+      // Show toast with technical error for debugging
+      toast({
+        title: "Assistant Error",
+        description: `${error.message || "Unknown error"}`,
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }

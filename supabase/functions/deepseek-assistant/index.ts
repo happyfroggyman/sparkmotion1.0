@@ -18,6 +18,13 @@ serve(async (req) => {
 
   try {
     const { userInput, userRole, gymId } = await req.json();
+    
+    console.log("Request payload:", { userInput, userRole, gymId });
+    console.log("API key present:", !!DEEPSEEK_API_KEY);
+    
+    if (!DEEPSEEK_API_KEY) {
+      throw new Error("DeepSeek API key is not configured.");
+    }
 
     // Define possible intents and their descriptions
     const intents = [
