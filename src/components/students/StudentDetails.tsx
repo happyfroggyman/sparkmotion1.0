@@ -260,6 +260,11 @@ const StudentDetails: React.FC = () => {
     return new Date(dateString).toISOString().substring(0, 10);
   };
 
+  // Handle click on class row to navigate to class details
+  const handleClassClick = (classId: string) => {
+    navigate(`/classes/${classId}/students`);
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -416,25 +421,19 @@ const StudentDetails: React.FC = () => {
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
                     <TableHead>Instructor</TableHead>
-                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {classes.map((enrollment) => (
-                    <TableRow key={enrollment.id}>
+                    <TableRow 
+                      key={enrollment.id}
+                      onClick={() => handleClassClick(enrollment.class.id)}
+                      className="cursor-pointer hover:bg-muted/50"
+                    >
                       <TableCell>{enrollment.class.name}</TableCell>
                       <TableCell>{enrollment.class.date}</TableCell>
                       <TableCell>{`${formatTimeTo12Hour(enrollment.class.start_time)} - ${formatTimeTo12Hour(enrollment.class.end_time)}`}</TableCell>
                       <TableCell>{enrollment.class.instructor}</TableCell>
-                      <TableCell>
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          onClick={() => navigate(`/classes/${enrollment.class.id}`)}
-                        >
-                          View Class
-                        </Button>
-                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
