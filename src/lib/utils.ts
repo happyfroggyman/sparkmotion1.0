@@ -27,3 +27,18 @@ export function getInitials(firstName?: string | null, lastName?: string | null)
 export function getFullName(firstName?: string | null, lastName?: string | null): string {
   return [firstName, lastName].filter(Boolean).join(' ') || 'Unknown';
 }
+
+/**
+ * Format event type from snake_case to Title Case
+ * @param eventType - Event type in snake_case format
+ * @returns Formatted event type in Title Case
+ */
+export function formatEventType(eventType?: string | null): string {
+  if (!eventType) return 'Unknown';
+  
+  // Replace underscores with spaces and capitalize each word
+  return eventType
+    .split('_')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}

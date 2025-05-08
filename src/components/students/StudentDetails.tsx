@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -17,7 +16,7 @@ import { Pencil } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { getInitials, getFullName } from '@/lib/utils';
+import { getInitials, getFullName, formatEventType } from '@/lib/utils';
 
 // Define types for Student
 interface Student {
@@ -473,7 +472,7 @@ const StudentDetails: React.FC = () => {
                       <TableCell>{`${registration.event.start_time} - ${registration.event.end_time}`}</TableCell>
                       <TableCell>{registration.event.location}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{registration.event.type}</Badge>
+                        <Badge variant="outline">{formatEventType(registration.event.type)}</Badge>
                       </TableCell>
                       <TableCell>
                         {registration.attended === true ? (
