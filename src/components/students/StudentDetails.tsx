@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -48,6 +47,12 @@ interface Student {
   skill_level?: string;
 }
 
+interface Instructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
 interface ClassEnrollment {
   id: string;
   class: {
@@ -57,6 +62,7 @@ interface ClassEnrollment {
     end_time: string;
     date: string;
     instructor: string;
+    instructor_details?: Instructor;
   };
 }
 
@@ -146,10 +152,32 @@ const StudentDetails: React.FC = () => {
       const classesData = classesResponse.data;
       console.log("Classes data:", classesData);
       
+      // Get unique instructor IDs
+      const instructorIds = [...new Set(classesData
+        .map(cls => cls.instructor)
+        .filter(id => id && id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)))];
+      
+      // Fetch instructor details if there are valid UUIDs
+      let instructorsData: any[] = [];
+      if (instructorIds.length > 0) {
+        const { data: instructors, error: instructorsError } = await supabase
+          .from('users')
+          .select('id, first_name, last_name')
+          .in('id', instructorIds);
+          
+        if (instructorsError) throw instructorsError;
+        
+        instructorsData = instructors || [];
+        console.log("Instructors data:", instructorsData);
+      }
+      
       // Map enrollment data to ClassEnrollment format
       const formattedClasses: ClassEnrollment[] = enrollmentData.map(enrollment => {
         const classData = classesData.find(c => c.id === enrollment.class_id);
         if (!classData) return null;
+        
+        // Find instructor details if applicable
+        const instructorDetails = instructorsData.find(i => i.id === classData.instructor);
         
         return {
           id: enrollment.id,
@@ -159,7 +187,8 @@ const StudentDetails: React.FC = () => {
             start_time: classData.start_time,
             end_time: classData.end_time,
             date: classData.date,
-            instructor: classData.instructor
+            instructor: classData.instructor,
+            instructor_details: instructorDetails || undefined
           }
         };
       }).filter(Boolean) as ClassEnrollment[];
@@ -259,6 +288,16 @@ const StudentDetails: React.FC = () => {
   const formatDate = (dateString?: string): string => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toISOString().substring(0, 10);
+  };
+
+  // Helper function to get instructor name
+  const getInstructorName = (enrollment: ClassEnrollment): string => {
+    if (enrollment.class.instructor_details) {
+      return `${enrollment.class.instructor_details.first_name} ${enrollment.class.instructor_details.last_name}`;
+    }
+    
+    // If we don't have instructor details, display the raw value
+    return enrollment.class.instructor || 'Unknown';
   };
 
   // Handle click on class row to navigate to class details
@@ -439,7 +478,7 @@ const StudentDetails: React.FC = () => {
                       <TableCell>{enrollment.class.name}</TableCell>
                       <TableCell>{enrollment.class.date}</TableCell>
                       <TableCell>{`${formatTimeTo12Hour(enrollment.class.start_time)} - ${formatTimeTo12Hour(enrollment.class.end_time)}`}</TableCell>
-                      <TableCell>{enrollment.class.instructor}</TableCell>
+                      <TableCell>{getInstructorName(enrollment)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
