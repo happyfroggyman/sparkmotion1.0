@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import { DayPicker } from "react-day-picker"
 import { useToast } from "@/components/ui/use-toast"
-import { AuthContext, useAuth } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
@@ -104,7 +105,7 @@ const StudentDetails: React.FC = () => {
     const [student, setStudent] = useState<Student | null>(null);
     const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const { api } = useAuth();
+    const { api } = useAuth() as { api: any }; // Fixed type casting
     const { toast } = useToast();
     const navigate = useNavigate();
 
