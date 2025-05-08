@@ -90,3 +90,11 @@ export interface JWTClaims {
   role: UserRole;
   gym_id: string | null;
 }
+
+// Add the Message interface for the chat system
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: Date;
+}
