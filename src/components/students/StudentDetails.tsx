@@ -51,11 +51,39 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { supabase } from '@/integrations/supabase/client'; // Import Supabase client directly
 
 // Define types
+// Update Student interface to match Supabase table schema
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+  gym_id: string;
+  parent_id?: string;
+  date_of_birth?: string;
+  address?: string;
+  email?: string;
+  phone?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+  medical_notes?: string;
+  notes?: string;
+  image_url?: string;
+  avatar_url?: string;
+  created_at?: string;
+  updated_at?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+  gender?: string;
+  medical_info?: string;
+  parent_name?: string;
+  relationship?: string;
+  skill_level?: string;
+}
+
 interface Instructor {
   id: string;
   name: string;
   email: string;
-  // Include other relevant instructor properties
 }
 
 interface Class {
@@ -65,35 +93,12 @@ interface Class {
   end_time: string;
   date: string;
   instructor: string;
-  instructorDetails?: Instructor; // Making instructorDetails optional
+  instructorDetails?: Instructor;
 }
 
 interface ClassEnrollment {
   id: string;
   class: Class;
-}
-
-interface Student {
-    id: string;
-    first_name: string;
-    last_name: string;
-    email: string;
-    phone_number: string;
-    date_of_birth: string;
-    address: string;
-    emergency_contact_name: string;
-    emergency_contact_phone: string;
-    medical_notes: string;
-    notes: string;
-    image_url: string;
-    gym_id: string;
-    created_at: string;
-    updated_at: string;
-}
-
-interface StudentDetailsProps {
-  student?: Student;
-  classes?: ClassEnrollment[];
 }
 
 // Type predicate to check if instructorDetails exists
@@ -122,7 +127,10 @@ const StudentDetails: React.FC = () => {
         try {
             const response = await supabase.from('students').select('*').eq('id', studentId).single();
             if (response.error) throw response.error;
-            setStudent(response.data);
+            
+            // Cast the data to Student type to ensure compatibility
+            const studentData = response.data as Student;
+            setStudent(studentData);
         } catch (error) {
             console.error("Error fetching student details:", error);
             toast({
@@ -138,23 +146,55 @@ const StudentDetails: React.FC = () => {
     const fetchStudentClasses = async (studentId: string) => {
         setIsLoading(true);
         try {
+            // Corrected from 'class_enrollments' to 'enrollments'
             const response = await supabase
-                .from('class_enrollments')
-                .select(`
-                    id,
-                    class:classes (
-                        id,
-                        name,
-                        start_time,
-                        end_time,
-                        date,
-                        instructor
-                    )
-                `)
+                .from('enrollments')
+                .select('id, class_id')
                 .eq('student_id', studentId);
                 
             if (response.error) throw response.error;
-            setClasses(response.data);
+            
+            const enrollmentData = response.data;
+            console.log("Enrollment data:", enrollmentData);
+            
+            if (!enrollmentData || enrollmentData.length === 0) {
+                setClasses([]);
+                return;
+            }
+            
+            // Get all class IDs to fetch class details
+            const classIds = enrollmentData.map(enrollment => enrollment.class_id);
+            
+            // Fetch classes data
+            const classesResponse = await supabase
+                .from('classes')
+                .select('*')
+                .in('id', classIds);
+                
+            if (classesResponse.error) throw classesResponse.error;
+            
+            const classesData = classesResponse.data;
+            console.log("Classes data:", classesData);
+            
+            // Map enrollment data to ClassEnrollment format
+            const formattedClasses: ClassEnrollment[] = enrollmentData.map(enrollment => {
+                const classData = classesData.find(c => c.id === enrollment.class_id);
+                if (!classData) return null;
+                
+                return {
+                    id: enrollment.id,
+                    class: {
+                        id: classData.id,
+                        name: classData.name,
+                        start_time: classData.start_time,
+                        end_time: classData.end_time,
+                        date: classData.date,
+                        instructor: classData.instructor
+                    }
+                };
+            }).filter(Boolean) as ClassEnrollment[];
+            
+            setClasses(formattedClasses);
         } catch (error) {
             console.error("Error fetching student classes:", error);
              toast({
@@ -192,13 +232,13 @@ const StudentDetails: React.FC = () => {
                     <CardContent>
                         <div className="flex items-center space-x-4 mb-4">
                             <Avatar>
-                                <AvatarImage src={student.image_url} />
+                                <AvatarImage src={student.avatar_url || student.image_url} />
                                 <AvatarFallback>{student.first_name[0]}{student.last_name[0]}</AvatarFallback>
                             </Avatar>
                             <div>
                                 <h2 className="text-lg font-semibold">{student.first_name} {student.last_name}</h2>
                                 <p className="text-sm text-muted-foreground">Email: {student.email}</p>
-                                <p className="text-sm text-muted-foreground">Phone: {student.phone_number}</p>
+                                <p className="text-sm text-muted-foreground">Phone: {student.phone}</p>
                             </div>
                         </div>
                         <Separator />
@@ -249,7 +289,7 @@ const StudentDetails: React.FC = () => {
                                                 {hasInstructorDetails(enrollment) ? (
                                                     enrollment.class.instructorDetails.name
                                                 ) : (
-                                                    "N/A"
+                                                    enrollment.class.instructor || "N/A"
                                                 )}
                                             </TableCell>
                                         </TableRow>
@@ -270,8 +310,8 @@ const StudentDetails: React.FC = () => {
                         <CardDescription>Medical notes and other details</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <p><strong>Medical Notes:</strong> {student.medical_notes}</p>
-                        <p><strong>Notes:</strong> {student.notes}</p>
+                        <p><strong>Medical Notes:</strong> {student.medical_notes || student.medical_info || "None"}</p>
+                        <p><strong>Notes:</strong> {student.notes || "None"}</p>
                     </CardContent>
                 </Card>
             </div>
