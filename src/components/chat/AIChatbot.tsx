@@ -2,11 +2,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Send, Flame, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { virtualAssistantService } from '@/services/VirtualAssistantService';
 import { toast } from "@/hooks/use-toast";
 
 interface ChatMessage {
@@ -21,7 +21,7 @@ export function AIChatbot() {
     {
       id: '1',
       role: 'assistant',
-      content: 'Hello! I\'m your SparkMotion AI assistant. How can I help you today?',
+      content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
       timestamp: new Date(),
     },
   ]);
@@ -61,40 +61,24 @@ export function AIChatbot() {
         console.warn("No gym_id found for user, using default value");
       }
 
-      // Call our Supabase edge function
-      const { data, error } = await supabase.functions.invoke('deepseek-assistant', {
-        body: {
-          userInput: userMessage.content,
-          userRole,
-          gymId
-        }
-      });
-
-      if (error) {
-        console.error("Error from deepseek-assistant function:", error);
-        throw new Error(error.message || 'Failed to get response from assistant');
-      }
-
-      if (!data) {
-        throw new Error("No data received from assistant");
-      }
-
-      if (data.error) {
-        console.error("DeepSeek API error:", data.error);
-        throw new Error(data.error);
-      }
+      // Process the message with our enhanced virtual assistant service
+      const response = await virtualAssistantService.processInput(
+        userMessage.content,
+        userRole,
+        gymId
+      );
 
       // Create assistant message
       const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`,
         role: "assistant",
-        content: data?.response || "Sorry, I couldn't process your request at the moment.",
+        content: response || "I'm sorry, I couldn't process your request at the moment.",
         timestamp: new Date(),
       };
 
       setMessages(prevMessages => [...prevMessages, assistantMessage]);
     } catch (error: any) {
-      console.error('Error calling assistant API:', error);
+      console.error('Error processing message:', error);
       
       // Create error message
       const errorMessage: ChatMessage = {
@@ -131,6 +115,9 @@ export function AIChatbot() {
           <Flame className="h-5 w-5 mr-2 text-red-500" />
           Sparky
         </CardTitle>
+        <CardDescription>
+          Your AI assistant for SparkMotion. Ask me about reports, class schedules, or anything else!
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4">
         <div className="space-y-4">
@@ -182,7 +169,7 @@ export function AIChatbot() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask me anything about your gym..."
+            placeholder="Ask me about financial reports, class schedules, or anything about SparkMotion..."
             className="min-h-10 flex-1 resize-none"
             disabled={isLoading}
             rows={2}
