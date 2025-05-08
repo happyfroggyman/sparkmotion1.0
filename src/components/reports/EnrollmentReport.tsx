@@ -12,9 +12,7 @@ import {
   Cell,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { FileChartLine, Users, PieChart as PieChartIcon } from "lucide-react";
+import { FileChartLine, PieChart as PieChartIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -23,14 +21,6 @@ import { MetricsCard } from "./enrollment/MetricsCard";
 
 // Default colors for the pie chart
 const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088fe', '#00c49f', '#ffbb28', '#ff6f61'];
-
-const TOP_CLASSES = [
-  { name: 'Morning Yoga', enrollment: 28, capacity: 30, instructor: 'Sarah Johnson' },
-  { name: 'HIIT Cardio', enrollment: 24, capacity: 25, instructor: 'Mike Peterson' },
-  { name: 'Strength Training', enrollment: 22, capacity: 25, instructor: 'David Miller' },
-  { name: 'Dance Fusion', enrollment: 20, capacity: 20, instructor: 'Emma Wilson' },
-  { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
-];
 
 interface StudentRecord {
   id: string;
@@ -519,7 +509,7 @@ export function EnrollmentReport() {
         </CardFooter>
       </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Class Distribution</CardTitle>
@@ -550,44 +540,6 @@ export function EnrollmentReport() {
                 </PieChart>
               </ResponsiveContainer>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div>
-              <CardTitle>Top Classes</CardTitle>
-              <CardDescription>Classes with highest enrollment</CardDescription>
-            </div>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Class</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Instructor</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {TOP_CLASSES.map((classItem) => (
-                  <TableRow key={classItem.name}>
-                    <TableCell className="font-medium">{classItem.name}</TableCell>
-                    <TableCell>
-                      {classItem.enrollment === classItem.capacity ? (
-                        <Badge variant="destructive">Full</Badge>
-                      ) : classItem.enrollment >= classItem.capacity * 0.9 ? (
-                        <Badge variant="secondary">Almost Full</Badge>
-                      ) : (
-                        <Badge variant="default">Available</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>{classItem.instructor}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
           </CardContent>
         </Card>
       </div>
