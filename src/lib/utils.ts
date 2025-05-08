@@ -72,9 +72,11 @@ export function formatTimeTo12Hour(time?: string): string {
 export function formatDateWithDayOfWeek(dateString?: string): string {
   if (!dateString) return 'N/A';
   
-  const date = new Date(dateString);
+  // Create date with explicit UTC handling to avoid timezone issues
+  // Adding 'T00:00:00Z' to ensure the date is treated as UTC midnight
+  const date = new Date(`${dateString}T00:00:00Z`);
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const dayOfWeek = dayNames[date.getDay()];
+  const dayOfWeek = dayNames[date.getUTCDay()];
   
   return `${dayOfWeek}, ${dateString}`;
 }
