@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { virtualAssistantService } from '@/services/VirtualAssistantService';
 import { toast } from "@/hooks/use-toast";
+import { supabase } from '@/integrations/supabase/client';
 
 interface ChatMessage {
   id: string;
@@ -17,26 +18,108 @@ interface ChatMessage {
 }
 
 export function AIChatbot() {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: '1',
-      role: 'assistant',
-      content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
-      timestamp: new Date(),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
+  // Load previous chat messages from Supabase
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    const loadChatHistory = async () => {
+      if (!user) return;
+
+      try {
+        setIsLoading(true);
+        const { data, error } = await supabase
+          .from('chat_logs')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: true });
+
+        if (error) {
+          console.error('Error loading chat history:', error);
+          toast({
+            title: "Error Loading Chat History",
+            description: "Could not load your previous messages. Starting a new conversation.",
+            variant: "destructive",
+          });
+          
+          // Add welcome message if no history could be loaded
+          setMessages([{
+            id: '1',
+            role: 'assistant',
+            content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
+            timestamp: new Date(),
+          }]);
+          return;
+        }
+
+        if (data && data.length > 0) {
+          // Transform the data to match our ChatMessage interface
+          const chatHistory = data.map(log => ({
+            id: log.id,
+            role: log.sender as 'user' | 'assistant',
+            content: log.message,
+            timestamp: new Date(log.created_at),
+          }));
+          setMessages(chatHistory);
+        } else {
+          // Add welcome message if no history exists
+          setMessages([{
+            id: '1',
+            role: 'assistant',
+            content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
+            timestamp: new Date(),
+          }]);
+          
+          // Save welcome message to chat logs
+          if (user) {
+            await saveChatMessage({
+              id: '1',
+              role: 'assistant',
+              content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
+              timestamp: new Date(),
+            });
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load chat history:', err);
+      } finally {
+        setIsLoading(false);
+        setIsInitialLoad(false);
+      }
+    };
+
+    loadChatHistory();
+  }, [user]);
+
+  useEffect(() => {
+    if (!isInitialLoad) {
+      scrollToBottom();
+    }
+  }, [messages, isInitialLoad]);
+
+  // Save message to Supabase
+  const saveChatMessage = async (message: ChatMessage) => {
+    if (!user) return;
+    
+    try {
+      await supabase.from('chat_logs').insert({
+        user_id: user.id,
+        sender: message.role, 
+        message: message.content,
+        created_at: message.timestamp.toISOString()
+      });
+    } catch (error) {
+      console.error('Error saving chat message:', error);
+    }
+  };
 
   const handleSendMessage = async () => {
     if (!input.trim() || isLoading) return;
@@ -51,6 +134,9 @@ export function AIChatbot() {
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
     setIsLoading(true);
+    
+    // Save user message to database
+    await saveChatMessage(userMessage);
     
     try {
       // Determine user role and gym ID
@@ -77,6 +163,9 @@ export function AIChatbot() {
       };
 
       setMessages(prevMessages => [...prevMessages, assistantMessage]);
+      
+      // Save assistant message to database
+      await saveChatMessage(assistantMessage);
     } catch (error: any) {
       console.error('Error processing message:', error);
       
@@ -89,6 +178,9 @@ export function AIChatbot() {
       };
       
       setMessages(prevMessages => [...prevMessages, errorMessage]);
+      
+      // Save error message to database
+      await saveChatMessage(errorMessage);
       
       // Show toast with technical error for debugging
       toast({
