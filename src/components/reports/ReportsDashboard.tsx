@@ -6,7 +6,6 @@ import { RevenueReport } from "@/components/reports/RevenueReport";
 import { PerformanceReport } from "@/components/reports/PerformanceReport";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, DollarSign, TrendingUp } from "lucide-react";
-import TopClassesChart from "@/components/reports/TopClassesChart";
 
 export function ReportsDashboard() {
   const [activeTab, setActiveTab] = useState("enrollment");
@@ -42,11 +41,7 @@ export function ReportsDashboard() {
           </TabsList>
           
           <TabsContent value="enrollment" className="w-full">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              {/* First row with charts */}
-              <TopClassesChart gymId={localStorage.getItem("gymId") || ""} />
-              <EnrollmentReport />
-            </div>
+            <EnrollmentReport />
           </TabsContent>
           
           <TabsContent value="revenue" className="w-full">
