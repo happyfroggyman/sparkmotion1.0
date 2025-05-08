@@ -476,7 +476,13 @@ const StudentDetails: React.FC = () => {
                       className="cursor-pointer hover:bg-muted/50"
                     >
                       <TableCell>{enrollment.class.name}</TableCell>
-                      <TableCell>{formatDateWithDayOfWeek(enrollment.class.date)}</TableCell>
+                      <TableCell>
+                        {formatDateWithDayOfWeek(
+                          enrollment.class.date, 
+                          false, // Don't use UTC for classes
+                          enrollment.class.day_of_week // Use the explicit day_of_week if available
+                        )}
+                      </TableCell>
                       <TableCell>{`${formatTimeTo12Hour(enrollment.class.start_time)} - ${formatTimeTo12Hour(enrollment.class.end_time)}`}</TableCell>
                       <TableCell>{getInstructorName(enrollment)}</TableCell>
                     </TableRow>
@@ -516,7 +522,7 @@ const StudentDetails: React.FC = () => {
                       className="cursor-pointer hover:bg-muted/50"
                     >
                       <TableCell>{registration.event.name}</TableCell>
-                      <TableCell>{formatDateWithDayOfWeek(registration.event.date)}</TableCell>
+                      <TableCell>{formatDateWithDayOfWeek(registration.event.date, true)}</TableCell>
                       <TableCell>{`${formatTimeTo12Hour(registration.event.start_time)} - ${formatTimeTo12Hour(registration.event.end_time)}`}</TableCell>
                       <TableCell>{registration.event.location}</TableCell>
                       <TableCell>

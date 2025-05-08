@@ -67,16 +67,25 @@ export function formatTimeTo12Hour(time?: string): string {
 /**
  * Format date with day of week
  * @param dateString - Date string in ISO format (YYYY-MM-DD)
+ * @param useUtc - Whether to use UTC for determining the day (used for events)
+ * @param overrideDay - Optional specific day of week to display (used for classes that have a day_of_week field)
  * @returns Formatted date with day of week (e.g., "Mon, 2023-05-08")
  */
-export function formatDateWithDayOfWeek(dateString?: string): string {
+export function formatDateWithDayOfWeek(dateString?: string, useUtc: boolean = true, overrideDay?: string): string {
   if (!dateString) return 'N/A';
   
-  // Create date with explicit UTC handling to avoid timezone issues
-  // Adding 'T00:00:00Z' to ensure the date is treated as UTC midnight
-  const date = new Date(`${dateString}T00:00:00Z`);
+  // If a specific day of week is provided, use that
+  if (overrideDay) {
+    // Take first 3 characters of the day name
+    const shortDay = overrideDay.substring(0, 3);
+    return `${shortDay}, ${dateString}`;
+  }
+  
+  // Create a date object
+  const date = new Date(`${dateString}${useUtc ? 'T00:00:00Z' : ''}`);
+  
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const dayOfWeek = dayNames[date.getUTCDay()];
+  const dayOfWeek = useUtc ? dayNames[date.getUTCDay()] : dayNames[date.getDay()];
   
   return `${dayOfWeek}, ${dateString}`;
 }
