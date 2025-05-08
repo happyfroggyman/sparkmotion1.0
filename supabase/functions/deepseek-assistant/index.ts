@@ -72,7 +72,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "deepseek-chat",
+        model: "deepseek-chat", // Use deepseek-chat instead of deepseek-reasoner as it's more likely to be available
         messages: [{ role: "user", content: prompt }],
         max_tokens: 800,
       }),

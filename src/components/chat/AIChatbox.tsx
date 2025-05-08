@@ -5,8 +5,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Send, X } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { Drawer, DrawerContent } from '@/components/ui/drawer';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogTitle,
+  DialogDescription
+} from '@/components/ui/dialog';
+import { 
+  Drawer, 
+  DrawerContent 
+} from '@/components/ui/drawer';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from "@/hooks/use-toast";
 
@@ -204,6 +212,10 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
     return (
       <Drawer open={true} onOpenChange={(open) => !open && onClose && onClose()}>
         <DrawerContent className="h-[80vh] max-h-[80vh] flex flex-col">
+          <DialogTitle className="sr-only">Chat with Sparky Assistant</DialogTitle>
+          <DialogDescription className="sr-only">
+            Ask questions and get assistance from Sparky, your SparkMotion virtual assistant.
+          </DialogDescription>
           {chatContent}
         </DrawerContent>
       </Drawer>
@@ -213,6 +225,10 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onClose && onClose()}>
       <DialogContent className="max-w-md h-[600px] flex flex-col p-0">
+        <DialogTitle className="sr-only">Chat with Sparky Assistant</DialogTitle>
+        <DialogDescription className="sr-only">
+          Ask questions and get assistance from Sparky, your SparkMotion virtual assistant.
+        </DialogDescription>
         {chatContent}
       </DialogContent>
     </Dialog>
