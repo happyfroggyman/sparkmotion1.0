@@ -48,6 +48,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer"
 import { Skeleton } from "@/components/ui/skeleton"
+import { supabase } from '@/integrations/supabase/client'; // Import Supabase client directly
 
 // Define types
 interface Instructor {
@@ -105,23 +106,22 @@ const StudentDetails: React.FC = () => {
     const [student, setStudent] = useState<Student | null>(null);
     const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const { api } = useAuth();
     const { toast } = useToast();
     const navigate = useNavigate();
+    // Removed api from useAuth since it doesn't exist in AuthContextType
 
     useEffect(() => {
-        if (studentId && api) {
+        if (studentId) {
             fetchStudentDetails(studentId);
             fetchStudentClasses(studentId);
         }
-    }, [studentId, api]);
+    }, [studentId]);
 
     const fetchStudentDetails = async (studentId: string) => {
-        if (!api) return;
-        
         setIsLoading(true);
         try {
-            const response = await api.get(`/students/${studentId}`);
+            const response = await supabase.from('students').select('*').eq('id', studentId).single();
+            if (response.error) throw response.error;
             setStudent(response.data);
         } catch (error) {
             console.error("Error fetching student details:", error);
@@ -136,11 +136,24 @@ const StudentDetails: React.FC = () => {
     };
 
     const fetchStudentClasses = async (studentId: string) => {
-        if (!api) return;
-        
         setIsLoading(true);
         try {
-            const response = await api.get(`/students/${studentId}/classes`);
+            const response = await supabase
+                .from('class_enrollments')
+                .select(`
+                    id,
+                    class:classes (
+                        id,
+                        name,
+                        start_time,
+                        end_time,
+                        date,
+                        instructor
+                    )
+                `)
+                .eq('student_id', studentId);
+                
+            if (response.error) throw response.error;
             setClasses(response.data);
         } catch (error) {
             console.error("Error fetching student classes:", error);
