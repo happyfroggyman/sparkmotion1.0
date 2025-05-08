@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import StudentSignupDialog from './StudentSignupDialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { 
   AlertDialog,
   AlertDialogAction,
@@ -57,6 +58,7 @@ interface Student {
   registration_date: string;
   attended: boolean | null;
   registration_id?: string;
+  avatar_url?: string | null;
 }
 
 const EventDetails = () => {
@@ -204,7 +206,8 @@ const EventDetails = () => {
             students:student_id (
               id,
               first_name,
-              last_name
+              last_name,
+              avatar_url
             )
           `)
           .eq('event_instance_id', instanceId);
@@ -219,7 +222,8 @@ const EventDetails = () => {
             students:student_id (
               id,
               first_name,
-              last_name
+              last_name,
+              avatar_url
             )
           `)
           .eq('event_id', eventId);
@@ -242,7 +246,8 @@ const EventDetails = () => {
               students:student_id (
                 id,
                 first_name,
-                last_name
+                last_name,
+                avatar_url
               )
             `)
             .eq('event_id', eventId);
@@ -254,6 +259,7 @@ const EventDetails = () => {
             id: item.students.id,
             first_name: item.students.first_name,
             last_name: item.students.last_name,
+            avatar_url: item.students.avatar_url,
             registration_date: item.registration_date,
             attended: item.attended,
             registration_id: item.id,
@@ -271,6 +277,7 @@ const EventDetails = () => {
         id: item.students.id,
         first_name: item.students.first_name,
         last_name: item.students.last_name,
+        avatar_url: item.students.avatar_url,
         registration_date: item.registration_date,
         attended: item.attended,
         registration_id: item.id,
@@ -280,7 +287,7 @@ const EventDetails = () => {
       
       // Log detailed student information for verification
       transformedData.forEach((student, index) => {
-        console.log(`Student ${index + 1}: ID=${student.id}, Name=${student.first_name} ${student.last_name}, RegistrationID=${student.registration_id}`);
+        console.log(`Student ${index + 1}: ID=${student.id}, Name=${student.first_name} ${student.last_name}, Avatar=${student.avatar_url}, RegistrationID=${student.registration_id}`);
       });
 
       setRegisteredStudents(transformedData);
@@ -406,6 +413,11 @@ const EventDetails = () => {
   const formatDayOfWeek = (day: string | null) => {
     if (!day) return '';
     return day.charAt(0).toUpperCase() + day.slice(1);
+  };
+
+  // Helper function to get initials for avatar fallback
+  const getInitials = (firstName: string, lastName: string): string => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
   };
 
   // Handle going back to previous page
@@ -578,7 +590,7 @@ const EventDetails = () => {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Name</TableHead>
+                        <TableHead className="w-[250px]">Name</TableHead>
                         <TableHead>Registration Date</TableHead>
                         <TableHead>Attendance</TableHead>
                         <TableHead className="text-right">Action</TableHead>
@@ -587,7 +599,15 @@ const EventDetails = () => {
                     <TableBody>
                       {registeredStudents.map((student) => (
                         <TableRow key={student.id}>
-                          <TableCell>{student.first_name} {student.last_name}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Avatar className="h-8 w-8">
+                                <AvatarImage src={student.avatar_url || undefined} alt={`${student.first_name} ${student.last_name}`} />
+                                <AvatarFallback>{getInitials(student.first_name, student.last_name)}</AvatarFallback>
+                              </Avatar>
+                              <span>{student.first_name} {student.last_name}</span>
+                            </div>
+                          </TableCell>
                           <TableCell>{format(new Date(student.registration_date), 'MMM d, yyyy')}</TableCell>
                           <TableCell>
                             <div className="inline-block">

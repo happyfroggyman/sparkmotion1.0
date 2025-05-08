@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -61,6 +62,7 @@ interface ClassEnrollment {
     start_time: string;
     end_time: string;
     date: string;
+    day_of_week?: string;
     instructor: string;
     instructor_details?: Instructor;
   };
