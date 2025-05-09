@@ -9,7 +9,8 @@ import {
   Dialog, 
   DialogContent, 
   DialogTitle,
-  DialogDescription
+  DialogDescription,
+  DialogClose
 } from '@/components/ui/dialog';
 import { 
   Drawer, 
@@ -224,7 +225,7 @@ export function AIChatbox({ onClose }: AIChatboxProps) {
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onClose && onClose()}>
-      <DialogContent className="max-w-md h-[600px] flex flex-col p-0">
+      <DialogContent className="max-w-md h-[600px] flex flex-col p-0" hideCloseButton>
         <DialogTitle className="sr-only">Chat with Sparky Assistant</DialogTitle>
         <DialogDescription className="sr-only">
           Ask questions and get assistance from Sparky, your SparkMotion virtual assistant.
