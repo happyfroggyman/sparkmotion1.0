@@ -1,18 +1,23 @@
-
-import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Calendar, Clock, DollarSign, Users, Filter, MapPin } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { format } from 'date-fns';
 import { useToast } from "@/hooks/use-toast";
+import { Calendar, Clock, Filter, PercentIcon, Search, ShoppingCart, Tag } from "lucide-react";
+import { Input } from "../ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { format as formatDate } from "date-fns";
 
 interface Event {
   id: string;
@@ -36,7 +41,7 @@ interface RegisteredEvent {
   status: string;
 }
 
-export function EnrollmentManager() {
+export const EnrollmentManager: React.FC = () => {
   const [view, setView] = useState("browse");
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -726,4 +731,6 @@ export function EnrollmentManager() {
       )}
     </div>
   );
-}
+};
+
+export default EnrollmentManager;

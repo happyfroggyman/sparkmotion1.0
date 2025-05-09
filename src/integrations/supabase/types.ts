@@ -346,6 +346,7 @@ export type Database = {
           location: string
           max_participants: number
           name: string
+          price: number | null
           start_time: string
           type: string
         }
@@ -361,6 +362,7 @@ export type Database = {
           location: string
           max_participants: number
           name: string
+          price?: number | null
           start_time: string
           type: string
         }
@@ -376,6 +378,7 @@ export type Database = {
           location?: string
           max_participants?: number
           name?: string
+          price?: number | null
           start_time?: string
           type?: string
         }
