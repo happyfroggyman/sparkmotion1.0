@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,140 +9,59 @@ import { Calendar, Clock, DollarSign, Users, Filter, MapPin } from "lucide-react
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+
+interface Event {
+  id: string;
+  name: string;
+  date: string;
+  time: string;
+  location: string;
+  price: number;
+  type: string;
+  ageRange: string;
+  spotsAvailable: number;
+}
+
+interface RegisteredEvent {
+  id: string;
+  eventName: string;
+  student: string;
+  date: string;
+  time: string;
+  location: string;
+  status: string;
+}
 
 export function EnrollmentManager() {
   const [view, setView] = useState("browse");
+  const { profile } = useAuth();
+  const { toast } = useToast();
   
-  // Mock data for available classes
-  const availableClasses = [
-    {
-      id: 1,
-      name: "Beginner Gymnastics",
-      ageRange: "3-5 years",
-      schedule: "Mondays, 4:00 PM - 5:00 PM",
-      price: 85,
-      spotsAvailable: 3,
-      startDate: "June 15, 2023",
-    },
-    {
-      id: 2,
-      name: "Intermediate Dance",
-      ageRange: "6-8 years",
-      schedule: "Tuesdays, 5:00 PM - 6:30 PM",
-      price: 95,
-      spotsAvailable: 5,
-      startDate: "June 20, 2023",
-    },
-    {
-      id: 3,
-      name: "Advanced Gymnastics",
-      ageRange: "9-12 years",
-      schedule: "Wednesdays, 4:30 PM - 6:00 PM",
-      price: 110,
-      spotsAvailable: 2,
-      startDate: "June 22, 2023",
-    },
-    {
-      id: 4,
-      name: "Summer Camp: Olympic Stars",
-      ageRange: "6-12 years",
-      schedule: "July 10-14, 9:00 AM - 3:00 PM",
-      price: 299,
-      spotsAvailable: 8,
-      startDate: "July 10, 2023",
-      type: "camp"
-    }
-  ];
+  // State for data
+  const [availableClasses, setAvailableClasses] = useState<any[]>([]);
+  const [availableCamps, setAvailableCamps] = useState<any[]>([]);
+  const [availableEvents, setAvailableEvents] = useState<Event[]>([]);
+  const [registeredEvents, setRegisteredEvents] = useState<RegisteredEvent[]>([]);
+  const [currentEnrollments, setCurrentEnrollments] = useState<any[]>([]);
+  const [loading, setLoading] = useState<{[key: string]: boolean}>({
+    classes: false,
+    camps: false,
+    events: false,
+    registeredEvents: false,
+    enrollments: false
+  });
   
-  // Mock data for current enrollments
-  const currentEnrollments = [
-    {
-      id: 101,
-      className: "Beginner Tumbling",
-      student: "Emma Johnson",
-      schedule: "Fridays, 3:30 PM - 4:30 PM",
-      startDate: "May 5, 2023",
-      endDate: "August 25, 2023",
-      status: "active"
-    },
-    {
-      id: 102,
-      className: "Intermediate Ballet",
-      student: "Michael Johnson",
-      schedule: "Thursdays, 5:00 PM - 6:00 PM",
-      startDate: "April 15, 2023",
-      endDate: "July 30, 2023",
-      status: "active"
-    }
-  ];
-  
-  // Mock data for available events
-  const availableEvents = [
-    {
-      id: 201,
-      name: "Summer Gymnastics Exhibition",
-      date: "July 15, 2023",
-      time: "1:00 PM - 4:00 PM",
-      location: "Main Gymnasium",
-      price: 25,
-      type: "exhibition",
-      ageRange: "All ages",
-      spotsAvailable: 50
-    },
-    {
-      id: 202,
-      name: "Dance Competition Workshop",
-      date: "August 5, 2023",
-      time: "9:00 AM - 12:00 PM",
-      location: "Studio A",
-      price: 45,
-      type: "workshop",
-      ageRange: "8-15 years",
-      spotsAvailable: 20
-    },
-    {
-      id: 203,
-      name: "Parents Night Out",
-      date: "June 30, 2023",
-      time: "6:00 PM - 9:00 PM",
-      location: "Activity Center",
-      price: 35,
-      type: "social",
-      ageRange: "5-12 years",
-      spotsAvailable: 30
-    },
-    {
-      id: 204,
-      name: "Tumbling Clinic",
-      date: "July 22, 2023",
-      time: "2:00 PM - 4:00 PM",
-      location: "Training Room B",
-      price: 40,
-      type: "clinic",
-      ageRange: "7-14 years",
-      spotsAvailable: 15
-    }
-  ];
-  
-  // Mock data for registered events
-  const registeredEvents = [
-    {
-      id: 301,
-      eventName: "Spring Gymnastics Showcase",
-      student: "Emma Johnson",
-      date: "May 20, 2023",
-      time: "3:00 PM - 5:00 PM",
-      location: "Main Gymnasium",
-      status: "upcoming"
-    }
-  ];
-
   // Filter options
   const [filters, setFilters] = useState({
     ageRange: "",
     activityType: "",
     day: "",
-    timeOfDay: ""
+    timeOfDay: "",
+    eventType: "all"
   });
 
   // Shopping cart
@@ -157,6 +76,208 @@ export function EnrollmentManager() {
   const removeFromCart = (id: number) => {
     setCart(cart.filter(item => item.id !== id));
   };
+  
+  useEffect(() => {
+    if (!profile?.gym_id) return;
+    
+    const fetchEvents = async () => {
+      setLoading(prev => ({ ...prev, events: true, registeredEvents: true }));
+      try {
+        // Fetch available events from Supabase
+        const { data: eventData, error: eventError } = await supabase
+          .from('events')
+          .select(`
+            id,
+            name,
+            type,
+            date,
+            start_time,
+            end_time,
+            location,
+            description,
+            max_participants,
+            gym_id
+          `)
+          .eq('gym_id', profile.gym_id);
+        
+        if (eventError) throw eventError;
+        
+        // Transform events data
+        const transformedEvents = eventData?.map(event => {
+          // Calculate spots available (mock for now)
+          // In a real app, you would count registrations and compare with max_participants
+          const spotsAvailable = event.max_participants || 0;
+          
+          return {
+            id: event.id,
+            name: event.name,
+            date: event.date || 'Multiple dates',
+            time: `${event.start_time} - ${event.end_time}`,
+            location: event.location,
+            price: 25, // Mock price - in production you'd have a pricing field
+            type: event.type || 'event',
+            ageRange: 'All ages', // Mock age range - in production you'd have an age_range field
+            spotsAvailable: spotsAvailable,
+            description: event.description
+          };
+        }) || [];
+        
+        setAvailableEvents(transformedEvents);
+        
+        // Fetch registered events
+        if (profile.id) {
+          // In a real app, you'd use student_id to get registrations for student(s) associated with parent
+          // Here we'll just mock some data for now
+          const { data: registrationData, error: registrationError } = await supabase
+            .from('event_registrations')
+            .select(`
+              id,
+              event_instance_id,
+              student_id,
+              registration_date,
+              attended,
+              notes,
+              event_instance:event_instances (
+                event_id,
+                date,
+                start_time,
+                end_time,
+                event:events (
+                  id,
+                  name,
+                  location,
+                  gym_id
+                )
+              )
+            `)
+            .eq('student_id', profile.id);
+          
+          if (registrationError) throw registrationError;
+          
+          // Transform registration data
+          const transformedRegistrations = registrationData?.filter(reg => {
+            // Filter out registrations that don't have valid event data
+            return reg.event_instance && 
+                   reg.event_instance.event && 
+                   reg.event_instance.event.gym_id === profile.gym_id;
+          }).map(reg => {
+            return {
+              id: reg.id,
+              eventName: reg.event_instance.event.name,
+              student: profile.first_name + " " + profile.last_name, // Mock student name
+              date: reg.event_instance.date,
+              time: `${reg.event_instance.start_time} - ${reg.event_instance.end_time}`,
+              location: reg.event_instance.event.location,
+              status: reg.attended ? 'completed' : 'upcoming'
+            };
+          }) || [];
+          
+          setRegisteredEvents(transformedRegistrations);
+        }
+      } catch (error: any) {
+        console.error("Error fetching events:", error.message);
+        toast({
+          title: "Error fetching events",
+          description: error.message,
+          variant: "destructive"
+        });
+      } finally {
+        setLoading(prev => ({ ...prev, events: false, registeredEvents: false }));
+      }
+    };
+    
+    const fetchClasses = async () => {
+      setLoading(prev => ({ ...prev, classes: true, camps: true, enrollments: true }));
+      
+      try {
+        // In a real application, we would fetch actual class data from Supabase
+        // For now we'll use the mock data
+        
+        // Mock data for available classes (would be replaced with Supabase query)
+        const mockClasses = [
+          {
+            id: 1,
+            name: "Beginner Gymnastics",
+            ageRange: "3-5 years",
+            schedule: "Mondays, 4:00 PM - 5:00 PM",
+            price: 85,
+            spotsAvailable: 3,
+            startDate: "June 15, 2023",
+          },
+          {
+            id: 2,
+            name: "Intermediate Dance",
+            ageRange: "6-8 years",
+            schedule: "Tuesdays, 5:00 PM - 6:30 PM",
+            price: 95,
+            spotsAvailable: 5,
+            startDate: "June 20, 2023",
+          },
+          {
+            id: 3,
+            name: "Advanced Gymnastics",
+            ageRange: "9-12 years",
+            schedule: "Wednesdays, 4:30 PM - 6:00 PM",
+            price: 110,
+            spotsAvailable: 2,
+            startDate: "June 22, 2023",
+          }
+        ];
+        
+        // Mock data for available camps
+        const mockCamps = [
+          {
+            id: 4,
+            name: "Summer Camp: Olympic Stars",
+            ageRange: "6-12 years",
+            schedule: "July 10-14, 9:00 AM - 3:00 PM",
+            price: 299,
+            spotsAvailable: 8,
+            startDate: "July 10, 2023",
+            type: "camp"
+          }
+        ];
+        
+        // Mock data for current enrollments
+        const mockEnrollments = [
+          {
+            id: 101,
+            className: "Beginner Tumbling",
+            student: "Emma Johnson",
+            schedule: "Fridays, 3:30 PM - 4:30 PM",
+            startDate: "May 5, 2023",
+            endDate: "August 25, 2023",
+            status: "active"
+          },
+          {
+            id: 102,
+            className: "Intermediate Ballet",
+            student: "Michael Johnson",
+            schedule: "Thursdays, 5:00 PM - 6:00 PM",
+            startDate: "April 15, 2023",
+            endDate: "July 30, 2023",
+            status: "active"
+          }
+        ];
+        
+        setAvailableClasses(mockClasses.filter(c => !c.type));
+        setAvailableCamps(mockCamps);
+        setCurrentEnrollments(mockEnrollments);
+      } catch (error: any) {
+        console.error("Error fetching classes:", error.message);
+        toast({
+          title: "Error fetching classes",
+          description: error.message,
+          variant: "destructive"
+        });
+      } finally {
+        setLoading(prev => ({ ...prev, classes: false, camps: false, enrollments: false }));
+      }
+    };
+    
+    fetchEvents();
+    fetchClasses();
+  }, [profile, toast]);
 
   return (
     <div className="space-y-6">
@@ -206,95 +327,108 @@ export function EnrollmentManager() {
             </div>
           </div>
           
-          <div className="grid gap-4 md:grid-cols-2">
-            {availableClasses.filter(c => c.type !== 'camp').map((cls) => (
-              <Card key={cls.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex justify-between items-start">
-                    <CardTitle>{cls.name}</CardTitle>
-                    <Badge variant="outline">{cls.ageRange}</Badge>
-                  </div>
-                  <CardDescription>{cls.startDate}</CardDescription>
-                </CardHeader>
-                <CardContent className="pb-2">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{cls.schedule}</span>
+          {loading.classes ? (
+            <div className="flex justify-center py-12">
+              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {availableClasses.map((cls) => (
+                <Card key={cls.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex justify-between items-start">
+                      <CardTitle>{cls.name}</CardTitle>
+                      <Badge variant="outline">{cls.ageRange}</Badge>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">${cls.price} per month</span>
+                    <CardDescription>{cls.startDate}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="pb-2">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">{cls.schedule}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">${cls.price} per month</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">{cls.spotsAvailable} spots available</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Users className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{cls.spotsAvailable} spots available</span>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <Button 
-                    onClick={() => addToCart(cls)} 
-                    className="w-full"
-                    disabled={cart.some(item => item.id === cls.id)}
-                  >
-                    {cart.some(item => item.id === cls.id) ? "Added to Cart" : "Add to Cart"}
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
+                  </CardContent>
+                  <CardFooter>
+                    <Button 
+                      onClick={() => addToCart(cls)} 
+                      className="w-full"
+                      disabled={cart.some(item => item.id === cls.id)}
+                    >
+                      {cart.some(item => item.id === cls.id) ? "Added to Cart" : "Add to Cart"}
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
         
         <TabsContent value="camps" className="space-y-4 mt-4">
           <h3 className="text-lg font-medium">Available Camps</h3>
-          <div className="grid gap-4 md:grid-cols-2">
-            {availableClasses.filter(c => c.type === 'camp').map((camp) => (
-              <Card key={camp.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex justify-between items-start">
-                    <CardTitle>{camp.name}</CardTitle>
-                    <Badge className="bg-orange-500">{camp.ageRange}</Badge>
-                  </div>
-                  <CardDescription>{camp.startDate}</CardDescription>
-                </CardHeader>
-                <CardContent className="pb-2">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{camp.schedule}</span>
+          
+          {loading.camps ? (
+            <div className="flex justify-center py-12">
+              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {availableCamps.map((camp) => (
+                <Card key={camp.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex justify-between items-start">
+                      <CardTitle>{camp.name}</CardTitle>
+                      <Badge className="bg-orange-500">{camp.ageRange}</Badge>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">${camp.price}</span>
+                    <CardDescription>{camp.startDate}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="pb-2">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">{camp.schedule}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">${camp.price}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">{camp.spotsAvailable} spots available</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Users className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{camp.spotsAvailable} spots available</span>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <Button 
-                    onClick={() => addToCart(camp)} 
-                    className="w-full"
-                    disabled={cart.some(item => item.id === camp.id)}
-                  >
-                    {cart.some(item => item.id === camp.id) ? "Added to Cart" : "Add to Cart"}
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
+                  </CardContent>
+                  <CardFooter>
+                    <Button 
+                      onClick={() => addToCart(camp)} 
+                      className="w-full"
+                      disabled={cart.some(item => item.id === camp.id)}
+                    >
+                      {cart.some(item => item.id === camp.id) ? "Added to Cart" : "Add to Cart"}
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
         
-        {/* New Events Tab */}
+        {/* Events Tab */}
         <TabsContent value="events" className="space-y-4 mt-4">
           <div className="flex flex-wrap gap-4 items-center justify-between">
             <h3 className="text-lg font-medium">Upcoming Events</h3>
             
             <div className="flex flex-wrap gap-3">
-              <Select>
+              <Select value={filters.eventType} onValueChange={(val) => setFilters({...filters, eventType: val})}>
                 <SelectTrigger className="w-[180px]">
                   <SelectValue placeholder="Event Type" />
                 </SelectTrigger>
@@ -313,90 +447,195 @@ export function EnrollmentManager() {
             </div>
           </div>
           
-          <div className="grid gap-4 md:grid-cols-2">
-            {availableEvents.map((event) => (
-              <Card key={event.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex justify-between items-start">
-                    <CardTitle>{event.name}</CardTitle>
-                    <Badge variant={event.type === 'exhibition' ? 'default' : 
-                            event.type === 'workshop' ? 'secondary' :
-                            event.type === 'social' ? 'outline' : 'destructive'}>
-                      {event.type.charAt(0).toUpperCase() + event.type.slice(1)}
-                    </Badge>
-                  </div>
-                  <CardDescription>{event.date}</CardDescription>
-                </CardHeader>
-                <CardContent className="pb-2">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{event.time}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{event.location}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Users className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{event.spotsAvailable} spots available</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">${event.price}</span>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <Button 
-                    onClick={() => addToCart(event)} 
-                    className="w-full"
-                    disabled={cart.some(item => item.id === event.id)}
-                  >
-                    {cart.some(item => item.id === event.id) ? "Added to Cart" : "Register"}
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
+          {loading.events ? (
+            <div className="flex justify-center py-12">
+              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
+            </div>
+          ) : (
+            <>
+              {/* Card view for events */}
+              <div className="grid gap-4 md:grid-cols-2">
+                {availableEvents
+                  .filter(event => filters.eventType === 'all' || event.type === filters.eventType.toLowerCase())
+                  .map((event) => (
+                    <Card key={event.id}>
+                      <CardHeader className="pb-2">
+                        <div className="flex justify-between items-start">
+                          <CardTitle>{event.name}</CardTitle>
+                          <Badge variant={event.type === 'exhibition' ? 'default' : 
+                                  event.type === 'workshop' ? 'secondary' :
+                                  event.type === 'social' ? 'outline' : 'destructive'}>
+                            {event.type.charAt(0).toUpperCase() + event.type.slice(1)}
+                          </Badge>
+                        </div>
+                        <CardDescription>{event.date}</CardDescription>
+                      </CardHeader>
+                      <CardContent className="pb-2">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm">{event.time}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm">{event.location}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Users className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm">{event.spotsAvailable} spots available</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm">${event.price}</span>
+                          </div>
+                        </div>
+                      </CardContent>
+                      <CardFooter>
+                        <Button 
+                          onClick={() => addToCart(event)} 
+                          className="w-full"
+                          disabled={cart.some(item => item.id === event.id)}
+                        >
+                          {cart.some(item => item.id === event.id) ? "Added to Cart" : "Register"}
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  ))}
+              </div>
+              
+              {/* Table view for events */}
+              <div className="mt-8">
+                <h4 className="text-lg font-medium mb-4">Events Table View</h4>
+                <Card>
+                  <CardContent className="p-6">
+                    {availableEvents.length === 0 ? (
+                      <p className="text-muted-foreground text-center py-4">No events available.</p>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Event Name</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Time</TableHead>
+                            <TableHead>Location</TableHead>
+                            <TableHead>Type</TableHead>
+                            <TableHead>Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {availableEvents
+                            .filter(event => filters.eventType === 'all' || event.type === filters.eventType.toLowerCase())
+                            .map((event) => (
+                              <TableRow key={event.id}>
+                                <TableCell className="font-medium">{event.name}</TableCell>
+                                <TableCell>{event.date}</TableCell>
+                                <TableCell>{event.time}</TableCell>
+                                <TableCell>{event.location}</TableCell>
+                                <TableCell>
+                                  <Badge variant={event.type === 'exhibition' ? 'default' : 
+                                          event.type === 'workshop' ? 'secondary' :
+                                          event.type === 'social' ? 'outline' : 'destructive'}>
+                                    {event.type.charAt(0).toUpperCase() + event.type.slice(1)}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <Button 
+                                    size="sm"
+                                    onClick={() => addToCart(event)} 
+                                    disabled={cart.some(item => item.id === event.id)}
+                                  >
+                                    {cart.some(item => item.id === event.id) ? "Added" : "Register"}
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
           
           <div className="mt-8">
             <h3 className="text-lg font-medium mb-4">My Registered Events</h3>
-            {registeredEvents.length > 0 ? (
-              <div className="grid gap-4 md:grid-cols-2">
-                {registeredEvents.map((event) => (
-                  <Card key={event.id}>
-                    <CardHeader className="pb-2">
-                      <div className="flex justify-between items-start">
-                        <CardTitle>{event.eventName}</CardTitle>
-                        <Badge variant={event.status === 'upcoming' ? 'default' : 'secondary'}>
-                          {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
-                        </Badge>
-                      </div>
-                      <CardDescription>{event.student}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="pb-2">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">{event.date}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">{event.time}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">{event.location}</span>
-                        </div>
-                      </div>
-                    </CardContent>
-                    <CardFooter>
-                      <Button variant="outline" className="w-full">View Details</Button>
-                    </CardFooter>
-                  </Card>
-                ))}
+            {loading.registeredEvents ? (
+              <div className="flex justify-center py-12">
+                <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
               </div>
+            ) : registeredEvents.length > 0 ? (
+              <>
+                {/* Card view for registered events */}
+                <div className="grid gap-4 md:grid-cols-2">
+                  {registeredEvents.map((event) => (
+                    <Card key={event.id}>
+                      <CardHeader className="pb-2">
+                        <div className="flex justify-between items-start">
+                          <CardTitle>{event.eventName}</CardTitle>
+                          <Badge variant={event.status === 'upcoming' ? 'default' : 'secondary'}>
+                            {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
+                          </Badge>
+                        </div>
+                        <CardDescription>{event.student}</CardDescription>
+                      </CardHeader>
+                      <CardContent className="pb-2">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm">{event.date}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm">{event.time}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm">{event.location}</span>
+                          </div>
+                        </div>
+                      </CardContent>
+                      <CardFooter>
+                        <Button variant="outline" className="w-full">View Details</Button>
+                      </CardFooter>
+                    </Card>
+                  ))}
+                </div>
+                
+                {/* Table view for registered events */}
+                <div className="mt-6">
+                  <Card>
+                    <CardContent className="p-6">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Event Name</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Time</TableHead>
+                            <TableHead>Location</TableHead>
+                            <TableHead>Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {registeredEvents.map((event) => (
+                            <TableRow key={event.id}>
+                              <TableCell className="font-medium">{event.eventName}</TableCell>
+                              <TableCell>{event.date}</TableCell>
+                              <TableCell>{event.time}</TableCell>
+                              <TableCell>{event.location}</TableCell>
+                              <TableCell>
+                                <Badge variant={event.status === 'upcoming' ? 'default' : 'secondary'}>
+                                  {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
+                                </Badge>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                </div>
+              </>
             ) : (
               <p className="text-center py-6 text-muted-foreground">No registered events</p>
             )}
@@ -405,7 +644,11 @@ export function EnrollmentManager() {
         
         <TabsContent value="my-enrollments" className="space-y-4 mt-4">
           <h3 className="text-lg font-medium">Current Enrollments</h3>
-          {currentEnrollments.length > 0 ? (
+          {loading.enrollments ? (
+            <div className="flex justify-center py-12">
+              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
+            </div>
+          ) : currentEnrollments.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2">
               {currentEnrollments.map((enrollment) => (
                 <Card key={enrollment.id}>
