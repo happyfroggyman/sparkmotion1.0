@@ -8,7 +8,7 @@ import { PaymentManager } from "@/components/parent-portal/PaymentManager";
 import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import CheckoutPage from "@/components/parent-portal/CheckoutPage";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,23 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
+// Define the enrollment type
+interface Enrollment {
+  id: string;
+  className: string;
+  student: string;
+  schedule: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+}
+
 export default function ParentPortal() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [showCheckout, setShowCheckout] = useState(false);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
@@ -28,16 +41,126 @@ export default function ParentPortal() {
   // Check if returning from checkout with success message
   const checkoutSuccess = location.state?.checkoutSuccess;
 
-  if (checkoutSuccess) {
-    // Clear the state to prevent showing the message again on refresh
-    window.history.replaceState({}, document.title);
+  useEffect(() => {
+    if (checkoutSuccess) {
+      // Clear the state to prevent showing the message again on refresh
+      window.history.replaceState({}, document.title);
+      
+      // Show success toast
+      toast({
+        title: "Enrollment Successful",
+        description: "Thank you for your enrollment!",
+      });
+    }
+  }, [checkoutSuccess, toast]);
+
+  // Fetch enrollments for the parent's students
+  useEffect(() => {
+    const fetchEnrollments = async () => {
+      if (!profile?.id) return;
+      
+      setLoading(true);
+      try {
+        // First, get all students associated with this parent
+        const { data: students, error: studentError } = await supabase
+          .from('students')
+          .select('id, first_name, last_name')
+          .eq('parent_id', profile.id);
+          
+        if (studentError) throw studentError;
+        
+        if (students && students.length > 0) {
+          // Now get all enrollments for these students
+          const studentIds = students.map(student => student.id);
+          
+          const { data: enrollmentData, error: enrollmentError } = await supabase
+            .from('enrollments')
+            .select(`
+              id, 
+              start_date,
+              end_date,
+              student_id,
+              class_id,
+              classes:class_id (
+                id,
+                name,
+                day_of_week,
+                start_time,
+                end_time
+              )
+            `)
+            .in('student_id', studentIds);
+            
+          if (enrollmentError) throw enrollmentError;
+          
+          // Transform the data into the format we need
+          const formattedEnrollments = enrollmentData.map(enrollment => {
+            // Find the student for this enrollment
+            const student = students.find(s => s.id === enrollment.student_id);
+            const studentName = student ? `${student.first_name} ${student.last_name}` : 'Unknown Student';
+            
+            // Format the class schedule
+            const schedule = enrollment.classes?.day_of_week ? 
+              `${enrollment.classes.day_of_week}s, ${formatTime(enrollment.classes.start_time)} - ${formatTime(enrollment.classes.end_time)}` : 
+              'Schedule not available';
+            
+            return {
+              id: enrollment.id,
+              className: enrollment.classes?.name || 'Unknown Class',
+              student: studentName,
+              schedule,
+              startDate: formatDate(enrollment.start_date),
+              endDate: enrollment.end_date ? formatDate(enrollment.end_date) : 'Ongoing',
+              status: isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive'
+            };
+          });
+          
+          setEnrollments(formattedEnrollments);
+        } else {
+          setEnrollments([]);
+        }
+      } catch (error: any) {
+        console.error('Error fetching enrollments:', error.message);
+        toast({
+          title: "Error",
+          description: "Failed to fetch enrollments. Please try again.",
+          variant: "destructive"
+        });
+        setEnrollments([]);
+      } finally {
+        setLoading(false);
+      }
+    };
     
-    // Show success toast
-    toast({
-      title: "Enrollment Successful",
-      description: "Thank you for your enrollment!",
-    });
-  }
+    fetchEnrollments();
+  }, [profile?.id, toast]);
+  
+  // Helper function to check if enrollment is active based on end date
+  const isEnrollmentActive = (endDate: string | null) => {
+    if (!endDate) return true; // If no end date, consider it active
+    const today = new Date();
+    const end = new Date(endDate);
+    return end >= today;
+  };
+  
+  // Helper function to format dates
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  };
+  
+  // Helper function to format time
+  const formatTime = (timeString: string) => {
+    if (!timeString) return '';
+    
+    // Parse the time string (HH:MM:SS)
+    const [hours, minutes] = timeString.split(':');
+    const hour = parseInt(hours, 10);
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const hour12 = hour % 12 || 12; // Convert 0 to 12 for 12 AM
+    
+    return `${hour12}:${minutes} ${ampm}`;
+  };
 
   const handleLogout = async () => {
     try {

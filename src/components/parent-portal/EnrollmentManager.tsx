@@ -295,8 +295,113 @@ export const EnrollmentManager: React.FC = () => {
       }
     };
     
+    const fetchEnrollments = async () => {
+      if (!profile?.id) return;
+      
+      setLoading(prev => ({ ...prev, enrollments: true }));
+      try {
+        // First, get all students associated with this parent
+        const { data: students, error: studentError } = await supabase
+          .from('students')
+          .select('id, first_name, last_name')
+          .eq('parent_id', profile.id);
+          
+        if (studentError) throw studentError;
+        
+        if (students && students.length > 0) {
+          // Now get all enrollments for these students
+          const studentIds = students.map(student => student.id);
+          
+          const { data: enrollmentData, error: enrollmentError } = await supabase
+            .from('enrollments')
+            .select(`
+              id, 
+              start_date,
+              end_date,
+              student_id,
+              class_id,
+              classes:class_id (
+                id,
+                name,
+                day_of_week,
+                start_time,
+                end_time
+              )
+            `)
+            .in('student_id', studentIds);
+            
+          if (enrollmentError) throw enrollmentError;
+          
+          // Transform the data into the format we need
+          const formattedEnrollments = enrollmentData.map(enrollment => {
+            // Find the student for this enrollment
+            const student = students.find(s => s.id === enrollment.student_id);
+            const studentName = student ? `${student.first_name} ${student.last_name}` : 'Unknown Student';
+            
+            // Format the class schedule
+            const schedule = enrollment.classes?.day_of_week ? 
+              `${enrollment.classes.day_of_week}s, ${formatTimeTo12Hour(enrollment.classes.start_time)} - ${formatTimeTo12Hour(enrollment.classes.end_time)}` : 
+              'Schedule not available';
+            
+            return {
+              id: enrollment.id,
+              className: enrollment.classes?.name || 'Unknown Class',
+              student: studentName,
+              schedule,
+              startDate: formatDate(new Date(enrollment.start_date), 'MMMM d, yyyy'),
+              endDate: enrollment.end_date ? formatDate(new Date(enrollment.end_date), 'MMMM d, yyyy') : 'Ongoing',
+              status: isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive'
+            };
+          });
+          
+          setCurrentEnrollments(formattedEnrollments);
+        } else {
+          setCurrentEnrollments([]);
+        }
+      } catch (error: any) {
+        console.error('Error fetching enrollments:', error.message);
+        toast({
+          title: "Error fetching enrollments",
+          description: error.message,
+          variant: "destructive"
+        });
+        
+        // Fallback to mock data for enrollments when there's an error
+        setCurrentEnrollments([
+          {
+            id: 101,
+            className: "Beginner Tumbling",
+            student: "Emma Johnson",
+            schedule: "Fridays, 3:30 PM - 4:30 PM",
+            startDate: "May 5, 2023",
+            endDate: "August 25, 2023",
+            status: "active"
+          },
+          {
+            id: 102,
+            className: "Intermediate Ballet",
+            student: "Michael Johnson",
+            schedule: "Thursdays, 5:00 PM - 6:00 PM",
+            startDate: "April 15, 2023",
+            endDate: "July 30, 2023",
+            status: "active"
+          }
+        ]);
+      } finally {
+        setLoading(prev => ({ ...prev, enrollments: false }));
+      }
+    };
+    
+    const isEnrollmentActive = (endDate: string | null) => {
+      if (!endDate) return true; // If no end date, consider it active
+      const today = new Date();
+      const end = new Date(endDate);
+      return end >= today;
+    };
+    
     fetchEvents();
     fetchClasses();
+    fetchEnrollments();
   }, [profile, toast]);
 
   // Handle checkout
@@ -712,7 +817,9 @@ export const EnrollmentManager: React.FC = () => {
                   </CardContent>
                   <CardFooter className="flex justify-between">
                     <Button variant="outline">View Details</Button>
-                    <Button variant="destructive">Unenroll</Button>
+                    {enrollment.status === 'active' && (
+                      <Button variant="destructive">Unenroll</Button>
+                    )}
                   </CardFooter>
                 </Card>
               ))}
