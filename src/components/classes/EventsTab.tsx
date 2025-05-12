@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { 
   Dialog, DialogContent, DialogDescription, DialogHeader, 
@@ -186,7 +185,7 @@ export const EventsTab = () => {
             <DialogTrigger asChild>
               <Button>Add Event</Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-[550px]">
               <DialogHeader>
                 <DialogTitle>Add New Event</DialogTitle>
                 <DialogDescription>
@@ -203,7 +202,7 @@ export const EventsTab = () => {
                     id="name"
                     value={newEvent.name}
                     onChange={(e) => setNewEvent({...newEvent, name: e.target.value})}
-                    className="col-span-3"
+                    className="col-span-3 w-full"
                     required
                   />
                 </div>
@@ -216,7 +215,7 @@ export const EventsTab = () => {
                     value={newEvent.type} 
                     onValueChange={(value) => setNewEvent({...newEvent, type: value})}
                   >
-                    <SelectTrigger className="col-span-3">
+                    <SelectTrigger className="col-span-3 w-full">
                       <SelectValue placeholder="Select event type" />
                     </SelectTrigger>
                     <SelectContent>
@@ -245,7 +244,7 @@ export const EventsTab = () => {
                       value={newEvent.day_of_week} 
                       onValueChange={(value) => setNewEvent({...newEvent, day_of_week: value})}
                     >
-                      <SelectTrigger className="col-span-3">
+                      <SelectTrigger className="col-span-3 w-full">
                         <SelectValue placeholder="Select day of week" />
                       </SelectTrigger>
                       <SelectContent>
@@ -269,7 +268,7 @@ export const EventsTab = () => {
                       type="date"
                       value={newEvent.date}
                       onChange={(e) => setNewEvent({...newEvent, date: e.target.value})}
-                      className="col-span-3"
+                      className="col-span-3 w-full"
                       required={!isRecurring}
                     />
                   </div>
@@ -284,7 +283,7 @@ export const EventsTab = () => {
                     type="time"
                     value={newEvent.start_time}
                     onChange={(e) => setNewEvent({...newEvent, start_time: e.target.value})}
-                    className="col-span-3"
+                    className="col-span-3 w-full"
                     required
                   />
                 </div>
@@ -298,7 +297,7 @@ export const EventsTab = () => {
                     type="time"
                     value={newEvent.end_time}
                     onChange={(e) => setNewEvent({...newEvent, end_time: e.target.value})}
-                    className="col-span-3"
+                    className="col-span-3 w-full"
                     required
                   />
                 </div>
@@ -311,7 +310,7 @@ export const EventsTab = () => {
                     id="location"
                     value={newEvent.location}
                     onChange={(e) => setNewEvent({...newEvent, location: e.target.value})}
-                    className="col-span-3"
+                    className="col-span-3 w-full"
                     required
                   />
                 </div>
@@ -325,7 +324,7 @@ export const EventsTab = () => {
                     type="number"
                     value={newEvent.max_participants}
                     onChange={(e) => setNewEvent({...newEvent, max_participants: parseInt(e.target.value)})}
-                    className="col-span-3"
+                    className="col-span-3 w-full"
                     min={1}
                     required
                   />
@@ -335,18 +334,22 @@ export const EventsTab = () => {
                   <Label htmlFor="price" className="text-right">
                     Price ($)
                   </Label>
-                  <Input
-                    id="price"
-                    type="number"
-                    step="0.01"
-                    value={newEvent.price}
-                    onChange={(e) => setNewEvent({...newEvent, price: parseFloat(e.target.value)})}
-                    className="col-span-3"
-                    placeholder="0.00"
-                    startIcon={<DollarSign className="h-4 w-4" />}
-                    min={0}
-                    required
-                  />
+                  <div className="relative col-span-3 w-full">
+                    <div className="absolute left-2.5 top-1/2 transform -translate-y-1/2 text-muted-foreground">
+                      <DollarSign className="h-4 w-4" />
+                    </div>
+                    <Input
+                      id="price"
+                      type="number"
+                      step="0.01"
+                      value={newEvent.price}
+                      onChange={(e) => setNewEvent({...newEvent, price: parseFloat(e.target.value)})}
+                      className="pl-9 w-full"
+                      placeholder="0.00"
+                      min={0}
+                      required
+                    />
+                  </div>
                 </div>
               </div>
               
