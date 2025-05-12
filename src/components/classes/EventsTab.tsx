@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { 
   Dialog, DialogContent, DialogDescription, DialogHeader, 
@@ -22,6 +23,16 @@ import { format } from 'date-fns';
 import { Card, CardContent } from '../ui/card';
 import { DollarSign } from 'lucide-react';
 import { formatTimeTo12Hour } from '@/lib/utils';
+import { 
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from "@/components/ui/alert-dialog";
 
 interface Event {
   id: string;
@@ -52,6 +63,10 @@ export const EventsTab = () => {
     max_participants: 10,
     price: 0
   });
+  
+  // Add state for the delete confirmation dialog
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [eventToDelete, setEventToDelete] = useState<string | null>(null);
   
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -150,16 +165,46 @@ export const EventsTab = () => {
     }
   };
   
+  // Updated delete event function to handle foreign key constraints
   const handleDeleteEvent = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this event?")) return;
-    
     try {
-      const { error } = await supabase
+      // Step 1: Fetch all event instances for this event
+      const { data: instances, error: instancesError } = await supabase
+        .from('event_instances')
+        .select('id')
+        .eq('event_id', id);
+      
+      if (instancesError) throw instancesError;
+      
+      const instanceIds = instances?.map(instance => instance.id) || [];
+      
+      // Step 2: Delete all related event registrations if instances exist
+      if (instanceIds.length > 0) {
+        const { error: registrationsError } = await supabase
+          .from('event_registrations')
+          .delete()
+          .in('event_instance_id', instanceIds);
+        
+        if (registrationsError) throw registrationsError;
+      }
+      
+      // Step 3: Delete all event instances
+      if (instanceIds.length > 0) {
+        const { error: deleteInstancesError } = await supabase
+          .from('event_instances')
+          .delete()
+          .in('id', instanceIds);
+        
+        if (deleteInstancesError) throw deleteInstancesError;
+      }
+      
+      // Step 4: Finally delete the event
+      const { error: deleteEventError } = await supabase
         .from('events')
         .delete()
         .eq('id', id);
       
-      if (error) throw error;
+      if (deleteEventError) throw deleteEventError;
       
       toast({
         title: "Success",
@@ -174,7 +219,16 @@ export const EventsTab = () => {
         description: error.message || "Failed to delete event",
         variant: "destructive"
       });
+    } finally {
+      setEventToDelete(null);
+      setDeleteDialogOpen(false);
     }
+  };
+  
+  // Function to open the delete confirmation dialog
+  const confirmDeleteEvent = (id: string) => {
+    setEventToDelete(id);
+    setDeleteDialogOpen(true);
   };
 
   return (
@@ -405,7 +459,7 @@ export const EventsTab = () => {
                     <Button 
                       variant="destructive" 
                       size="sm"
-                      onClick={() => handleDeleteEvent(event.id)}
+                      onClick={() => confirmDeleteEvent(event.id)}
                     >
                       Delete
                     </Button>
@@ -416,6 +470,28 @@ export const EventsTab = () => {
           </Table>
         )}
       </CardContent>
+      
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action will permanently delete this event and all associated registrations. 
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => eventToDelete && handleDeleteEvent(eventToDelete)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 };
