@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,7 +10,7 @@ import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
 import 'react-grid-layout/css/styles.css';
-import 'react-resizable/css/styles.css';
+// Remove the problematic import and rely on the styles from react-grid-layout which already includes what we need
 
 // Create a responsive grid layout with width provider
 const ResponsiveGridLayout = WidthProvider(Responsive);
