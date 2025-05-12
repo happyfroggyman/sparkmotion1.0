@@ -8,7 +8,7 @@ import { PaymentManager } from "@/components/parent-portal/PaymentManager";
 import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import CheckoutPage from "@/components/parent-portal/CheckoutPage";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -37,12 +37,18 @@ export default function ParentPortal() {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
+  const checkoutSuccessRef = useRef(location.state?.checkoutSuccess || false);
+  
+  // Use useRef to track if we've shown the toast already
+  const hasShownToastRef = useRef(false);
 
   // Check if returning from checkout with success message
-  const checkoutSuccess = location.state?.checkoutSuccess;
-
   useEffect(() => {
-    if (checkoutSuccess) {
+    // Only show toast if we haven't shown it yet and checkoutSuccess is true
+    if (checkoutSuccessRef.current && !hasShownToastRef.current) {
+      // Mark that we've shown the toast
+      hasShownToastRef.current = true;
+      
       // Clear the state to prevent showing the message again on refresh
       window.history.replaceState({}, document.title);
       
@@ -52,7 +58,7 @@ export default function ParentPortal() {
         description: "Thank you for your enrollment!",
       });
     }
-  }, [checkoutSuccess, toast]);
+  }, [toast]);
 
   // Fetch enrollments for the parent's students
   useEffect(() => {

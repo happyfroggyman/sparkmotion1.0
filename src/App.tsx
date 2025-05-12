@@ -28,6 +28,7 @@ import ClassStudents from '@/components/classes/ClassStudents';
 import StudentDetails from '@/components/students/StudentDetails';
 import EventDetails from '@/pages/EventDetails';
 import CheckoutPage from "./components/parent-portal/CheckoutPage";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 function App() {
   return (
@@ -66,8 +67,16 @@ function App() {
           
           {/* Parent portal routes with allowed roles */}
           <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
-            <Route path="/parent-portal" element={<ParentPortal />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/parent-portal" element={
+              <ErrorBoundary>
+                <ParentPortal />
+              </ErrorBoundary>
+            } />
+            <Route path="/checkout" element={
+              <ErrorBoundary>
+                <CheckoutPage />
+              </ErrorBoundary>
+            } />
           </Route>
 
           {/* 404 page */}
