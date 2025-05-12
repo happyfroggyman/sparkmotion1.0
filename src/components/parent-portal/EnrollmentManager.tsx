@@ -1,6 +1,7 @@
+
 import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardFooter, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -14,9 +15,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from 'date-fns';
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, Clock, Filter, PercentIcon, Search, ShoppingCart, Tag } from "lucide-react";
+import { Calendar, Clock, Filter, PercentIcon, Search, ShoppingCart, Users, DollarSign, MapPin } from "lucide-react";
 import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Badge } from "@/components/ui/badge";
 import { format as formatDate } from "date-fns";
 
 interface Event {
@@ -41,14 +43,25 @@ interface RegisteredEvent {
   status: string;
 }
 
+interface ClassItem {
+  id: number;
+  name: string;
+  ageRange: string;
+  schedule: string;
+  price: number;
+  spotsAvailable: number;
+  startDate: string;
+  type?: string; // Adding optional type property to fix TypeScript error
+}
+
 export const EnrollmentManager: React.FC = () => {
   const [view, setView] = useState("browse");
   const { profile } = useAuth();
   const { toast } = useToast();
   
   // State for data
-  const [availableClasses, setAvailableClasses] = useState<any[]>([]);
-  const [availableCamps, setAvailableCamps] = useState<any[]>([]);
+  const [availableClasses, setAvailableClasses] = useState<ClassItem[]>([]);
+  const [availableCamps, setAvailableCamps] = useState<ClassItem[]>([]);
   const [availableEvents, setAvailableEvents] = useState<Event[]>([]);
   const [registeredEvents, setRegisteredEvents] = useState<RegisteredEvent[]>([]);
   const [currentEnrollments, setCurrentEnrollments] = useState<any[]>([]);
@@ -227,7 +240,7 @@ export const EnrollmentManager: React.FC = () => {
             spotsAvailable: 2,
             startDate: "June 22, 2023",
           }
-        ];
+        ] as ClassItem[];
         
         // Mock data for available camps
         const mockCamps = [
@@ -241,7 +254,7 @@ export const EnrollmentManager: React.FC = () => {
             startDate: "July 10, 2023",
             type: "camp"
           }
-        ];
+        ] as ClassItem[];
         
         // Mock data for current enrollments
         const mockEnrollments = [
