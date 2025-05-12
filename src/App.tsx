@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Dashboard from '@/pages/Dashboard';
@@ -27,6 +26,7 @@ import { MessageProvider } from '@/contexts/MessageContext';
 import ClassStudents from '@/components/classes/ClassStudents';
 import StudentDetails from '@/components/students/StudentDetails';
 import EventDetails from '@/pages/EventDetails';
+import CheckoutPage from "./components/parent-portal/CheckoutPage";
 
 function App() {
   return (
@@ -63,7 +63,8 @@ function App() {
             <Route path="/staff-portal" element={<StaffPortal />} />
             
             {/* Parent portal routes */}
-            <Route path="/parent-portal" element={<ParentPortal />} />
+            <Route path="/parent-portal" element={<ProtectedRoute allowedRoles={['parent', 'admin']}><ParentPortal /></ProtectedRoute>} />
+            <Route path="/checkout" element={<ProtectedRoute allowedRoles={['parent', 'admin']}><CheckoutPage /></ProtectedRoute>} />
           </Route>
 
           {/* 404 page */}

@@ -7,20 +7,37 @@ import { EnrollmentManager } from "@/components/parent-portal/EnrollmentManager"
 import { PaymentManager } from "@/components/parent-portal/PaymentManager";
 import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
+import { CheckoutPage } from "@/components/parent-portal/CheckoutPage";
 import { useState } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
 export default function ParentPortal() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [showCheckout, setShowCheckout] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
+
+  // Check if returning from checkout with success message
+  const checkoutSuccess = location.state?.checkoutSuccess;
+
+  if (checkoutSuccess) {
+    // Clear the state to prevent showing the message again on refresh
+    window.history.replaceState({}, document.title);
+    
+    // Show success toast
+    toast({
+      title: "Enrollment Successful",
+      description: "Thank you for your enrollment!",
+    });
+  }
 
   const handleLogout = async () => {
     try {
@@ -38,6 +55,11 @@ export default function ParentPortal() {
         variant: "destructive",
       });
     }
+  };
+
+  const handleShowCheckout = (cartItems) => {
+    // Navigate to checkout page with cart items
+    navigate('/checkout', { state: { cartItems } });
   };
 
   return (
@@ -75,7 +97,7 @@ export default function ParentPortal() {
             </TabsContent>
             
             <TabsContent value="enrollment" className="p-4 md:p-6">
-              <EnrollmentManager />
+              <EnrollmentManager onCheckout={handleShowCheckout} />
             </TabsContent>
             
             <TabsContent value="payments" className="p-4 md:p-6">

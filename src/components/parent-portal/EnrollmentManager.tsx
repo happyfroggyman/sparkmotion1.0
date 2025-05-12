@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Badge } from "@/components/ui/badge";
 import { format as formatDate } from "date-fns";
 import { formatTimeTo12Hour } from "@/lib/utils"; // Import the time formatting utility
+import { useNavigate } from "react-router-dom";
 
 interface Event {
   id: string;
@@ -58,6 +59,7 @@ export const EnrollmentManager: React.FC = () => {
   const [view, setView] = useState("browse");
   const { profile } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
   
   // State for data
   const [availableClasses, setAvailableClasses] = useState<ClassItem[]>([]);
@@ -297,6 +299,21 @@ export const EnrollmentManager: React.FC = () => {
     fetchEvents();
     fetchClasses();
   }, [profile, toast]);
+
+  // Handle checkout
+  const handleCheckout = () => {
+    if (cart.length === 0) {
+      toast({
+        title: "Cart is empty",
+        description: "Please add items to your cart before proceeding to checkout.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Navigate to checkout page with cart items
+    navigate('/checkout', { state: { cartItems: cart } });
+  };
 
   return (
     <div className="space-y-6">
@@ -739,7 +756,7 @@ export const EnrollmentManager: React.FC = () => {
                 Total: ${cart.reduce((sum, item) => sum + item.price, 0)}
               </p>
             </div>
-            <Button>Proceed to Checkout</Button>
+            <Button onClick={handleCheckout}>Proceed to Checkout</Button>
           </CardFooter>
         </Card>
       )}
