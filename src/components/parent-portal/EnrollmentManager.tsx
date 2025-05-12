@@ -19,6 +19,7 @@ import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Badge } from "@/components/ui/badge";
 import { format as formatDate } from "date-fns";
+import { formatTimeTo12Hour } from "@/lib/utils"; // Import the time formatting utility
 
 interface Event {
   id: string;
@@ -130,7 +131,7 @@ export const EnrollmentManager: React.FC = () => {
             id: event.id,
             name: event.name,
             date: event.date || 'Multiple dates',
-            time: `${event.start_time} - ${event.end_time}`,
+            time: `${formatTimeTo12Hour(event.start_time)} - ${formatTimeTo12Hour(event.end_time)}`,
             location: event.location,
             price: event.price || 0, // Use the actual price from the database
             type: event.type || 'event',
@@ -184,7 +185,7 @@ export const EnrollmentManager: React.FC = () => {
               eventName: reg.event_instance.event.name,
               student: profile.first_name + " " + profile.last_name, // Mock student name
               date: reg.event_instance.date,
-              time: `${reg.event_instance.start_time} - ${reg.event_instance.end_time}`,
+              time: `${formatTimeTo12Hour(reg.event_instance.start_time)} - ${formatTimeTo12Hour(reg.event_instance.end_time)}`,
               location: reg.event_instance.event.location,
               status: reg.attended ? 'completed' : 'upcoming'
             };
