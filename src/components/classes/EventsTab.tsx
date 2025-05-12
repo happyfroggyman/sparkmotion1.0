@@ -21,6 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { Card, CardContent } from '../ui/card';
 import { DollarSign } from 'lucide-react';
+import { formatTimeTo12Hour } from '@/lib/utils';
 
 interface Event {
   id: string;
@@ -354,7 +355,7 @@ export const EventsTab = () => {
               </div>
               
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                <Button variant="outline" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
                 <Button type="button" onClick={handleAddEvent}>
@@ -397,7 +398,7 @@ export const EventsTab = () => {
                       : formatDate(event.date)
                     }
                   </TableCell>
-                  <TableCell>{`${event.start_time} - ${event.end_time}`}</TableCell>
+                  <TableCell>{`${formatTimeTo12Hour(event.start_time)} - ${formatTimeTo12Hour(event.end_time)}`}</TableCell>
                   <TableCell>{event.location}</TableCell>
                   <TableCell>${event.price?.toFixed(2) || '0.00'}</TableCell>
                   <TableCell>
