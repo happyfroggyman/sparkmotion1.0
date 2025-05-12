@@ -73,6 +73,7 @@ export default function ParentPortal() {
           // Now get all enrollments for these students
           const studentIds = students.map(student => student.id);
           
+          // Use a different approach to join the tables
           const { data: enrollmentData, error: enrollmentError } = await supabase
             .from('enrollments')
             .select(`
@@ -80,18 +81,33 @@ export default function ParentPortal() {
               start_date,
               end_date,
               student_id,
-              class_id,
-              classes:class_id (
-                id,
-                name,
-                day_of_week,
-                start_time,
-                end_time
-              )
+              class_id
             `)
             .in('student_id', studentIds);
             
           if (enrollmentError) throw enrollmentError;
+          
+          // Fetch class details separately
+          const classIds = enrollmentData.map(enrollment => enrollment.class_id);
+          
+          const { data: classesData, error: classesError } = await supabase
+            .from('classes')
+            .select(`
+              id,
+              name,
+              day_of_week,
+              start_time,
+              end_time
+            `)
+            .in('id', classIds);
+            
+          if (classesError) throw classesError;
+          
+          // Create a map of class details for easy lookup
+          const classMap = {};
+          classesData.forEach(cls => {
+            classMap[cls.id] = cls;
+          });
           
           // Transform the data into the format we need
           const formattedEnrollments = enrollmentData.map(enrollment => {
@@ -99,14 +115,17 @@ export default function ParentPortal() {
             const student = students.find(s => s.id === enrollment.student_id);
             const studentName = student ? `${student.first_name} ${student.last_name}` : 'Unknown Student';
             
+            // Find the class details
+            const classDetails = classMap[enrollment.class_id];
+            
             // Format the class schedule
-            const schedule = enrollment.classes?.day_of_week ? 
-              `${enrollment.classes.day_of_week}s, ${formatTime(enrollment.classes.start_time)} - ${formatTime(enrollment.classes.end_time)}` : 
+            const schedule = classDetails?.day_of_week ? 
+              `${classDetails.day_of_week}s, ${formatTime(classDetails.start_time)} - ${formatTime(classDetails.end_time)}` : 
               'Schedule not available';
             
             return {
               id: enrollment.id,
-              className: enrollment.classes?.name || 'Unknown Class',
+              className: classDetails?.name || 'Unknown Class',
               student: studentName,
               schedule,
               startDate: formatDate(enrollment.start_date),
