@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle, CardDescription } from "@/components/ui/card";
@@ -51,7 +50,7 @@ interface ClassItem {
   price: number;
   spotsAvailable: number;
   startDate: string;
-  type?: string; // Adding optional type property to fix TypeScript error
+  type?: string;
 }
 
 export const EnrollmentManager: React.FC = () => {
@@ -114,6 +113,7 @@ export const EnrollmentManager: React.FC = () => {
             location,
             description,
             max_participants,
+            price,
             gym_id
           `)
           .eq('gym_id', profile.gym_id);
@@ -132,7 +132,7 @@ export const EnrollmentManager: React.FC = () => {
             date: event.date || 'Multiple dates',
             time: `${event.start_time} - ${event.end_time}`,
             location: event.location,
-            price: 25, // Mock price - in production you'd have a pricing field
+            price: event.price || 0, // Use the actual price from the database
             type: event.type || 'event',
             ageRange: 'All ages', // Mock age range - in production you'd have an age_range field
             spotsAvailable: spotsAvailable,
