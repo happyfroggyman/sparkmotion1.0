@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Dashboard from '@/pages/Dashboard';
@@ -61,10 +62,12 @@ function App() {
             <Route path="/settings/*" element={<Settings />} />
             <Route path="/support" element={<Support />} />
             <Route path="/staff-portal" element={<StaffPortal />} />
-            
-            {/* Parent portal routes */}
-            <Route path="/parent-portal" element={<ProtectedRoute allowedRoles={['parent', 'admin']}><ParentPortal /></ProtectedRoute>} />
-            <Route path="/checkout" element={<ProtectedRoute allowedRoles={['parent', 'admin']}><CheckoutPage /></ProtectedRoute>} />
+          </Route>
+          
+          {/* Parent portal routes with allowed roles */}
+          <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
+            <Route path="/parent-portal" element={<ParentPortal />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
           </Route>
 
           {/* 404 page */}

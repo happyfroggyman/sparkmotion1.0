@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { format } from 'date-fns';
 import { useToast } from "@/hooks/use-toast";
 import { Calendar, Clock, Filter, PercentIcon, Search, ShoppingCart, Users, DollarSign, MapPin } from "lucide-react";
 import { Input } from "../ui/input";

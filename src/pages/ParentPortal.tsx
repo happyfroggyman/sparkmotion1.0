@@ -7,7 +7,7 @@ import { EnrollmentManager } from "@/components/parent-portal/EnrollmentManager"
 import { PaymentManager } from "@/components/parent-portal/PaymentManager";
 import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
-import { CheckoutPage } from "@/components/parent-portal/CheckoutPage";
+import CheckoutPage from "@/components/parent-portal/CheckoutPage";
 import { useState } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,7 +57,7 @@ export default function ParentPortal() {
     }
   };
 
-  const handleShowCheckout = (cartItems) => {
+  const handleShowCheckout = (cartItems: any) => {
     // Navigate to checkout page with cart items
     navigate('/checkout', { state: { cartItems } });
   };
@@ -97,7 +97,7 @@ export default function ParentPortal() {
             </TabsContent>
             
             <TabsContent value="enrollment" className="p-4 md:p-6">
-              <EnrollmentManager onCheckout={handleShowCheckout} />
+              <EnrollmentManager />
             </TabsContent>
             
             <TabsContent value="payments" className="p-4 md:p-6">
