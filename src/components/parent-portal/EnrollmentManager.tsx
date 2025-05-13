@@ -52,16 +52,16 @@ export function EnrollmentManager() {
       setLoading(true);
       try {
         // First, get all students associated with this parent
-        const { data: students, error: studentError } = await supabase
+        const { data: studentsData, error: studentError } = await supabase
           .from('students')
           .select('id, first_name, last_name')
           .eq('parent_id', profile.id);
           
         if (studentError) throw studentError;
         
-        if (students && students.length > 0) {
+        if (studentsData && studentsData.length > 0) {
           // Now get all enrollments for these students
-          const studentIds = students.map(student => student.id);
+          const studentIds = studentsData.map(student => student.id);
           
           const { data: enrollmentData, error: enrollmentError } = await supabase
             .from('enrollments')
@@ -101,7 +101,7 @@ export function EnrollmentManager() {
           // Transform the data into the format we need
           const formattedEnrollments = enrollmentData.map(enrollment => {
             // Find the student for this enrollment
-            const student = students.find(s => s.id === enrollment.student_id);
+            const student = studentsData.find(s => s.id === enrollment.student_id);
             const studentName = student ? `${student.first_name} ${student.last_name}` : 'Unknown Student';
             
             // Find the class details
@@ -138,8 +138,15 @@ export function EnrollmentManager() {
 
       // Fetch events
       try {
-        if (students && students.length > 0) {
-          const studentIds = students.map(student => student.id);
+        const { data: studentsData, error: studentError } = await supabase
+          .from('students')
+          .select('id, first_name, last_name')
+          .eq('parent_id', profile.id);
+          
+        if (studentError) throw studentError;
+        
+        if (studentsData && studentsData.length > 0) {
+          const studentIds = studentsData.map(student => student.id);
           
           // Fetch event registrations
           const { data: eventData, error: eventError } = await supabase
@@ -213,6 +220,8 @@ export function EnrollmentManager() {
           } else {
             setEvents([]);
           }
+        } else {
+          setEvents([]);
         }
       } catch (error: any) {
         console.error('Error fetching events:', error.message);
@@ -359,7 +368,7 @@ export function EnrollmentManager() {
         </CardContent>
       </Card>
       
-      {/* New Available Classes Section */}
+      {/* Available Classes Section */}
       <Card>
         <CardHeader>
           <CardTitle>Available Classes</CardTitle>
