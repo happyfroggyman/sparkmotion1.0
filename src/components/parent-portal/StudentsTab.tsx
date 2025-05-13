@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -152,10 +151,6 @@ export function StudentsTab() {
           {students.length === 0 ? (
             <div className="text-center py-8">
               <p className="text-muted-foreground mb-4">You haven't registered any students yet.</p>
-              <Button onClick={handleAddStudent} className="flex items-center gap-2">
-                <PlusCircle className="h-4 w-4" />
-                Register Your First Student
-              </Button>
             </div>
           ) : (
             <Table>
