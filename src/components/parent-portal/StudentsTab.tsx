@@ -1,0 +1,211 @@
+
+import React, { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PlusCircle, Pencil, Trash2 } from "lucide-react";
+import { StudentForm } from "@/components/students/StudentForm";
+import { Student } from "@/types/supabase";
+
+export function StudentsTab() {
+  const [students, setStudents] = useState<Student[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const { profile } = useAuth();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    fetchStudents();
+  }, [profile?.id]);
+
+  const fetchStudents = async () => {
+    if (!profile?.id) return;
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('students')
+        .select('*')
+        .eq('parent_id', profile.id);
+        
+      if (error) throw error;
+      
+      setStudents(data || []);
+    } catch (error: any) {
+      console.error('Error fetching students:', error.message);
+      toast({
+        title: "Error",
+        description: "Failed to fetch students. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddStudent = () => {
+    setSelectedStudent(null);
+    setShowAddForm(true);
+    setShowEditForm(false);
+  };
+
+  const handleEditStudent = (student: Student) => {
+    setSelectedStudent(student);
+    setShowEditForm(true);
+    setShowAddForm(false);
+  };
+
+  const handleDeleteStudent = async (studentId: string) => {
+    if (!confirm('Are you sure you want to delete this student? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('students')
+        .delete()
+        .eq('id', studentId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Student deleted",
+        description: "The student has been removed from your account.",
+      });
+
+      // Refresh student list
+      fetchStudents();
+    } catch (error: any) {
+      console.error('Error deleting student:', error.message);
+      toast({
+        title: "Error",
+        description: "Failed to delete student. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleFormSuccess = () => {
+    setShowAddForm(false);
+    setShowEditForm(false);
+    fetchStudents();
+  };
+
+  const handleCancel = () => {
+    setShowAddForm(false);
+    setShowEditForm(false);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-6">
+        <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  if (showAddForm) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Register New Student</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <StudentForm onSuccess={handleFormSuccess} onCancel={handleCancel} />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (showEditForm && selectedStudent) {
+    // In a real implementation, you would create an EditStudentForm component
+    // For now, we'll just show a message
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Edit Student</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>Edit functionality would be implemented here.</p>
+          <Button onClick={handleCancel} className="mt-4">Back to Students</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Your Students</CardTitle>
+          <Button onClick={handleAddStudent} className="flex items-center gap-2">
+            <PlusCircle className="h-4 w-4" />
+            Register New Student
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {students.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-muted-foreground mb-4">You haven't registered any students yet.</p>
+              <Button onClick={handleAddStudent} className="flex items-center gap-2">
+                <PlusCircle className="h-4 w-4" />
+                Register Your First Student
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Date of Birth</TableHead>
+                  <TableHead>Gender</TableHead>
+                  <TableHead>Skill Level</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {students.map((student) => (
+                  <TableRow key={student.id}>
+                    <TableCell className="font-medium">
+                      {student.first_name} {student.last_name}
+                    </TableCell>
+                    <TableCell>{student.date_of_birth || 'Not provided'}</TableCell>
+                    <TableCell>{student.gender || 'Not provided'}</TableCell>
+                    <TableCell>{student.skill_level || 'Not set'}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => handleEditStudent(student)}
+                          className="h-8 w-8 p-0"
+                        >
+                          <Pencil className="h-4 w-4" />
+                          <span className="sr-only">Edit</span>
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => handleDeleteStudent(student.id)}
+                          className="h-8 w-8 p-0 text-destructive hover:text-destructive-foreground hover:bg-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          <span className="sr-only">Delete</span>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
