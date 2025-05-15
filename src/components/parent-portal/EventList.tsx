@@ -20,8 +20,6 @@ interface EventInfo {
 interface EventListProps {
   events: EventInfo[];
   loading: boolean;
-  selectedEventIds: string[];
-  onToggleSelection: (eventId: string) => void;
   onAddToCart: (eventId: string) => void;
   getEventSchedule: (event: EventInfo) => string;
 }
@@ -29,8 +27,6 @@ interface EventListProps {
 export const EventList = ({
   events,
   loading,
-  selectedEventIds,
-  onToggleSelection,
   onAddToCart,
   getEventSchedule
 }: EventListProps) => {
@@ -50,7 +46,6 @@ export const EventList = ({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-12"></TableHead>
           <TableHead>Event Name</TableHead>
           <TableHead>Type</TableHead>
           <TableHead>Schedule</TableHead>
@@ -61,39 +56,27 @@ export const EventList = ({
       </TableHeader>
       <TableBody>
         {events.map((event) => (
-          <TableRow key={event.id} className="cursor-pointer hover:bg-muted/50">
+          <TableRow key={event.id} className="hover:bg-muted/50">
             <TableCell>
-              <input
-                type="checkbox"
-                className="rounded border-gray-300"
-                checked={selectedEventIds.includes(event.id)}
-                onChange={() => onToggleSelection(event.id)}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </TableCell>
-            <TableCell onClick={() => onToggleSelection(event.id)}>
               {event.name}
             </TableCell>
-            <TableCell onClick={() => onToggleSelection(event.id)}>
+            <TableCell>
               {event.type}
             </TableCell>
-            <TableCell onClick={() => onToggleSelection(event.id)}>
+            <TableCell>
               {getEventSchedule(event)}
             </TableCell>
-            <TableCell onClick={() => onToggleSelection(event.id)}>
+            <TableCell>
               {event.location}
             </TableCell>
-            <TableCell onClick={() => onToggleSelection(event.id)}>
+            <TableCell>
               ${event.price.toFixed(2)}
             </TableCell>
             <TableCell>
               <Button 
                 variant="ghost" 
                 size="sm" 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAddToCart(event.id);
-                }}
+                onClick={() => onAddToCart(event.id)}
               >
                 <ShoppingCart className="h-4 w-4 mr-2" />
                 Add to Cart

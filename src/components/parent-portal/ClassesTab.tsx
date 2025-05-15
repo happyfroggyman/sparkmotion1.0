@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,8 +39,6 @@ export function ClassesTab() {
   const [events, setEvents] = useState<EventInfo[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingEvents, setLoadingEvents] = useState(true);
-  const [selectedClassIds, setSelectedClassIds] = useState<string[]>([]);
-  const [selectedEventIds, setSelectedEventIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("classes");
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -139,26 +136,6 @@ export function ClassesTab() {
     }
   };
 
-  const toggleClassSelection = (classId: string) => {
-    setSelectedClassIds(prev => {
-      if (prev.includes(classId)) {
-        return prev.filter(id => id !== classId);
-      } else {
-        return [...prev, classId];
-      }
-    });
-  };
-
-  const toggleEventSelection = (eventId: string) => {
-    setSelectedEventIds(prev => {
-      if (prev.includes(eventId)) {
-        return prev.filter(id => id !== eventId);
-      } else {
-        return [...prev, eventId];
-      }
-    });
-  };
-
   const getEventSchedule = (event: EventInfo) => {
     if (event.isRecurring && event.dayOfWeek) {
       return `Every ${event.dayOfWeek.charAt(0).toUpperCase() + event.dayOfWeek.slice(1)}, ${event.startTime} - ${event.endTime}`;
@@ -221,8 +198,6 @@ export function ClassesTab() {
                   <ClassList 
                     classes={classes}
                     loading={loadingClasses}
-                    selectedClassIds={selectedClassIds}
-                    onToggleSelection={toggleClassSelection}
                     onAddToCart={handleAddClassToCart}
                   />
                 </TabsContent>
@@ -231,8 +206,6 @@ export function ClassesTab() {
                   <EventList 
                     events={events}
                     loading={loadingEvents}
-                    selectedEventIds={selectedEventIds}
-                    onToggleSelection={toggleEventSelection}
                     onAddToCart={handleAddEventToCart}
                     getEventSchedule={getEventSchedule}
                   />

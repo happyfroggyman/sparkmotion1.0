@@ -19,16 +19,12 @@ interface ClassInfo {
 interface ClassListProps {
   classes: ClassInfo[];
   loading: boolean;
-  selectedClassIds: string[];
-  onToggleSelection: (classId: string) => void;
   onAddToCart: (classId: string) => void;
 }
 
 export const ClassList = ({
   classes,
   loading,
-  selectedClassIds,
-  onToggleSelection,
   onAddToCart
 }: ClassListProps) => {
   if (loading) {
@@ -47,7 +43,6 @@ export const ClassList = ({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-12"></TableHead>
           <TableHead>Class Name</TableHead>
           <TableHead>Schedule</TableHead>
           <TableHead>Instructor</TableHead>
@@ -57,36 +52,24 @@ export const ClassList = ({
       </TableHeader>
       <TableBody>
         {classes.map((cls) => (
-          <TableRow key={cls.id} className="cursor-pointer hover:bg-muted/50">
+          <TableRow key={cls.id} className="hover:bg-muted/50">
             <TableCell>
-              <input
-                type="checkbox"
-                className="rounded border-gray-300"
-                checked={selectedClassIds.includes(cls.id)}
-                onChange={() => onToggleSelection(cls.id)}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </TableCell>
-            <TableCell onClick={() => onToggleSelection(cls.id)}>
               {cls.name}
             </TableCell>
-            <TableCell onClick={() => onToggleSelection(cls.id)}>
+            <TableCell>
               {cls.schedule}
             </TableCell>
-            <TableCell onClick={() => onToggleSelection(cls.id)}>
+            <TableCell>
               {cls.instructor}
             </TableCell>
-            <TableCell onClick={() => onToggleSelection(cls.id)}>
+            <TableCell>
               {cls.maxStudents} students
             </TableCell>
             <TableCell>
               <Button 
                 variant="ghost" 
                 size="sm" 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAddToCart(cls.id);
-                }}
+                onClick={() => onAddToCart(cls.id)}
               >
                 <ShoppingCart className="h-4 w-4 mr-2" />
                 Add to Cart
