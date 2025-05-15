@@ -7,8 +7,6 @@ import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { useQuery } from '@tanstack/react-query';
-import { Gym } from '@/types/supabase';
 
 // UI Components
 import {
@@ -27,12 +25,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
@@ -47,34 +39,44 @@ type AuthFormValues = z.infer<typeof authFormSchema>;
 
 const ParentAuth = () => {
   const [isLoading, setIsLoading] = useState(false);
+  const [redirectInProgress, setRedirectInProgress] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, session, refreshProfile } = useAuth();
+  const { user, session, profile, refreshProfile } = useAuth();
 
   // Check if user is already logged in
   useEffect(() => {
     const checkSession = async () => {
       console.log('ParentAuth: Checking current session');
       
-      if (session && user) {
-        console.log('ParentAuth: User already signed in:', user.id);
-        console.log('Current user email:', user.email);
+      if (session && user && profile?.role === 'parent' && !redirectInProgress) {
+        console.log('ParentAuth: Parent user already signed in:', user.id);
         
-        // Check user role from metadata
-        const userRole = user?.user_metadata?.role;
-        console.log('ParentAuth: Current user role:', userRole);
-        
-        // If user is already a parent, redirect to parent portal
-        if (userRole === 'parent') {
-          console.log('ParentAuth: Parent user detected, redirecting to parent portal');
-          navigate('/parent-portal');
+        // Double check session with Supabase
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          console.log('ParentAuth: Session confirmed with Supabase, redirecting to parent portal');
+          setRedirectInProgress(true);
+          
+          // Add a small delay before redirecting to ensure auth state is stable
+          setTimeout(() => {
+            navigate('/parent-portal');
+          }, 500);
         }
-      } else {
-        console.log('ParentAuth: No user signed in');
+      } else if (session && user && profile?.role !== 'parent') {
+        console.log('ParentAuth: Non-parent user detected:', profile?.role);
+        toast({
+          title: "Wrong account type",
+          description: "This login is for parent accounts only. Please use the appropriate login page.",
+          variant: "destructive"
+        });
       }
     };
-    checkSession();
-  }, [session, user, navigate]);
+    
+    if (!isLoading && session && user) {
+      checkSession();
+    }
+  }, [session, user, profile, navigate, toast, isLoading]);
 
   // Initialize form
   const form = useForm<AuthFormValues>({
@@ -118,7 +120,7 @@ const ParentAuth = () => {
       console.log('ParentAuth: Starting login process...');
       console.log('ParentAuth: Attempting login with email:', values.email);
       
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -140,8 +142,7 @@ const ParentAuth = () => {
       }
       
       // Check user role
-      const { data: { session } } = await supabase.auth.getSession();
-      const userRole = session?.user?.user_metadata?.role;
+      const userRole = data.user?.user_metadata?.role;
       console.log('ParentAuth: User role from metadata:', userRole);
 
       if (userRole !== 'parent') {
@@ -155,6 +156,9 @@ const ParentAuth = () => {
         description: 'Redirecting to parent portal...',
       });
 
+      // Set redirect flag to prevent duplicate redirects
+      setRedirectInProgress(true);
+      
       // Adding a slight delay before redirect to ensure all auth state is updated
       setTimeout(() => {
         navigate('/parent-portal');
@@ -232,11 +236,16 @@ const ParentAuth = () => {
                 )}
               />
 
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              <Button type="submit" className="w-full" disabled={isLoading || redirectInProgress}>
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Logging in...
+                  </>
+                ) : redirectInProgress ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Redirecting...
                   </>
                 ) : (
                   <>Login</>

@@ -39,6 +39,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // Add a global variable to track if an AuthProvider instance is already mounted
 let isAuthProviderMounted = false;
 
+// Add a global variable to track authenticated state to prevent overwriting with null
+let hasAuthenticatedSession = false;
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -574,6 +577,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setGymData(null);
       setSession(null);
       hasSignedInRef.current = false;
+      hasAuthenticatedSession = false;
       
       const signOutPromise = supabase.auth.signOut();
       const timeoutPromise = new Promise((_, reject) => {
@@ -622,13 +626,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setSession(session);
           setUser(session.user);
           hasSignedInRef.current = true;
+          hasAuthenticatedSession = true;
         } else if (event === 'SIGNED_OUT') {
           setSession(null);
           setUser(null);
           setProfile(null);
           hasSignedInRef.current = false;
-        } else if (event === 'INITIAL_SESSION' && !session && !hasSignedInRef.current) {
-          // Only set null on INITIAL_SESSION if we haven't previously signed in
+          hasAuthenticatedSession = false;
+        } else if (event === 'INITIAL_SESSION' && !session && !hasSignedInRef.current && !hasAuthenticatedSession) {
+          // Only set null on INITIAL_SESSION if we haven't previously signed in and we don't have a global authenticated state
           setSession(null);
           setUser(null);
           setProfile(null);
@@ -675,6 +681,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setSession(session);
           setUser(session.user);
           hasSignedInRef.current = true;
+          hasAuthenticatedSession = true;
         }
         
         setLoading(false);

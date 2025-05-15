@@ -1,7 +1,7 @@
-
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
@@ -10,6 +10,36 @@ interface ProtectedRouteProps {
 export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const { user, session, profile, loading } = useAuth();
   const location = useLocation();
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [sessionConfirmed, setSessionConfirmed] = useState(false);
+
+  // Use useEffect to double-check the session with Supabase directly
+  useEffect(() => {
+    const confirmSession = async () => {
+      if (!loading) {
+        // If we already have a session in context, we're good
+        if (session && user) {
+          console.log('ProtectedRoute: Session confirmed from context');
+          setSessionConfirmed(true);
+          setSessionChecked(true);
+          return;
+        }
+
+        // Otherwise, check with Supabase directly
+        console.log('ProtectedRoute: Checking session with Supabase');
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          console.log('ProtectedRoute: Session confirmed from Supabase:', data.session.user.id);
+          setSessionConfirmed(true);
+        } else {
+          console.log('ProtectedRoute: No session found in Supabase');
+        }
+        setSessionChecked(true);
+      }
+    };
+
+    confirmSession();
+  }, [loading, session, user]);
 
   useEffect(() => {
     console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading);
@@ -25,7 +55,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   }
 
   // While checking authentication state, show loading spinner
-  if (loading) {
+  if (loading || !sessionChecked) {
     console.log('ProtectedRoute: Authentication state is loading, showing spinner...');
     return (
       <div className="flex items-center justify-center h-screen">
@@ -34,14 +64,14 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     );
   }
 
-  // If not authenticated, redirect to auth selection page
-  if (!session || !user) {
+  // If not authenticated (from context OR direct Supabase check), redirect to auth selection page
+  if (!session && !user && !sessionConfirmed) {
     console.log('User not authenticated, redirecting to /auth from', location.pathname);
     return <Navigate to="/auth" replace state={{ from: location }} />;
   }
 
   // Determine the user role: prefer profile.role, fall back to user.user_metadata.role
-  const userRole = profile?.role || user.user_metadata?.role;
+  const userRole = profile?.role || user?.user_metadata?.role;
   console.log('ProtectedRoute: Determined user role:', userRole);
 
   // If role is still undefined, wait (show loading) to avoid incorrect redirects
