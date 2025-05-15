@@ -134,8 +134,12 @@ const ParentAuth = () => {
 
       console.log('ParentAuth: Login successful, checking user role');
       
+      // Add a delay to ensure auth state is updated
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
       // Manually refresh profile to get updated role info
       if (refreshProfile) {
+        console.log('ParentAuth: Refreshing user profile');
         await refreshProfile();
       }
       
