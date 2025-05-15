@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -532,7 +531,7 @@ const StudentDetails: React.FC = () => {
                       </TableCell>
                       <TableCell>
                         {registration.attended === true ? (
-                          <Badge variant="success" className="bg-green-100 text-green-800">Attended</Badge>
+                          <Badge variant="default" className="bg-green-100 text-green-800">Attended</Badge>
                         ) : registration.attended === false ? (
                           <Badge variant="destructive" className="bg-red-100 text-red-800">Missed</Badge>
                         ) : (

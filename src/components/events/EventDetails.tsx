@@ -597,26 +597,26 @@ const EventDetails = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {registeredStudents.map((student) => (
-                        <TableRow key={student.id}>
+                      {registeredStudents.map((registration) => (
+                        <TableRow key={registration.id}>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <Avatar className="h-8 w-8">
-                                <AvatarImage src={student.avatar_url || undefined} alt={`${student.first_name} ${student.last_name}`} />
-                                <AvatarFallback>{getInitials(student.first_name, student.last_name)}</AvatarFallback>
+                                <AvatarImage src={registration.avatar_url || undefined} alt={`${registration.first_name} ${registration.last_name}`} />
+                                <AvatarFallback>{getInitials(registration.first_name, registration.last_name)}</AvatarFallback>
                               </Avatar>
-                              <span>{student.first_name} {student.last_name}</span>
+                              <span>{registration.first_name} {registration.last_name}</span>
                             </div>
                           </TableCell>
-                          <TableCell>{format(new Date(student.registration_date), 'MMM d, yyyy')}</TableCell>
+                          <TableCell>{format(new Date(registration.registration_date), 'MMM d, yyyy')}</TableCell>
                           <TableCell>
                             <div className="inline-block">
-                              {student.attended === null ? (
-                                <Badge variant="outline">Not recorded</Badge>
-                              ) : student.attended ? (
-                                <Badge variant="success">Present</Badge>
+                              {registration.attended === true ? (
+                                <Badge variant="default" className="bg-green-100 text-green-800">Attended</Badge>
+                              ) : registration.attended === false ? (
+                                <Badge variant="destructive" className="bg-red-100 text-red-800">Missed</Badge>
                               ) : (
-                                <Badge variant="destructive">Absent</Badge>
+                                <Badge variant="outline" className="bg-gray-100">Upcoming</Badge>
                               )}
                             </div>
                           </TableCell>
@@ -629,13 +629,13 @@ const EventDetails = () => {
                                     size="icon"
                                     className="h-7 w-7"
                                     onClick={() => handleOpenRemoveDialog(
-                                      student.registration_id!, 
-                                      `${student.first_name} ${student.last_name}`,
-                                      student.id
+                                      registration.registration_id!, 
+                                      `${registration.first_name} ${registration.last_name}`,
+                                      registration.id
                                     )}
                                     disabled={!!removingStudent}
                                   >
-                                    {removingStudent === student.registration_id ? (
+                                    {removingStudent === registration.registration_id ? (
                                       <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                                     ) : (
                                       <Trash2 className="h-3 w-3" />
