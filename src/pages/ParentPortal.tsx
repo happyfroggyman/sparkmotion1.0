@@ -1,4 +1,3 @@
-
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ParentDashboard } from "@/components/parent-portal/ParentDashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,7 +30,7 @@ interface Enrollment {
 }
 
 export default function ParentPortal() {
-  const { user, profile } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [showCheckout, setShowCheckout] = useState(false);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -191,12 +190,8 @@ export default function ParentPortal() {
 
   const handleLogout = async () => {
     try {
-      await supabase.auth.signOut();
-      toast({
-        title: "Logged out",
-        description: "You have been successfully logged out",
-      });
-      navigate("/login");
+      await signOut();
+      // No need for manual navigation or toast, signOut handles this
     } catch (error) {
       console.error("Error logging out:", error);
       toast({
