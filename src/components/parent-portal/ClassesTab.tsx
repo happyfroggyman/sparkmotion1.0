@@ -125,7 +125,7 @@ export function ClassesTab() {
     <div className="space-y-6">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Available Classes</CardTitle>
+          <CardTitle>Available Classes & Events</CardTitle>
           <Button 
             onClick={handleEnrollment} 
             disabled={selectedClassIds.length === 0}
@@ -137,13 +137,13 @@ export function ClassesTab() {
         </CardHeader>
         <CardContent>
           {classes.length === 0 ? (
-            <p className="text-muted-foreground">No classes available for enrollment.</p>
+            <p className="text-muted-foreground">No classes or events available for enrollment.</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12"></TableHead>
-                  <TableHead>Class Name</TableHead>
+                  <TableHead>Class/Event Name</TableHead>
                   <TableHead>Schedule</TableHead>
                   <TableHead>Instructor</TableHead>
                   <TableHead>Capacity</TableHead>
