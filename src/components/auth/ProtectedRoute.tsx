@@ -26,6 +26,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
   // While checking authentication state, show loading spinner
   if (loading) {
+    console.log('ProtectedRoute: Authentication state is loading, showing spinner...');
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
