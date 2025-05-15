@@ -1,25 +1,39 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, CreditCard, Package } from "lucide-react";
+import { ArrowLeft, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCart, CartItem } from "@/contexts/CartContext";
 
 const CheckoutPage = () => {
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const { profile } = useAuth();
+  const { items, clearCart } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Get cart items from location state
-  const cartItems = location.state?.cartItems || [];
-  const totalAmount = cartItems.reduce((sum: number, item: any) => sum + (item.price || 0), 0);
+  // Get cart items from location state or the CartContext
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  
+  useEffect(() => {
+    // Use items from CartContext if available, otherwise use from location state
+    if (items.length > 0) {
+      setCartItems(items);
+    } else if (location.state?.cartItems?.length > 0) {
+      setCartItems(location.state.cartItems);
+    } else {
+      setCartItems([]);
+    }
+  }, [items, location.state]);
+
+  const totalAmount = cartItems.reduce((sum, item) => sum + (item.price || 0), 0);
 
   // Payment form state
   const [paymentInfo, setPaymentInfo] = useState({
@@ -51,13 +65,10 @@ const CheckoutPage = () => {
     setIsProcessing(true);
 
     try {
-      // In a real implementation, you would integrate with a payment processor here
-      // For now, we'll simulate a successful payment and record enrollments or registrations
-
       // Process each item in the cart
       for (const item of cartItems) {
-        if (item.type === 'camp' || !item.type) {
-          // For classes and camps - create enrollment record
+        if (item.type === 'class') {
+          // For classes - create enrollment record
           const { error: enrollmentError } = await supabase.from('enrollments').insert({
             student_id: profile.id, // In a real app, you would select a specific student
             class_id: item.id,
@@ -68,7 +79,7 @@ const CheckoutPage = () => {
           if (enrollmentError) {
             throw new Error(`Error creating enrollment: ${enrollmentError.message}`);
           }
-        } else if (item.type === 'event' || item.type === 'exhibition' || item.type === 'workshop') {
+        } else if (item.type === 'event') {
           // For events - create registration records
           // First get event_instance_id from event_id
           const { data: eventInstances, error: instanceError } = await supabase
@@ -100,6 +111,9 @@ const CheckoutPage = () => {
         title: "Payment successful!",
         description: `Your payment of $${totalAmount.toFixed(2)} has been processed successfully.`,
       });
+
+      // Clear the cart after successful checkout
+      clearCart();
 
       // Navigate back to parent portal
       setTimeout(() => {
@@ -154,16 +168,19 @@ const CheckoutPage = () => {
           </CardHeader>
           <CardContent>
             <ul className="space-y-4">
-              {cartItems.map((item: any, index: number) => (
+              {cartItems.map((item, index) => (
                 <li key={index} className="flex justify-between items-center border-b pb-3">
                   <div>
                     <p className="font-medium">{item.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {item.schedule || item.time}
+                      {item.schedule || ''}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
                     </p>
                   </div>
                   <div>
-                    <p className="font-semibold">${item.price?.toFixed(2)}</p>
+                    <p className="font-semibold">${item.price.toFixed(2)}</p>
                   </div>
                 </li>
               ))}
