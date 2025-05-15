@@ -56,6 +56,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   
   const lastFetchedUserIdRef = useRef<string | null>(null);
   const isFetchingRef = useRef(false);
+  const hasSignedInRef = useRef(false);
 
   const generateRandomCode = (length: number): string => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -545,13 +546,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signOut = async () => {
     console.log('Signing out user');
     try {
-      const userRole = profile?.role || 'staff'; // Default to staff if role is undefined
+      const userRole = profile?.role || user?.user_metadata?.role || 'staff'; // Default to staff if role is undefined
       console.log(`User role before logout: ${userRole}`);
       
       setUser(null);
       setProfile(null);
       setGymData(null);
       setSession(null);
+      hasSignedInRef.current = false;
       
       const signOutPromise = supabase.auth.signOut();
       const timeoutPromise = new Promise((_, reject) => {
@@ -597,8 +599,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.log('User metadata in auth state change:', JSON.stringify(session.user.user_metadata));
         }
         
-        setSession(session);
-        setUser(session?.user ?? null);
+        // Only update session on non-null sessions or SIGNED_OUT events
+        if (session) {
+          setSession(session);
+          setUser(session.user);
+          hasSignedInRef.current = true;
+        } else if (event === 'SIGNED_OUT') {
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+          hasSignedInRef.current = false;
+        } else if (event === 'INITIAL_SESSION' && !session && !hasSignedInRef.current) {
+          // Only set null on INITIAL_SESSION if we haven't previously signed in
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+        }
 
         setLoading(false);
 
@@ -618,7 +634,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               fetchUserProfile(session.user);
             }
           }, 0);
-        } else {
+        } else if (event === 'SIGNED_OUT') {
           setProfile(null);
           setGymData(null);
           lastFetchedUserIdRef.current = null;
@@ -637,8 +653,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.log('User metadata in initial session:', JSON.stringify(session.user.user_metadata));
         }
         
-        setSession(session);
-        setUser(session?.user ?? null);
+        if (session) {
+          setSession(session);
+          setUser(session.user);
+          hasSignedInRef.current = true;
+        }
         
         setLoading(false);
         

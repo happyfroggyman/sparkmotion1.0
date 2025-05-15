@@ -47,7 +47,6 @@ type AuthFormValues = z.infer<typeof authFormSchema>;
 
 const ParentAuth = () => {
   const [isLoading, setIsLoading] = useState(false);
-  const [currentUser, setCurrentUser] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, session, refreshProfile } = useAuth();
@@ -56,14 +55,13 @@ const ParentAuth = () => {
   useEffect(() => {
     const checkSession = async () => {
       console.log('ParentAuth: Checking current session');
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        console.log('ParentAuth: User already signed in:', session.user.id);
-        console.log('Current user email:', session.user.email);
-        setCurrentUser(session.user.email);
+      
+      if (session && user) {
+        console.log('ParentAuth: User already signed in:', user.id);
+        console.log('Current user email:', user.email);
         
         // Check user role from metadata
-        const userRole = session?.user?.user_metadata?.role;
+        const userRole = user?.user_metadata?.role;
         console.log('ParentAuth: Current user role:', userRole);
         
         // If user is already a parent, redirect to parent portal
@@ -73,11 +71,10 @@ const ParentAuth = () => {
         }
       } else {
         console.log('ParentAuth: No user signed in');
-        setCurrentUser(null);
       }
     };
     checkSession();
-  }, [navigate]);
+  }, [session, user, navigate]);
 
   // Initialize form
   const form = useForm<AuthFormValues>({
@@ -103,7 +100,6 @@ const ParentAuth = () => {
         return;
       }
       console.log('ParentAuth: User logged out successfully');
-      setCurrentUser(null);
       toast({
         title: 'Logged Out',
         description: 'You have been logged out successfully.',
@@ -186,10 +182,10 @@ const ParentAuth = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {currentUser && (
+          {user && (
             <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
               <p className="text-sm text-yellow-700">
-                A user is currently logged in: <strong>{currentUser}</strong>
+                A user is currently logged in: <strong>{user.email}</strong>
               </p>
               <p className="text-xs text-yellow-600 mt-1">
                 This might not be a parent account. You can:
