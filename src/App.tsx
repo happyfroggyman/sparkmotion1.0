@@ -40,8 +40,10 @@ function App() {
           <Route path="/auth" element={<AuthSelection />} />
           <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
           <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
+          
+          {/* Authentication routes - all placed outside the ProtectedRoute */}
           <Route path="/admin/auth" element={<AdminAuth />} />
-          <Route path="/parent/auth" element={<ParentAuth />} />
+          <Route path="/parent/auth" element={<ParentAuth />} />  
           <Route path="/staff/auth" element={<StaffAuth />} />
           
           {/* Redirect old /login route to /auth */}
