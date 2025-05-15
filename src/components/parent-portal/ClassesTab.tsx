@@ -120,7 +120,8 @@ export function ClassesTab() {
           startTime: formatTime(event.start_time),
           endTime: formatTime(event.end_time),
           location: event.location || 'Main Gym',
-          price: parseFloat(event.price) || 0,
+          // Fix: Convert numeric string to number if needed, then format to string
+          price: typeof event.price === 'number' ? event.price : parseFloat(event.price) || 0,
           isRecurring: event.is_recurring,
           dayOfWeek: event.day_of_week
         };
