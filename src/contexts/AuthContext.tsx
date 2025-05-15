@@ -566,7 +566,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
       
       // Role-based redirect
-      const redirectPath = userRole === 'parent' ? '/parent/auth' : userRole === 'admin' ? '/admin/auth' : '/staff/auth';
+      const redirectPath = userRole === 'admin' ? '/admin/auth' : '/staff/auth';
       console.log(`Redirecting to ${redirectPath} based on user role`);
       
       navigate(redirectPath);
