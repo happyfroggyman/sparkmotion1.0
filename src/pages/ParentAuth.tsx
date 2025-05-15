@@ -50,6 +50,7 @@ const ParentAuth = () => {
   const [currentUser, setCurrentUser] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user, session, refreshProfile } = useAuth();
 
   // Check if user is already logged in
   useEffect(() => {
@@ -133,6 +134,11 @@ const ParentAuth = () => {
 
       console.log('ParentAuth: Login successful, checking user role');
       
+      // Manually refresh profile to get updated role info
+      if (refreshProfile) {
+        await refreshProfile();
+      }
+      
       // Check user role
       const { data: { session } } = await supabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
@@ -149,7 +155,10 @@ const ParentAuth = () => {
         description: 'Redirecting to parent portal...',
       });
 
-      navigate('/parent-portal');
+      // Adding a slight delay before redirect to ensure all auth state is updated
+      setTimeout(() => {
+        navigate('/parent-portal');
+      }, 500);
     } catch (error: any) {
       console.error('ParentAuth: Login failed:', error.message);
       toast({
