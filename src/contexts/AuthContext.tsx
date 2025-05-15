@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -35,6 +36,9 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Add a global variable to track if an AuthProvider instance is already mounted
+let isAuthProviderMounted = false;
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -57,6 +61,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const lastFetchedUserIdRef = useRef<string | null>(null);
   const isFetchingRef = useRef(false);
   const hasSignedInRef = useRef(false);
+
+  // Log instance mounting to detect multiple instances
+  useEffect(() => {
+    console.log('AuthProvider mounted, loading state:', loading);
+    
+    if (isAuthProviderMounted) {
+      console.error('WARNING: Multiple AuthProvider instances detected!');
+    } else {
+      isAuthProviderMounted = true;
+    }
+    
+    return () => {
+      console.log('AuthProvider unmounted');
+      isAuthProviderMounted = false;
+    };
+  }, [loading]);
 
   const generateRandomCode = (length: number): string => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -590,8 +610,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    console.log('AuthProvider mounted, loading state:', loading);
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         console.log('Auth state changed:', event, session?.user?.id || 'No session');
