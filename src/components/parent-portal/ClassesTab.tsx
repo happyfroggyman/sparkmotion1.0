@@ -125,7 +125,7 @@ export function ClassesTab() {
     <div className="space-y-6">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Available Classes</CardTitle>
+          <CardTitle>Available Classes / Events</CardTitle>
           <Button 
             onClick={handleEnrollment} 
             disabled={selectedClassIds.length === 0}

@@ -236,7 +236,7 @@ export default function ParentPortal() {
           <TabsList className="grid grid-cols-7 md:w-fit w-full">
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
             <TabsTrigger value="enrollment">Enrollment</TabsTrigger>
-            <TabsTrigger value="classes">Classes</TabsTrigger>
+            <TabsTrigger value="classes">Classes / Events</TabsTrigger>
             <TabsTrigger value="students">Your Students</TabsTrigger>
             <TabsTrigger value="payments">Payments</TabsTrigger>
             <TabsTrigger value="progress">Progress</TabsTrigger>
