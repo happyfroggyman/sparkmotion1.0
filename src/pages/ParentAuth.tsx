@@ -49,27 +49,25 @@ const ParentAuth = () => {
     const checkSession = async () => {
       console.log('ParentAuth: Checking current session');
       
-      if (session && user && profile?.role === 'parent' && !redirectInProgress) {
-        console.log('ParentAuth: Parent user already signed in:', user.id);
+      if (session && user) {
+        // If we have a session and user, check their role
+        const userRole = profile?.role || user?.user_metadata?.role;
         
-        // Double check session with Supabase
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
-          console.log('ParentAuth: Session confirmed with Supabase, redirecting to parent portal');
-          setRedirectInProgress(true);
+        if (userRole === 'parent' && !redirectInProgress) {
+          console.log('ParentAuth: Parent user already signed in:', user.id);
           
-          // Add a small delay before redirecting to ensure auth state is stable
-          setTimeout(() => {
-            navigate('/parent-portal');
-          }, 500);
+          // Double check session with Supabase
+          const { data } = await supabase.auth.getSession();
+          if (data.session) {
+            console.log('ParentAuth: Session confirmed with Supabase, redirecting to parent portal');
+            setRedirectInProgress(true);
+            
+            // Add a small delay before redirecting to ensure auth state is stable
+            setTimeout(() => {
+              navigate('/parent-portal');
+            }, 500);
+          }
         }
-      } else if (session && user && profile?.role !== 'parent') {
-        console.log('ParentAuth: Non-parent user detected:', profile?.role);
-        toast({
-          title: "Wrong account type",
-          description: "This login is for parent accounts only. Please use the appropriate login page.",
-          variant: "destructive"
-        });
       }
     };
     
@@ -141,16 +139,6 @@ const ParentAuth = () => {
         await refreshProfile();
       }
       
-      // Check user role
-      const userRole = data.user?.user_metadata?.role;
-      console.log('ParentAuth: User role from metadata:', userRole);
-
-      if (userRole !== 'parent') {
-        console.error('ParentAuth: Non-parent user detected, logging out');
-        await supabase.auth.signOut();
-        throw new Error('You do not have parent permissions. Please use the appropriate login page.');
-      }
-
       toast({
         title: 'Login successful',
         description: 'Redirecting to parent portal...',
