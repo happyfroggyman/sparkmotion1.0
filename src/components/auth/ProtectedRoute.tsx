@@ -1,4 +1,3 @@
-
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -6,10 +5,9 @@ import { supabase } from '@/integrations/supabase/client';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
-  children?: React.ReactNode; // Added children prop
 }
 
-export const ProtectedRoute = ({ allowedRoles, children }: ProtectedRouteProps = {}) => {
+export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const { user, session, profile, loading } = useAuth();
   const location = useLocation();
   const [sessionChecked, setSessionChecked] = useState(false);
@@ -53,7 +51,7 @@ export const ProtectedRoute = ({ allowedRoles, children }: ProtectedRouteProps =
   // Allow access to auth pages regardless of authentication state
   if (location.pathname === '/admin/auth' || location.pathname === '/parent/auth' || location.pathname === '/staff/auth' || location.pathname === '/auth') {
     console.log('ProtectedRoute: On auth page, allowing access regardless of auth state');
-    return children || <Outlet />;
+    return <Outlet />;
   }
 
   // While checking authentication state, show loading spinner
@@ -106,6 +104,6 @@ export const ProtectedRoute = ({ allowedRoles, children }: ProtectedRouteProps =
     return <Navigate to="/dashboard" replace />;
   }
 
-  // If authenticated, show the protected route (children or outlet)
-  return children || <Outlet />;
+  // If authenticated, show the protected route
+  return <Outlet />;
 };

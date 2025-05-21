@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,9 +9,9 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCart, CartItem } from "@/contexts/CartContext";
+import { useCart, CartItem, CartProvider } from "@/contexts/CartContext";
 
-const CheckoutPage = () => {
+const CheckoutPageContent = () => {
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -64,42 +65,7 @@ const CheckoutPage = () => {
     setIsProcessing(true);
 
     try {
-      // Check if we need to integrate with Stripe and process a real payment
-      if (import.meta.env.VITE_USE_STRIPE === 'true') {
-        // For Stripe checkout, determine the gymId from the first cart item
-        // In a real app, cart items should be associated with a specific gym
-        const gymId = profile.gym_id;
-        
-        if (!gymId) {
-          throw new Error("No gym associated with this account");
-        }
-
-        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-checkout-session`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`
-          },
-          body: JSON.stringify({
-            cartItems,
-            userId: profile.id,
-            gymId: gymId
-          })
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || "Failed to create checkout session");
-        }
-
-        const { url } = await response.json();
-        
-        // Redirect to Stripe Checkout
-        window.location.href = url;
-        return;
-      }
-
-      // If not using Stripe, use the original enrollment logic
+      // Process each item in the cart
       for (const item of cartItems) {
         if (item.type === 'class') {
           // For classes - create enrollment record
@@ -301,6 +267,14 @@ const CheckoutPage = () => {
         </Card>
       </div>
     </div>
+  );
+};
+
+const CheckoutPage = () => {
+  return (
+    <CartProvider>
+      <CheckoutPageContent />
+    </CartProvider>
   );
 };
 
