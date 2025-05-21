@@ -20,6 +20,8 @@ export function ParentDashboard() {
   const [students, setStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showStudentForm, setShowStudentForm] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [showStudentDetails, setShowStudentDetails] = useState(false);
   
   // Fetch students associated with the parent
   useEffect(() => {
@@ -75,9 +77,26 @@ export function ParentDashboard() {
     }
   };
   
+  // Function to handle clicking on a student
+  const handleStudentClick = (student: Student) => {
+    setSelectedStudent(student);
+    setShowStudentDetails(true);
+  };
+  
   // Function to get initials for avatar
   const getInitials = (firstName: string, lastName: string) => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+  
+  // Function to format date
+  const formatDateDisplay = (dateString?: string) => {
+    if (!dateString) return 'Not provided';
+    try {
+      const date = new Date(dateString);
+      return format(date, 'MMM d, yyyy');
+    } catch (e) {
+      return dateString;
+    }
   };
   
   // Mock data for upcoming events and payments
@@ -107,6 +126,7 @@ export function ParentDashboard() {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Quick Actions Section */}
         {quickActions.map((action, i) => (
           <Card key={i} className="hover:shadow-md transition-shadow">
             <CardContent className="p-4 flex flex-col items-center justify-center text-center h-full">
@@ -136,6 +156,65 @@ export function ParentDashboard() {
         </DialogContent>
       </Dialog>
 
+      {/* Student Details Dialog */}
+      <Dialog open={showStudentDetails} onOpenChange={setShowStudentDetails}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>{selectedStudent?.first_name} {selectedStudent?.last_name}</DialogTitle>
+            <DialogDescription>
+              Student details
+            </DialogDescription>
+          </DialogHeader>
+          {selectedStudent && (
+            <div className="space-y-4">
+              <div className="flex items-center space-x-4">
+                <Avatar className="h-16 w-16">
+                  {selectedStudent.avatar_url ? (
+                    <AvatarImage src={selectedStudent.avatar_url} alt={`${selectedStudent.first_name} ${selectedStudent.last_name}`} />
+                  ) : (
+                    <AvatarFallback>
+                      {getInitials(selectedStudent.first_name, selectedStudent.last_name)}
+                    </AvatarFallback>
+                  )}
+                </Avatar>
+                <div>
+                  <h3 className="text-xl font-semibold">{selectedStudent.first_name} {selectedStudent.last_name}</h3>
+                  {selectedStudent.skill_level && <p className="text-sm text-muted-foreground">Skill Level: {selectedStudent.skill_level}</p>}
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4 pt-4">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Date of Birth</p>
+                  <p>{formatDateDisplay(selectedStudent.date_of_birth)}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Gender</p>
+                  <p>{selectedStudent.gender || 'Not provided'}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Relationship</p>
+                  <p>{selectedStudent.relationship || 'Not provided'}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-sm font-medium text-muted-foreground">Medical Information</p>
+                  <p>{selectedStudent.medical_info || 'None provided'}</p>
+                </div>
+              </div>
+              
+              <div className="pt-4">
+                <Button 
+                  onClick={() => navigate(`/parent-portal?tab=students`)}
+                  className="w-full"
+                >
+                  View All Student Information
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Your Students Section */}
       <Card>
         <CardHeader className="pb-2">
@@ -153,7 +232,11 @@ export function ParentDashboard() {
           ) : students.length > 0 ? (
             <div className="space-y-4">
               {students.map((student) => (
-                <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
+                <div 
+                  key={student.id} 
+                  className="flex items-center justify-between p-2 rounded-md hover:bg-muted cursor-pointer transition-colors"
+                  onClick={() => handleStudentClick(student)}
+                >
                   <div className="flex items-center space-x-3">
                     <Avatar>
                       {student.avatar_url ? (
@@ -171,13 +254,6 @@ export function ParentDashboard() {
                       </p>
                     </div>
                   </div>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={() => navigate(`/parent-portal?tab=students`)}
-                  >
-                    View Details
-                  </Button>
                 </div>
               ))}
               <div className="pt-2 text-center">
