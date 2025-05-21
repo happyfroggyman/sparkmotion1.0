@@ -9,44 +9,6 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      announcements: {
-        Row: {
-          content: string
-          created_at: string
-          gym_id: string
-          id: string
-          is_active: boolean
-          publish_date: string
-          title: string
-        }
-        Insert: {
-          content: string
-          created_at?: string
-          gym_id: string
-          id?: string
-          is_active?: boolean
-          publish_date?: string
-          title: string
-        }
-        Update: {
-          content?: string
-          created_at?: string
-          gym_id?: string
-          id?: string
-          is_active?: boolean
-          publish_date?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "announcements_gym_id_fkey"
-            columns: ["gym_id"]
-            isOneToOne: false
-            referencedRelation: "gyms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       attendance: {
         Row: {
           class_id: string | null

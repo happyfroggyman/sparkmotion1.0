@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,48 +11,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
 
 export function ProfileManager() {
   const { user, profile } = useAuth();
   const [edit, setEdit] = useState<Record<string, boolean>>({});
-  const { toast } = useToast();
-  const [announcements, setAnnouncements] = useState([]);
-  const [loadingAnnouncements, setLoadingAnnouncements] = useState(false);
-  
-  // Fetch announcements when component mounts
-  useEffect(() => {
-    const fetchAnnouncements = async () => {
-      try {
-        setLoadingAnnouncements(true);
-        
-        const { data, error } = await supabase
-          .from("announcements")
-          .select("*")
-          .eq("is_active", true)
-          .order("publish_date", { ascending: false });
-          
-        if (error) {
-          throw error;
-        }
-        
-        setAnnouncements(data || []);
-      } catch (error) {
-        console.error("Error fetching announcements:", error);
-        toast({
-          title: "Error",
-          description: "Unable to load announcements",
-          variant: "destructive",
-        });
-      } finally {
-        setLoadingAnnouncements(false);
-      }
-    };
-    
-    fetchAnnouncements();
-  }, [toast]);
   
   // Mock family data
   const familyData = {
@@ -389,40 +351,6 @@ export function ProfileManager() {
         </TabsContent>
         
         <TabsContent value="policies" className="space-y-6 mt-4">
-          {/* Announcements Card - Added this section */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Announcements & News</CardTitle>
-              <CardDescription>Latest updates from the gym</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loadingAnnouncements ? (
-                <div className="flex justify-center py-4">
-                  <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
-                </div>
-              ) : announcements.length > 0 ? (
-                <div className="space-y-6">
-                  {announcements.map((announcement) => (
-                    <div key={announcement.id} className="border-b pb-4 last:border-0 last:pb-0">
-                      <div className="flex justify-between items-start mb-2">
-                        <h3 className="font-medium text-lg">{announcement.title}</h3>
-                        <span className="text-xs text-muted-foreground">
-                          {format(new Date(announcement.publish_date), "MMM d, yyyy")}
-                        </span>
-                      </div>
-                      <p className="whitespace-pre-wrap text-sm">{announcement.content}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <p className="text-muted-foreground">No announcements available</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Policies & Agreements Card */}
           <Card>
             <CardHeader>
               <CardTitle>Policies & Agreements</CardTitle>
