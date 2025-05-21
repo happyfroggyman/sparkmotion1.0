@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,6 +38,21 @@ interface StudentData {
   medical_info: string | null;
   avatar_url?: string | null;
   relationship?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
+}
+
+interface ParentData {
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
 }
 
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
@@ -45,6 +60,8 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { user, gymData } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [parentData, setParentData] = useState<ParentData>({});
+  const [isLoadingParentData, setIsLoadingParentData] = useState(false);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -54,8 +71,70 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
     gender: '',
     skill_level: '',
     medical_info: '',
-    relationship: ''
+    relationship: '',
+    phone: '',
+    email: '',
+    address: '',
+    city: '',
+    state: '',
+    zip: ''
   });
+
+  // Fetch parent data
+  useEffect(() => {
+    const fetchParentData = async () => {
+      if (!user?.id) return;
+      
+      setIsLoadingParentData(true);
+      try {
+        // First try to get parent data from users table
+        const { data, error } = await supabase
+          .from('users')
+          .select('email')
+          .eq('id', user.id)
+          .single();
+
+        if (error) throw error;
+        
+        // Then try to get additional parent profile data if available
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('phone, address, city, state, zip')
+          .eq('id', user.id)
+          .maybeSingle();
+          
+        if (profileError && profileError.code !== 'PGRST116') {
+          // Only throw if it's not a "not found" error
+          throw profileError;
+        }
+
+        const parentInfo = {
+          email: data.email,
+          ...(profileData || {})
+        };
+        
+        setParentData(parentInfo);
+        
+        // Pre-fill the form with parent data
+        setFormData(prev => ({
+          ...prev,
+          email: parentInfo.email || '',
+          phone: parentInfo.phone || '',
+          address: parentInfo.address || '',
+          city: parentInfo.city || '',
+          state: parentInfo.state || '',
+          zip: parentInfo.zip || ''
+        }));
+        
+      } catch (error: any) {
+        console.error('Error fetching parent data:', error.message);
+      } finally {
+        setIsLoadingParentData(false);
+      }
+    };
+    
+    fetchParentData();
+  }, [user?.id]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { id, value } = e.target;
@@ -104,7 +183,13 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       skill_level: formData.skill_level || null,
       medical_info: formData.medical_info || null,
       avatar_url: avatarUrl,
-      relationship: formData.relationship || null
+      relationship: formData.relationship || null,
+      phone: formData.phone || null,
+      email: formData.email || null,
+      address: formData.address || null,
+      city: formData.city || null,
+      state: formData.state || null,
+      zip: formData.zip || null
     };
 
     try {
@@ -224,7 +309,8 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
                   <SelectValue placeholder="Select relationship" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="parent">Parent</SelectItem>
+                  <SelectItem value="mother">Mother</SelectItem>
+                  <SelectItem value="father">Father</SelectItem>
                   <SelectItem value="guardian">Guardian</SelectItem>
                   <SelectItem value="grandparent">Grandparent</SelectItem>
                   <SelectItem value="other_family">Other Family Member</SelectItem>
@@ -232,6 +318,79 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            
+            {/* Contact Information - Pre-filled with parent data */}
+            <div className="border-t pt-4 mt-4">
+              <h3 className="text-lg font-medium mb-4">Contact Information</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                This information has been pre-filled with your account details. You can modify it if needed.
+              </p>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone</Label>
+                  <Input 
+                    id="phone" 
+                    placeholder="Phone number" 
+                    value={formData.phone}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input 
+                    id="email" 
+                    type="email"
+                    placeholder="Email address" 
+                    value={formData.email}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="address">Address</Label>
+                <Input 
+                  id="address" 
+                  placeholder="Street address" 
+                  value={formData.address}
+                  onChange={handleChange}
+                />
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="city">City</Label>
+                  <Input 
+                    id="city" 
+                    placeholder="City" 
+                    value={formData.city}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="state">State</Label>
+                  <Input 
+                    id="state" 
+                    placeholder="State" 
+                    value={formData.state}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="zip">ZIP Code</Label>
+                  <Input 
+                    id="zip" 
+                    placeholder="ZIP Code" 
+                    value={formData.zip}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
             </div>
             
             <div className="space-y-2">
