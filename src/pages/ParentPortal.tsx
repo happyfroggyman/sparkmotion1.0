@@ -9,16 +9,17 @@ import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import { ClassesTab } from "@/components/parent-portal/ClassesTab";
 import { StudentsTab } from "@/components/parent-portal/StudentsTab";
-import CheckoutPage from "@/components/parent-portal/CheckoutPage";
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { CartProvider } from "@/contexts/CartContext";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CheckCircle } from "lucide-react";
 
 // Define the enrollment type
 interface Enrollment {
@@ -34,34 +35,48 @@ interface Enrollment {
 export default function ParentPortal() {
   const { user, profile, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
-  const [showCheckout, setShowCheckout] = useState(false);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const checkoutSuccessRef = useRef(location.state?.checkoutSuccess || false);
+  const paymentSuccessRef = useRef(searchParams.get('success') === 'true');
   
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
   // Check if returning from checkout with success message
   useEffect(() => {
-    // Only show toast if we haven't shown it yet and checkoutSuccess is true
-    if (checkoutSuccessRef.current && !hasShownToastRef.current) {
-      // Mark that we've shown the toast
+    // Check for success parameter from Stripe redirect
+    if (paymentSuccessRef.current && !hasShownToastRef.current) {
       hasShownToastRef.current = true;
       
-      // Clear the state to prevent showing the message again on refresh
-      window.history.replaceState({}, document.title);
+      // Show success toast
+      toast({
+        title: "Payment Successful",
+        description: "Thank you for your payment! Your enrollment has been processed.",
+        variant: "default",
+      });
+      
+      // Clear the URL parameter without reloading the page
+      navigate('/parent-portal', { replace: true });
+    } 
+    // Check for success from direct navigation
+    else if (checkoutSuccessRef.current && !hasShownToastRef.current) {
+      hasShownToastRef.current = true;
       
       // Show success toast
       toast({
         title: "Enrollment Successful",
         description: "Thank you for your enrollment!",
       });
+      
+      // Clear the state to prevent showing the message again on refresh
+      window.history.replaceState({}, document.title);
     }
-  }, [toast]);
+  }, [toast, navigate]);
 
   // Fetch enrollments for the parent's students
   useEffect(() => {
@@ -204,11 +219,6 @@ export default function ParentPortal() {
     }
   };
 
-  const handleShowCheckout = (cartItems: any) => {
-    // Navigate to checkout page with cart items
-    navigate('/checkout', { state: { cartItems } });
-  };
-
   return (
     <CartProvider>
       <DashboardLayout>
@@ -229,6 +239,16 @@ export default function ParentPortal() {
               <span>Logout</span>
             </Button>
           </div>
+
+          {paymentSuccessRef.current && (
+            <Alert className="bg-green-50 border-green-200">
+              <CheckCircle className="h-4 w-4 text-green-600" />
+              <AlertTitle className="text-green-800">Payment Successful</AlertTitle>
+              <AlertDescription className="text-green-700">
+                Thank you for your payment! Your enrollment has been processed successfully.
+              </AlertDescription>
+            </Alert>
+          )}
 
           <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid grid-cols-7 md:w-fit w-full">
