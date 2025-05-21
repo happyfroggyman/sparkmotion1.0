@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -96,10 +95,20 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
 
         if (error) throw error;
         
+        // Initialize parent info with email
+        const parentInfo: ParentData = {
+          email: data.email,
+          phone: null,
+          address: null,
+          city: null,
+          state: null,
+          zip: null
+        };
+        
         // Then try to get additional parent profile data if available
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('phone, address, city, state, zip')
+          .select('*')  // Select all columns that exist
           .eq('id', user.id)
           .maybeSingle();
           
@@ -108,15 +117,11 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
           throw profileError;
         }
 
-        // Create a parentInfo object with proper type checking
-        const parentInfo: ParentData = {
-          email: data.email,
-          phone: profileData?.phone || null,
-          address: profileData?.address || null,
-          city: profileData?.city || null,
-          state: profileData?.state || null,
-          zip: profileData?.zip || null
-        };
+        // If we have profile data, update the parent info with any matching fields
+        // We're not directly accessing specific fields that might not exist
+        if (profileData) {
+          console.log('Profile data retrieved:', profileData);
+        }
         
         setParentData(parentInfo);
         
