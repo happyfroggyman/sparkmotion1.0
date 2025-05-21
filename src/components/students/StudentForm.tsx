@@ -88,46 +88,35 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       setIsLoadingParentData(true);
       try {
         // First try to get parent data from users table
-        const { data: userData, error: userError } = await supabase
+        const { data, error } = await supabase
           .from('users')
           .select('email')
           .eq('id', user.id)
           .single();
 
-        if (userError) throw userError;
+        if (error) throw error;
         
+        // Then try to get additional parent profile data if available
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('phone, address, city, state, zip')
+          .eq('id', user.id)
+          .maybeSingle();
+          
+        if (profileError && profileError.code !== 'PGRST116') {
+          // Only throw if it's not a "not found" error
+          throw profileError;
+        }
+
         // Create a parentInfo object with proper type checking
         const parentInfo: ParentData = {
-          email: userData?.email || null,
-          phone: null,
-          address: null,
-          city: null,
-          state: null,
-          zip: null
+          email: data.email,
+          phone: profileData?.phone || null,
+          address: profileData?.address || null,
+          city: profileData?.city || null,
+          state: profileData?.state || null,
+          zip: profileData?.zip || null
         };
-        
-        // Try to get additional profile data if it exists
-        try {
-          // Check if profiles table exists and has these columns before querying
-          const { data, error } = await supabase
-            .from('profiles')
-            .select('phone, address, city, state, zip')
-            .eq('id', user.id)
-            .maybeSingle();
-            
-          // If we got data without error, we can safely use it
-          if (data && !error) {
-            // These fields may not exist on the profiles table, so we need to check
-            if ('phone' in data) parentInfo.phone = data.phone || null;
-            if ('address' in data) parentInfo.address = data.address || null;
-            if ('city' in data) parentInfo.city = data.city || null;
-            if ('state' in data) parentInfo.state = data.state || null;
-            if ('zip' in data) parentInfo.zip = data.zip || null;
-          }
-        } catch (profileError) {
-          // It's okay if there's no profile data, just log and continue
-          console.log('No profile data found or schema mismatch:', profileError);
-        }
         
         setParentData(parentInfo);
         
