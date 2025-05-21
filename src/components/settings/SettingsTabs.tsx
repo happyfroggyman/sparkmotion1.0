@@ -5,7 +5,8 @@ import { NotificationSettings } from "./NotificationSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { SecuritySettings } from "./SecuritySettings";
 import { CustomizationSettings } from "./CustomizationSettings";
-import { User, Bell, Palette, Shield, Settings } from "lucide-react";
+import { AnnouncementManager } from "../admin/AnnouncementManager";
+import { User, Bell, Palette, Shield, Settings, MessageSquare } from "lucide-react";
 
 export function SettingsTabs() {
   return (
@@ -50,6 +51,14 @@ export function SettingsTabs() {
           <Settings className="h-4 w-4" />
           <span>Customization</span>
         </TabsTrigger>
+
+        <TabsTrigger 
+          value="announcements" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <MessageSquare className="h-4 w-4" />
+          <span>Announcements</span>
+        </TabsTrigger>
       </TabsList>
       
       <TabsContent value="profile" className="p-6">
@@ -70,6 +79,10 @@ export function SettingsTabs() {
 
       <TabsContent value="customization" className="p-6">
         <CustomizationSettings />
+      </TabsContent>
+
+      <TabsContent value="announcements" className="p-6">
+        <AnnouncementManager />
       </TabsContent>
     </Tabs>
   );
