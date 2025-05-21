@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,9 +8,9 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCart, CartItem, CartProvider } from "@/contexts/CartContext";
+import { useCart, CartItem } from "@/contexts/CartContext";
 
-const CheckoutPageContent = () => {
+const CheckoutPage = () => {
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -302,14 +301,6 @@ const CheckoutPageContent = () => {
         </Card>
       </div>
     </div>
-  );
-};
-
-const CheckoutPage = () => {
-  return (
-    <CartProvider>
-      <CheckoutPageContent />
-    </CartProvider>
   );
 };
 
