@@ -466,6 +466,7 @@ export type Database = {
           name: string
           parent_signup_code: string | null
           signup_code: string | null
+          stripe_account_id: string | null
         }
         Insert: {
           code?: string | null
@@ -475,6 +476,7 @@ export type Database = {
           name: string
           parent_signup_code?: string | null
           signup_code?: string | null
+          stripe_account_id?: string | null
         }
         Update: {
           code?: string | null
@@ -484,6 +486,7 @@ export type Database = {
           name?: string
           parent_signup_code?: string | null
           signup_code?: string | null
+          stripe_account_id?: string | null
         }
         Relationships: []
       }
@@ -539,6 +542,44 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "inventory_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          amount_total: number | null
+          created_at: string | null
+          gym_id: string | null
+          id: string
+          status: string | null
+          stripe_session_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          amount_total?: number | null
+          created_at?: string | null
+          gym_id?: string | null
+          id?: string
+          status?: string | null
+          stripe_session_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          amount_total?: number | null
+          created_at?: string | null
+          gym_id?: string | null
+          id?: string
+          status?: string | null
+          stripe_session_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
         ]

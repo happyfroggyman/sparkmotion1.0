@@ -65,7 +65,42 @@ const CheckoutPageContent = () => {
     setIsProcessing(true);
 
     try {
-      // Process each item in the cart
+      // Check if we need to integrate with Stripe and process a real payment
+      if (import.meta.env.VITE_USE_STRIPE === 'true') {
+        // For Stripe checkout, determine the gymId from the first cart item
+        // In a real app, cart items should be associated with a specific gym
+        const gymId = profile.gym_id;
+        
+        if (!gymId) {
+          throw new Error("No gym associated with this account");
+        }
+
+        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-checkout-session`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`
+          },
+          body: JSON.stringify({
+            cartItems,
+            userId: profile.id,
+            gymId: gymId
+          })
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Failed to create checkout session");
+        }
+
+        const { url } = await response.json();
+        
+        // Redirect to Stripe Checkout
+        window.location.href = url;
+        return;
+      }
+
+      // If not using Stripe, use the original enrollment logic
       for (const item of cartItems) {
         if (item.type === 'class') {
           // For classes - create enrollment record

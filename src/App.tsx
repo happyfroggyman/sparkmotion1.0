@@ -1,92 +1,79 @@
 
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import Dashboard from '@/pages/Dashboard';
-import Calendar from '@/pages/Calendar';
-import Students from '@/pages/Students';
-import ClassScheduling from '@/pages/ClassScheduling';
-import Progress from '@/pages/Progress';
-import Inventory from '@/pages/Inventory';
-import Reports from '@/pages/Reports';
-import StaffManagement from '@/pages/StaffManagement';
-import Settings from '@/pages/Settings';
-import Support from '@/pages/Support';
-import StaffPortal from '@/pages/StaffPortal';
-import ParentPortal from '@/pages/ParentPortal';
-import NotFound from '@/pages/NotFound';
-import ParentSignup from '@/pages/parent-signup';
-import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
-import AdminAuth from '@/pages/AdminAuth';
-import ParentAuth from '@/pages/ParentAuth';
-import StaffAuth from '@/pages/StaffAuth';
-import AuthSelection from '@/pages/auth';
-import Index from '@/pages/Index';
+import React, { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider } from '@/contexts/ThemeContext';
+import { LayoutProvider } from '@/contexts/LayoutContext';
 import { AuthProvider } from '@/contexts/AuthContext';
-import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MessageProvider } from '@/contexts/MessageContext';
-import ClassStudents from '@/components/classes/ClassStudents';
-import StudentDetails from '@/components/students/StudentDetails';
-import EventDetails from '@/pages/EventDetails';
-import CheckoutPage from "./components/parent-portal/CheckoutPage";
-import ErrorBoundary from "@/components/ErrorBoundary";
+import { CartProvider } from '@/contexts/CartContext';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import ProtectedRoute from '@/components/auth/ProtectedRoute';
 
-function App() {
+// Lazy loading pages for better performance
+const Index = lazy(() => import('@/pages/Index'));
+const ParentPortal = lazy(() => import('@/pages/ParentPortal'));
+const ParentAuth = lazy(() => import('@/pages/ParentAuth'));
+const AdminDashboard = lazy(() => import('@/components/admin/AdminDashboard'));
+const StripeCallbackPage = lazy(() => import('@/pages/StripeCallbackPage'));
+const SuccessPage = lazy(() => import('@/pages/SuccessPage'));
+const CancelPage = lazy(() => import('@/pages/CancelPage'));
+const CheckoutPage = lazy(() => import('@/components/parent-portal/CheckoutPage'));
+
+// Create a single QueryClient instance
+const queryClient = new QueryClient();
+
+const App: React.FC = () => {
   return (
-    <AuthProvider>
-      <MessageProvider>
-        <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<Index />} />
-          <Route path="/auth" element={<AuthSelection />} />
-          <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
-          <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
-          
-          {/* Authentication routes - all placed outside the ProtectedRoute */}
-          <Route path="/admin/auth" element={<AdminAuth />} />
-          <Route path="/parent/auth" element={<ParentAuth />} />  
-          <Route path="/staff/auth" element={<StaffAuth />} />
-          
-          {/* Redirect old /login route to /auth */}
-          <Route path="/login" element={<Navigate to="/auth" replace />} />
-
-          {/* Protected routes */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/students" element={<Students />} />
-            <Route path="/students/:studentId" element={<StudentDetails />} />
-            <Route path="/classes" element={<ClassScheduling />} />
-            <Route path="/classes/:classId/students" element={<ClassStudents />} />
-            <Route path="/events/:eventId" element={<EventDetails />} />
-            <Route path="/progress" element={<Progress />} />
-            <Route path="/inventory" element={<Inventory />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/staff" element={<StaffManagement />} />
-            <Route path="/settings/*" element={<Settings />} />
-            <Route path="/support" element={<Support />} />
-            <Route path="/staff-portal" element={<StaffPortal />} />
-          </Route>
-          
-          {/* Parent portal routes with allowed roles */}
-          <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
-            <Route path="/parent-portal" element={
-              <ErrorBoundary>
-                <ParentPortal />
-              </ErrorBoundary>
-            } />
-            <Route path="/checkout" element={
-              <ErrorBoundary>
-                <CheckoutPage />
-              </ErrorBoundary>
-            } />
-          </Route>
-
-          {/* 404 page */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </MessageProvider>
-    </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <LayoutProvider>
+              <MessageProvider>
+                <CartProvider>
+                  <ErrorBoundary>
+                    <Suspense fallback={<div className="flex h-screen w-full items-center justify-center">Loading...</div>}>
+                      <Routes>
+                        {/* Public routes */}
+                        <Route path="/" element={<Index />} />
+                        <Route path="/parent/auth" element={<ParentAuth />} />
+                        <Route path="/auth" element={<ParentAuth />} />
+                        <Route path="/success" element={<SuccessPage />} />
+                        <Route path="/cancel" element={<CancelPage />} />
+                        
+                        {/* Protected parent routes */}
+                        <Route
+                          path="/parent-portal/*"
+                          element={
+                            <ProtectedRoute allowedRoles={['parent']}>
+                              <ParentPortal />
+                            </ProtectedRoute>
+                          }
+                        />
+                        <Route path="/checkout" element={<CheckoutPage />} />
+                        
+                        {/* Protected admin routes */}
+                        <Route
+                          path="/admin"
+                          element={
+                            <ProtectedRoute allowedRoles={['admin']}>
+                              <AdminDashboard />
+                            </ProtectedRoute>
+                          }
+                        />
+                        <Route path="/admin/stripe-callback" element={<StripeCallbackPage />} />
+                      </Routes>
+                    </Suspense>
+                  </ErrorBoundary>
+                </CartProvider>
+              </MessageProvider>
+            </LayoutProvider>
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
-}
+};
 
 export default App;
