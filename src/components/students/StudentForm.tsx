@@ -20,6 +20,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Student } from '@/types/supabase';
+import { ProfilePictureUpload } from './ProfilePictureUpload';
 
 interface StudentFormProps {
   onSuccess?: () => void;
@@ -35,12 +36,14 @@ interface StudentData {
   gender: string | null;
   skill_level: string | null;
   medical_info: string | null;
+  avatar_url?: string | null;
 }
 
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { toast } = useToast();
   const { user, gymData } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -59,6 +62,10 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
 
   const handleSelectChange = (id: string, value: string) => {
     setFormData(prev => ({ ...prev, [id]: value }));
+  };
+
+  const handleAvatarSuccess = (url: string) => {
+    setAvatarUrl(url);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -93,7 +100,8 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       date_of_birth: formData.date_of_birth || null,
       gender: formData.gender || null,
       skill_level: formData.skill_level || null,
-      medical_info: formData.medical_info || null
+      medical_info: formData.medical_info || null,
+      avatar_url: avatarUrl
     };
 
     try {
@@ -129,6 +137,17 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
         <CardContent className="space-y-6 pt-0">
           <div className="space-y-4">
             <h3 className="text-lg font-medium">Student Information</h3>
+            
+            {/* Profile Picture Upload */}
+            <div className="flex flex-col items-center mb-6">
+              <ProfilePictureUpload 
+                studentId="temp" 
+                currentAvatarUrl={null} 
+                studentName={`${formData.first_name || 'New'} ${formData.last_name || 'Student'}`} 
+                onSuccess={handleAvatarSuccess} 
+              />
+              <p className="text-xs text-muted-foreground mt-2">Optional: Upload a profile picture</p>
+            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
