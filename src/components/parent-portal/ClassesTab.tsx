@@ -35,8 +35,8 @@ interface EventInfo {
   dayOfWeek: string | null;
 }
 
-// Define an interface for the joined data from classes and users tables
-interface ClassWithInstructor {
+// Define an interface for the data returned from the classes table
+interface ClassData {
   id: string;
   name: string;
   day_of_week: string | null;
@@ -44,10 +44,6 @@ interface ClassWithInstructor {
   end_time: string;
   instructor: string;
   max_students: number;
-  users: {
-    first_name: string;
-    last_name: string;
-  } | null;
 }
 
 export function ClassesTab() {
@@ -72,42 +68,46 @@ export function ClassesTab() {
 
     setLoadingClasses(true);
     try {
-      // Join with users table to get instructor names
-      const { data, error } = await supabase
+      // First get the classes data without trying to join with users
+      const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select(`
-          id, 
-          name, 
-          day_of_week, 
-          start_time, 
-          end_time, 
-          instructor,
-          max_students,
-          users:instructor (
-            first_name,
-            last_name
-          )
-        `)
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students')
         .eq('gym_id', profile.gym_id);
         
-      if (error) throw error;
+      if (classError) throw classError;
       
-      // Transform the data into the format we need
-      const formattedClasses = (data as ClassWithInstructor[]).map(cls => {
+      // For each class, get the instructor information
+      const formattedClasses = await Promise.all((classData as ClassData[]).map(async (cls) => {
         // Format the class schedule
         const schedule = cls.day_of_week ? 
           `${cls.day_of_week}s, ${formatTime(cls.start_time)} - ${formatTime(cls.end_time)}` : 
           'Schedule not available';
         
-        // Get instructor name from the joined users data
+        // Default instructor name
         let instructorName = 'Not assigned';
-        if (cls.users) {
-          const firstName = cls.users.first_name || '';
-          const lastName = cls.users.last_name || '';
-          instructorName = `${firstName} ${lastName}`.trim();
-          if (!instructorName) {
-            instructorName = 'Not assigned';
+        
+        // Only try to fetch instructor if the ID exists and looks like a UUID
+        // In this case, instructor is a text field that might contain a UUID string
+        if (cls.instructor && cls.instructor.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+          try {
+            const { data: instructorData, error: instructorError } = await supabase
+              .from('users')
+              .select('first_name, last_name')
+              .eq('id', cls.instructor)
+              .maybeSingle();
+              
+            if (!instructorError && instructorData) {
+              instructorName = `${instructorData.first_name || ''} ${instructorData.last_name || ''}`.trim();
+              if (!instructorName) {
+                instructorName = 'Not assigned';
+              }
+            }
+          } catch (error) {
+            console.error('Error fetching instructor data:', error);
           }
+        } else if (cls.instructor) {
+          // If instructor is not a UUID, it might already be a name
+          instructorName = cls.instructor;
         }
         
         return {
@@ -120,7 +120,7 @@ export function ClassesTab() {
           schedule,
           maxStudents: cls.max_students || 0
         };
-      });
+      }));
       
       setClasses(formattedClasses);
     } catch (error: any) {
