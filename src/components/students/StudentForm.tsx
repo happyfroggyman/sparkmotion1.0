@@ -37,6 +37,7 @@ interface StudentData {
   skill_level: string | null;
   medical_info: string | null;
   avatar_url?: string | null;
+  relationship?: string | null;
 }
 
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
@@ -52,7 +53,8 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
     date_of_birth: '',
     gender: '',
     skill_level: '',
-    medical_info: ''
+    medical_info: '',
+    relationship: ''
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -101,7 +103,8 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       gender: formData.gender || null,
       skill_level: formData.skill_level || null,
       medical_info: formData.medical_info || null,
-      avatar_url: avatarUrl
+      avatar_url: avatarUrl,
+      relationship: formData.relationship || null
     };
 
     try {
@@ -211,6 +214,24 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            
+            {/* Relationship Field */}
+            <div className="space-y-2">
+              <Label htmlFor="relationship">Your Relationship to Student*</Label>
+              <Select onValueChange={(value) => handleSelectChange('relationship', value)} required>
+                <SelectTrigger id="relationship">
+                  <SelectValue placeholder="Select relationship" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="parent">Parent</SelectItem>
+                  <SelectItem value="guardian">Guardian</SelectItem>
+                  <SelectItem value="grandparent">Grandparent</SelectItem>
+                  <SelectItem value="other_family">Other Family Member</SelectItem>
+                  <SelectItem value="caregiver">Caregiver</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             
             <div className="space-y-2">
