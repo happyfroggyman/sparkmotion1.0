@@ -1,391 +1,429 @@
-import React, { useState, useEffect } from 'react';
-import { useFormik, FormikHelpers } from 'formik';
-import * as Yup from 'yup';
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Button } from "@/components/ui/button"
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { Calendar } from "@/components/ui/calendar"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
-import { format } from "date-fns"
-import { CalendarIcon } from "lucide-react"
-import { DatePicker } from "@/components/ui/date-picker"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { useToast } from "@/hooks/use-toast";
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/router';
 
-interface FormValues {
-  first_name: string;
-  last_name: string;
-  date_of_birth: Date | null;
-  gender: string;
-  relationship: string;
-  email: string;
-  phone: string;
-  address: string;
-  city: string;
-  state: string;
-  zip: string;
-  medical_info: string;
-  skill_level: string;
-  avatar_url: string;
-}
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
+import { 
+  Card, 
+  CardContent, 
+  CardFooter 
+} from '@/components/ui/card';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { Student } from '@/types/supabase';
+import { ProfilePictureUpload } from './ProfilePictureUpload';
 
 interface StudentFormProps {
-  onSuccess: () => void;
-  onCancel: () => void;
+  onSuccess?: () => void;
+  onCancel?: () => void;
+}
+
+interface StudentData {
+  gym_id: string;
+  parent_id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | null;
+  gender: string | null;
+  skill_level: string | null;
+  medical_info: string | null;
+  avatar_url?: string | null;
+  relationship?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
+}
+
+interface ParentData {
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
 }
 
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { toast } = useToast();
-  const { profile, user } = useAuth();
+  const { user, gymData } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [parentData, setParentData] = useState<ParentData>({});
+  const [isLoadingParentData, setIsLoadingParentData] = useState(false);
   
-  const validationSchema = Yup.object().shape({
-    first_name: Yup.string().required('First name is required'),
-    last_name: Yup.string().required('Last name is required'),
-    date_of_birth: Yup.date().required('Date of birth is required'),
-    gender: Yup.string().required('Gender is required'),
-    relationship: Yup.string().required('Relationship is required'),
-    email: Yup.string().email('Invalid email').required('Email is required'),
-    phone: Yup.string().required('Phone is required'),
-    address: Yup.string().required('Address is required'),
-    city: Yup.string().required('City is required'),
-    state: Yup.string().required('State is required'),
-    zip: Yup.string().required('Zip is required'),
-    medical_info: Yup.string(),
-    skill_level: Yup.string(),
-    avatar_url: Yup.string(),
-  });
-  
-  const parent = profile;
-
-  const initialValues: FormValues = {
+  // Form state
+  const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
-    date_of_birth: null,
+    date_of_birth: '',
     gender: '',
-    relationship: '',
-    email: '',
-    phone: typeof parent?.phone === 'string' ? parent.phone : '',
-    address: typeof parent?.address === 'string' ? parent.address : '',
-    city: typeof parent?.city === 'string' ? parent.city : '',
-    state: typeof parent?.state === 'string' ? parent.state : '',
-    zip: typeof parent?.zip === 'string' ? parent.zip : '',
-    medical_info: '',
     skill_level: '',
-    avatar_url: '',
+    medical_info: '',
+    relationship: '',
+    phone: '',
+    email: '',
+    address: '',
+    city: '',
+    state: '',
+    zip: ''
+  });
+
+  // Fetch parent data
+  useEffect(() => {
+    const fetchParentData = async () => {
+      if (!user?.id) return;
+      
+      setIsLoadingParentData(true);
+      try {
+        // First try to get parent data from users table
+        const { data, error } = await supabase
+          .from('users')
+          .select('email')
+          .eq('id', user.id)
+          .single();
+
+        if (error) throw error;
+        
+        // Then try to get additional parent profile data if available
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('phone, address, city, state, zip')
+          .eq('id', user.id)
+          .maybeSingle();
+          
+        if (profileError && profileError.code !== 'PGRST116') {
+          // Only throw if it's not a "not found" error
+          throw profileError;
+        }
+
+        // Create a parentInfo object with proper type checking
+        const parentInfo: ParentData = {
+          email: data.email,
+          phone: profileData?.phone || null,
+          address: profileData?.address || null,
+          city: profileData?.city || null,
+          state: profileData?.state || null,
+          zip: profileData?.zip || null
+        };
+        
+        setParentData(parentInfo);
+        
+        // Pre-fill the form with parent data
+        setFormData(prev => ({
+          ...prev,
+          email: parentInfo.email || '',
+          phone: parentInfo.phone || '',
+          address: parentInfo.address || '',
+          city: parentInfo.city || '',
+          state: parentInfo.state || '',
+          zip: parentInfo.zip || ''
+        }));
+        
+      } catch (error: any) {
+        console.error('Error fetching parent data:', error.message);
+      } finally {
+        setIsLoadingParentData(false);
+      }
+    };
+    
+    fetchParentData();
+  }, [user?.id]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { id, value } = e.target;
+    setFormData(prev => ({ ...prev, [id]: value }));
   };
 
-  const onSubmit = async (values: FormValues, { setSubmitting, resetForm }: FormikHelpers<FormValues>) => {
-    setIsSubmitting(true);
-    try {
-      if (!profile?.id) {
-        throw new Error("Parent profile ID not found.");
-      }
-      
-      const { data, error } = await supabase
-        .from('students')
-        .insert([
-          { 
-            ...values, 
-            parent_id: profile.id,
-          },
-        ]);
-        
-      if (error) {
-        throw error;
-      }
-      
+  const handleSelectChange = (id: string, value: string) => {
+    setFormData(prev => ({ ...prev, [id]: value }));
+  };
+
+  const handleAvatarSuccess = (url: string) => {
+    setAvatarUrl(url);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!user) {
       toast({
-        title: "Success",
-        description: `${values.first_name} ${values.last_name} has been successfully registered.`,
+        title: 'Authentication required',
+        description: 'You must be logged in to add students',
+        variant: 'destructive',
       });
-      
-      resetForm();
-      onSuccess();
-    } catch (error: any) {
-      console.error("Error registering student:", error);
+      return;
+    }
+    
+    if (!gymData?.id) {
       toast({
-        title: "Error",
-        description: "Failed to register student. Please try again.",
-        variant: "destructive",
+        title: 'Gym information missing',
+        description: 'Gym information is required to add a student',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    setIsSubmitting(true);
+
+    // Map form data to match the students table schema
+    const studentData: StudentData = {
+      gym_id: gymData.id,
+      parent_id: user.id, // Use the authenticated user's ID as parent_id
+      first_name: formData.first_name,
+      last_name: formData.last_name,
+      date_of_birth: formData.date_of_birth || null,
+      gender: formData.gender || null,
+      skill_level: formData.skill_level || null,
+      medical_info: formData.medical_info || null,
+      avatar_url: avatarUrl,
+      relationship: formData.relationship || null,
+      phone: formData.phone || null,
+      email: formData.email || null,
+      address: formData.address || null,
+      city: formData.city || null,
+      state: formData.state || null,
+      zip: formData.zip || null
+    };
+
+    try {
+      // Insert student into Supabase
+      const { error } = await supabase
+        .from('students')
+        .insert(studentData);
+
+      if (error) throw error;
+
+      toast({
+        title: 'Student registered successfully',
+        description: `${formData.first_name} ${formData.last_name} has been added to your account.`,
+      });
+
+      // Call onSuccess callback if provided
+      if (onSuccess) onSuccess();
+      
+    } catch (error: any) {
+      toast({
+        title: 'Error registering student',
+        description: error.message,
+        variant: 'destructive',
       });
     } finally {
-      setSubmitting(false);
       setIsSubmitting(false);
     }
   };
 
-  const formik = useFormik({
-    initialValues: initialValues,
-    validationSchema: validationSchema,
-    onSubmit: onSubmit,
-  });
-
   return (
-    <Form {...formik}>
-      <form onSubmit={formik.handleSubmit} className="space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <FormItem>
-              <FormLabel>First Name</FormLabel>
-              <FormControl>
+    <form onSubmit={handleSubmit}>
+      <Card className="border-0 shadow-none">
+        <CardContent className="space-y-6 pt-0">
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium">Student Information</h3>
+            
+            {/* Profile Picture Upload */}
+            <div className="flex flex-col items-center mb-6">
+              <ProfilePictureUpload 
+                studentId="temp" 
+                currentAvatarUrl={null} 
+                studentName={`${formData.first_name || 'New'} ${formData.last_name || 'Student'}`} 
+                onSuccess={handleAvatarSuccess} 
+              />
+              <p className="text-xs text-muted-foreground mt-2">Optional: Upload a profile picture</p>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="first_name">First Name*</Label>
                 <Input 
-                  name="first_name" 
-                  {...formik.getFieldProps('first_name')} 
+                  id="first_name" 
+                  placeholder="Enter first name" 
+                  value={formData.first_name}
+                  onChange={handleChange}
+                  required
                 />
-              </FormControl>
-              <FormMessage>{formik.errors.first_name && formik.touched.first_name ? (<div>{formik.errors.first_name}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-
-          <div>
-            <FormItem>
-              <FormLabel>Last Name</FormLabel>
-              <FormControl>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="last_name">Last Name*</Label>
                 <Input 
-                  name="last_name" 
-                  {...formik.getFieldProps('last_name')} 
+                  id="last_name" 
+                  placeholder="Enter last name" 
+                  value={formData.last_name}
+                  onChange={handleChange}
+                  required
                 />
-              </FormControl>
-              <FormMessage>{formik.errors.last_name && formik.touched.last_name ? (<div>{formik.errors.last_name}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <FormItem className="flex flex-col">
-              <FormLabel>Date of Birth</FormLabel>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant={"outline"}
-                      className={cn(
-                        "w-[240px] pl-3 text-left font-normal",
-                        !formik.values.date_of_birth && "text-muted-foreground"
-                      )}
-                    >
-                      {formik.values.date_of_birth ? (
-                        format(formik.values.date_of_birth, "PPP")
-                      ) : (
-                        <span>Pick a date</span>
-                      )}
-                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <DatePicker
-                    mode="single"
-                    selected={formik.values.date_of_birth}
-                    onSelect={(date) => {
-                      formik.setFieldValue('date_of_birth', date);
-                    }}
-                    disabled={false}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-              <FormMessage>{formik.errors.date_of_birth && formik.touched.date_of_birth ? (<div>{formik.errors.date_of_birth}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-
-          <div>
-            <FormItem>
-              <FormLabel>Gender</FormLabel>
-              <FormControl>
-                <Select onValueChange={(value) => formik.setFieldValue('gender', value)} defaultValue={formik.values.gender}>
-                  <SelectTrigger className="w-[240px]">
-                    <SelectValue placeholder="Select a gender" />
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="date_of_birth">Date of Birth</Label>
+                <Input 
+                  id="date_of_birth" 
+                  type="date" 
+                  value={formData.date_of_birth}
+                  onChange={handleChange}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="gender">Gender</Label>
+                <Select onValueChange={(value) => handleSelectChange('gender', value)}>
+                  <SelectTrigger id="gender">
+                    <SelectValue placeholder="Select gender" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="male">Male</SelectItem>
                     <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="male">Male</SelectItem>
                     <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
-              </FormControl>
-              <FormMessage>{formik.errors.gender && formik.touched.gender ? (<div>{formik.errors.gender}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <FormItem>
-              <FormLabel>Relationship to Student</FormLabel>
-              <FormControl>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="skill_level">Skill Level</Label>
+                <Select onValueChange={(value) => handleSelectChange('skill_level', value)}>
+                  <SelectTrigger id="skill_level">
+                    <SelectValue placeholder="Select level" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="beginner">Beginner</SelectItem>
+                    <SelectItem value="intermediate">Intermediate</SelectItem>
+                    <SelectItem value="advanced">Advanced</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            {/* Relationship Field */}
+            <div className="space-y-2">
+              <Label htmlFor="relationship">Your Relationship to Student*</Label>
+              <Select onValueChange={(value) => handleSelectChange('relationship', value)} required>
+                <SelectTrigger id="relationship">
+                  <SelectValue placeholder="Select relationship" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mother">Mother</SelectItem>
+                  <SelectItem value="father">Father</SelectItem>
+                  <SelectItem value="guardian">Guardian</SelectItem>
+                  <SelectItem value="grandparent">Grandparent</SelectItem>
+                  <SelectItem value="other_family">Other Family Member</SelectItem>
+                  <SelectItem value="caregiver">Caregiver</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {/* Contact Information - Pre-filled with parent data */}
+            <div className="border-t pt-4 mt-4">
+              <h3 className="text-lg font-medium mb-4">Contact Information</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                This information has been pre-filled with your account details. You can modify it if needed.
+              </p>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone</Label>
+                  <Input 
+                    id="phone" 
+                    placeholder="Phone number" 
+                    value={formData.phone}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input 
+                    id="email" 
+                    type="email"
+                    placeholder="Email address" 
+                    value={formData.email}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="address">Address</Label>
                 <Input 
-                  name="relationship" 
-                  {...formik.getFieldProps('relationship')} 
+                  id="address" 
+                  placeholder="Street address" 
+                  value={formData.address}
+                  onChange={handleChange}
                 />
-              </FormControl>
-              <FormMessage>{formik.errors.relationship && formik.touched.relationship ? (<div>{formik.errors.relationship}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-
-          <div>
-            <FormItem>
-              <FormLabel>Email</FormLabel>
-              <FormControl>
-                <Input 
-                  name="email" 
-                  type="email"
-                  {...formik.getFieldProps('email')} 
-                />
-              </FormControl>
-              <FormMessage>{formik.errors.email && formik.touched.email ? (<div>{formik.errors.email}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <FormItem>
-              <FormLabel>Phone</FormLabel>
-              <FormControl>
-                <Input 
-                  name="phone" 
-                  {...formik.getFieldProps('phone')} 
-                />
-              </FormControl>
-              <FormMessage>{formik.errors.phone && formik.touched.phone ? (<div>{formik.errors.phone}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-
-          <div>
-            <FormItem>
-              <FormLabel>Address</FormLabel>
-              <FormControl>
-                <Input 
-                  name="address" 
-                  {...formik.getFieldProps('address')} 
-                />
-              </FormControl>
-              <FormMessage>{formik.errors.address && formik.touched.address ? (<div>{formik.errors.address}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <FormItem>
-              <FormLabel>City</FormLabel>
-              <FormControl>
-                <Input 
-                  name="city" 
-                  {...formik.getFieldProps('city')} 
-                />
-              </FormControl>
-              <FormMessage>{formik.errors.city && formik.touched.city ? (<div>{formik.errors.city}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-
-          <div>
-            <FormItem>
-              <FormLabel>State</FormLabel>
-              <FormControl>
-                <Input 
-                  name="state" 
-                  {...formik.getFieldProps('state')} 
-                />
-              </FormControl>
-              <FormMessage>{formik.errors.state && formik.touched.state ? (<div>{formik.errors.state}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-
-          <div>
-            <FormItem>
-              <FormLabel>Zip Code</FormLabel>
-              <FormControl>
-                <Input 
-                  name="zip" 
-                  {...formik.getFieldProps('zip')} 
-                />
-              </FormControl>
-              <FormMessage>{formik.errors.zip && formik.touched.zip ? (<div>{formik.errors.zip}</div>) : null}</FormMessage>
-            </FormItem>
-          </div>
-        </div>
-
-        <div>
-          <FormItem>
-            <FormLabel>Medical Information</FormLabel>
-            <FormControl>
-              <Textarea
-                name="medical_info"
-                placeholder="Any relevant medical information (allergies, conditions, etc.)"
-                className="resize-none"
-                {...formik.getFieldProps('medical_info')}
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="city">City</Label>
+                  <Input 
+                    id="city" 
+                    placeholder="City" 
+                    value={formData.city}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="state">State</Label>
+                  <Input 
+                    id="state" 
+                    placeholder="State" 
+                    value={formData.state}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="zip">ZIP Code</Label>
+                  <Input 
+                    id="zip" 
+                    placeholder="ZIP Code" 
+                    value={formData.zip}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="medical_info">Medical Information</Label>
+              <Textarea 
+                id="medical_info" 
+                placeholder="Enter any relevant medical information, allergies, or special needs" 
+                className="min-h-[80px]"
+                value={formData.medical_info}
+                onChange={handleChange}
               />
-            </FormControl>
-            <FormMessage>{formik.errors.medical_info && formik.touched.medical_info ? (<div>{formik.errors.medical_info}</div>) : null}</FormMessage>
-          </FormItem>
-        </div>
-
-        <div>
-          <FormItem>
-            <FormLabel>Skill Level</FormLabel>
-            <FormControl>
-              <Input
-                name="skill_level"
-                placeholder="Enter skill level"
-                {...formik.getFieldProps('skill_level')}
-              />
-            </FormControl>
-            <FormMessage>{formik.errors.skill_level && formik.touched.skill_level ? (<div>{formik.errors.skill_level}</div>) : null}</FormMessage>
-          </FormItem>
-        </div>
-        
-        <div>
-          <FormItem>
-            <FormLabel>Avatar URL</FormLabel>
-            <FormControl>
-              <Input
-                name="avatar_url"
-                placeholder="Enter avatar URL"
-                {...formik.getFieldProps('avatar_url')}
-              />
-            </FormControl>
-            <FormMessage>{formik.errors.avatar_url && formik.touched.avatar_url ? (<div>{formik.errors.avatar_url}</div>) : null}</FormMessage>
-          </FormItem>
-        </div>
-
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onCancel}>
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter className="flex justify-between">
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
             Cancel
           </Button>
           <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Submitting..." : "Submit"}
+            {isSubmitting ? 'Registering...' : 'Register Student'}
           </Button>
-        </div>
-      </form>
-    </Form>
+        </CardFooter>
+      </Card>
+    </form>
   );
 }
