@@ -5,7 +5,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Camera, Upload, X, Loader2 } from 'lucide-react';
+import { Camera, Upload, X, Loader2, Crop } from 'lucide-react';
+import Cropper from 'react-easy-crop';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AspectRatio } from '@/components/ui/aspect-ratio';
+import { Slider } from '@/components/ui/slider';
 
 interface ProfilePictureUploadProps {
   studentId: string;
@@ -26,6 +30,13 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
   const { profile } = useAuth();
   const { toast } = useToast();
   
+  // Cropper state
+  const [cropDialogOpen, setCropDialogOpen] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+
   // Get initials for avatar fallback
   const getInitials = (name: string) => {
     const nameParts = name.split(' ');
@@ -63,22 +74,89 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
       return;
     }
 
-    // Create a preview URL
+    // Create a preview URL for cropping
     const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
+    setImageToCrop(objectUrl);
+    setCropDialogOpen(true);
+  };
+
+  // Function to handle crop complete
+  const onCropComplete = (croppedArea: any, croppedAreaPixels: any) => {
+    setCroppedAreaPixels(croppedAreaPixels);
+  };
+
+  // Function to create cropped image
+  const createCroppedImage = async () => {
+    if (!imageToCrop || !croppedAreaPixels) return;
     
+    try {
+      const canvas = document.createElement('canvas');
+      const image = new Image();
+      image.src = imageToCrop;
+      
+      await new Promise((resolve) => {
+        image.onload = resolve;
+      });
+      
+      // Set canvas dimensions to the cropped size
+      canvas.width = croppedAreaPixels.width;
+      canvas.height = croppedAreaPixels.height;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      // Draw the cropped image
+      ctx.drawImage(
+        image,
+        croppedAreaPixels.x,
+        croppedAreaPixels.y,
+        croppedAreaPixels.width,
+        croppedAreaPixels.height,
+        0,
+        0,
+        croppedAreaPixels.width,
+        croppedAreaPixels.height
+      );
+      
+      // Convert to blob
+      const croppedImageBlob = await new Promise<Blob>((resolve) => {
+        canvas.toBlob((blob) => resolve(blob!), 'image/jpeg', 0.95);
+      });
+      
+      // Create URL for preview
+      const croppedImageUrl = URL.createObjectURL(croppedImageBlob);
+      setPreviewUrl(croppedImageUrl);
+      
+      // Close the dialog
+      setCropDialogOpen(false);
+      
+      // Upload the cropped image
+      await uploadImage(croppedImageBlob);
+      
+    } catch (error) {
+      console.error('Error creating cropped image:', error);
+      toast({
+        title: "Error",
+        description: "Failed to crop the image.",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  const uploadImage = async (fileBlob: Blob) => {
     setUploading(true);
 
     try {
       // We'll generate a unique filename to avoid collisions
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${studentId}_${Date.now()}.${fileExt}`;
+      const fileName = `${studentId}_${Date.now()}.jpg`;
       const filePath = `${studentId}/${fileName}`;
       
       // Upload file to Supabase Storage
       const { error: uploadError, data } = await supabase.storage
         .from('student-avatars')
-        .upload(filePath, file);
+        .upload(filePath, fileBlob, {
+          contentType: 'image/jpeg'
+        });
         
       if (uploadError) {
         throw uploadError;
@@ -113,6 +191,23 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
     setPreviewUrl(null);
     setAvatarUrl(null);
     onSuccess('');
+    
+    // Clean up object URLs to prevent memory leaks
+    if (imageToCrop) {
+      URL.revokeObjectURL(imageToCrop);
+      setImageToCrop(null);
+    }
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+  };
+
+  const cancelCrop = () => {
+    setCropDialogOpen(false);
+    if (imageToCrop) {
+      URL.revokeObjectURL(imageToCrop);
+      setImageToCrop(null);
+    }
   };
 
   return (
@@ -178,6 +273,50 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
           </Button>
         )}
       </div>
+
+      {/* Image Cropper Dialog */}
+      <Dialog open={cropDialogOpen} onOpenChange={(open) => !open && cancelCrop()}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Crop Image</DialogTitle>
+          </DialogHeader>
+          
+          <div className="mt-2">
+            <div className="relative w-full h-[300px] mb-6">
+              {imageToCrop && (
+                <Cropper
+                  image={imageToCrop}
+                  crop={crop}
+                  zoom={zoom}
+                  aspect={1}
+                  onCropChange={setCrop}
+                  onCropComplete={onCropComplete}
+                  onZoomChange={setZoom}
+                />
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-sm">Zoom</p>
+                <p className="text-sm text-muted-foreground">{zoom.toFixed(1)}x</p>
+              </div>
+              <Slider 
+                value={[zoom]} 
+                min={1} 
+                max={3} 
+                step={0.1} 
+                onValueChange={(value) => setZoom(value[0])} 
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 mt-6">
+              <Button variant="outline" onClick={cancelCrop}>Cancel</Button>
+              <Button onClick={createCroppedImage}>Apply</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
