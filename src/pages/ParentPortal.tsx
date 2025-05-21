@@ -9,7 +9,6 @@ import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import { ClassesTab } from "@/components/parent-portal/ClassesTab";
 import { StudentsTab } from "@/components/parent-portal/StudentsTab";
-import { ParentAnnouncements } from "@/components/parent-portal/ParentAnnouncements";
 import CheckoutPage from "@/components/parent-portal/CheckoutPage";
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet";
@@ -232,7 +231,7 @@ export default function ParentPortal() {
           </div>
 
           <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid grid-cols-8 md:w-fit w-full">
+            <TabsList className="grid grid-cols-7 md:w-fit w-full">
               <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
               <TabsTrigger value="enrollment">Enrollment</TabsTrigger>
               <TabsTrigger value="classes">Classes / Events</TabsTrigger>
@@ -240,7 +239,6 @@ export default function ParentPortal() {
               <TabsTrigger value="payments">Payments</TabsTrigger>
               <TabsTrigger value="progress">Progress</TabsTrigger>
               <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="announcements">Announcements</TabsTrigger>
             </TabsList>
             
             <Card className="mt-6">
@@ -270,10 +268,6 @@ export default function ParentPortal() {
               
               <TabsContent value="profile" className="p-4 md:p-6">
                 <ProfileManager />
-              </TabsContent>
-
-              <TabsContent value="announcements" className="p-4 md:p-6">
-                <ParentAnnouncements />
               </TabsContent>
             </Card>
           </Tabs>
