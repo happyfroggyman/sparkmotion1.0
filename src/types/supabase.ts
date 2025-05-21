@@ -1,4 +1,3 @@
-
 export type UserRole = 'admin' | 'staff' | 'parent';
 
 export interface Gym {
@@ -42,6 +41,7 @@ export interface Student {
   city?: string | null;
   state?: string | null;
   zip?: string | null;
+  notes?: string | null; // Added notes field to fix TypeScript error
 }
 
 export interface Class {

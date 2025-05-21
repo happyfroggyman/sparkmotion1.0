@@ -35,6 +35,21 @@ interface EventInfo {
   dayOfWeek: string | null;
 }
 
+// Define an interface for the joined data from classes and users tables
+interface ClassWithInstructor {
+  id: string;
+  name: string;
+  day_of_week: string | null;
+  start_time: string;
+  end_time: string;
+  instructor: string;
+  max_students: number;
+  users: {
+    first_name: string;
+    last_name: string;
+  } | null;
+}
+
 export function ClassesTab() {
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [events, setEvents] = useState<EventInfo[]>([]);
@@ -57,55 +72,55 @@ export function ClassesTab() {
 
     setLoadingClasses(true);
     try {
-      // First get the classes data
-      const { data: classData, error: classError } = await supabase
+      // Join with users table to get instructor names
+      const { data, error } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students')
+        .select(`
+          id, 
+          name, 
+          day_of_week, 
+          start_time, 
+          end_time, 
+          instructor,
+          max_students,
+          users:instructor (
+            first_name,
+            last_name
+          )
+        `)
         .eq('gym_id', profile.gym_id);
         
-      if (classError) throw classError;
+      if (error) throw error;
       
-      // For each class, get the instructor information
-      const formattedClasses = await Promise.all(classData.map(async (cls) => {
+      // Transform the data into the format we need
+      const formattedClasses = (data as ClassWithInstructor[]).map(cls => {
         // Format the class schedule
         const schedule = cls.day_of_week ? 
           `${cls.day_of_week}s, ${formatTime(cls.start_time)} - ${formatTime(cls.end_time)}` : 
           'Schedule not available';
         
-        // Default instructor name
+        // Get instructor name from the joined users data
         let instructorName = 'Not assigned';
-        
-        // Only try to fetch instructor if the ID exists
-        if (cls.instructor) {
-          try {
-            const { data: instructorData, error: instructorError } = await supabase
-              .from('users')
-              .select('first_name, last_name')
-              .eq('id', cls.instructor)
-              .maybeSingle();
-              
-            if (!instructorError && instructorData) {
-              instructorName = `${instructorData.first_name || ''} ${instructorData.last_name || ''}`.trim();
-              if (!instructorName) {
-                instructorName = 'Not assigned';
-              }
-            }
-          } catch (error) {
-            console.error('Error fetching instructor data:', error);
+        if (cls.users) {
+          const firstName = cls.users.first_name || '';
+          const lastName = cls.users.last_name || '';
+          instructorName = `${firstName} ${lastName}`.trim();
+          if (!instructorName) {
+            instructorName = 'Not assigned';
           }
         }
         
         return {
           id: cls.id,
           name: cls.name || 'Unnamed Class',
-          dayOfWeek: cls.day_of_week,
+          dayOfWeek: cls.day_of_week || '',
           startTime: cls.start_time,
           endTime: cls.end_time,
           instructor: instructorName,
           schedule,
           maxStudents: cls.max_students || 0
         };
-      }));
+      });
       
       setClasses(formattedClasses);
     } catch (error: any) {
