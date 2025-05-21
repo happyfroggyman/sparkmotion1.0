@@ -431,23 +431,76 @@ export function ParentDashboard() {
           <CardDescription>Latest updates from the gym</CardDescription>
         </CardHeader>
         <CardContent>
-          {announcements.length > 0 ? (
-            <ul className="space-y-4">
-              {announcements.map((announcement) => (
-                <li key={announcement.id} className="pb-3 border-b last:border-0">
-                  <div className="flex justify-between items-start mb-1">
-                    <h4 className="font-medium">{announcement.title}</h4>
-                    <span className="text-xs text-muted-foreground">{announcement.date}</span>
-                  </div>
-                  <p className="text-sm">{announcement.description}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-center py-4 text-muted-foreground">No announcements</p>
-          )}
+          {/* Replace mock announcements with real data */}
+          <AnnouncementsList />
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+// New component to display announcements with loading states
+function AnnouncementsList() {
+  const [announcements, setAnnouncements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchAnnouncements = async () => {
+      try {
+        setLoading(true);
+        
+        const { data, error } = await supabase
+          .from("announcements")
+          .select("*")
+          .eq("is_active", true)
+          .order("publish_date", { ascending: false })
+          .limit(3);
+          
+        if (error) throw error;
+        
+        setAnnouncements(data);
+      } catch (error) {
+        console.error("Error fetching announcements:", error);
+        toast({
+          title: "Error",
+          description: "Could not load announcements",
+          variant: "destructive"
+        });
+        setAnnouncements([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchAnnouncements();
+  }, [toast]);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-4">
+        <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  if (announcements.length === 0) {
+    return <p className="text-center py-4 text-muted-foreground">No announcements</p>;
+  }
+
+  return (
+    <ul className="space-y-4">
+      {announcements.map((announcement) => (
+        <li key={announcement.id} className="pb-3 border-b last:border-0">
+          <div className="flex justify-between items-start mb-1">
+            <h4 className="font-medium">{announcement.title}</h4>
+            <span className="text-xs text-muted-foreground">
+              {format(new Date(announcement.publish_date), "MMM d, yyyy")}
+            </span>
+          </div>
+          <p className="text-sm line-clamp-2">{announcement.content}</p>
+        </li>
+      ))}
+    </ul>
   );
 }

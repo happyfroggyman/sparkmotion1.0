@@ -1,75 +1,40 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProfileSettings } from "./ProfileSettings";
-import { NotificationSettings } from "./NotificationSettings";
-import { AppearanceSettings } from "./AppearanceSettings";
 import { SecuritySettings } from "./SecuritySettings";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { NotificationSettings } from "./NotificationSettings";
 import { CustomizationSettings } from "./CustomizationSettings";
-import { User, Bell, Palette, Shield, Settings } from "lucide-react";
+import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 
 export function SettingsTabs() {
   return (
     <Tabs defaultValue="profile" className="w-full">
-      <TabsList className="flex w-full border-b rounded-none h-auto p-0 bg-transparent space-x-4 px-6 pt-4">
-        <TabsTrigger 
-          value="profile" 
-          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
-        >
-          <User className="h-4 w-4" />
-          <span>Profile</span>
-        </TabsTrigger>
-        
-        <TabsTrigger 
-          value="notifications" 
-          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
-        >
-          <Bell className="h-4 w-4" />
-          <span>Notifications</span>
-        </TabsTrigger>
-        
-        <TabsTrigger 
-          value="appearance" 
-          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
-        >
-          <Palette className="h-4 w-4" />
-          <span>Appearance</span>
-        </TabsTrigger>
-        
-        <TabsTrigger 
-          value="security" 
-          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
-        >
-          <Shield className="h-4 w-4" />
-          <span>Security</span>
-        </TabsTrigger>
-
-        <TabsTrigger 
-          value="customization" 
-          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
-        >
-          <Settings className="h-4 w-4" />
-          <span>Customization</span>
-        </TabsTrigger>
+      <TabsList className="grid grid-cols-6 md:w-fit w-full">
+        <TabsTrigger value="profile">Profile</TabsTrigger>
+        <TabsTrigger value="security">Security</TabsTrigger>
+        <TabsTrigger value="appearance">Appearance</TabsTrigger>
+        <TabsTrigger value="notifications">Notifications</TabsTrigger>
+        <TabsTrigger value="customization">Customization</TabsTrigger>
+        <TabsTrigger value="announcements">Announcements</TabsTrigger>
       </TabsList>
-      
-      <TabsContent value="profile" className="p-6">
+      <TabsContent value="profile">
         <ProfileSettings />
       </TabsContent>
-      
-      <TabsContent value="notifications" className="p-6">
-        <NotificationSettings />
-      </TabsContent>
-      
-      <TabsContent value="appearance" className="p-6">
-        <AppearanceSettings />
-      </TabsContent>
-      
-      <TabsContent value="security" className="p-6">
+      <TabsContent value="security">
         <SecuritySettings />
       </TabsContent>
-
-      <TabsContent value="customization" className="p-6">
+      <TabsContent value="appearance">
+        <AppearanceSettings />
+      </TabsContent>
+      <TabsContent value="notifications">
+        <NotificationSettings />
+      </TabsContent>
+      <TabsContent value="customization">
         <CustomizationSettings />
+      </TabsContent>
+      <TabsContent value="announcements">
+        <AnnouncementManager />
       </TabsContent>
     </Tabs>
   );
