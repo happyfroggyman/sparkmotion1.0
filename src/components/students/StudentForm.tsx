@@ -108,9 +108,14 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
           throw profileError;
         }
 
-        const parentInfo = {
+        // Create a parentInfo object with proper type checking
+        const parentInfo: ParentData = {
           email: data.email,
-          ...(profileData || {})
+          phone: profileData?.phone || null,
+          address: profileData?.address || null,
+          city: profileData?.city || null,
+          state: profileData?.state || null,
+          zip: profileData?.zip || null
         };
         
         setParentData(parentInfo);
