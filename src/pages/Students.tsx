@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -11,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
@@ -124,14 +124,16 @@ const Students = () => {
       
       {/* New Student Dialog */}
       <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Add New Student</DialogTitle>
             <DialogDescription>
               Register a new student to the system
             </DialogDescription>
           </DialogHeader>
-          <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
+          <ScrollArea className="h-[65vh] pr-4">
+            <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
+          </ScrollArea>
         </DialogContent>
       </Dialog>
     </DashboardLayout>

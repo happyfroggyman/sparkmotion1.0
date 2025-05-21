@@ -1,4 +1,3 @@
-
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Calendar, CreditCard, Gift, Bell, CalendarCheck, User, UserPlus, Users, Trash2 } from "lucide-react";
@@ -13,6 +12,7 @@ import { useNavigate } from "react-router-dom";
 import { StudentForm } from "@/components/students/StudentForm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export function ParentDashboard() {
   const { profile } = useAuth();
@@ -186,83 +186,87 @@ export function ParentDashboard() {
               Fill in the following information to register a new student.
             </DialogDescription>
           </DialogHeader>
-          <StudentForm 
-            onSuccess={handleStudentFormSuccess} 
-            onCancel={() => setShowStudentForm(false)} 
-          />
+          <ScrollArea className="h-[65vh] pr-4">
+            <StudentForm 
+              onSuccess={handleStudentFormSuccess} 
+              onCancel={() => setShowStudentForm(false)} 
+            />
+          </ScrollArea>
         </DialogContent>
       </Dialog>
 
       {/* Student Details Dialog */}
       <Dialog open={showStudentDetails} onOpenChange={setShowStudentDetails}>
-        <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>{selectedStudent?.first_name} {selectedStudent?.last_name}</DialogTitle>
             <DialogDescription>
               Student details
             </DialogDescription>
           </DialogHeader>
-          {selectedStudent && (
-            <div className="space-y-6">
-              <div className="flex items-center space-x-4">
-                <Avatar className="h-16 w-16">
-                  {selectedStudent.avatar_url ? (
-                    <AvatarImage src={selectedStudent.avatar_url} alt={`${selectedStudent.first_name} ${selectedStudent.last_name}`} />
-                  ) : (
-                    <AvatarFallback>
-                      {getInitials(selectedStudent.first_name, selectedStudent.last_name)}
-                    </AvatarFallback>
-                  )}
-                </Avatar>
-                <div>
-                  <h3 className="text-xl font-semibold">{selectedStudent.first_name} {selectedStudent.last_name}</h3>
-                  {selectedStudent.skill_level && <p className="text-sm text-muted-foreground">Skill Level: {selectedStudent.skill_level}</p>}
+          <ScrollArea className="max-h-[65vh] pr-4">
+            {selectedStudent && (
+              <div className="space-y-6">
+                <div className="flex items-center space-x-4">
+                  <Avatar className="h-16 w-16">
+                    {selectedStudent.avatar_url ? (
+                      <AvatarImage src={selectedStudent.avatar_url} alt={`${selectedStudent.first_name} ${selectedStudent.last_name}`} />
+                    ) : (
+                      <AvatarFallback>
+                        {getInitials(selectedStudent.first_name, selectedStudent.last_name)}
+                      </AvatarFallback>
+                    )}
+                  </Avatar>
+                  <div>
+                    <h3 className="text-xl font-semibold">{selectedStudent.first_name} {selectedStudent.last_name}</h3>
+                    {selectedStudent.skill_level && <p className="text-sm text-muted-foreground">Skill Level: {selectedStudent.skill_level}</p>}
+                  </div>
                 </div>
+                
+                <div className="grid grid-cols-2 gap-4 pt-4">
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Date of Birth</p>
+                    <p>{formatDateDisplay(selectedStudent.date_of_birth)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Gender</p>
+                    <p>{selectedStudent.gender || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Relationship</p>
+                    <p>{selectedStudent.relationship || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Email</p>
+                    <p>{selectedStudent.email || 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Phone</p>
+                    <p>{selectedStudent.phone || 'Not provided'}</p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-sm font-medium text-muted-foreground">Address</p>
+                    <p>{selectedStudent.address ? selectedStudent.address : 'Not provided'}{selectedStudent.city ? `, ${selectedStudent.city}` : ''}{selectedStudent.state ? `, ${selectedStudent.state}` : ''}{selectedStudent.zip ? ` ${selectedStudent.zip}` : ''}</p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-sm font-medium text-muted-foreground">Medical Information</p>
+                    <p>{selectedStudent.medical_info || 'None provided'}</p>
+                  </div>
+                </div>
+                
+                <DialogFooter className="pt-4">
+                  <Button 
+                    variant="destructive" 
+                    onClick={() => setShowDeleteConfirm(true)} 
+                    className="w-full sm:w-auto"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Remove Student
+                  </Button>
+                </DialogFooter>
               </div>
-              
-              <div className="grid grid-cols-2 gap-4 pt-4">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Date of Birth</p>
-                  <p>{formatDateDisplay(selectedStudent.date_of_birth)}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Gender</p>
-                  <p>{selectedStudent.gender || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Relationship</p>
-                  <p>{selectedStudent.relationship || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Email</p>
-                  <p>{selectedStudent.email || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Phone</p>
-                  <p>{selectedStudent.phone || 'Not provided'}</p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-sm font-medium text-muted-foreground">Address</p>
-                  <p>{selectedStudent.address ? selectedStudent.address : 'Not provided'}{selectedStudent.city ? `, ${selectedStudent.city}` : ''}{selectedStudent.state ? `, ${selectedStudent.state}` : ''}{selectedStudent.zip ? ` ${selectedStudent.zip}` : ''}</p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-sm font-medium text-muted-foreground">Medical Information</p>
-                  <p>{selectedStudent.medical_info || 'None provided'}</p>
-                </div>
-              </div>
-              
-              <DialogFooter className="pt-4">
-                <Button 
-                  variant="destructive" 
-                  onClick={() => setShowDeleteConfirm(true)} 
-                  className="w-full sm:w-auto"
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Remove Student
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
+            )}
+          </ScrollArea>
         </DialogContent>
       </Dialog>
 

@@ -10,6 +10,7 @@ import { PlusCircle, Pencil, Trash2 } from "lucide-react";
 import { StudentForm } from "@/components/students/StudentForm";
 import { Student } from "@/types/supabase";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -118,7 +119,9 @@ export function StudentsTab() {
           <CardTitle>Register New Student</CardTitle>
         </CardHeader>
         <CardContent>
-          <StudentForm onSuccess={handleFormSuccess} onCancel={handleCancel} />
+          <ScrollArea className="h-[65vh] pr-4">
+            <StudentForm onSuccess={handleFormSuccess} onCancel={handleCancel} />
+          </ScrollArea>
         </CardContent>
       </Card>
     );
