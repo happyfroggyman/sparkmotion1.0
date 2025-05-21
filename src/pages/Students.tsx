@@ -132,7 +132,7 @@ const Students = () => {
               Register a new student to the system
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="h-[70vh] pr-4">
+          <ScrollArea className="h-[65vh] pr-4">
             <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
           </ScrollArea>
         </DialogContent>

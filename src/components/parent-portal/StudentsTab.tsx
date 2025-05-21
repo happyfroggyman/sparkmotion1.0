@@ -119,7 +119,7 @@ export function StudentsTab() {
           <CardTitle>Register New Student</CardTitle>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-[70vh] pr-4">
+          <ScrollArea className="h-[65vh] pr-4">
             <StudentForm onSuccess={handleFormSuccess} onCancel={handleCancel} />
           </ScrollArea>
         </CardContent>
