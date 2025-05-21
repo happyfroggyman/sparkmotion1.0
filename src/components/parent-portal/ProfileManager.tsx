@@ -107,9 +107,8 @@ export function ProfileManager() {
   return (
     <div className="space-y-6">
       <Tabs defaultValue="family" className="w-full">
-        <TabsList className="grid w-full md:w-auto grid-cols-3">
+        <TabsList className="grid w-full md:w-auto grid-cols-2">
           <TabsTrigger value="family">Family Info</TabsTrigger>
-          <TabsTrigger value="children">Children</TabsTrigger>
           <TabsTrigger value="policies">Policies</TabsTrigger>
         </TabsList>
         
@@ -349,111 +348,6 @@ export function ProfileManager() {
               </CardFooter>
             )}
           </Card>
-        </TabsContent>
-        
-        <TabsContent value="children" className="space-y-6 mt-4">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-medium">Children Information</h3>
-            <Button className="flex items-center gap-1">
-              <Plus className="h-4 w-4" />
-              Add Child
-            </Button>
-          </div>
-          
-          {familyData.children.map((child, index) => (
-            <Card key={child.id}>
-              <CardHeader className="flex flex-row items-start justify-between">
-                <div>
-                  <CardTitle>{child.firstName} {child.lastName}</CardTitle>
-                  <CardDescription>
-                    Student • {new Date().getFullYear() - new Date(child.dateOfBirth).getFullYear()} years old
-                  </CardDescription>
-                </div>
-                <Button variant="outline" onClick={() => toggleEdit(`child-${index}`)}>
-                  {edit[`child-${index}`] ? 'Cancel' : 'Edit'}
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <div className="grid gap-6 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>First Name</Label>
-                    {edit[`child-${index}`] ? (
-                      <Input defaultValue={child.firstName} />
-                    ) : (
-                      <div className="p-2 border rounded-md">{child.firstName}</div>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Last Name</Label>
-                    {edit[`child-${index}`] ? (
-                      <Input defaultValue={child.lastName} />
-                    ) : (
-                      <div className="p-2 border rounded-md">{child.lastName}</div>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Date of Birth</Label>
-                    {edit[`child-${index}`] ? (
-                      <Input type="date" defaultValue={child.dateOfBirth} />
-                    ) : (
-                      <div className="p-2 border rounded-md">
-                        {new Date(child.dateOfBirth).toLocaleDateString()}
-                      </div>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Gender</Label>
-                    {edit[`child-${index}`] ? (
-                      <Select defaultValue={child.gender}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Female">Female</SelectItem>
-                          <SelectItem value="Male">Male</SelectItem>
-                          <SelectItem value="Non-binary">Non-binary</SelectItem>
-                          <SelectItem value="Prefer not to say">Prefer not to say</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="p-2 border rounded-md">{child.gender}</div>
-                    )}
-                  </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label>Medical Information</Label>
-                    {edit[`child-${index}`] ? (
-                      <Textarea 
-                        defaultValue={child.medicalInfo} 
-                        placeholder="Enter any medical information, allergies, or special needs"
-                      />
-                    ) : (
-                      <div className="p-2 border rounded-md min-h-[60px]">
-                        {child.medicalInfo || "None provided"}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                
-                <div className="mt-6">
-                  <h4 className="text-sm font-medium mb-2">Current Programs</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {child.programs.map((program) => (
-                      <div key={program} className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm">
-                        {program}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-              {edit[`child-${index}`] && (
-                <CardFooter>
-                  <Button onClick={() => saveChanges(`child-${index}`)} className="ml-auto">
-                    Save Changes
-                  </Button>
-                </CardFooter>
-              )}
-            </Card>
-          ))}
         </TabsContent>
         
         <TabsContent value="policies" className="space-y-6 mt-4">
