@@ -88,35 +88,44 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       setIsLoadingParentData(true);
       try {
         // First try to get parent data from users table
-        const { data, error } = await supabase
+        const { data: userData, error: userError } = await supabase
           .from('users')
           .select('email')
           .eq('id', user.id)
           .single();
 
-        if (error) throw error;
+        if (userError) throw userError;
         
-        // Then try to get additional parent profile data if available
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('phone, address, city, state, zip')
-          .eq('id', user.id)
-          .maybeSingle();
-          
-        if (profileError && profileError.code !== 'PGRST116') {
-          // Only throw if it's not a "not found" error
-          throw profileError;
-        }
-
         // Create a parentInfo object with proper type checking
         const parentInfo: ParentData = {
-          email: data.email,
-          phone: profileData?.phone || null,
-          address: profileData?.address || null,
-          city: profileData?.city || null,
-          state: profileData?.state || null,
-          zip: profileData?.zip || null
+          email: userData?.email || null,
+          phone: null,
+          address: null,
+          city: null,
+          state: null,
+          zip: null
         };
+        
+        // Try to get additional profile data if it exists
+        try {
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('phone, address, city, state, zip')
+            .eq('id', user.id)
+            .maybeSingle();
+            
+          // If profile data was found, use it
+          if (profileData) {
+            parentInfo.phone = profileData.phone || null;
+            parentInfo.address = profileData.address || null;
+            parentInfo.city = profileData.city || null;
+            parentInfo.state = profileData.state || null;
+            parentInfo.zip = profileData.zip || null;
+          }
+        } catch (profileError) {
+          // It's okay if there's no profile data, just log and continue
+          console.log('No profile data found:', profileError);
+        }
         
         setParentData(parentInfo);
         
@@ -427,3 +436,87 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
     </form>
   );
 }
+
+// Add the missing functions
+const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const { id, value } = e.target;
+  setFormData(prev => ({ ...prev, [id]: value }));
+};
+
+const handleSelectChange = (id: string, value: string) => {
+  setFormData(prev => ({ ...prev, [id]: value }));
+};
+
+const handleAvatarSuccess = (url: string) => {
+  setAvatarUrl(url);
+};
+
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  
+  if (!user) {
+    toast({
+      title: 'Authentication required',
+      description: 'You must be logged in to add students',
+      variant: 'destructive',
+    });
+    return;
+  }
+  
+  if (!gymData?.id) {
+    toast({
+      title: 'Gym information missing',
+      description: 'Gym information is required to add a student',
+      variant: 'destructive',
+    });
+    return;
+  }
+  
+  setIsSubmitting(true);
+
+  // Map form data to match the students table schema
+  const studentData: StudentData = {
+    gym_id: gymData.id,
+    parent_id: user.id, // Use the authenticated user's ID as parent_id
+    first_name: formData.first_name,
+    last_name: formData.last_name,
+    date_of_birth: formData.date_of_birth || null,
+    gender: formData.gender || null,
+    skill_level: formData.skill_level || null,
+    medical_info: formData.medical_info || null,
+    avatar_url: avatarUrl,
+    relationship: formData.relationship || null,
+    phone: formData.phone || null,
+    email: formData.email || null,
+    address: formData.address || null,
+    city: formData.city || null,
+    state: formData.state || null,
+    zip: formData.zip || null
+  };
+
+  try {
+    // Insert student into Supabase
+    const { error } = await supabase
+      .from('students')
+      .insert(studentData);
+
+    if (error) throw error;
+
+    toast({
+      title: 'Student registered successfully',
+      description: `${formData.first_name} ${formData.last_name} has been added to your account.`,
+    });
+
+    // Call onSuccess callback if provided
+    if (onSuccess) onSuccess();
+    
+  } catch (error: any) {
+    toast({
+      title: 'Error registering student',
+      description: error.message,
+      variant: 'destructive',
+    });
+  } finally {
+    setIsSubmitting(false);
+  }
+};
