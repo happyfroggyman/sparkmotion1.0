@@ -11,6 +11,7 @@ import { Student } from "@/types/supabase";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { StudentDetailsDialog } from "@/components/students/StudentDetailsDialog";
 
 export function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -19,6 +20,7 @@ export function StudentsTab() {
   const [showEditForm, setShowEditForm] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const { profile } = useAuth();
   const { toast } = useToast();
 
@@ -68,6 +70,11 @@ export function StudentsTab() {
     setShowAddForm(false);
   };
 
+  const handleViewStudentDetails = (student: Student) => {
+    setSelectedStudent(student);
+    setShowDetailsDialog(true);
+  };
+
   const handleDeleteStudent = async () => {
     if (!selectedStudent) return;
 
@@ -107,6 +114,10 @@ export function StudentsTab() {
   const handleCancel = () => {
     setShowAddForm(false);
     setShowEditForm(false);
+  };
+
+  const closeDetailsDialog = () => {
+    setShowDetailsDialog(false);
   };
 
   if (loading) {
@@ -150,6 +161,13 @@ export function StudentsTab() {
 
   return (
     <div className="space-y-6">
+      {/* Student details dialog */}
+      <StudentDetailsDialog
+        student={selectedStudent}
+        isOpen={showDetailsDialog}
+        onClose={closeDetailsDialog}
+      />
+      
       {/* Delete confirmation dialog */}
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
@@ -195,7 +213,11 @@ export function StudentsTab() {
               </TableHeader>
               <TableBody>
                 {students.map((student) => (
-                  <TableRow key={student.id}>
+                  <TableRow 
+                    key={student.id} 
+                    onClick={() => handleViewStudentDetails(student)}
+                    className="cursor-pointer hover:bg-muted/50"
+                  >
                     <TableCell className="font-medium">
                       <div className="flex items-center space-x-3">
                         <Avatar>
@@ -213,11 +235,14 @@ export function StudentsTab() {
                     <TableCell>{student.gender || 'Not provided'}</TableCell>
                     <TableCell>{student.skill_level || 'Not set'}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          onClick={() => handleEditStudent(student)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditStudent(student);
+                          }}
                           className="h-8 w-8 p-0"
                         >
                           <Pencil className="h-4 w-4" />
@@ -226,7 +251,8 @@ export function StudentsTab() {
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setSelectedStudent(student);
                             setShowDeleteConfirm(true);
                           }}
