@@ -108,23 +108,25 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
         
         // Try to get additional profile data if it exists
         try {
-          const { data: profileData } = await supabase
+          // Check if profiles table exists and has these columns before querying
+          const { data, error } = await supabase
             .from('profiles')
             .select('phone, address, city, state, zip')
             .eq('id', user.id)
             .maybeSingle();
             
-          // If profile data was found, use it
-          if (profileData) {
-            parentInfo.phone = profileData.phone || null;
-            parentInfo.address = profileData.address || null;
-            parentInfo.city = profileData.city || null;
-            parentInfo.state = profileData.state || null;
-            parentInfo.zip = profileData.zip || null;
+          // If we got data without error, we can safely use it
+          if (data && !error) {
+            // These fields may not exist on the profiles table, so we need to check
+            if ('phone' in data) parentInfo.phone = data.phone || null;
+            if ('address' in data) parentInfo.address = data.address || null;
+            if ('city' in data) parentInfo.city = data.city || null;
+            if ('state' in data) parentInfo.state = data.state || null;
+            if ('zip' in data) parentInfo.zip = data.zip || null;
           }
         } catch (profileError) {
           // It's okay if there's no profile data, just log and continue
-          console.log('No profile data found:', profileError);
+          console.log('No profile data found or schema mismatch:', profileError);
         }
         
         setParentData(parentInfo);
