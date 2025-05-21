@@ -1,4 +1,3 @@
-
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ParentDashboard } from "@/components/parent-portal/ParentDashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -232,7 +231,7 @@ export default function ParentPortal() {
           </div>
 
           <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid grid-cols-8 md:w-fit w-full">
+            <TabsList className="grid grid-cols-7 md:w-fit w-full">
               <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
               <TabsTrigger value="enrollment">Enrollment</TabsTrigger>
               <TabsTrigger value="classes">Classes / Events</TabsTrigger>
@@ -240,7 +239,6 @@ export default function ParentPortal() {
               <TabsTrigger value="payments">Payments</TabsTrigger>
               <TabsTrigger value="progress">Progress</TabsTrigger>
               <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="announcements">Announcements</TabsTrigger>
             </TabsList>
             
             <Card className="mt-6">
@@ -270,10 +268,6 @@ export default function ParentPortal() {
               
               <TabsContent value="profile" className="p-4 md:p-6">
                 <ProfileManager />
-              </TabsContent>
-
-              <TabsContent value="announcements" className="p-4 md:p-6">
-                <ParentAnnouncements />
               </TabsContent>
             </Card>
           </Tabs>

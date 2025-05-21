@@ -13,6 +13,7 @@ import { StudentForm } from "@/components/students/StudentForm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ParentAnnouncements } from "./ParentAnnouncements";
 
 export function ParentDashboard() {
   const { profile } = useAuth();
@@ -422,32 +423,8 @@ export function ParentDashboard() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center">
-            <Bell className="mr-2 h-5 w-5" />
-            Announcements & News
-          </CardTitle>
-          <CardDescription>Latest updates from the gym</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {announcements.length > 0 ? (
-            <ul className="space-y-4">
-              {announcements.map((announcement) => (
-                <li key={announcement.id} className="pb-3 border-b last:border-0">
-                  <div className="flex justify-between items-start mb-1">
-                    <h4 className="font-medium">{announcement.title}</h4>
-                    <span className="text-xs text-muted-foreground">{announcement.date}</span>
-                  </div>
-                  <p className="text-sm">{announcement.description}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-center py-4 text-muted-foreground">No announcements</p>
-          )}
-        </CardContent>
-      </Card>
+      {/* Announcements Section - Now included directly in the Dashboard */}
+      <ParentAnnouncements />
     </div>
   );
 }
