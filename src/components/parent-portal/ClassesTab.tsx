@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
@@ -56,9 +57,22 @@ export function ClassesTab() {
 
     setLoadingClasses(true);
     try {
+      // Modified query to join with users table to get instructor names
       const { data, error } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students')
+        .select(`
+          id, 
+          name, 
+          day_of_week, 
+          start_time, 
+          end_time, 
+          instructor,
+          max_students,
+          users:instructor (
+            first_name,
+            last_name
+          )
+        `)
         .eq('gym_id', profile.gym_id);
         
       if (error) throw error;
@@ -70,13 +84,22 @@ export function ClassesTab() {
           `${cls.day_of_week}s, ${formatTime(cls.start_time)} - ${formatTime(cls.end_time)}` : 
           'Schedule not available';
         
+        // Format instructor name - use the joined user data if available
+        let instructorName = 'Not assigned';
+        if (cls.users) {
+          instructorName = `${cls.users.first_name} ${cls.users.last_name}`;
+        } else if (typeof cls.instructor === 'string' && !cls.instructor.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+          // If instructor is not a UUID, use it directly (it might already be a name)
+          instructorName = cls.instructor;
+        }
+        
         return {
           id: cls.id,
           name: cls.name || 'Unnamed Class',
           dayOfWeek: cls.day_of_week,
           startTime: cls.start_time,
           endTime: cls.end_time,
-          instructor: cls.instructor || 'Not assigned',
+          instructor: instructorName,
           schedule,
           maxStudents: cls.max_students || 0
         };
