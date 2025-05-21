@@ -1,6 +1,7 @@
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, CreditCard, Gift, Bell, CalendarCheck, User, UserPlus, Users } from "lucide-react";
+import { Calendar, CreditCard, Gift, Bell, CalendarCheck, User, UserPlus, Users, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
@@ -10,7 +11,8 @@ import { Student } from "@/types/supabase";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNavigate } from "react-router-dom";
 import { StudentForm } from "@/components/students/StudentForm";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export function ParentDashboard() {
   const { profile } = useAuth();
@@ -22,6 +24,7 @@ export function ParentDashboard() {
   const [showStudentForm, setShowStudentForm] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [showStudentDetails, setShowStudentDetails] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   
   // Fetch students associated with the parent
   useEffect(() => {
@@ -81,6 +84,40 @@ export function ParentDashboard() {
   const handleStudentClick = (student: Student) => {
     setSelectedStudent(student);
     setShowStudentDetails(true);
+  };
+
+  // Function to handle removing a student
+  const handleRemoveStudent = async () => {
+    if (!selectedStudent) return;
+
+    try {
+      const { error } = await supabase
+        .from('students')
+        .delete()
+        .eq('id', selectedStudent.id);
+        
+      if (error) throw error;
+
+      toast({
+        title: "Student Removed",
+        description: `${selectedStudent.first_name} ${selectedStudent.last_name} has been removed from your account.`,
+      });
+
+      // Close dialogs and refresh student list
+      setShowDeleteConfirm(false);
+      setShowStudentDetails(false);
+      setSelectedStudent(null);
+
+      // Update students list
+      setStudents(students.filter(s => s.id !== selectedStudent.id));
+    } catch (error: any) {
+      console.error('Error removing student:', error.message);
+      toast({
+        title: "Error",
+        description: "Failed to remove student. Please try again.",
+        variant: "destructive"
+      });
+    }
   };
   
   // Function to get initials for avatar
@@ -158,7 +195,7 @@ export function ParentDashboard() {
 
       {/* Student Details Dialog */}
       <Dialog open={showStudentDetails} onOpenChange={setShowStudentDetails}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{selectedStudent?.first_name} {selectedStudent?.last_name}</DialogTitle>
             <DialogDescription>
@@ -166,7 +203,7 @@ export function ParentDashboard() {
             </DialogDescription>
           </DialogHeader>
           {selectedStudent && (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div className="flex items-center space-x-4">
                 <Avatar className="h-16 w-16">
                   {selectedStudent.avatar_url ? (
@@ -196,24 +233,57 @@ export function ParentDashboard() {
                   <p className="text-sm font-medium text-muted-foreground">Relationship</p>
                   <p>{selectedStudent.relationship || 'Not provided'}</p>
                 </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Email</p>
+                  <p>{selectedStudent.email || 'Not provided'}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Phone</p>
+                  <p>{selectedStudent.phone || 'Not provided'}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-sm font-medium text-muted-foreground">Address</p>
+                  <p>{selectedStudent.address ? selectedStudent.address : 'Not provided'}{selectedStudent.city ? `, ${selectedStudent.city}` : ''}{selectedStudent.state ? `, ${selectedStudent.state}` : ''}{selectedStudent.zip ? ` ${selectedStudent.zip}` : ''}</p>
+                </div>
                 <div className="col-span-2">
                   <p className="text-sm font-medium text-muted-foreground">Medical Information</p>
                   <p>{selectedStudent.medical_info || 'None provided'}</p>
                 </div>
               </div>
               
-              <div className="pt-4">
+              <DialogFooter className="pt-4">
                 <Button 
-                  onClick={() => navigate(`/parent-portal?tab=students`)}
-                  className="w-full"
+                  variant="destructive" 
+                  onClick={() => setShowDeleteConfirm(true)} 
+                  className="w-full sm:w-auto"
                 >
-                  View All Student Information
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Remove Student
                 </Button>
-              </div>
+              </DialogFooter>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove student from account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove {selectedStudent?.first_name} {selectedStudent?.last_name} from your account? 
+              This will remove all their information and class enrollments.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRemoveStudent} className="bg-destructive text-destructive-foreground">
+              Remove Student
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Your Students Section */}
       <Card>

@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PlusCircle, Pencil, Trash2 } from "lucide-react";
 import { StudentForm } from "@/components/students/StudentForm";
 import { Student } from "@/types/supabase";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -15,6 +17,7 @@ export function StudentsTab() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const { profile } = useAuth();
   const { toast } = useToast();
 
@@ -59,16 +62,14 @@ export function StudentsTab() {
     setShowAddForm(false);
   };
 
-  const handleDeleteStudent = async (studentId: string) => {
-    if (!confirm('Are you sure you want to delete this student? This action cannot be undone.')) {
-      return;
-    }
+  const handleDeleteStudent = async () => {
+    if (!selectedStudent) return;
 
     try {
       const { error } = await supabase
         .from('students')
         .delete()
-        .eq('id', studentId);
+        .eq('id', selectedStudent.id);
 
       if (error) throw error;
 
@@ -77,8 +78,10 @@ export function StudentsTab() {
         description: "The student has been removed from your account.",
       });
 
-      // Refresh student list
+      // Close dialogs and refresh student list
+      setShowDeleteConfirm(false);
       fetchStudents();
+      setSelectedStudent(null);
     } catch (error: any) {
       console.error('Error deleting student:', error.message);
       toast({
@@ -139,6 +142,25 @@ export function StudentsTab() {
 
   return (
     <div className="space-y-6">
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to delete this student?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently remove the student from your account
+              and all associated data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteStudent} className="bg-destructive text-destructive-foreground">
+              Delete Student
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Your Students</CardTitle>
@@ -186,7 +208,10 @@ export function StudentsTab() {
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          onClick={() => handleDeleteStudent(student.id)}
+                          onClick={() => {
+                            setSelectedStudent(student);
+                            setShowDeleteConfirm(true);
+                          }}
                           className="h-8 w-8 p-0 text-destructive hover:text-destructive-foreground hover:bg-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
