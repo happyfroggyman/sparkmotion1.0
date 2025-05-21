@@ -11,7 +11,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
@@ -125,16 +124,14 @@ const Students = () => {
       
       {/* New Student Dialog */}
       <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
-        <DialogContent className="sm:max-w-4xl">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Student</DialogTitle>
             <DialogDescription>
               Register a new student to the system
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="h-[65vh] pr-4">
-            <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
-          </ScrollArea>
+          <StudentForm onSuccess={handleStudentAdded} onCancel={() => setIsAddingStudent(false)} />
         </DialogContent>
       </Dialog>
     </DashboardLayout>
