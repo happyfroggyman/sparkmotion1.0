@@ -27,8 +27,8 @@ const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          <BrowserRouter>
+        <BrowserRouter>
+          <AuthProvider>
             <LayoutProvider>
               <MessageProvider>
                 <CartProvider>
@@ -69,8 +69,8 @@ const App: React.FC = () => {
                 </CartProvider>
               </MessageProvider>
             </LayoutProvider>
-          </BrowserRouter>
-        </AuthProvider>
+          </AuthProvider>
+        </BrowserRouter>
       </ThemeProvider>
     </QueryClientProvider>
   );
