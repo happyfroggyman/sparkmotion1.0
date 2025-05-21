@@ -9,9 +9,9 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, CreditCard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCart, CartItem } from "@/contexts/CartContext";
+import { useCart, CartItem, CartProvider } from "@/contexts/CartContext";
 
-const CheckoutPage = () => {
+const CheckoutPageContent = () => {
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -267,6 +267,14 @@ const CheckoutPage = () => {
         </Card>
       </div>
     </div>
+  );
+};
+
+const CheckoutPage = () => {
+  return (
+    <CartProvider>
+      <CheckoutPageContent />
+    </CartProvider>
   );
 };
 
