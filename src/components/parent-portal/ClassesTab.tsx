@@ -57,39 +57,41 @@ export function ClassesTab() {
 
     setLoadingClasses(true);
     try {
-      // Updated query to join with users table to get instructor names
-      const { data, error } = await supabase
+      // First get the classes data
+      const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select(`
-          id, 
-          name, 
-          day_of_week, 
-          start_time, 
-          end_time, 
-          instructor,
-          max_students,
-          users!classes_instructor_fkey (
-            first_name,
-            last_name
-          )
-        `)
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students')
         .eq('gym_id', profile.gym_id);
         
-      if (error) throw error;
+      if (classError) throw classError;
       
-      // Transform the data into the format we need
-      const formattedClasses = data.map(cls => {
+      // For each class, get the instructor information
+      const formattedClasses = await Promise.all(classData.map(async (cls) => {
         // Format the class schedule
         const schedule = cls.day_of_week ? 
           `${cls.day_of_week}s, ${formatTime(cls.start_time)} - ${formatTime(cls.end_time)}` : 
           'Schedule not available';
         
-        // Get instructor name from the joined users data
+        // Default instructor name
         let instructorName = 'Not assigned';
-        if (cls.users) {
-          instructorName = `${cls.users.first_name || ''} ${cls.users.last_name || ''}`.trim();
-          if (!instructorName) {
-            instructorName = 'Not assigned';
+        
+        // Only try to fetch instructor if the ID exists
+        if (cls.instructor) {
+          try {
+            const { data: instructorData, error: instructorError } = await supabase
+              .from('users')
+              .select('first_name, last_name')
+              .eq('id', cls.instructor)
+              .maybeSingle();
+              
+            if (!instructorError && instructorData) {
+              instructorName = `${instructorData.first_name || ''} ${instructorData.last_name || ''}`.trim();
+              if (!instructorName) {
+                instructorName = 'Not assigned';
+              }
+            }
+          } catch (error) {
+            console.error('Error fetching instructor data:', error);
           }
         }
         
@@ -103,7 +105,7 @@ export function ClassesTab() {
           schedule,
           maxStudents: cls.max_students || 0
         };
-      });
+      }));
       
       setClasses(formattedClasses);
     } catch (error: any) {

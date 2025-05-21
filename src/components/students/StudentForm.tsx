@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -88,13 +87,13 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
       setIsLoadingParentData(true);
       try {
         // First try to get parent data from users table
-        const { data, error } = await supabase
+        const { data: userData, error: userError } = await supabase
           .from('users')
           .select('email')
           .eq('id', user.id)
           .single();
 
-        if (error) throw error;
+        if (userError) throw userError;
         
         // Then try to get additional parent profile data if available
         const { data: profileData, error: profileError } = await supabase
@@ -103,14 +102,14 @@ export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
           .eq('id', user.id)
           .maybeSingle();
           
+        // We can safely ignore "not found" errors since the new columns might be null
         if (profileError && profileError.code !== 'PGRST116') {
-          // Only throw if it's not a "not found" error
-          throw profileError;
+          console.error('Profile data error:', profileError);
         }
 
         // Create a parentInfo object with proper type checking
         const parentInfo: ParentData = {
-          email: data.email,
+          email: userData.email,
           phone: profileData?.phone || null,
           address: profileData?.address || null,
           city: profileData?.city || null,

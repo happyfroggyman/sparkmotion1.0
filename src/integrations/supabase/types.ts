@@ -595,25 +595,40 @@ export type Database = {
       }
       profiles: {
         Row: {
+          address: string | null
           avatar_url: string | null
+          city: string | null
           first_name: string | null
           id: string
           last_name: string | null
+          phone: string | null
           role: string | null
+          state: string | null
+          zip: string | null
         }
         Insert: {
+          address?: string | null
           avatar_url?: string | null
+          city?: string | null
           first_name?: string | null
           id: string
           last_name?: string | null
+          phone?: string | null
           role?: string | null
+          state?: string | null
+          zip?: string | null
         }
         Update: {
+          address?: string | null
           avatar_url?: string | null
+          city?: string | null
           first_name?: string | null
           id?: string
           last_name?: string | null
+          phone?: string | null
           role?: string | null
+          state?: string | null
+          zip?: string | null
         }
         Relationships: []
       }
