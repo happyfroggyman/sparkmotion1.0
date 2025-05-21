@@ -1,12 +1,63 @@
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, CreditCard, Gift, Bell, CalendarCheck, User } from "lucide-react";
+import { Calendar, CreditCard, Gift, Bell, CalendarCheck, User, UserPlus, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { Student } from "@/types/supabase";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useNavigate } from "react-router-dom";
 
 export function ParentDashboard() {
   const { profile } = useAuth();
+  const { toast } = useToast();
+  const navigate = useNavigate();
   const currentDate = new Date();
+  const [students, setStudents] = useState<Student[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  // Fetch students associated with the parent
+  useEffect(() => {
+    const fetchStudents = async () => {
+      if (!profile?.id) return;
+      
+      setIsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('students')
+          .select('*')
+          .eq('parent_id', profile.id);
+          
+        if (error) throw error;
+        
+        setStudents(data || []);
+      } catch (error: any) {
+        console.error('Error fetching students:', error.message);
+        toast({
+          title: "Error",
+          description: "Failed to fetch student information.",
+          variant: "destructive"
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    fetchStudents();
+  }, [profile?.id, toast]);
+  
+  // Function to handle adding a new student
+  const handleAddStudent = () => {
+    navigate('/parent-portal?tab=students');
+  };
+  
+  // Function to get initials for avatar
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
   
   // Mock data for upcoming events and payments
   const upcomingClasses = [
@@ -47,6 +98,79 @@ export function ParentDashboard() {
           </Card>
         ))}
       </div>
+
+      {/* New Section: Your Students */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center">
+            <Users className="mr-2 h-5 w-5" />
+            Your Students
+          </CardTitle>
+          <CardDescription>Students associated with your account</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex justify-center py-4">
+              <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+            </div>
+          ) : students.length > 0 ? (
+            <div className="space-y-4">
+              {students.map((student) => (
+                <div key={student.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
+                  <div className="flex items-center space-x-3">
+                    <Avatar>
+                      {student.avatar_url ? (
+                        <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
+                      ) : (
+                        <AvatarFallback>
+                          {getInitials(student.first_name, student.last_name)}
+                        </AvatarFallback>
+                      )}
+                    </Avatar>
+                    <div>
+                      <p className="font-medium">{student.first_name} {student.last_name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {student.skill_level ? `Skill Level: ${student.skill_level}` : 'No skill level set'}
+                      </p>
+                    </div>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => navigate(`/parent-portal?tab=students`)}
+                  >
+                    View Details
+                  </Button>
+                </div>
+              ))}
+              <div className="pt-2 text-center">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleAddStudent} 
+                  className="flex items-center gap-2"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Add Another Student
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="py-8 text-center">
+              <Users className="mx-auto h-12 w-12 text-muted-foreground opacity-50 mb-4" />
+              <h3 className="text-lg font-medium mb-2">No students registered</h3>
+              <p className="text-muted-foreground mb-4">You haven't registered any students yet.</p>
+              <Button 
+                onClick={handleAddStudent} 
+                className="flex items-center gap-2"
+              >
+                <UserPlus className="h-4 w-4" />
+                Register Student
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
