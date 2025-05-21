@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +10,7 @@ import { StudentForm } from "@/components/students/StudentForm";
 import { Student } from "@/types/supabase";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -49,6 +49,11 @@ export function StudentsTab() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Get student initials for avatar fallback
+  const getStudentInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
   };
 
   const handleAddStudent = () => {
@@ -192,7 +197,17 @@ export function StudentsTab() {
                 {students.map((student) => (
                   <TableRow key={student.id}>
                     <TableCell className="font-medium">
-                      {student.first_name} {student.last_name}
+                      <div className="flex items-center space-x-3">
+                        <Avatar>
+                          {student.avatar_url ? (
+                            <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
+                          ) : null}
+                          <AvatarFallback>
+                            {getStudentInitials(student.first_name, student.last_name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span>{student.first_name} {student.last_name}</span>
+                      </div>
                     </TableCell>
                     <TableCell>{student.date_of_birth || 'Not provided'}</TableCell>
                     <TableCell>{student.gender || 'Not provided'}</TableCell>
