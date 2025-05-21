@@ -8,7 +8,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { MessageProvider } from '@/contexts/MessageContext';
 import { CartProvider } from '@/contexts/CartContext';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import ProtectedRoute from '@/components/auth/ProtectedRoute';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 
 // Lazy loading pages for better performance
 const Index = lazy(() => import('@/pages/Index'));
