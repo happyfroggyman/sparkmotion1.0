@@ -1,4 +1,3 @@
-
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Calendar, CreditCard, Gift, Bell, CalendarCheck, User, UserPlus, Users } from "lucide-react";
@@ -10,6 +9,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Student } from "@/types/supabase";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNavigate } from "react-router-dom";
+import { StudentForm } from "@/components/students/StudentForm";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export function ParentDashboard() {
   const { profile } = useAuth();
@@ -18,6 +19,7 @@ export function ParentDashboard() {
   const currentDate = new Date();
   const [students, setStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showStudentForm, setShowStudentForm] = useState(false);
   
   // Fetch students associated with the parent
   useEffect(() => {
@@ -51,7 +53,26 @@ export function ParentDashboard() {
   
   // Function to handle adding a new student
   const handleAddStudent = () => {
-    navigate('/parent-portal?tab=students');
+    setShowStudentForm(true);
+  };
+  
+  // Function to handle successful student registration
+  const handleStudentFormSuccess = () => {
+    setShowStudentForm(false);
+    // Refresh the student list
+    if (profile?.id) {
+      supabase
+        .from('students')
+        .select('*')
+        .eq('parent_id', profile.id)
+        .then(({ data, error }) => {
+          if (error) {
+            console.error('Error refreshing students:', error.message);
+            return;
+          }
+          setStudents(data || []);
+        });
+    }
   };
   
   // Function to get initials for avatar
@@ -99,7 +120,23 @@ export function ParentDashboard() {
         ))}
       </div>
 
-      {/* New Section: Your Students */}
+      {/* Student Registration Form Dialog */}
+      <Dialog open={showStudentForm} onOpenChange={setShowStudentForm}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Register New Student</DialogTitle>
+            <DialogDescription>
+              Fill in the following information to register a new student.
+            </DialogDescription>
+          </DialogHeader>
+          <StudentForm 
+            onSuccess={handleStudentFormSuccess} 
+            onCancel={() => setShowStudentForm(false)} 
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Your Students Section */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center">
