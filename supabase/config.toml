@@ -55,3 +55,6 @@ verify_jwt = true
 
 [functions.verify-payment]
 verify_jwt = true
+
+[functions.connect-stripe]
+verify_jwt = true

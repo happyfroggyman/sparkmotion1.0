@@ -2,19 +2,41 @@
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar, ClipboardCheck, List, PartyPopper } from "lucide-react";
+import { Calendar, ClipboardCheck, List, PartyPopper, CreditCard } from "lucide-react";
 import { ClassScheduler } from '@/components/classes/ClassScheduler';
 import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
 import { ClassTypesTab } from '@/components/classes/ClassTypesTab';
 import { EventsTab } from '@/components/classes/EventsTab';
-import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { PaymentProcessingTab } from '@/components/classes/PaymentProcessingTab';
+import { useState, useEffect } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useToast } from "@/hooks/use-toast";
 
 const ClassScheduling = () => {
-  // Get the current location to determine if we need to set a specific active tab
+  // Get the current location and search params to determine if we need to set a specific active tab
   const location = useLocation();
-  const defaultTab = location.state?.activeTab || "schedule";
+  const [searchParams] = useSearchParams();
+  const tabFromQuery = searchParams.get('tab');
+  const stripeSuccess = searchParams.get('stripe_success') === 'true';
+  
+  // Set default tab from location state or query param or default to "schedule"
+  const defaultTab = tabFromQuery || 
+                    (location.state?.activeTab) || 
+                    "schedule";
+  
   const [activeTab, setActiveTab] = useState(defaultTab);
+  const { toast } = useToast();
+
+  // Show success toast if returning from Stripe Connect with success flag
+  useEffect(() => {
+    if (stripeSuccess) {
+      toast({
+        title: "Stripe Connected Successfully",
+        description: "Your Stripe account has been successfully connected. You can now process payments.",
+        duration: 5000,
+      });
+    }
+  }, [stripeSuccess, toast]);
 
   return (
     <DashboardLayout>
@@ -26,7 +48,7 @@ const ClassScheduling = () => {
       </div>
 
       <Tabs defaultValue="schedule" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-4 w-full max-w-md mb-8">
+        <TabsList className="grid grid-cols-5 w-full max-w-md mb-8">
           <TabsTrigger value="schedule" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">Schedule</span>
@@ -42,6 +64,10 @@ const ClassScheduling = () => {
           <TabsTrigger value="types" className="flex items-center gap-2">
             <List className="h-4 w-4" />
             <span className="hidden sm:inline">Class Types</span>
+          </TabsTrigger>
+          <TabsTrigger value="payment" className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4" />
+            <span className="hidden sm:inline">Payment</span>
           </TabsTrigger>
         </TabsList>
 
@@ -109,6 +135,23 @@ const ClassScheduling = () => {
             </CardHeader>
             <CardContent>
               <ClassTypesTab />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="payment" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
+                Payment Processing
+              </CardTitle>
+              <CardDescription>
+                Connect Stripe and manage payment processing for classes and events
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PaymentProcessingTab />
             </CardContent>
           </Card>
         </TabsContent>
