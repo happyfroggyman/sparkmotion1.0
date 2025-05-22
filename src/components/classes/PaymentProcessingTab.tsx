@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,20 @@ export function PaymentProcessingTab() {
   useEffect(() => {
     checkStripeConnection();
     fetchPayments();
+    
+    // Check for stripe_success parameter in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('stripe_success') === 'true') {
+      toast({
+        title: "Success!",
+        description: "Your Stripe account has been connected successfully.",
+        variant: "default"
+      });
+      // Remove the parameter from URL to prevent showing the message on page refresh
+      const newUrl = window.location.pathname + '?tab=payment';
+      window.history.replaceState({}, document.title, newUrl);
+      checkStripeConnection(); // Refresh the connection status
+    }
   }, []);
 
   const checkStripeConnection = async () => {
