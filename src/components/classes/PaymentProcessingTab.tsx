@@ -61,7 +61,7 @@ export function PaymentProcessingTab() {
   const handleConnectStripe = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('/api/connect-stripe', {
+      const response = await fetch('/functions/v1/connect-stripe', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
