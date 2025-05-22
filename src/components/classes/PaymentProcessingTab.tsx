@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,22 +60,34 @@ export function PaymentProcessingTab() {
   const handleConnectStripe = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('/functions/v1/connect-stripe', {
-        method: 'POST',
+      // Get session token
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionToken = sessionData.session?.access_token;
+
+      if (!sessionToken) {
+        throw new Error('Not authenticated');
+      }
+
+      // Call the Supabase function directly
+      const { data, error } = await supabase.functions.invoke('connect-stripe', {
+        body: JSON.stringify({ gymId: profile?.gym_id }),
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${await supabase.auth.getSession().then(res => res.data.session?.access_token)}`
-        },
-        body: JSON.stringify({ gymId: profile?.gym_id })
+          Authorization: `Bearer ${sessionToken}`
+        }
       });
       
-      if (!response.ok) {
-        throw new Error('Failed to connect to Stripe');
+      if (error) {
+        throw new Error(error.message || 'Failed to connect to Stripe');
       }
       
-      const { url } = await response.json();
-      window.location.href = url;
+      // Redirect to Stripe
+      if (data && data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error('Invalid response from server');
+      }
     } catch (error: any) {
+      console.error("Stripe connection error:", error);
       toast({
         title: "Error",
         description: error.message || "Failed to connect to Stripe",
