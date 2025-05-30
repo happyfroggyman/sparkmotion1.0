@@ -9,110 +9,110 @@ const corsHeaders = {
 };
 
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    console.log("Starting verify-payment function execution");
+    console.log("Starting payment verification");
     
-    // Create Supabase client with service role key
-    const supabaseAdmin = createClient(
+    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
+    const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
+
+    if (!stripeKey) {
+      console.error("Missing STRIPE_SECRET_KEY");
+      return new Response(
+        JSON.stringify({ error: "Missing Stripe configuration" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+      );
+    }
+
+    const stripe = new Stripe(stripeKey, {
+      apiVersion: "2023-10-16",
+    });
+
+    const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
       { auth: { persistSession: false } }
     );
 
-    // Get request data
-    let body;
-    try {
-      body = await req.json();
-      console.log("Request body received:", { hasSessionId: !!body.sessionId });
-    } catch (e) {
-      console.error("Failed to parse request JSON:", e);
-      return new Response(
-        JSON.stringify({ error: "Invalid JSON in request body" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
-      );
-    }
-    
-    const { sessionId } = body;
-    
-    if (!sessionId) {
-      console.error("No session ID provided");
-      return new Response(
-        JSON.stringify({ error: "Session ID is required" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
-      );
+    let event;
+
+    if (webhookSecret) {
+      // Webhook signature verification
+      const signature = req.headers.get("stripe-signature");
+      const body = await req.text();
+
+      if (!signature) {
+        console.error("Missing stripe-signature header");
+        return new Response(
+          JSON.stringify({ error: "Missing stripe-signature header" }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+        );
+      }
+
+      try {
+        event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+        console.log("Webhook signature verified successfully");
+      } catch (err) {
+        console.error("Webhook signature verification failed:", err.message);
+        return new Response(
+          JSON.stringify({ error: `Webhook signature verification failed: ${err.message}` }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+        );
+      }
+    } else {
+      // For testing without webhook signature
+      const body = await req.json();
+      event = body;
     }
 
-    // Initialize Stripe
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) {
-      console.error("STRIPE_SECRET_KEY environment variable is not set");
-      return new Response(
-        JSON.stringify({ error: "Stripe configuration missing" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
-      );
-    }
-    
-    const stripe = new Stripe(stripeKey, {
-      apiVersion: "2023-10-16",
-    });
+    console.log("Event type:", event.type);
 
-    // Retrieve the checkout session from Stripe
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    console.log("Retrieved session:", session.id, "status:", session.payment_status);
+    if (event.type === "checkout.session.completed") {
+      const session = event.data.object;
+      console.log("Processing checkout session:", session.id);
+      console.log("Session metadata:", session.metadata);
 
-    if (session.payment_status === "paid") {
       const userId = session.metadata?.user_id;
       const gymId = session.metadata?.gym_id;
       const classStudentMapRaw = session.metadata?.class_student_map;
 
       if (!userId || !gymId) {
-        console.error("Missing required metadata");
+        console.error("Missing required metadata:", { userId, gymId });
         return new Response(
           JSON.stringify({ error: "Missing required metadata" }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
         );
       }
 
-      // Update the order status to completed
-      const { error: orderUpdateError } = await supabaseAdmin
+      // Update order status
+      const { error: updateError } = await supabase
         .from("orders")
         .update({ status: "completed" })
-        .eq("stripe_session_id", sessionId);
+        .eq("stripe_session_id", session.id);
 
-      if (orderUpdateError) {
-        console.error("Error updating order:", orderUpdateError);
+      if (updateError) {
+        console.error("Error updating order:", updateError);
         return new Response(
-          JSON.stringify({ error: orderUpdateError.message }),
+          JSON.stringify({ error: updateError.message }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
         );
       }
 
-      console.log(`Order completed for session ${sessionId}`);
+      console.log("Order status updated to completed");
 
-      // Enroll children in classes based on class_student_map
+      // Process enrollments if class-student mappings exist
       if (classStudentMapRaw) {
-        const classStudentMap = JSON.parse(classStudentMapRaw);
-        console.log("Class-student mappings:", classStudentMap);
+        try {
+          const classStudentMap = JSON.parse(classStudentMapRaw);
+          console.log("Parsed class-student mappings:", classStudentMap);
 
-        for (const classId in classStudentMap) {
-          const studentId = classStudentMap[classId];
-          console.log(`Enrolling student ${studentId} in class ${classId}`);
+          for (const [classId, studentId] of Object.entries(classStudentMap)) {
+            console.log(`Enrolling student ${studentId} in class ${classId}`);
 
-          // Check if enrollment already exists
-          const { data: existingEnrollment } = await supabaseAdmin
-            .from("enrollments")
-            .select("id")
-            .eq("student_id", studentId)
-            .eq("class_id", classId)
-            .single();
-
-          if (!existingEnrollment) {
-            const { error: enrollmentError } = await supabaseAdmin
+            const { error: enrollmentError } = await supabase
               .from("enrollments")
               .insert({
                 student_id: studentId,
@@ -129,34 +129,28 @@ serve(async (req) => {
               );
             }
 
-            console.log(`Enrolled student ${studentId} in class ${classId}`);
-          } else {
-            console.log(`Student ${studentId} already enrolled in class ${classId}`);
+            console.log(`Successfully enrolled student ${studentId} in class ${classId}`);
           }
+        } catch (parseError) {
+          console.error("Error parsing class_student_map:", parseError);
+          return new Response(
+            JSON.stringify({ error: "Invalid class_student_map format" }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+          );
         }
+      } else {
+        console.log("No class_student_map found in metadata - no enrollments to process");
       }
-
-      return new Response(JSON.stringify({ 
-        success: true, 
-        message: "Payment verified and enrollments created" 
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      });
-    } else {
-      return new Response(JSON.stringify({ 
-        success: false, 
-        message: "Payment not completed" 
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 400,
-      });
     }
+
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
+
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    console.error("Payment verification error:", errorMessage);
-    
-    return new Response(JSON.stringify({ error: errorMessage }), {
+    console.error("Payment verification error:", error);
+    return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

@@ -136,6 +136,10 @@ serve(async (req) => {
       }
     });
 
+    console.log("Class-student map to be set in metadata:", classStudentMap);
+    const classStudentMapStr = JSON.stringify(classStudentMap);
+    console.log("Class-student map string length:", classStudentMapStr.length);
+
     // Create a one-time payment session
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -147,11 +151,12 @@ serve(async (req) => {
       metadata: {
         user_id: user.id,
         gym_id: items[0]?.gym_id || "",
-        class_student_map: JSON.stringify(classStudentMap), // Store class-student mappings
+        class_student_map: classStudentMapStr, // Store class-student mappings
       },
     });
 
     console.log("Created checkout session:", session.id);
+    console.log("Session metadata set:", session.metadata);
 
     // Create Supabase client with service role key for writing to the database
     const supabaseAdmin = createClient(
