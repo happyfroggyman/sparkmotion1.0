@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +16,7 @@ interface Student {
   last_name: string;
 }
 
-const CheckoutPage = () => {
+export const CheckoutPageComponent = () => {
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -390,4 +389,4 @@ const CheckoutPage = () => {
   );
 };
 
-export default CheckoutPage;
+export default CheckoutPageComponent;
