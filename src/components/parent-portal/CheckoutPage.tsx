@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, CreditCard, AlertCircle, CheckCircle } from "lucide-react";
+import { ArrowLeft, CreditCard, AlertCircle, CheckCircle, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart, CartItem, CartProvider } from "@/contexts/CartContext";
@@ -19,11 +19,15 @@ const CheckoutPageContent = () => {
   const { items, clearCart } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentCanceled, setPaymentCanceled] = useState(false);
+  const [isInIframe, setIsInIframe] = useState(false);
 
   // Get cart items from location state or the CartContext
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   
   useEffect(() => {
+    // Check if we're in an iframe
+    setIsInIframe(window.self !== window.top);
+    
     // Check for canceled payment
     if (searchParams.get('canceled') === 'true') {
       setPaymentCanceled(true);
@@ -93,8 +97,19 @@ const CheckoutPageContent = () => {
 
       console.log("Checkout session created successfully, redirecting to:", data.url);
 
-      // Redirect to Stripe checkout
-      window.location.href = data.url;
+      // If we're in an iframe (like Lovable preview), open in new tab
+      if (isInIframe) {
+        console.log("Opening Stripe checkout in new tab due to iframe context");
+        window.open(data.url, '_blank');
+        
+        toast({
+          title: "Redirecting to payment",
+          description: "Your payment page is opening in a new tab. Please complete your payment there.",
+        });
+      } else {
+        // Normal redirect for standalone pages
+        window.location.href = data.url;
+      }
     } catch (error: any) {
       console.error("Checkout error:", error);
       toast({
@@ -141,6 +156,16 @@ const CheckoutPageContent = () => {
           <AlertTitle>Payment Canceled</AlertTitle>
           <AlertDescription>
             Your previous payment attempt was canceled. You can try again when you're ready.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {isInIframe && (
+        <Alert className="mb-4">
+          <ExternalLink className="h-4 w-4" />
+          <AlertTitle>Payment in New Tab</AlertTitle>
+          <AlertDescription>
+            Your payment will open in a new tab for security. Please allow pop-ups if prompted.
           </AlertDescription>
         </Alert>
       )}
@@ -198,6 +223,13 @@ const CheckoutPageContent = () => {
                 <CheckCircle className="h-4 w-4 text-green-500" />
                 <p className="text-sm">Credit/Debit cards accepted</p>
               </div>
+
+              {isInIframe && (
+                <div className="flex items-center gap-2 rounded-lg border p-4 bg-blue-50">
+                  <ExternalLink className="h-4 w-4 text-blue-500" />
+                  <p className="text-sm">Payment will open in a new tab</p>
+                </div>
+              )}
             </div>
           </CardContent>
           <CardFooter>
@@ -214,6 +246,7 @@ const CheckoutPageContent = () => {
               ) : (
                 <>
                   <CreditCard className="mr-2 h-4 w-4" />
+                  {isInIframe && <ExternalLink className="mr-2 h-4 w-4" />}
                   Pay ${totalAmount.toFixed(2)} with Stripe
                 </>
               )}
