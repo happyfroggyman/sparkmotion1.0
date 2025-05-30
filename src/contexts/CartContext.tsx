@@ -27,21 +27,31 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<CartItem[]>([]);
 
   const addItem = (item: CartItem) => {
+    console.log("Adding item to cart:", item);
     // Check if item already exists to prevent duplicates
     if (!items.some(i => i.id === item.id && i.type === item.type)) {
-      setItems([...items, item]);
+      setItems(prev => {
+        const newItems = [...prev, item];
+        console.log("Cart after adding item:", newItems);
+        return newItems;
+      });
     }
   };
 
   const removeItem = (id: string, type: 'class' | 'event') => {
-    setItems(items.filter(item => !(item.id === id && item.type === type)));
+    console.log("Removing item from cart:", { id, type });
+    setItems(prev => {
+      const newItems = prev.filter(item => !(item.id === id && item.type === type));
+      console.log("Cart after removing item:", newItems);
+      return newItems;
+    });
   };
 
   const updateStudentForItem = (id: string, studentId: string) => {
     console.log("CartContext: updateStudentForItem called with:", { id, studentId });
-    console.log("CartContext: Current items before update:", items);
     
     setItems(prevItems => {
+      console.log("CartContext: Current items before update:", prevItems);
       const updatedItems = prevItems.map(item =>
         item.id === id ? { ...item, studentId } : item
       );
@@ -51,6 +61,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const clearCart = () => {
+    console.log("Clearing cart");
     setItems([]);
   };
 
