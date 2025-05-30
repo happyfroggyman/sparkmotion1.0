@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,12 +23,13 @@ const CheckoutPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { profile } = useAuth();
-  const { items, clearCart, updateStudentForItem } = useCart();
+  const { items, clearCart } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentCanceled, setPaymentCanceled] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
+  const [selectedStudents, setSelectedStudents] = useState<{ [itemId: string]: string }>({});
 
   // Get cart items from location state or the CartContext
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -98,13 +100,17 @@ const CheckoutPage = () => {
   };
 
   const handleStudentChange = (itemId: string, studentId: string) => {
+    console.log("Select onValueChange triggered:", { itemId, value: studentId });
     console.log("handleStudentChange called:", { itemId, studentId });
-    updateStudentForItem(itemId, studentId);
     
-    // Also update local state for immediate UI feedback
-    setCartItems(prev => prev.map(item => 
-      item.id === itemId ? { ...item, studentId } : item
-    ));
+    setSelectedStudents(prev => {
+      const updated = {
+        ...prev,
+        [itemId]: studentId
+      };
+      console.log("Updated selectedStudents:", updated);
+      return updated;
+    });
     
     console.log("Student selection updated for item:", itemId, "to student:", studentId);
   };
@@ -121,7 +127,7 @@ const CheckoutPage = () => {
 
     // Validate that a student is selected for each class
     for (const item of cartItems) {
-      if (item.type === 'class' && !item.studentId) {
+      if (item.type === 'class' && !selectedStudents[item.id]) {
         toast({
           title: "Student selection required",
           description: `Please select a child to enroll in ${item.name}`,
@@ -135,6 +141,7 @@ const CheckoutPage = () => {
 
     try {
       console.log("Starting checkout process with items:", cartItems);
+      console.log("Selected students:", selectedStudents);
 
       // Get the current session for authentication
       const { data: sessionData } = await supabase.auth.getSession();
@@ -144,17 +151,22 @@ const CheckoutPage = () => {
         throw new Error('Not authenticated');
       }
 
+      // Prepare items with selected students
+      const itemsWithStudents = cartItems.map(item => ({
+        id: item.id,
+        type: item.type,
+        name: item.name,
+        price: item.price,
+        studentId: item.type === 'class' ? selectedStudents[item.id] : undefined,
+        gym_id: item.gym_id
+      }));
+
+      console.log("Items with students for checkout:", itemsWithStudents);
+
       // Call our Supabase Edge Function to create a Stripe checkout session
       const { data, error } = await supabase.functions.invoke('create-checkout', {
         body: { 
-          items: cartItems.map(item => ({
-            id: item.id,
-            type: item.type,
-            name: item.name,
-            price: item.price,
-            studentId: item.studentId, // Include studentId for classes
-            gym_id: item.gym_id
-          }))
+          items: itemsWithStudents
         },
         headers: {
           Authorization: `Bearer ${sessionToken}`
@@ -294,7 +306,7 @@ const CheckoutPage = () => {
                         Enroll Child:
                       </label>
                       <Select
-                        value={item.studentId || ""}
+                        value={selectedStudents[item.id] || ""}
                         onValueChange={(value) => {
                           console.log("Select onValueChange triggered:", { itemId: item.id, value });
                           handleStudentChange(item.id, value);
@@ -316,9 +328,9 @@ const CheckoutPage = () => {
                           No children found. Please add a child to your account first.
                         </p>
                       )}
-                      {item.studentId && (
+                      {selectedStudents[item.id] && (
                         <p className="text-sm text-green-600">
-                          Selected: {students.find(s => s.id === item.studentId)?.first_name} {students.find(s => s.id === item.studentId)?.last_name}
+                          Selected: {students.find(s => s.id === selectedStudents[item.id])?.first_name} {students.find(s => s.id === selectedStudents[item.id])?.last_name}
                         </p>
                       )}
                     </div>

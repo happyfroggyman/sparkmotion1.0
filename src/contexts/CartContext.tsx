@@ -15,7 +15,6 @@ interface CartContextType {
   items: CartItem[];
   addItem: (item: CartItem) => void;
   removeItem: (id: string, type: 'class' | 'event') => void;
-  updateStudentForItem: (id: string, studentId: string) => void; // Added to update studentId
   clearCart: () => void;
   itemCount: number;
   totalAmount: number;
@@ -30,28 +29,18 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     // Check if item already exists to prevent duplicates
     if (!items.some(i => i.id === item.id && i.type === item.type)) {
       setItems([...items, item]);
+      console.log("Added item to cart:", item);
     }
   };
 
   const removeItem = (id: string, type: 'class' | 'event') => {
     setItems(items.filter(item => !(item.id === id && item.type === type)));
-  };
-
-  const updateStudentForItem = (id: string, studentId: string) => {
-    console.log("CartContext: updateStudentForItem called with:", { id, studentId });
-    console.log("CartContext: Current items before update:", items);
-    
-    setItems(prevItems => {
-      const updatedItems = prevItems.map(item =>
-        item.id === id ? { ...item, studentId } : item
-      );
-      console.log("CartContext: Updated items:", updatedItems);
-      return updatedItems;
-    });
+    console.log("Removed item from cart:", { id, type });
   };
 
   const clearCart = () => {
     setItems([]);
+    console.log("Cart cleared");
   };
 
   const itemCount = items.length;
@@ -62,7 +51,6 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       items, 
       addItem, 
       removeItem, 
-      updateStudentForItem,
       clearCart, 
       itemCount, 
       totalAmount 
