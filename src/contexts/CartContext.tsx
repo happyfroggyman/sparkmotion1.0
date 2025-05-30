@@ -7,12 +7,15 @@ export interface CartItem {
   name: string;
   price: number;
   schedule?: string;
+  gym_id?: string; // Added to store gym_id for each item
+  studentId?: string; // Added to store the selected child for each item
 }
 
 interface CartContextType {
   items: CartItem[];
   addItem: (item: CartItem) => void;
   removeItem: (id: string, type: 'class' | 'event') => void;
+  updateStudentForItem: (id: string, studentId: string) => void; // Added to update studentId
   clearCart: () => void;
   itemCount: number;
   totalAmount: number;
@@ -34,6 +37,12 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     setItems(items.filter(item => !(item.id === id && item.type === type)));
   };
 
+  const updateStudentForItem = (id: string, studentId: string) => {
+    setItems(items.map(item =>
+      item.id === id ? { ...item, studentId } : item
+    ));
+  };
+
   const clearCart = () => {
     setItems([]);
   };
@@ -46,6 +55,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       items, 
       addItem, 
       removeItem, 
+      updateStudentForItem,
       clearCart, 
       itemCount, 
       totalAmount 

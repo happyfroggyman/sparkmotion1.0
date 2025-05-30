@@ -9,6 +9,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart, CartItem, CartProvider } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
 
 const CheckoutPageContent = () => {
   const { toast } = useToast();
@@ -16,10 +23,12 @@ const CheckoutPageContent = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { profile } = useAuth();
-  const { items, clearCart } = useCart();
+  const { items, clearCart, updateStudentForItem } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentCanceled, setPaymentCanceled] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [studentsLoading, setStudentsLoading] = useState(true);
 
   // Get cart items from location state or the CartContext
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -48,6 +57,35 @@ const CheckoutPageContent = () => {
     }
   }, [items, location.state, searchParams, toast]);
 
+  // Fetch the parent's children
+  useEffect(() => {
+    const fetchStudents = async () => {
+      if (!profile?.id) return;
+      setStudentsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('students')
+          .select('id, first_name, last_name')
+          .eq('parent_id', profile.id);
+
+        if (error) throw error;
+
+        setStudents(data || []);
+      } catch (err: any) {
+        console.error("Error fetching students:", err);
+        toast({
+          title: "Error",
+          description: "Failed to load children. Please try again.",
+          variant: "destructive"
+        });
+      } finally {
+        setStudentsLoading(false);
+      }
+    };
+
+    fetchStudents();
+  }, [profile?.id, toast]);
+
   const totalAmount = cartItems.reduce((sum, item) => sum + (item.price || 0), 0);
 
   const handleGoBack = () => {
@@ -62,6 +100,18 @@ const CheckoutPageContent = () => {
         variant: "destructive"
       });
       return;
+    }
+
+    // Validate that a student is selected for each class
+    for (const item of cartItems) {
+      if (item.type === 'class' && !item.studentId) {
+        toast({
+          title: "Student selection required",
+          description: `Please select a child to enroll in ${item.name}`,
+          variant: "destructive"
+        });
+        return;
+      }
     }
 
     setIsProcessing(true);
@@ -79,7 +129,16 @@ const CheckoutPageContent = () => {
 
       // Call our Supabase Edge Function to create a Stripe checkout session
       const { data, error } = await supabase.functions.invoke('create-checkout', {
-        body: { items: cartItems },
+        body: { 
+          items: cartItems.map(item => ({
+            id: item.id,
+            type: item.type,
+            name: item.name,
+            price: item.price,
+            studentId: item.studentId, // Include studentId for classes
+            gym_id: item.gym_id
+          }))
+        },
         headers: {
           Authorization: `Bearer ${sessionToken}`
         }
@@ -120,6 +179,22 @@ const CheckoutPageContent = () => {
       setIsProcessing(false);
     }
   };
+
+  if (studentsLoading) {
+    return (
+      <Card className="w-full">
+        <CardHeader>
+          <CardTitle>Checkout</CardTitle>
+          <CardDescription>Loading children...</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-center py-6 text-muted-foreground">
+            Loading your children...
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (cartItems.length === 0) {
     return (
@@ -174,24 +249,55 @@ const CheckoutPageContent = () => {
         <Card>
           <CardHeader>
             <CardTitle>Order Summary</CardTitle>
-            <CardDescription>Review your items before checkout</CardDescription>
+            <CardDescription>Review your items and select children for enrollment</CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-4">
+            <ul className="space-y-6">
               {cartItems.map((item, index) => (
-                <li key={index} className="flex justify-between items-center border-b pb-3">
-                  <div>
-                    <p className="font-medium">{item.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {item.schedule || ''}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
-                    </p>
+                <li key={index} className="border-b pb-4 space-y-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-medium">{item.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.schedule || ''}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold">${item.price.toFixed(2)}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-semibold">${item.price.toFixed(2)}</p>
-                  </div>
+                  
+                  {/* Child selection for classes only */}
+                  {item.type === 'class' && (
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-gray-700">
+                        Enroll Child:
+                      </label>
+                      <Select
+                        value={item.studentId || ""}
+                        onValueChange={(value) => updateStudentForItem(item.id, value)}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select a child" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {students.map((student) => (
+                            <SelectItem key={student.id} value={student.id}>
+                              {student.first_name} {student.last_name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {students.length === 0 && (
+                        <p className="text-sm text-orange-600">
+                          No children found. Please add a child to your account first.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -236,7 +342,7 @@ const CheckoutPageContent = () => {
             <Button 
               onClick={handleStripeCheckout} 
               className="w-full" 
-              disabled={isProcessing}
+              disabled={isProcessing || students.length === 0}
             >
               {isProcessing ? (
                 <>

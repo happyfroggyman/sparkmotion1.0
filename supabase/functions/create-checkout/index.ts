@@ -46,6 +46,17 @@ serve(async (req) => {
       );
     }
 
+    // Validate that classes have student selections
+    for (const item of items) {
+      if (item.type === 'class' && !item.studentId) {
+        console.error("Missing studentId for class item:", item);
+        return new Response(
+          JSON.stringify({ error: `A student must be selected for class: ${item.name}` }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+        );
+      }
+    }
+
     // Authenticate the user
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
@@ -109,6 +120,14 @@ serve(async (req) => {
     // Calculate total amount
     const totalAmount = items.reduce((sum, item) => sum + item.price * 100, 0);
 
+    // Create metadata with class-student mappings
+    const classStudentMap: { [key: string]: string } = {};
+    items.forEach((item: { id: string; type: string; studentId?: string }) => {
+      if (item.type === 'class' && item.studentId) {
+        classStudentMap[item.id] = item.studentId;
+      }
+    });
+
     // Create a one-time payment session
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -117,6 +136,11 @@ serve(async (req) => {
       mode: "payment",
       success_url: `${req.headers.get("origin")}/parent-portal?success=true`,
       cancel_url: `${req.headers.get("origin")}/checkout?canceled=true`,
+      metadata: {
+        user_id: user.id,
+        gym_id: items[0]?.gym_id || "",
+        class_student_map: JSON.stringify(classStudentMap), // Store class-student mappings
+      },
     });
 
     console.log("Created checkout session:", session.id);
@@ -142,7 +166,7 @@ serve(async (req) => {
     // Record the order in the database
     await supabaseAdmin.from("orders").insert({
       user_id: user.id,
-      gym_id: userProfile?.gym_id || null,
+      gym_id: userProfile?.gym_id || items[0]?.gym_id || null,
       stripe_session_id: session.id,
       amount_total: Math.round(totalAmount),
       status: "pending",

@@ -20,6 +20,7 @@ interface ClassInfo {
   instructor: string;
   schedule: string;
   maxStudents: number;
+  gym_id?: string; // Added gym_id
 }
 
 interface EventInfo {
@@ -44,6 +45,7 @@ interface ClassData {
   end_time: string;
   instructor: string;
   max_students: number;
+  gym_id: string; // Added gym_id
 }
 
 export function ClassesTab() {
@@ -68,10 +70,10 @@ export function ClassesTab() {
 
     setLoadingClasses(true);
     try {
-      // First get the classes data without trying to join with users
+      // First get the classes data with gym_id
       const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students')
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, gym_id')
         .eq('gym_id', profile.gym_id);
         
       if (classError) throw classError;
@@ -118,7 +120,8 @@ export function ClassesTab() {
           endTime: cls.end_time,
           instructor: instructorName,
           schedule,
-          maxStudents: cls.max_students || 0
+          maxStudents: cls.max_students || 0,
+          gym_id: cls.gym_id // Include gym_id
         };
       }));
       
@@ -193,7 +196,8 @@ export function ClassesTab() {
         type: 'class',
         name: classItem.name,
         price: 0, // Assuming classes are free or price is determined later
-        schedule: classItem.schedule
+        schedule: classItem.schedule,
+        gym_id: classItem.gym_id // Include gym_id
       });
       toast({
         title: "Added to Cart",
