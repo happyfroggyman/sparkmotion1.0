@@ -634,6 +634,33 @@ export type Database = {
           },
         ]
       }
+      pending_enrollments: {
+        Row: {
+          class_id: string
+          created_at: string | null
+          gym_id: string
+          id: string
+          session_id: string
+          student_id: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string | null
+          gym_id: string
+          id?: string
+          session_id: string
+          student_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string | null
+          gym_id?: string
+          id?: string
+          session_id?: string
+          student_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           address: string | null

@@ -103,43 +103,101 @@ serve(async (req) => {
 
       console.log("Order status updated to completed");
 
-      // Process enrollments if class-student mappings exist
-      if (classStudentMapRaw) {
-        try {
-          const classStudentMap = JSON.parse(classStudentMapRaw);
-          console.log("Parsed class-student mappings:", classStudentMap);
+      // First, try to get enrollments from pending_enrollments table
+      const { data: pendingEnrollments, error: fetchError } = await supabase
+        .from("pending_enrollments")
+        .select("class_id, student_id, gym_id")
+        .eq("session_id", session.id);
 
-          for (const [classId, studentId] of Object.entries(classStudentMap)) {
-            console.log(`Enrolling student ${studentId} in class ${classId}`);
+      if (fetchError) {
+        console.error("Error fetching pending enrollments:", fetchError);
+        return new Response(
+          JSON.stringify({ error: "Failed to fetch pending enrollments: " + fetchError.message }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+        );
+      }
 
-            const { error: enrollmentError } = await supabase
-              .from("enrollments")
-              .insert({
-                student_id: studentId,
-                class_id: classId,
-                gym_id: gymId,
-                start_date: new Date().toISOString().split('T')[0], // Today's date
-              });
+      console.log("Pending enrollments fetched:", pendingEnrollments);
 
-            if (enrollmentError) {
-              console.error(`Error enrolling student ${studentId} in class ${classId}:`, enrollmentError);
-              return new Response(
-                JSON.stringify({ error: enrollmentError.message }),
-                { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
-              );
-            }
+      if (pendingEnrollments && pendingEnrollments.length > 0) {
+        // Process enrollments from pending_enrollments table
+        for (const enrollment of pendingEnrollments) {
+          const { class_id, student_id, gym_id } = enrollment;
+          console.log(`Enrolling student ${student_id} in class ${class_id}`);
 
-            console.log(`Successfully enrolled student ${studentId} in class ${classId}`);
+          const { error: enrollmentError } = await supabase
+            .from("enrollments")
+            .insert({
+              student_id,
+              class_id,
+              gym_id,
+              start_date: new Date().toISOString().split('T')[0], // Today's date
+            });
+
+          if (enrollmentError) {
+            console.error(`Error enrolling student ${student_id} in class ${class_id}:`, enrollmentError);
+            return new Response(
+              JSON.stringify({ error: enrollmentError.message }),
+              { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+            );
           }
-        } catch (parseError) {
-          console.error("Error parsing class_student_map:", parseError);
-          return new Response(
-            JSON.stringify({ error: "Invalid class_student_map format" }),
-            { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
-          );
+
+          console.log(`Successfully enrolled student ${student_id} in class ${class_id}`);
+        }
+
+        // Clean up pending enrollments after successful processing
+        const { error: deleteError } = await supabase
+          .from("pending_enrollments")
+          .delete()
+          .eq("session_id", session.id);
+
+        if (deleteError) {
+          console.error("Error deleting pending enrollments:", deleteError);
+          // Log the error but don't fail the webhook, as enrollment is complete
+        } else {
+          console.log("Deleted pending enrollments for session:", session.id);
         }
       } else {
-        console.log("No class_student_map found in metadata - no enrollments to process");
+        console.log("No pending enrollments found, trying metadata fallback");
+
+        // Fallback to metadata-based enrollments
+        if (classStudentMapRaw) {
+          try {
+            const classStudentMap = JSON.parse(classStudentMapRaw);
+            console.log("Parsed class-student mappings from metadata:", classStudentMap);
+
+            for (const [classId, studentId] of Object.entries(classStudentMap)) {
+              console.log(`Enrolling student ${studentId} in class ${classId} (via metadata)`);
+
+              const { error: enrollmentError } = await supabase
+                .from("enrollments")
+                .insert({
+                  student_id: studentId,
+                  class_id: classId,
+                  gym_id: gymId,
+                  start_date: new Date().toISOString().split('T')[0], // Today's date
+                });
+
+              if (enrollmentError) {
+                console.error(`Error enrolling student ${studentId} in class ${classId}:`, enrollmentError);
+                return new Response(
+                  JSON.stringify({ error: enrollmentError.message }),
+                  { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+                );
+              }
+
+              console.log(`Successfully enrolled student ${studentId} in class ${classId} (via metadata)`);
+            }
+          } catch (parseError) {
+            console.error("Error parsing class_student_map:", parseError);
+            return new Response(
+              JSON.stringify({ error: "Invalid class_student_map format" }),
+              { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+            );
+          }
+        } else {
+          console.log("No class_student_map found in metadata - no enrollments to process");
+        }
       }
     }
 

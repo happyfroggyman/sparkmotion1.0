@@ -128,7 +128,7 @@ serve(async (req) => {
     // Calculate total amount
     const totalAmount = items.reduce((sum, item) => sum + item.price * 100, 0);
 
-    // Create metadata with class-student mappings
+    // Create metadata with class-student mappings (for debugging/fallback)
     const classStudentMap: { [key: string]: string } = {};
     items.forEach((item: { id: string; type: string; studentId?: string }) => {
       if (item.type === 'class' && item.studentId) {
@@ -151,7 +151,7 @@ serve(async (req) => {
       metadata: {
         user_id: user.id,
         gym_id: items[0]?.gym_id || "",
-        class_student_map: classStudentMapStr, // Store class-student mappings
+        class_student_map: classStudentMapStr, // Store class-student mappings as fallback
       },
     });
 
@@ -176,10 +176,12 @@ serve(async (req) => {
       console.error("Error fetching user profile:", profileError);
     }
 
+    const gymId = userProfile?.gym_id || items[0]?.gym_id;
+
     // Record the order in the database
     await supabaseAdmin.from("orders").insert({
       user_id: user.id,
-      gym_id: userProfile?.gym_id || items[0]?.gym_id || null,
+      gym_id: gymId,
       stripe_session_id: session.id,
       amount_total: Math.round(totalAmount),
       status: "pending",
@@ -187,6 +189,29 @@ serve(async (req) => {
     });
 
     console.log("Order recorded successfully");
+
+    // Store class-student mappings in pending_enrollments table for reliable processing
+    for (const item of items) {
+      if (item.type === 'class' && item.studentId) {
+        const { error: pendingError } = await supabaseAdmin
+          .from("pending_enrollments")
+          .insert({
+            session_id: session.id,
+            class_id: item.id,
+            student_id: item.studentId,
+            gym_id: gymId,
+          });
+
+        if (pendingError) {
+          console.error("Error saving to pending_enrollments:", pendingError);
+          return new Response(
+            JSON.stringify({ error: "Failed to save pending enrollments: " + pendingError.message }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+          );
+        }
+        console.log(`Saved pending enrollment: session=${session.id}, class=${item.id}, student=${item.studentId}, gym=${gymId}`);
+      }
+    }
 
     // Return the checkout URL
     return new Response(JSON.stringify({ url: session.url }), {
