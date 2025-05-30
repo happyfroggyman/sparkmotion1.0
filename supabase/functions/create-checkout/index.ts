@@ -193,14 +193,18 @@ serve(async (req) => {
     // Store class-student mappings in pending_enrollments table for reliable processing
     for (const item of items) {
       if (item.type === 'class' && item.studentId) {
+        const enrollmentData = {
+          session_id: session.id,
+          class_id: item.id,
+          student_id: item.studentId,
+          gym_id: gymId,
+        };
+        
+        console.log("Inserting into pending_enrollments:", enrollmentData);
+
         const { error: pendingError } = await supabaseAdmin
           .from("pending_enrollments")
-          .insert({
-            session_id: session.id,
-            class_id: item.id,
-            student_id: item.studentId,
-            gym_id: gymId,
-          });
+          .insert(enrollmentData);
 
         if (pendingError) {
           console.error("Error saving to pending_enrollments:", pendingError);
@@ -209,7 +213,21 @@ serve(async (req) => {
             { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
           );
         }
+
         console.log(`Saved pending enrollment: session=${session.id}, class=${item.id}, student=${item.studentId}, gym=${gymId}`);
+
+        // Verify the insert by fetching the entry
+        const { data: verifyData, error: verifyError } = await supabaseAdmin
+          .from("pending_enrollments")
+          .select("*")
+          .eq("session_id", session.id)
+          .eq("class_id", item.id);
+
+        if (verifyError) {
+          console.error("Error verifying pending_enrollments insert:", verifyError);
+        } else {
+          console.log("Verified pending_enrollments entry:", verifyData);
+        }
       }
     }
 

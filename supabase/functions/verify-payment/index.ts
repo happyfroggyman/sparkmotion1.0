@@ -104,6 +104,7 @@ serve(async (req) => {
       console.log("Order status updated to completed");
 
       // First, try to get enrollments from pending_enrollments table
+      console.log("Fetching pending enrollments for sessionId:", session.id);
       const { data: pendingEnrollments, error: fetchError } = await supabase
         .from("pending_enrollments")
         .select("class_id, student_id, gym_id")
@@ -120,10 +121,45 @@ serve(async (req) => {
       console.log("Pending enrollments fetched:", pendingEnrollments);
 
       if (pendingEnrollments && pendingEnrollments.length > 0) {
+        // Log current enrollments table state
+        const { data: currentEnrollments, error: currentEnrollmentsError } = await supabase
+          .from("enrollments")
+          .select("*")
+          .eq("gym_id", gymId);
+
+        if (currentEnrollmentsError) {
+          console.error("Error fetching current enrollments:", currentEnrollmentsError);
+        } else {
+          console.log("Current enrollments before insert:", currentEnrollments);
+        }
+
         // Process enrollments from pending_enrollments table
         for (const enrollment of pendingEnrollments) {
           const { class_id, student_id, gym_id } = enrollment;
           console.log(`Enrolling student ${student_id} in class ${class_id}`);
+
+          // Validate data before insert
+          const { data: studentData, error: studentError } = await supabase
+            .from("students")
+            .select("id")
+            .eq("id", student_id)
+            .single();
+
+          if (studentError || !studentData) {
+            console.error(`Student ${student_id} does not exist:`, studentError?.message || "Not found");
+            continue;
+          }
+
+          const { data: classData, error: classError } = await supabase
+            .from("classes")
+            .select("id")
+            .eq("id", class_id)
+            .single();
+
+          if (classError || !classData) {
+            console.error(`Class ${class_id} does not exist:`, classError?.message || "Not found");
+            continue;
+          }
 
           const { error: enrollmentError } = await supabase
             .from("enrollments")
@@ -143,6 +179,18 @@ serve(async (req) => {
           }
 
           console.log(`Successfully enrolled student ${student_id} in class ${class_id}`);
+        }
+
+        // Log enrollments table state after insert
+        const { data: updatedEnrollments, error: updatedEnrollmentsError } = await supabase
+          .from("enrollments")
+          .select("*")
+          .eq("gym_id", gymId);
+
+        if (updatedEnrollmentsError) {
+          console.error("Error fetching updated enrollments:", updatedEnrollmentsError);
+        } else {
+          console.log("Enrollments after insert:", updatedEnrollments);
         }
 
         // Clean up pending enrollments after successful processing
