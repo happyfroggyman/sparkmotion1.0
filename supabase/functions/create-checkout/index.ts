@@ -15,36 +15,72 @@ serve(async (req) => {
   }
 
   try {
-    // Create Supabase client using the anon key
+    console.log("Starting create-checkout function execution");
+    
+    // Create Supabase client using the anon key for authentication
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_ANON_KEY") ?? ""
     );
 
     // Get request data
-    const { items } = await req.json();
+    let body;
+    try {
+      body = await req.json();
+      console.log("Request body received:", { hasItems: !!body.items });
+    } catch (e) {
+      console.error("Failed to parse request JSON:", e);
+      return new Response(
+        JSON.stringify({ error: "Invalid JSON in request body" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
+    
+    const { items } = body;
     
     if (!items || !Array.isArray(items) || items.length === 0) {
-      throw new Error("No items provided for checkout");
+      console.error("No items provided in request");
+      return new Response(
+        JSON.stringify({ error: "No items provided for checkout" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
     }
 
     // Authenticate the user
-    const authHeader = req.headers.get("Authorization")!;
+    const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      throw new Error("Missing authorization header");
+      console.error("Missing authorization header");
+      return new Response(
+        JSON.stringify({ error: "Missing authorization header" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 401 }
+      );
     }
 
     const token = authHeader.replace("Bearer ", "");
     const { data: userData, error: authError } = await supabaseClient.auth.getUser(token);
     
     if (authError || !userData.user) {
-      throw new Error(authError?.message || "User not authenticated");
+      console.error("Auth error:", authError?.message || "User not authenticated");
+      return new Response(
+        JSON.stringify({ error: authError?.message || "User not authenticated" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 401 }
+      );
     }
 
     const user = userData.user;
+    console.log("User authenticated:", user.id);
     
     // Initialize Stripe with your secret key
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
+    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
+    if (!stripeKey) {
+      console.error("STRIPE_SECRET_KEY environment variable is not set");
+      return new Response(
+        JSON.stringify({ error: "Stripe configuration missing" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+      );
+    }
+    
+    const stripe = new Stripe(stripeKey, {
       apiVersion: "2023-10-16",
     });
 
@@ -53,6 +89,9 @@ serve(async (req) => {
     let customerId;
     if (customers.data.length > 0) {
       customerId = customers.data[0].id;
+      console.log("Found existing customer:", customerId);
+    } else {
+      console.log("No existing customer found for email:", user.email);
     }
 
     // Create line items for checkout
@@ -64,6 +103,8 @@ serve(async (req) => {
       },
       quantity: 1,
     }));
+
+    console.log("Creating checkout session with", lineItems.length, "items");
 
     // Calculate total amount
     const totalAmount = items.reduce((sum, item) => sum + item.price * 100, 0);
@@ -78,6 +119,8 @@ serve(async (req) => {
       cancel_url: `${req.headers.get("origin")}/checkout?canceled=true`,
     });
 
+    console.log("Created checkout session:", session.id);
+
     // Create Supabase client with service role key for writing to the database
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -85,15 +128,28 @@ serve(async (req) => {
       { auth: { persistSession: false } }
     );
 
+    // Get the user's gym_id
+    const { data: userProfile, error: profileError } = await supabaseAdmin
+      .from("users")
+      .select("gym_id")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError) {
+      console.error("Error fetching user profile:", profileError);
+    }
+
     // Record the order in the database
     await supabaseAdmin.from("orders").insert({
       user_id: user.id,
+      gym_id: userProfile?.gym_id || null,
       stripe_session_id: session.id,
-      amount: Math.round(totalAmount),
+      amount_total: Math.round(totalAmount),
       status: "pending",
       created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
     });
+
+    console.log("Order recorded successfully");
 
     // Return the checkout URL
     return new Response(JSON.stringify({ url: session.url }), {

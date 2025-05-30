@@ -3,8 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, CreditCard, AlertCircle, CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,13 +63,35 @@ const CheckoutPageContent = () => {
     setIsProcessing(true);
 
     try {
+      console.log("Starting checkout process with items:", cartItems);
+
+      // Get the current session for authentication
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionToken = sessionData.session?.access_token;
+
+      if (!sessionToken) {
+        throw new Error('Not authenticated');
+      }
+
       // Call our Supabase Edge Function to create a Stripe checkout session
       const { data, error } = await supabase.functions.invoke('create-checkout', {
-        body: { items: cartItems }
+        body: { items: cartItems },
+        headers: {
+          Authorization: `Bearer ${sessionToken}`
+        }
       });
 
-      if (error) throw new Error(error.message);
-      if (!data?.url) throw new Error("No checkout URL received");
+      if (error) {
+        console.error("Edge function error:", error);
+        throw new Error(error.message || 'Failed to create checkout session');
+      }
+      
+      if (!data?.url) {
+        console.error("No checkout URL received:", data);
+        throw new Error("No checkout URL received");
+      }
+
+      console.log("Checkout session created successfully, redirecting to:", data.url);
 
       // Redirect to Stripe checkout
       window.location.href = data.url;
