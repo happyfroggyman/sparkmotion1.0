@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Dashboard from '@/pages/Dashboard';
@@ -22,6 +21,7 @@ import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
 import Index from '@/pages/Index';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { CartProvider } from '@/contexts/CartContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MessageProvider } from '@/contexts/MessageContext';
 import ClassStudents from '@/components/classes/ClassStudents';
@@ -33,58 +33,60 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 function App() {
   return (
     <AuthProvider>
-      <MessageProvider>
-        <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<Index />} />
-          <Route path="/auth" element={<AuthSelection />} />
-          <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
-          <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
-          
-          {/* Authentication routes - all placed outside the ProtectedRoute */}
-          <Route path="/admin/auth" element={<AdminAuth />} />
-          <Route path="/parent/auth" element={<ParentAuth />} />  
-          <Route path="/staff/auth" element={<StaffAuth />} />
-          
-          {/* Redirect old /login route to /auth */}
-          <Route path="/login" element={<Navigate to="/auth" replace />} />
+      <CartProvider>
+        <MessageProvider>
+          <Routes>
+            {/* Public routes */}
+            <Route path="/" element={<Index />} />
+            <Route path="/auth" element={<AuthSelection />} />
+            <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
+            <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
+            
+            {/* Authentication routes - all placed outside the ProtectedRoute */}
+            <Route path="/admin/auth" element={<AdminAuth />} />
+            <Route path="/parent/auth" element={<ParentAuth />} />  
+            <Route path="/staff/auth" element={<StaffAuth />} />
+            
+            {/* Redirect old /login route to /auth */}
+            <Route path="/login" element={<Navigate to="/auth" replace />} />
 
-          {/* Protected routes */}
-          <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/students" element={<Students />} />
-            <Route path="/students/:studentId" element={<StudentDetails />} />
-            <Route path="/classes" element={<ClassScheduling />} />
-            <Route path="/classes/:classId/students" element={<ClassStudents />} />
-            <Route path="/events/:eventId" element={<EventDetails />} />
-            <Route path="/progress" element={<Progress />} />
-            <Route path="/inventory" element={<Inventory />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/staff" element={<StaffManagement />} />
-            <Route path="/settings/*" element={<Settings />} />
-            <Route path="/support" element={<Support />} />
-            <Route path="/staff-portal" element={<StaffPortal />} />
-          </Route>
-          
-          {/* Parent portal routes with allowed roles */}
-          <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
-            <Route path="/parent-portal" element={
-              <ErrorBoundary>
-                <ParentPortal />
-              </ErrorBoundary>
-            } />
-            <Route path="/checkout" element={
-              <ErrorBoundary>
-                <CheckoutPage />
-              </ErrorBoundary>
-            } />
-          </Route>
+            {/* Protected routes */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/calendar" element={<Calendar />} />
+              <Route path="/students" element={<Students />} />
+              <Route path="/students/:studentId" element={<StudentDetails />} />
+              <Route path="/classes" element={<ClassScheduling />} />
+              <Route path="/classes/:classId/students" element={<ClassStudents />} />
+              <Route path="/events/:eventId" element={<EventDetails />} />
+              <Route path="/progress" element={<Progress />} />
+              <Route path="/inventory" element={<Inventory />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/staff" element={<StaffManagement />} />
+              <Route path="/settings/*" element={<Settings />} />
+              <Route path="/support" element={<Support />} />
+              <Route path="/staff-portal" element={<StaffPortal />} />
+            </Route>
+            
+            {/* Parent portal routes with allowed roles */}
+            <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
+              <Route path="/parent-portal" element={
+                <ErrorBoundary>
+                  <ParentPortal />
+                </ErrorBoundary>
+              } />
+              <Route path="/checkout" element={
+                <ErrorBoundary>
+                  <CheckoutPage />
+                </ErrorBoundary>
+              } />
+            </Route>
 
-          {/* 404 page */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </MessageProvider>
+            {/* 404 page */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </MessageProvider>
+      </CartProvider>
     </AuthProvider>
   );
 }
