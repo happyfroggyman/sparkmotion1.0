@@ -71,6 +71,7 @@ const CheckoutPageContent = () => {
         if (error) throw error;
 
         setStudents(data || []);
+        console.log("Fetched students:", data);
       } catch (err: any) {
         console.error("Error fetching students:", err);
         toast({
@@ -86,10 +87,27 @@ const CheckoutPageContent = () => {
     fetchStudents();
   }, [profile?.id, toast]);
 
+  // Debug cart state changes
+  useEffect(() => {
+    console.log("Current cart items:", cartItems);
+  }, [cartItems]);
+
   const totalAmount = cartItems.reduce((sum, item) => sum + (item.price || 0), 0);
 
   const handleGoBack = () => {
     navigate('/parent-portal');
+  };
+
+  const handleStudentChange = (itemId: string, studentId: string) => {
+    console.log("handleStudentChange called:", { itemId, studentId });
+    updateStudentForItem(itemId, studentId);
+    
+    // Also update local state for immediate UI feedback
+    setCartItems(prev => prev.map(item => 
+      item.id === itemId ? { ...item, studentId } : item
+    ));
+    
+    console.log("Student selection updated for item:", itemId, "to student:", studentId);
   };
 
   const handleStripeCheckout = async () => {
@@ -278,7 +296,10 @@ const CheckoutPageContent = () => {
                       </label>
                       <Select
                         value={item.studentId || ""}
-                        onValueChange={(value) => updateStudentForItem(item.id, value)}
+                        onValueChange={(value) => {
+                          console.log("Select onValueChange triggered:", { itemId: item.id, value });
+                          handleStudentChange(item.id, value);
+                        }}
                       >
                         <SelectTrigger className="w-full">
                           <SelectValue placeholder="Select a child" />
@@ -294,6 +315,11 @@ const CheckoutPageContent = () => {
                       {students.length === 0 && (
                         <p className="text-sm text-orange-600">
                           No children found. Please add a child to your account first.
+                        </p>
+                      )}
+                      {item.studentId && (
+                        <p className="text-sm text-green-600">
+                          Selected: {students.find(s => s.id === item.studentId)?.first_name} {students.find(s => s.id === item.studentId)?.last_name}
                         </p>
                       )}
                     </div>

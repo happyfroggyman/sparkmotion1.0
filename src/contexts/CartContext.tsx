@@ -38,9 +38,16 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const updateStudentForItem = (id: string, studentId: string) => {
-    setItems(items.map(item =>
-      item.id === id ? { ...item, studentId } : item
-    ));
+    console.log("CartContext: updateStudentForItem called with:", { id, studentId });
+    console.log("CartContext: Current items before update:", items);
+    
+    setItems(prevItems => {
+      const updatedItems = prevItems.map(item =>
+        item.id === id ? { ...item, studentId } : item
+      );
+      console.log("CartContext: Updated items:", updatedItems);
+      return updatedItems;
+    });
   };
 
   const clearCart = () => {
