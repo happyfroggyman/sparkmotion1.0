@@ -57,7 +57,7 @@ serve(async (req) => {
       }
     }
 
-    // Authenticate the user
+    // Authenticate the user - add more robust error handling
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       console.error("Missing authorization header");
@@ -70,10 +70,18 @@ serve(async (req) => {
     const token = authHeader.replace("Bearer ", "");
     const { data: userData, error: authError } = await supabaseClient.auth.getUser(token);
     
-    if (authError || !userData.user) {
-      console.error("Auth error:", authError?.message || "User not authenticated");
+    if (authError) {
+      console.error("Auth error:", authError.message);
       return new Response(
-        JSON.stringify({ error: authError?.message || "User not authenticated" }),
+        JSON.stringify({ error: authError.message }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 401 }
+      );
+    }
+    
+    if (!userData || !userData.user) {
+      console.error("No user data returned after authentication");
+      return new Response(
+        JSON.stringify({ error: "User not authenticated" }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 401 }
       );
     }

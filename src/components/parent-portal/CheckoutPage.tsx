@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -143,13 +142,16 @@ const CheckoutPage = () => {
       console.log("Starting checkout process with items:", cartItems);
       console.log("Selected students:", selectedStudents);
 
-      // Get the current session for authentication
-      const { data: sessionData } = await supabase.auth.getSession();
-      const sessionToken = sessionData.session?.access_token;
-
-      if (!sessionToken) {
-        throw new Error('Not authenticated');
+      // Refresh the session to ensure we have a valid token
+      console.log("Refreshing session to get valid token...");
+      const { data: sessionData, error: sessionError } = await supabase.auth.refreshSession();
+      if (sessionError || !sessionData?.session) {
+        console.error("Failed to refresh session:", sessionError);
+        throw new Error("Session expired. Please log in again.");
       }
+      
+      const sessionToken = sessionData.session.access_token;
+      console.log("Session refreshed successfully, token length:", sessionToken.length);
 
       // Prepare items with selected students
       const itemsWithStudents = cartItems.map(item => ({
@@ -200,11 +202,23 @@ const CheckoutPage = () => {
       }
     } catch (error: any) {
       console.error("Checkout error:", error);
-      toast({
-        title: "Checkout failed",
-        description: error.message || "There was a problem processing your payment. Please try again.",
-        variant: "destructive"
-      });
+      
+      // Handle session expiration specifically
+      if (error.message.includes("Session expired")) {
+        await supabase.auth.signOut();
+        navigate('/parent/auth');
+        toast({
+          title: "Session Expired",
+          description: "Your session has expired. Please log in again.",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Checkout failed",
+          description: error.message || "There was a problem processing your payment. Please try again.",
+          variant: "destructive"
+        });
+      }
       setIsProcessing(false);
     }
   };
