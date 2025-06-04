@@ -121,9 +121,9 @@ const Index = () => {
         </motion.div>
       </motion.section>
       
-      {/* Success Section - Removed gradient background */}
+      {/* Success Section - Clean background */}
       <motion.section 
-        className="py-32 px-6 bg-slate-900"
+        className="py-32 px-6"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
