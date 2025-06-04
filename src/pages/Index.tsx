@@ -1,14 +1,31 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { motion } from 'framer-motion';
 
 const Index = () => {
   const navigate = useNavigate();
   
   const handleGetStarted = () => {
     navigate('/admin/auth');
+  };
+
+  // Animation variants for fade-in effects
+  const fadeInUp = {
+    hidden: { opacity: 0, y: 60 },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } }
+  };
+
+  const staggerContainer = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.2,
+        delayChildren: 0.1
+      }
+    }
   };
   
   return (
@@ -38,9 +55,14 @@ const Index = () => {
       </header>
       
       {/* Hero Section */}
-      <section className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative">
+      <motion.section 
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative"
+        initial="hidden"
+        animate="visible"
+        variants={staggerContainer}
+      >
         <div className="flex flex-col items-center text-center relative z-10">
-          <div className="space-y-8 max-w-4xl mx-auto">
+          <motion.div className="space-y-8 max-w-4xl mx-auto" variants={fadeInUp}>
             <h1 className="text-6xl md:text-7xl font-bold tracking-tight">
               <span className="block text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">
                 SPARK MOTION
@@ -61,37 +83,55 @@ const Index = () => {
                 Get Started
               </Button>
             </div>
-          </div>
+          </motion.div>
         </div>
         
         {/* Feature Cards */}
-        <div className="grid md:grid-cols-3 gap-6 mt-20 max-w-6xl mx-auto">
-          <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
-            <CardContent className="p-6">
-              <h3 className="text-xl font-semibold text-white mb-2">Intelligent Class Management</h3>
-              <p className="text-slate-300">24 easy scheduling with the best class scheduling</p>
-            </CardContent>
-          </Card>
-          <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
-            <CardContent className="p-6">
-              <h3 className="text-xl font-semibold text-white mb-2">User-Friendly Design</h3>
-              <p className="text-slate-300">User-friendly software that makes teaching/organizing simple with AI technology</p>
-            </CardContent>
-          </Card>
-          <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
-            <CardContent className="p-6">
-              <h3 className="text-xl font-semibold text-white mb-2">Boost Your Business</h3>
-              <p className="text-slate-300">Automate your business daily operations</p>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
+        <motion.div 
+          className="grid md:grid-cols-3 gap-6 mt-20 max-w-6xl mx-auto"
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.3 }}
+        >
+          <motion.div variants={fadeInUp}>
+            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
+              <CardContent className="p-6">
+                <h3 className="text-xl font-semibold text-white mb-2">Intelligent Class Management</h3>
+                <p className="text-slate-300">24 easy scheduling with the best class scheduling</p>
+              </CardContent>
+            </Card>
+          </motion.div>
+          <motion.div variants={fadeInUp}>
+            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
+              <CardContent className="p-6">
+                <h3 className="text-xl font-semibold text-white mb-2">User-Friendly Design</h3>
+                <p className="text-slate-300">User-friendly software that makes teaching/organizing simple with AI technology</p>
+              </CardContent>
+            </Card>
+          </motion.div>
+          <motion.div variants={fadeInUp}>
+            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
+              <CardContent className="p-6">
+                <h3 className="text-xl font-semibold text-white mb-2">Boost Your Business</h3>
+                <p className="text-slate-300">Automate your business daily operations</p>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </motion.div>
+      </motion.section>
       
       {/* Success Section */}
-      <section className="py-20 px-6 bg-gradient-to-r from-slate-800 to-slate-900">
+      <motion.section 
+        className="py-20 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.3 }}
+        variants={fadeInUp}
+      >
         <div className="container mx-auto">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
+            <motion.div className="space-y-6" variants={fadeInUp}>
               <h2 className="text-4xl font-bold">
                 <span className="text-green-400">Ignite Success with</span>
                 <br />
@@ -103,73 +143,91 @@ const Index = () => {
                 the facility. Build trust for your gym business and achieve perfect 
                 fitness success.
               </p>
-            </div>
-            <div className="relative">
+            </motion.div>
+            <motion.div className="relative" variants={fadeInUp}>
               <img 
                 src="/lovable-uploads/91b77e99-6bae-4e64-8759-2c2a946319d8.png" 
                 alt="Gymnast in dramatic action with chalk dust" 
                 className="rounded-lg shadow-2xl w-full h-[400px] object-cover object-center bg-slate-800/50"
               />
-            </div>
+            </motion.div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* Gym Management Solution */}
-      <section className="py-20 px-6 bg-slate-100 text-slate-900">
+      <motion.section 
+        className="py-20 px-6 bg-slate-100 text-slate-900"
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.3 }}
+        variants={staggerContainer}
+      >
         <div className="container mx-auto text-center">
-          <h2 className="text-4xl font-bold mb-16 text-slate-800">The Gym Management Solution</h2>
+          <motion.h2 className="text-4xl font-bold mb-16 text-slate-800" variants={fadeInUp}>
+            The Gym Management Solution
+          </motion.h2>
           
-          <div className="grid md:grid-cols-2 gap-8 max-w-6xl mx-auto">
-            <Card className="bg-white shadow-lg">
-              <CardContent className="p-0">
-                <img 
-                  src="/lovable-uploads/f7cceb2b-1049-4e95-9c85-5c6b71a9c1ed.png" 
-                  alt="Customer Friendly Guides" 
-                  className="w-full h-64 object-cover rounded-t-lg"
-                />
-                <div className="p-6">
-                  <h3 className="text-xl font-semibold mb-3">Customer Friendly Guides</h3>
-                  <p className="text-slate-600">
-                    Our dedicated team guides you on program activities like scheduling, 
-                    and how to maximize for excellent gym business.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+          <motion.div className="grid md:grid-cols-2 gap-8 max-w-6xl mx-auto" variants={staggerContainer}>
+            <motion.div variants={fadeInUp}>
+              <Card className="bg-white shadow-lg">
+                <CardContent className="p-0">
+                  <img 
+                    src="/lovable-uploads/f7cceb2b-1049-4e95-9c85-5c6b71a9c1ed.png" 
+                    alt="Customer Friendly Guides" 
+                    className="w-full h-64 object-cover rounded-t-lg"
+                  />
+                  <div className="p-6">
+                    <h3 className="text-xl font-semibold mb-3">Customer Friendly Guides</h3>
+                    <p className="text-slate-600">
+                      Our dedicated team guides you on program activities like scheduling, 
+                      and how to maximize for excellent gym business.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
             
-            <Card className="bg-white shadow-lg">
-              <CardContent className="p-0">
-                <img 
-                  src="/lovable-uploads/eb00bbf5-9199-4288-ae35-472677902d1b.png" 
-                  alt="Intelligent Class Management" 
-                  className="w-full h-64 object-cover rounded-t-lg"
-                />
-                <div className="p-6">
-                  <h3 className="text-xl font-semibold mb-3">Intelligent Class Management</h3>
-                  <p className="text-slate-600">
-                    Powerful gym class organization infrastructure with advanced 
-                    management for excellence gym scheduling.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+            <motion.div variants={fadeInUp}>
+              <Card className="bg-white shadow-lg">
+                <CardContent className="p-0">
+                  <img 
+                    src="/lovable-uploads/eb00bbf5-9199-4288-ae35-472677902d1b.png" 
+                    alt="Intelligent Class Management" 
+                    className="w-full h-64 object-cover rounded-t-lg"
+                  />
+                  <div className="p-6">
+                    <h3 className="text-xl font-semibold mb-3">Intelligent Class Management</h3>
+                    <p className="text-slate-600">
+                      Powerful gym class organization infrastructure with advanced 
+                      management for excellence gym scheduling.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </motion.div>
         </div>
-      </section>
+      </motion.section>
 
       {/* Testimonial Section */}
-      <section className="py-20 px-6 bg-slate-900">
+      <motion.section 
+        className="py-20 px-6 bg-slate-900"
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.3 }}
+        variants={fadeInUp}
+      >
         <div className="container mx-auto">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="relative">
+            <motion.div className="relative" variants={fadeInUp}>
               <img 
                 src="/lovable-uploads/c37a4ea2-c781-46d2-8c4a-e091323a641f.png" 
                 alt="Gym training" 
                 className="rounded-lg shadow-2xl w-full h-96 object-cover"
               />
-            </div>
-            <div className="bg-gradient-to-br from-purple-600 to-blue-600 p-8 rounded-lg">
+            </motion.div>
+            <motion.div className="bg-gradient-to-br from-purple-600 to-blue-600 p-8 rounded-lg" variants={fadeInUp}>
               <div className="flex space-x-1 mb-4">
                 {[...Array(5)].map((_, i) => (
                   <Star key={i} className="h-5 w-5 fill-yellow-400 text-yellow-400" />
@@ -182,13 +240,19 @@ const Index = () => {
               <div className="text-white">
                 <div className="font-semibold">Maria S.</div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* Footer */}
-      <footer className="bg-slate-800 py-12 px-6">
+      <motion.footer 
+        className="bg-slate-800 py-12 px-6"
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.1 }}
+        variants={fadeInUp}
+      >
         <div className="container mx-auto">
           <div className="grid md:grid-cols-4 gap-8">
             <div>
@@ -286,7 +350,7 @@ const Index = () => {
             </div>
           </div>
         </div>
-      </footer>
+      </motion.footer>
     </div>
   );
 };
