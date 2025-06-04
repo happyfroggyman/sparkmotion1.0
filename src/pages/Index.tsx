@@ -98,7 +98,7 @@ const Index = () => {
         >
           <motion.div variants={fadeInUp}>
             <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
-              <CardContent className="p-6">
+              <CardContent className="p-6 text-center">
                 <h3 className="text-xl font-semibold text-white mb-2">Intelligent Class Management</h3>
                 <p className="text-slate-300">Streamline operations with fewer clicks and ease.</p>
               </CardContent>
@@ -106,7 +106,7 @@ const Index = () => {
           </motion.div>
           <motion.div variants={fadeInUp}>
             <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
-              <CardContent className="p-6">
+              <CardContent className="p-6 text-center">
                 <h3 className="text-xl font-semibold text-white mb-2">User-Friendly Design</h3>
                 <p className="text-slate-300">Enhance customer experience and satisfaction effortlessly.</p>
               </CardContent>
@@ -114,7 +114,7 @@ const Index = () => {
           </motion.div>
           <motion.div variants={fadeInUp}>
             <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
-              <CardContent className="p-6">
+              <CardContent className="p-6 text-center">
                 <h3 className="text-xl font-semibold text-white mb-2">Boost Your Business</h3>
                 <p className="text-slate-300">Ignite success in your business today.</p>
               </CardContent>
