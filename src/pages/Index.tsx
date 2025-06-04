@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -277,9 +278,9 @@ const Index = () => {
             </div>
             
             <div>
-              <h4 className="text-white font-semibold mb-4">Newsletter</h4>
+              <h4 className="text-white font-semibold mb-4">Efficient</h4>
               <p className="text-slate-400 text-sm mb-4">
-                Get our latest gym management news email tips
+                Get our latest gym management news
               </p>
               <div className="flex">
                 <input 
