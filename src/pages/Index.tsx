@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -124,21 +123,21 @@ const Index = () => {
       
       {/* Success Section */}
       <motion.section 
-        className="py-32 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
+        className="py-20 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
         variants={fadeInUp}
       >
         <div className="container mx-auto">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
-            <motion.div className="space-y-8" variants={fadeInUp}>
-              <h2 className="text-5xl font-bold leading-tight">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            <motion.div className="space-y-6" variants={fadeInUp}>
+              <h2 className="text-4xl font-bold">
                 <span className="text-green-400">Ignite Success with</span>
                 <br />
                 <span className="text-white">Spark Motion</span>
               </h2>
-              <p className="text-xl text-slate-300 leading-relaxed">
+              <p className="text-slate-300">
                 Discover the advantages and success to your business and 
                 the SPARK by using our powerful gym management tool to streamline 
                 the facility. Build trust for your gym business and achieve perfect 
@@ -147,9 +146,9 @@ const Index = () => {
             </motion.div>
             <motion.div className="relative" variants={fadeInUp}>
               <img 
-                src="/lovable-uploads/bd14643c-9597-4425-ae30-d861979d4a27.png" 
+                src="/lovable-uploads/91b77e99-6bae-4e64-8759-2c2a946319d8.png" 
                 alt="Gymnast in dramatic action with chalk dust" 
-                className="rounded-lg shadow-2xl w-full h-[500px] object-cover object-center bg-slate-800/50"
+                className="rounded-lg shadow-2xl w-full h-[400px] object-cover object-center bg-slate-800/50"
               />
             </motion.div>
           </div>
