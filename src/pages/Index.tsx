@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -233,8 +234,8 @@ const Index = () => {
                 ))}
               </div>
               <blockquote className="text-xl text-white mb-6">
-                "Spark Motion transformed how our gym manages gym management. Making class 
-                scheduling effortless and questionnaires. Predictable. It's been ideal."
+                "Spark Motion transformed our gym management, making class 
+                scheduling effortless and customer interactions seamless!"
               </blockquote>
               <div className="text-white">
                 <div className="font-semibold">Maria S.</div>
