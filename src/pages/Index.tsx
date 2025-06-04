@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -106,7 +107,7 @@ const Index = () => {
             <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
               <CardContent className="p-6">
                 <h3 className="text-xl font-semibold text-white mb-2">User-Friendly Design</h3>
-                <p className="text-slate-300">User-friendly software that makes teaching/organizing simple with AI technology</p>
+                <p className="text-slate-300">Enhance customer experience and satisfaction effortlessly.</p>
               </CardContent>
             </Card>
           </motion.div>
