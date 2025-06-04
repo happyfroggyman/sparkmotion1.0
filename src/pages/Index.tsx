@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -20,7 +19,7 @@ const Index = () => {
             <img 
               src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
               alt="SparkMotion Logo" 
-              className="w-12 h-12 object-contain"
+              className="w-10 h-10 object-contain"
             />
             <h2 className="text-xl font-bold text-white">SparkMotion</h2>
           </div>
