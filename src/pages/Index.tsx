@@ -265,7 +265,7 @@ const Index = () => {
                 <h3 className="text-xl font-bold text-white">SparkMotion</h3>
               </div>
               <p className="text-slate-400 text-sm">
-                © 2024 SPARK a Notion
+                © 2025. All rights reserved
               </p>
             </div>
             
