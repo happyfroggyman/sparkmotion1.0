@@ -1,4 +1,5 @@
 
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -122,9 +123,9 @@ const Index = () => {
         </motion.div>
       </motion.section>
       
-      {/* Success Section */}
+      {/* Success Section - Made taller for full image */}
       <motion.section 
-        className="py-20 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
+        className="py-32 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
@@ -147,9 +148,9 @@ const Index = () => {
             </motion.div>
             <motion.div className="relative" variants={fadeInUp}>
               <img 
-                src="/lovable-uploads/91b77e99-6bae-4e64-8759-2c2a946319d8.png" 
-                alt="Gymnast in dramatic action with chalk dust" 
-                className="rounded-lg shadow-2xl w-full h-[400px] object-cover object-center bg-slate-800/50"
+                src="/lovable-uploads/245f37fd-6914-4a99-888c-75f8ffa74abe.png" 
+                alt="Dramatic gymnast action with chalk dust" 
+                className="rounded-lg shadow-2xl w-full h-[600px] object-cover object-center bg-slate-800/50"
               />
             </motion.div>
           </div>
@@ -355,3 +356,4 @@ const Index = () => {
 };
 
 export default Index;
+
