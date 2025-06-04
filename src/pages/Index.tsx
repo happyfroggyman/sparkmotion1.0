@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -199,8 +198,7 @@ const Index = () => {
                   <div className="p-6">
                     <h3 className="text-xl font-semibold mb-3">Intelligent Class Management</h3>
                     <p className="text-slate-600">
-                      Powerful gym class organization infrastructure with advanced 
-                      management for excellence gym scheduling.
+                      Experience seamless class scheduling and management, reducing clicks and enhancing user experience for your business.
                     </p>
                   </div>
                 </CardContent>
