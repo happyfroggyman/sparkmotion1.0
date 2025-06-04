@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -175,14 +174,13 @@ const Index = () => {
                 <CardContent className="p-0">
                   <img 
                     src="/lovable-uploads/f7cceb2b-1049-4e95-9c85-5c6b71a9c1ed.png" 
-                    alt="Customer Friendly Guides" 
+                    alt="Customer-Friendly Design" 
                     className="w-full h-64 object-cover rounded-t-lg"
                   />
                   <div className="p-6">
-                    <h3 className="text-xl font-semibold mb-3">Customer Friendly Guides</h3>
+                    <h3 className="text-xl font-semibold mb-3">Customer-Friendly Design</h3>
                     <p className="text-slate-600">
-                      Our dedicated team guides you on program activities like scheduling, 
-                      and how to maximize for excellent gym business.
+                      Say goodbye to complaints and unintelligent designs, and ignite success with our intuitive software solutions.
                     </p>
                   </div>
                 </CardContent>
