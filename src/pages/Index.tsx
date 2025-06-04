@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -17,9 +16,11 @@ const Index = () => {
       <header className="border-b border-slate-700 bg-slate-900/90 backdrop-blur supports-[backdrop-filter]:bg-slate-900/60 sticky top-0 z-10">
         <div className="container mx-auto flex justify-between items-center p-4">
           <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg flex items-center justify-center">
-              <div className="w-4 h-4 bg-white rounded-sm"></div>
-            </div>
+            <img 
+              src="/lovable-uploads/f9a90496-cc0f-4545-98ae-f379d62bdf32.png" 
+              alt="SparkMotion Logo" 
+              className="w-8 h-8 object-contain"
+            />
             <h2 className="text-xl font-bold text-white">SparkMotion</h2>
           </div>
           <div className="flex items-center space-x-6">
@@ -201,9 +202,11 @@ const Index = () => {
           <div className="grid md:grid-cols-4 gap-8">
             <div>
               <div className="flex items-center space-x-2 mb-4">
-                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg flex items-center justify-center">
-                  <div className="w-4 h-4 bg-white rounded-sm"></div>
-                </div>
+                <img 
+                  src="/lovable-uploads/f9a90496-cc0f-4545-98ae-f379d62bdf32.png" 
+                  alt="SparkMotion Logo" 
+                  className="w-8 h-8 object-contain"
+                />
                 <h3 className="text-xl font-bold text-white">SparkMotion</h3>
               </div>
               <p className="text-slate-400 text-sm">
@@ -262,9 +265,11 @@ const Index = () => {
           
           <div className="flex justify-center space-x-8 mt-8 pt-8 border-t border-slate-700">
             <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg flex items-center justify-center">
-                <div className="w-4 h-4 bg-white rounded-sm"></div>
-              </div>
+              <img 
+                src="/lovable-uploads/f9a90496-cc0f-4545-98ae-f379d62bdf32.png" 
+                alt="SparkMotion Logo" 
+                className="w-8 h-8 object-contain"
+              />
               <span className="text-slate-400 text-sm">SPARKMOTION</span>
             </div>
             <div className="text-slate-400 text-sm flex items-center">USA Gymnastics</div>
