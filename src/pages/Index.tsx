@@ -17,7 +17,7 @@ const Index = () => {
         <div className="container mx-auto flex justify-between items-center p-4">
           <div className="flex items-center space-x-2">
             <img 
-              src="/lovable-uploads/f9a90496-cc0f-4545-98ae-f379d62bdf32.png" 
+              src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
               alt="SparkMotion Logo" 
               className="w-8 h-8 object-contain"
             />
@@ -193,7 +193,7 @@ const Index = () => {
             <div>
               <div className="flex items-center space-x-2 mb-4">
                 <img 
-                  src="/lovable-uploads/f9a90496-cc0f-4545-98ae-f379d62bdf32.png" 
+                  src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
                   alt="SparkMotion Logo" 
                   className="w-8 h-8 object-contain"
                 />
@@ -256,7 +256,7 @@ const Index = () => {
           <div className="flex justify-center space-x-8 mt-8 pt-8 border-t border-slate-700">
             <div className="flex items-center space-x-2">
               <img 
-                src="/lovable-uploads/f9a90496-cc0f-4545-98ae-f379d62bdf32.png" 
+                src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
                 alt="SparkMotion Logo" 
                 className="w-8 h-8 object-contain"
               />
