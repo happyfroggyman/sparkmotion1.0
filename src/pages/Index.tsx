@@ -1,5 +1,3 @@
-
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -262,7 +260,7 @@ const Index = () => {
                 <img 
                   src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
                   alt="SparkMotion Logo" 
-                  className="w-8 h-8 object-contain"
+                  className="w-10 h-10 object-contain"
                 />
                 <h3 className="text-xl font-bold text-white">SparkMotion</h3>
               </div>
@@ -325,7 +323,7 @@ const Index = () => {
               <img 
                 src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
                 alt="SparkMotion Logo" 
-                className="w-8 h-8 object-contain"
+                className="w-10 h-10 object-contain"
               />
               <span className="text-slate-400 text-sm">SPARKMOTION</span>
             </div>
@@ -333,21 +331,21 @@ const Index = () => {
               <img 
                 src="/lovable-uploads/9f570927-ae1a-419d-89d4-e8724f0f86dc.png" 
                 alt="USA Gymnastics" 
-                className="h-6 mr-2"
+                className="h-10 mr-2"
               />
             </div>
             <div className="text-slate-400 text-sm flex items-center">
               <img 
                 src="/lovable-uploads/b61d2c86-e7bd-4ded-8de4-5f7ef610dcc1.png" 
                 alt="SafeSport" 
-                className="h-6"
+                className="h-10"
               />
             </div>
             <div className="text-slate-400 text-sm flex items-center">
               <img 
                 src="/lovable-uploads/f0a88c78-e1bd-43ea-bfd0-73850c765959.png" 
                 alt="AI Powered" 
-                className="h-6"
+                className="h-10"
               />
             </div>
           </div>
@@ -358,4 +356,3 @@ const Index = () => {
 };
 
 export default Index;
-
