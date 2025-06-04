@@ -121,9 +121,9 @@ const Index = () => {
         </motion.div>
       </motion.section>
       
-      {/* Success Section - Clean background */}
+      {/* Success Section - Made taller for full image */}
       <motion.section 
-        className="py-32 px-6"
+        className="py-32 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
@@ -146,9 +146,9 @@ const Index = () => {
             </motion.div>
             <motion.div className="relative" variants={fadeInUp}>
               <img 
-                src="/lovable-uploads/977e27e0-19b8-4c6a-8549-000ffcd2e95c.png" 
+                src="/lovable-uploads/245f37fd-6914-4a99-888c-75f8ffa74abe.png" 
                 alt="Dramatic gymnast action with chalk dust" 
-                className="rounded-lg shadow-2xl w-full h-auto max-h-[80vh] object-contain"
+                className="rounded-lg shadow-2xl w-full h-auto max-h-[80vh] object-contain bg-slate-800/50"
               />
             </motion.div>
           </div>
