@@ -146,7 +146,7 @@ const Index = () => {
             </motion.div>
             <motion.div className="relative" variants={fadeInUp}>
               <img 
-                src="/lovable-uploads/1305d126-2003-4f66-b93e-f8c24ba97bcc.png" 
+                src="/lovable-uploads/977e27e0-19b8-4c6a-8549-000ffcd2e95c.png" 
                 alt="Dramatic gymnast action with chalk dust" 
                 className="rounded-lg shadow-2xl w-full h-auto max-h-[80vh] object-contain"
               />
