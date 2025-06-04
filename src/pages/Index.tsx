@@ -1,5 +1,3 @@
-
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -109,7 +107,7 @@ const Index = () => {
               <img 
                 src="/lovable-uploads/2a3f704e-4ef5-4946-b675-96ff34fd88f8.png" 
                 alt="Gymnast in dramatic action with chalk dust" 
-                className="rounded-lg shadow-2xl w-full h-[500px] object-contain bg-slate-800/50"
+                className="rounded-lg shadow-2xl w-full h-[400px] object-cover object-center bg-slate-800/50"
               />
             </div>
           </div>
@@ -293,4 +291,3 @@ const Index = () => {
 };
 
 export default Index;
-
