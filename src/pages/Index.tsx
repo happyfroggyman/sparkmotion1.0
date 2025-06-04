@@ -102,16 +102,6 @@ const Index = () => {
                 the facility. Build trust for your gym business and achieve perfect 
                 fitness success.
               </p>
-              <div className="flex space-x-8">
-                <div>
-                  <div className="text-3xl font-bold text-green-400">150+</div>
-                  <div className="text-slate-400">Gym Partners</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold text-green-400">$1.2M</div>
-                  <div className="text-slate-400">Revenue Generated</div>
-                </div>
-              </div>
             </div>
             <div className="relative">
               <img 
