@@ -138,10 +138,7 @@ const Index = () => {
                 <span className="text-white">Spark Motion</span>
               </h2>
               <p className="text-slate-300">
-                Discover the advantages and success to your business and 
-                the SPARK by using our powerful gym management tool to streamline 
-                the facility. Build trust for your gym business and achieve perfect 
-                fitness success.
+                Discover the ultimate gym management software tailored for gymnastics, cheer, and child activity centers, designed to streamline operations and enhance customer experience with our innovative AI-powered solutions.
               </p>
             </motion.div>
             <motion.div className="relative" variants={fadeInUp}>
