@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -145,7 +146,7 @@ const Index = () => {
               <img 
                 src="/lovable-uploads/245f37fd-6914-4a99-888c-75f8ffa74abe.png" 
                 alt="Dramatic gymnast action with chalk dust" 
-                className="rounded-lg shadow-2xl w-full h-auto max-h-[80vh] object-contain bg-slate-800/50"
+                className="w-full h-auto max-h-[80vh] object-contain"
               />
             </motion.div>
           </div>
