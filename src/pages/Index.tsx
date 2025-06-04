@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -105,7 +106,7 @@ const Index = () => {
             </div>
             <div className="relative">
               <img 
-                src="/lovable-uploads/27249377-98a5-4ecb-b0f8-464ab3bd2f3c.png" 
+                src="/lovable-uploads/52631935-48e9-41f1-b61e-3ba1f5e47015.png" 
                 alt="Gymnastics athlete in action" 
                 className="rounded-lg shadow-2xl w-full h-96 object-cover"
               />
@@ -123,7 +124,7 @@ const Index = () => {
             <Card className="bg-white shadow-lg">
               <CardContent className="p-0">
                 <img 
-                  src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                  src="/lovable-uploads/f7cceb2b-1049-4e95-9c85-5c6b71a9c1ed.png" 
                   alt="Customer Friendly Guides" 
                   className="w-full h-64 object-cover rounded-t-lg"
                 />
@@ -140,7 +141,7 @@ const Index = () => {
             <Card className="bg-white shadow-lg">
               <CardContent className="p-0">
                 <img 
-                  src="https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" 
+                  src="/lovable-uploads/eb00bbf5-9199-4288-ae35-472677902d1b.png" 
                   alt="Intelligent Class Management" 
                   className="w-full h-64 object-cover rounded-t-lg"
                 />
@@ -163,7 +164,7 @@ const Index = () => {
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className="relative">
               <img 
-                src="https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80" 
+                src="/lovable-uploads/c37a4ea2-c781-46d2-8c4a-e091323a641f.png" 
                 alt="Gym training" 
                 className="rounded-lg shadow-2xl w-full h-96 object-cover"
               />
@@ -262,9 +263,27 @@ const Index = () => {
               />
               <span className="text-slate-400 text-sm">SPARKMOTION</span>
             </div>
-            <div className="text-slate-400 text-sm flex items-center">USA Gymnastics</div>
-            <div className="text-slate-400 text-sm flex items-center">SAFESPORT</div>
-            <div className="text-slate-400 text-sm flex items-center">Background Check</div>
+            <div className="text-slate-400 text-sm flex items-center">
+              <img 
+                src="/lovable-uploads/9f570927-ae1a-419d-89d4-e8724f0f86dc.png" 
+                alt="USA Gymnastics" 
+                className="h-6 mr-2"
+              />
+            </div>
+            <div className="text-slate-400 text-sm flex items-center">
+              <img 
+                src="/lovable-uploads/b61d2c86-e7bd-4ded-8de4-5f7ef610dcc1.png" 
+                alt="SafeSport" 
+                className="h-6"
+              />
+            </div>
+            <div className="text-slate-400 text-sm flex items-center">
+              <img 
+                src="/lovable-uploads/f0a88c78-e1bd-43ea-bfd0-73850c765959.png" 
+                alt="AI Powered" 
+                className="h-6"
+              />
+            </div>
           </div>
         </div>
       </footer>
