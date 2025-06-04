@@ -98,7 +98,7 @@ const Index = () => {
             <Card className="bg-slate-800/50 border-slate-700 backdrop-blur">
               <CardContent className="p-6">
                 <h3 className="text-xl font-semibold text-white mb-2">Intelligent Class Management</h3>
-                <p className="text-slate-300">24 easy scheduling with the best class scheduling</p>
+                <p className="text-slate-300">Streamline operations with fewer clicks and ease.</p>
               </CardContent>
             </Card>
           </motion.div>
