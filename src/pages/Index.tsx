@@ -94,24 +94,24 @@ const Index = () => {
           whileInView="visible"
           viewport={{ once: true, amount: 0.3 }}
         >
-          <motion.div variants={fadeInUp}>
-            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur h-full">
+          <motion.div variants={fadeInUp} className="h-full">
+            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur h-full min-h-[140px]">
               <CardContent className="p-6 text-center h-full flex flex-col justify-center">
                 <h3 className="text-xl font-semibold text-white mb-2">Intelligent Class Management</h3>
                 <p className="text-slate-300">Streamline operations with fewer clicks and ease.</p>
               </CardContent>
             </Card>
           </motion.div>
-          <motion.div variants={fadeInUp}>
-            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur h-full">
+          <motion.div variants={fadeInUp} className="h-full">
+            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur h-full min-h-[140px]">
               <CardContent className="p-6 text-center h-full flex flex-col justify-center">
                 <h3 className="text-xl font-semibold text-white mb-2">User-Friendly Design</h3>
                 <p className="text-slate-300">Enhance customer experience and satisfaction effortlessly.</p>
               </CardContent>
             </Card>
           </motion.div>
-          <motion.div variants={fadeInUp}>
-            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur h-full">
+          <motion.div variants={fadeInUp} className="h-full">
+            <Card className="bg-slate-800/50 border-slate-700 backdrop-blur h-full min-h-[140px]">
               <CardContent className="p-6 text-center h-full flex flex-col justify-center">
                 <h3 className="text-xl font-semibold text-white mb-2">Boost Your Business</h3>
                 <p className="text-slate-300">Ignite success in your business today.</p>
