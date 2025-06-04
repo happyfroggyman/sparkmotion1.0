@@ -121,9 +121,9 @@ const Index = () => {
         </motion.div>
       </motion.section>
       
-      {/* Success Section - Made taller for full image */}
+      {/* Success Section - Removed gradient background */}
       <motion.section 
-        className="py-32 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
+        className="py-32 px-6 bg-slate-900"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
