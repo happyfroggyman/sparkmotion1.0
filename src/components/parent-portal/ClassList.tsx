@@ -36,51 +36,48 @@ export const ClassList = ({
   }
 
   if (classes.length === 0) {
-    return <p className="text-slate-300">No classes available for enrollment.</p>;
+    return <p className="text-muted-foreground">No classes available for enrollment.</p>;
   }
 
   return (
-    <div className="bg-slate-800/50 border border-slate-700 rounded-lg overflow-hidden">
-      <Table>
-        <TableHeader>
-          <TableRow className="border-slate-700 hover:bg-slate-700/50">
-            <TableHead className="text-slate-300">Class Name</TableHead>
-            <TableHead className="text-slate-300">Schedule</TableHead>
-            <TableHead className="text-slate-300">Instructor</TableHead>
-            <TableHead className="text-slate-300">Capacity</TableHead>
-            <TableHead></TableHead>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Class Name</TableHead>
+          <TableHead>Schedule</TableHead>
+          <TableHead>Instructor</TableHead>
+          <TableHead>Capacity</TableHead>
+          <TableHead></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {classes.map((cls) => (
+          <TableRow key={cls.id} className="hover:bg-muted/50">
+            <TableCell>
+              {cls.name}
+            </TableCell>
+            <TableCell>
+              {cls.schedule}
+            </TableCell>
+            <TableCell>
+              {cls.instructor}
+            </TableCell>
+            <TableCell>
+              {cls.maxStudents} students
+            </TableCell>
+            <TableCell>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => onAddToCart(cls.id)}
+              >
+                <ShoppingCart className="h-4 w-4 mr-2" />
+                Add to Cart
+              </Button>
+            </TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {classes.map((cls) => (
-            <TableRow key={cls.id} className="hover:bg-slate-700/50 border-slate-700">
-              <TableCell className="text-white">
-                {cls.name}
-              </TableCell>
-              <TableCell className="text-slate-300">
-                {cls.schedule}
-              </TableCell>
-              <TableCell className="text-slate-300">
-                {cls.instructor}
-              </TableCell>
-              <TableCell className="text-slate-300">
-                {cls.maxStudents} students
-              </TableCell>
-              <TableCell>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => onAddToCart(cls.id)}
-                  className="text-purple-400 hover:text-purple-300 hover:bg-slate-700/50"
-                >
-                  <ShoppingCart className="h-4 w-4 mr-2" />
-                  Add to Cart
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </Table>
   );
 };
