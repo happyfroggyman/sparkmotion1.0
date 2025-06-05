@@ -63,17 +63,17 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Updated gymnastics theme colors to match reference image
+				// Softer, muted gymnastics theme colors
 				gym: {
-					purple: '#a855f7',
-					blue: '#3b82f6',
-					teal: '#14b8a6',
-					coral: '#f97316',
-					yellow: '#facc15',
+					purple: '#8b7fb8', // Muted purple instead of #a855f7
+					blue: '#6b9bd6',   // Muted blue instead of #3b82f6
+					teal: '#5ba8a0',   // Muted teal instead of #14b8a6
+					coral: '#d4966a',  // Muted coral instead of #f97316
+					yellow: '#d4bf5a', // Muted yellow instead of #facc15
 					gradient: {
-						from: '#a855f7',
-						via: '#3b82f6',
-						to: '#14b8a6'
+						from: '#8b7fb8',
+						via: '#6b9bd6',
+						to: '#5ba8a0'
 					}
 				}
 			},
@@ -119,9 +119,9 @@ export default {
 				'gradient-flow': 'gradient-flow 3s ease infinite'
 			},
 			backgroundImage: {
-				'gradient-primary': 'linear-gradient(135deg, #a855f7, #3b82f6, #14b8a6)',
-				'gradient-secondary': 'linear-gradient(135deg, #3b82f6, #14b8a6, #10b981)',
-				'gradient-accent': 'linear-gradient(135deg, #a855f7, #ec4899, #f59e0b)'
+				'gradient-primary': 'linear-gradient(135deg, #8b7fb8, #6b9bd6, #5ba8a0)',
+				'gradient-secondary': 'linear-gradient(135deg, #6b9bd6, #5ba8a0, #68a085)',
+				'gradient-accent': 'linear-gradient(135deg, #8b7fb8, #c68bb8, #d4966a)'
 			}
 		}
 	},

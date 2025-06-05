@@ -14,7 +14,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    --primary: 270 91% 65%;
+    --primary: 248 39% 61%;
     --primary-foreground: 210 40% 98%;
 
     --secondary: 220 14% 96%;
@@ -23,7 +23,7 @@
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
 
-    --accent: 180 84% 60%;
+    --accent: 186 45% 51%;
     --accent-foreground: 222.2 47.4% 11.2%;
 
     --destructive: 0 84.2% 60.2%;
@@ -31,17 +31,17 @@
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 270 91% 65%;
+    --ring: 248 39% 61%;
 
     --radius: 0.7rem;
 
-    --sidebar-background: 270 91% 65%;
+    --sidebar-background: 248 39% 61%;
     --sidebar-foreground: 0 0% 100%;
     --sidebar-primary: 0 0% 100%;
-    --sidebar-primary-foreground: 270 91% 65%;
-    --sidebar-accent: 180 84% 60%;
+    --sidebar-primary-foreground: 248 39% 61%;
+    --sidebar-accent: 186 45% 51%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 270 80% 55%;
+    --sidebar-border: 248 35% 55%;
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
@@ -55,7 +55,7 @@
     --popover: 240 10% 9%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 270 91% 65%;
+    --primary: 248 39% 61%;
     --primary-foreground: 210 40% 98%;
 
     --secondary: 240 10% 15%;
@@ -64,7 +64,7 @@
     --muted: 240 10% 15%;
     --muted-foreground: 240 5% 65%;
 
-    --accent: 180 84% 60%;
+    --accent: 186 45% 51%;
     --accent-foreground: 210 40% 98%;
 
     --destructive: 0 62.8% 30.6%;
@@ -72,16 +72,16 @@
 
     --border: 240 10% 20%;
     --input: 240 10% 20%;
-    --ring: 270 91% 65%;
+    --ring: 248 39% 61%;
 
     --sidebar-background: 240 10% 11%;
     --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 270 91% 65%;
+    --sidebar-primary: 248 39% 61%;
     --sidebar-primary-foreground: 210 40% 98%;
-    --sidebar-accent: 180 84% 60%;
+    --sidebar-accent: 186 45% 51%;
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-border: 240 10% 20%;
-    --sidebar-ring: 270 91% 65%;
+    --sidebar-ring: 248 39% 61%;
   }
 }
 
@@ -127,11 +127,11 @@
 
 @layer components {
   .gym-gradient-bg {
-    @apply bg-gradient-to-br from-purple-500 via-blue-500 to-teal-400;
+    @apply bg-gradient-to-br from-gym-purple via-gym-blue to-gym-teal;
   }
   
   .gym-gradient-text {
-    @apply text-transparent bg-clip-text bg-gradient-to-r from-purple-500 via-blue-500 to-teal-400;
+    @apply text-transparent bg-clip-text bg-gradient-to-r from-gym-purple via-gym-blue to-gym-teal;
   }
   
   .gym-card {
@@ -139,11 +139,11 @@
   }
   
   .btn-primary {
-    @apply bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600;
+    @apply bg-gradient-to-r from-gym-purple to-gym-blue text-white hover:from-gym-purple hover:to-gym-blue hover:opacity-90;
   }
   
   .btn-secondary {
-    @apply bg-gradient-to-r from-blue-500 to-teal-400 text-white hover:from-blue-600 hover:to-teal-500;
+    @apply bg-gradient-to-r from-gym-blue to-gym-teal text-white hover:from-gym-blue hover:to-gym-teal hover:opacity-90;
   }
   
   /* Apply layout density to components */
@@ -175,9 +175,9 @@
     animation: fadeIn 0.5s ease-out forwards;
   }
   
-  /* Glass effect with gradient */
+  /* Glass effect with softer gradient */
   .glass-effect {
-    @apply backdrop-blur-sm bg-gradient-to-br from-white/80 via-purple-50/80 to-teal-50/80 dark:from-black/30 dark:via-purple-900/30 dark:to-teal-900/30 border border-white/20 dark:border-white/10;
+    @apply backdrop-blur-sm bg-gradient-to-br from-white/80 via-gym-purple/5 to-gym-teal/5 dark:from-black/30 dark:via-gym-purple/10 dark:to-gym-teal/10 border border-white/20 dark:border-white/10;
   }
   
   /* React Grid Layout styles */
@@ -189,7 +189,7 @@
   }
   
   .react-grid-item.react-grid-placeholder {
-    background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(59, 130, 246, 0.2), rgba(20, 184, 166, 0.2));
+    background: linear-gradient(135deg, rgba(139, 127, 184, 0.2), rgba(107, 155, 214, 0.2), rgba(91, 168, 160, 0.2));
     border-radius: var(--radius);
     opacity: 0.8;
   }
