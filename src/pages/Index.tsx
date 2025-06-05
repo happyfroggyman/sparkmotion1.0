@@ -314,7 +314,7 @@ const Index = () => {
               <img 
                 src="/lovable-uploads/9f570927-ae1a-419d-89d4-e8724f0f86dc.png" 
                 alt="USA Gymnastics" 
-                className="h-16 md:h-20"
+                className="h-20 md:h-24"
               />
             </div>
             <div className="text-slate-400 text-sm flex items-center">
