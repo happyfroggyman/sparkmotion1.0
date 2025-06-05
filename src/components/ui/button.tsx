@@ -10,15 +10,15 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600 shadow-lg hover:shadow-xl",
+        default: "bg-slate-700 text-white hover:bg-gradient-to-r hover:from-purple-500 hover:to-blue-500 hover:shadow-lg",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-input bg-background hover:bg-gradient-to-r hover:from-purple-50 hover:to-blue-50 hover:text-accent-foreground",
+          "border border-slate-300 bg-white/80 text-slate-700 hover:bg-gradient-to-r hover:from-purple-50 hover:to-blue-50 hover:text-purple-700 hover:border-purple-300",
         secondary:
-          "bg-gradient-to-r from-blue-500 to-teal-400 text-white hover:from-blue-600 hover:to-teal-500 shadow-md hover:shadow-lg",
-        ghost: "hover:bg-gradient-to-r hover:from-purple-50 hover:to-blue-50 hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-slate-600 text-white hover:bg-gradient-to-r hover:from-blue-500 hover:to-teal-400 hover:shadow-md",
+        ghost: "text-slate-700 hover:bg-gradient-to-r hover:from-purple-50 hover:to-blue-50 hover:text-purple-700",
+        link: "text-slate-600 underline-offset-4 hover:underline hover:text-purple-600",
       },
       size: {
         default: "h-10 px-4 py-2",

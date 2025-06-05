@@ -63,13 +63,20 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Updated gymnastics theme colors to match reference image
+				// Subtle wash colors with very light tints
 				gym: {
 					purple: '#a855f7',
 					blue: '#3b82f6',
 					teal: '#14b8a6',
 					coral: '#f97316',
 					yellow: '#facc15',
+					// Very light wash colors
+					wash: {
+						purple: '#faf7ff',
+						blue: '#f8faff',
+						teal: '#f7fffe',
+						gray: '#fafbfc'
+					},
 					gradient: {
 						from: '#a855f7',
 						via: '#3b82f6',
@@ -121,7 +128,8 @@ export default {
 			backgroundImage: {
 				'gradient-primary': 'linear-gradient(135deg, #a855f7, #3b82f6, #14b8a6)',
 				'gradient-secondary': 'linear-gradient(135deg, #3b82f6, #14b8a6, #10b981)',
-				'gradient-accent': 'linear-gradient(135deg, #a855f7, #ec4899, #f59e0b)'
+				'gradient-accent': 'linear-gradient(135deg, #a855f7, #ec4899, #f59e0b)',
+				'wash-gradient': 'linear-gradient(135deg, #faf7ff, #f8faff, #f7fffe)'
 			}
 		}
 	},

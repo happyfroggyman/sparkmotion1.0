@@ -5,17 +5,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600",
+          "border-transparent bg-slate-200 text-slate-800 hover:bg-gradient-to-r hover:from-purple-100 hover:to-blue-100 hover:text-purple-800",
         secondary:
-          "border-transparent bg-gradient-to-r from-blue-500 to-teal-400 text-white hover:from-blue-600 hover:to-teal-500",
+          "border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200",
         destructive:
           "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground border-purple-200 hover:bg-gradient-to-r hover:from-purple-50 hover:to-blue-50",
+        outline: "text-slate-700 border-slate-300 hover:border-purple-300 hover:text-purple-700",
       },
     },
     defaultVariants: {

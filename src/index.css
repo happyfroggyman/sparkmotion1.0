@@ -5,7 +5,7 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
+    --background: 250 50% 98%;
     --foreground: 222.2 84% 4.9%;
 
     --card: 0 0% 100%;
@@ -20,7 +20,7 @@
     --secondary: 220 14% 96%;
     --secondary-foreground: 222.2 47.4% 11.2%;
 
-    --muted: 210 40% 96.1%;
+    --muted: 250 30% 96%;
     --muted-foreground: 215.4 16.3% 46.9%;
 
     --accent: 180 84% 60%;
@@ -91,12 +91,12 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-wash-gradient text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-bold tracking-tight;
+    @apply font-bold tracking-tight text-slate-800;
   }
 
   h1 {
@@ -135,7 +135,7 @@
   }
   
   .gym-card {
-    @apply rounded-xl border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md;
+    @apply rounded-xl border bg-white/70 backdrop-blur-sm text-card-foreground shadow-sm transition-all hover:shadow-md hover:bg-white/80;
   }
   
   .btn-primary {
@@ -177,7 +177,7 @@
   
   /* Glass effect with gradient */
   .glass-effect {
-    @apply backdrop-blur-sm bg-gradient-to-br from-white/80 via-purple-50/80 to-teal-50/80 dark:from-black/30 dark:via-purple-900/30 dark:to-teal-900/30 border border-white/20 dark:border-white/10;
+    @apply backdrop-blur-sm bg-white/70 border border-white/20;
   }
   
   /* React Grid Layout styles */
@@ -189,7 +189,7 @@
   }
   
   .react-grid-item.react-grid-placeholder {
-    background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(59, 130, 246, 0.2), rgba(20, 184, 166, 0.2));
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(59, 130, 246, 0.1), rgba(20, 184, 166, 0.1));
     border-radius: var(--radius);
     opacity: 0.8;
   }
