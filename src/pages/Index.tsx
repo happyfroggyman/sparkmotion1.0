@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -313,7 +314,7 @@ const Index = () => {
               <img 
                 src="/lovable-uploads/9f570927-ae1a-419d-89d4-e8724f0f86dc.png" 
                 alt="USA Gymnastics" 
-                className="h-18 md:h-22"
+                className="h-16 md:h-20"
               />
             </div>
             <div className="text-slate-400 text-sm flex items-center">
