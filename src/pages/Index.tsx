@@ -300,12 +300,12 @@ const Index = () => {
             </div>
           </div>
           
-          <div className="flex justify-center space-x-8 mt-8 pt-8 border-t border-slate-700">
+          <div className="flex flex-col md:flex-row justify-center items-center gap-6 md:gap-8 mt-8 pt-8 border-t border-slate-700">
             <div className="flex items-center space-x-2">
               <img 
                 src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
                 alt="SparkMotion Logo" 
-                className="w-16 h-16 object-contain"
+                className="w-12 h-12 md:w-16 md:h-16 object-contain"
               />
               <span className="text-slate-400 text-sm">SPARKMOTION</span>
             </div>
@@ -313,21 +313,21 @@ const Index = () => {
               <img 
                 src="/lovable-uploads/9f570927-ae1a-419d-89d4-e8724f0f86dc.png" 
                 alt="USA Gymnastics" 
-                className="h-16 mr-2"
+                className="h-12 md:h-16"
               />
             </div>
             <div className="text-slate-400 text-sm flex items-center">
               <img 
                 src="/lovable-uploads/b61d2c86-e7bd-4ded-8de4-5f7ef610dcc1.png" 
                 alt="SafeSport" 
-                className="h-16"
+                className="h-12 md:h-16"
               />
             </div>
             <div className="text-slate-400 text-sm flex items-center">
               <img 
                 src="/lovable-uploads/f0a88c78-e1bd-43ea-bfd0-73850c765959.png" 
                 alt="AI Powered" 
-                className="h-16"
+                className="h-12 md:h-16"
               />
             </div>
           </div>
