@@ -63,13 +63,21 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Gymnastics theme colors
-				gym: {
-					purple: '#6366f1',
-					blue: '#3b82f6',
-					coral: '#f97316',
-					yellow: '#facc15',
-					teal: '#14b8a6',
+				// SparkMotion brand colors matching homepage
+				brand: {
+					primary: '#6366f1', // Indigo-500
+					secondary: '#8b5cf6', // Violet-500  
+					accent: '#06b6d4', // Cyan-500
+					success: '#10b981', // Emerald-500
+					warning: '#f59e0b', // Amber-500
+					danger: '#ef4444', // Red-500
+				},
+				// Subtle wash colors for backgrounds
+				wash: {
+					primary: '#f8faff', // Very light indigo
+					secondary: '#faf9ff', // Very light violet
+					accent: '#f0fdff', // Very light cyan
+					neutral: '#fafbfc', // Very light gray
 				}
 			},
 			borderRadius: {
@@ -103,6 +111,10 @@ export default {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
+			},
+			backgroundImage: {
+				'brand-gradient': 'linear-gradient(135deg, #6366f1, #8b5cf6, #06b6d4)',
+				'wash-gradient': 'linear-gradient(135deg, #f8faff, #faf9ff, #f0fdff)'
 			}
 		}
 	},
