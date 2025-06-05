@@ -266,7 +266,7 @@ const Index = () => {
             
             <div>
               <p className="text-slate-400 text-sm mb-4">
-                Get our latest gym management news
+                Get our latest gym management news:
               </p>
               <div className="flex">
                 <input 
