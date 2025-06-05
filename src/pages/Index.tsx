@@ -1,9 +1,14 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
+import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { motion } from 'framer-motion';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const Index = () => {
   const navigate = useNavigate();
@@ -48,6 +53,33 @@ const Index = () => {
               <a href="#about" className="text-slate-300 hover:text-white transition-colors">About</a>
               <a href="#contact" className="text-slate-300 hover:text-white transition-colors">Contact</a>
             </nav>
+            
+            {/* Mobile dropdown menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild className="md:hidden">
+                <Button variant="ghost" size="icon" className="text-white hover:bg-slate-800">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 text-white">
+                <DropdownMenuItem asChild>
+                  <a href="#features" className="text-slate-300 hover:text-white transition-colors cursor-pointer">
+                    Features
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href="#about" className="text-slate-300 hover:text-white transition-colors cursor-pointer">
+                    About
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href="#contact" className="text-slate-300 hover:text-white transition-colors cursor-pointer">
+                    Contact
+                  </a>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            
             <Button variant="ghost" onClick={() => navigate('/auth')} className="text-white hover:bg-slate-800">
               Login
             </Button>
