@@ -63,25 +63,13 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Subtle wash colors with very light tints
+				// Gymnastics theme colors
 				gym: {
-					purple: '#a855f7',
+					purple: '#6366f1',
 					blue: '#3b82f6',
-					teal: '#14b8a6',
 					coral: '#f97316',
 					yellow: '#facc15',
-					// Very light wash colors
-					wash: {
-						purple: '#faf7ff',
-						blue: '#f8faff',
-						teal: '#f7fffe',
-						gray: '#fafbfc'
-					},
-					gradient: {
-						from: '#a855f7',
-						via: '#3b82f6',
-						to: '#14b8a6'
-					}
+					teal: '#14b8a6',
 				}
 			},
 			borderRadius: {
@@ -109,27 +97,12 @@ export default {
 				'pulse-slight': {
 					'0%, 100%': { opacity: '1' },
 					'50%': { opacity: '0.9' }
-				},
-				'gradient-flow': {
-					'0%, 100%': { 
-						'background-position': '0% 50%'
-					},
-					'50%': { 
-						'background-position': '100% 50%'
-					}
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
-				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-				'gradient-flow': 'gradient-flow 3s ease infinite'
-			},
-			backgroundImage: {
-				'gradient-primary': 'linear-gradient(135deg, #a855f7, #3b82f6, #14b8a6)',
-				'gradient-secondary': 'linear-gradient(135deg, #3b82f6, #14b8a6, #10b981)',
-				'gradient-accent': 'linear-gradient(135deg, #a855f7, #ec4899, #f59e0b)',
-				'wash-gradient': 'linear-gradient(135deg, #faf7ff, #f8faff, #f7fffe)'
+				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
 			}
 		}
 	},
