@@ -5,7 +5,7 @@
 
 @layer base {
   :root {
-    --background: 250 50% 98.5%;
+    --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
 
     --card: 0 0% 100%;
@@ -14,16 +14,16 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    --primary: 262 83% 58%;
+    --primary: 243 75% 59%;
     --primary-foreground: 210 40% 98%;
 
     --secondary: 220 14% 96%;
     --secondary-foreground: 222.2 47.4% 11.2%;
 
-    --muted: 250 30% 97%;
+    --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
 
-    --accent: 217 91% 60%;
+    --accent: 243 75% 59%;
     --accent-foreground: 222.2 47.4% 11.2%;
 
     --destructive: 0 84.2% 60.2%;
@@ -31,57 +31,57 @@
 
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 262 83% 58%;
+    --ring: 243 75% 59%;
 
     --radius: 0.7rem;
 
-    --sidebar-background: 262 83% 58%;
+    --sidebar-background: 243 75% 59%;
     --sidebar-foreground: 0 0% 100%;
     --sidebar-primary: 0 0% 100%;
-    --sidebar-primary-foreground: 262 83% 58%;
-    --sidebar-accent: 217 91% 60%;
+    --sidebar-primary-foreground: 243 75% 59%;
+    --sidebar-accent: 243 85% 67%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 262 70% 50%;
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-border: 243 60% 50%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
   .dark {
-    --background: 240 10% 8%;
+    --background: 240 10% 7%;
     --foreground: 210 40% 98%;
 
-    --card: 240 10% 12%;
+    --card: 240 10% 11%;
     --card-foreground: 210 40% 98%;
 
-    --popover: 240 10% 10%;
+    --popover: 240 10% 9%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 262 83% 58%;
+    --primary: 243 75% 59%;
     --primary-foreground: 210 40% 98%;
 
-    --secondary: 240 10% 16%;
+    --secondary: 240 10% 15%;
     --secondary-foreground: 210 40% 98%;
 
-    --muted: 240 10% 16%;
+    --muted: 240 10% 15%;
     --muted-foreground: 240 5% 65%;
 
-    --accent: 217 91% 60%;
+    --accent: 243 75% 59%;
     --accent-foreground: 210 40% 98%;
 
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 240 10% 22%;
-    --input: 240 10% 22%;
-    --ring: 262 83% 58%;
+    --border: 240 10% 20%;
+    --input: 240 10% 20%;
+    --ring: 243 75% 59%;
 
-    --sidebar-background: 240 10% 12%;
+    --sidebar-background: 240 10% 11%;
     --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 262 83% 58%;
+    --sidebar-primary: 243 75% 59%;
     --sidebar-primary-foreground: 210 40% 98%;
-    --sidebar-accent: 217 91% 60%;
+    --sidebar-accent: 243 65% 45%;
     --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 240 10% 22%;
-    --sidebar-ring: 262 83% 58%;
+    --sidebar-border: 240 10% 20%;
+    --sidebar-ring: 243 75% 59%;
   }
 }
 
@@ -91,12 +91,12 @@
   }
 
   body {
-    @apply bg-wash-gradient text-foreground;
+    @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-bold tracking-tight text-slate-800 dark:text-slate-100;
+    @apply font-bold tracking-tight;
   }
 
   h1 {
@@ -127,23 +127,23 @@
 
 @layer components {
   .gym-gradient-bg {
-    @apply bg-flame-gradient;
+    @apply bg-gradient-to-br from-gym-purple to-gym-blue;
   }
   
   .gym-gradient-text {
-    @apply text-transparent bg-clip-text bg-flame-gradient;
+    @apply text-transparent bg-clip-text bg-gradient-to-r from-gym-purple to-gym-blue;
   }
   
   .gym-card {
-    @apply rounded-xl border bg-white/80 backdrop-blur-sm text-card-foreground shadow-sm transition-all hover:shadow-md hover:bg-white/90 dark:bg-slate-900/80 dark:hover:bg-slate-900/90;
+    @apply rounded-xl border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md;
   }
   
   .btn-primary {
-    @apply bg-gradient-to-r from-flame-purple to-flame-blue text-white hover:from-flame-purple/90 hover:to-flame-blue/90 shadow-lg hover:shadow-xl transition-all;
+    @apply bg-primary text-primary-foreground hover:bg-primary/90;
   }
   
   .btn-secondary {
-    @apply bg-gradient-to-r from-flame-cyan to-flame-green text-white hover:from-flame-cyan/90 hover:to-flame-green/90 shadow-md hover:shadow-lg transition-all;
+    @apply bg-secondary text-secondary-foreground hover:bg-secondary/80;
   }
   
   /* Apply layout density to components */
@@ -175,9 +175,9 @@
     animation: fadeIn 0.5s ease-out forwards;
   }
   
-  /* Glass effect with subtle wash */
+  /* Glass effect */
   .glass-effect {
-    @apply backdrop-blur-sm bg-white/70 border border-white/20 dark:bg-slate-900/50 dark:border-white/10;
+    @apply backdrop-blur-sm bg-white/80 dark:bg-black/30 border border-white/20 dark:border-white/10;
   }
   
   /* React Grid Layout styles */
@@ -189,7 +189,7 @@
   }
   
   .react-grid-item.react-grid-placeholder {
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(59, 130, 246, 0.1), rgba(6, 182, 212, 0.1));
+    background: rgba(var(--primary), 0.2);
     border-radius: var(--radius);
     opacity: 0.8;
   }

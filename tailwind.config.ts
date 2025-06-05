@@ -63,22 +63,13 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Flame-inspired color palette
-				flame: {
-					purple: '#8b5cf6',
-					blue: '#3b82f6', 
-					cyan: '#06b6d4',
-					green: '#10b981',
-					yellow: '#f59e0b',
-					// Very light wash colors (3-5% opacity equivalents)
-					wash: {
-						purple: '#faf8ff',
-						blue: '#f8faff', 
-						cyan: '#f7fdff',
-						green: '#f7fffe',
-						yellow: '#fffcf7',
-						neutral: '#fafbfc'
-					}
+				// Gymnastics theme colors
+				gym: {
+					purple: '#6366f1',
+					blue: '#3b82f6',
+					coral: '#f97316',
+					yellow: '#facc15',
+					teal: '#14b8a6',
 				}
 			},
 			borderRadius: {
@@ -112,10 +103,6 @@ export default {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
-			},
-			backgroundImage: {
-				'flame-gradient': 'linear-gradient(135deg, #8b5cf6 0%, #3b82f6 25%, #06b6d4 50%, #10b981 75%, #f59e0b 100%)',
-				'wash-gradient': 'linear-gradient(135deg, #faf8ff 0%, #f8faff 25%, #f7fdff 50%, #f7fffe 75%, #fffcf7 100%)'
 			}
 		}
 	},
