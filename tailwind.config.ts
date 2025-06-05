@@ -63,19 +63,18 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Single accent color approach with neutral base
-				'cool-blue': {
-					50: '#f0f9ff',
-					100: '#e0f2fe', 
-					200: '#bae6fd',
-					300: '#7dd3fc',
-					400: '#38bdf8',
-					500: '#0ea5e9', // Main accent
-					600: '#0284c7',
-					700: '#0369a1',
-					800: '#075985',
-					900: '#0c4a6e',
-					950: '#082f49'
+				// Updated gymnastics theme colors to match reference image
+				gym: {
+					purple: '#a855f7',
+					blue: '#3b82f6',
+					teal: '#14b8a6',
+					coral: '#f97316',
+					yellow: '#facc15',
+					gradient: {
+						from: '#a855f7',
+						via: '#3b82f6',
+						to: '#14b8a6'
+					}
 				}
 			},
 			borderRadius: {
@@ -102,13 +101,27 @@ export default {
 				},
 				'pulse-slight': {
 					'0%, 100%': { opacity: '1' },
-					'50%': { opacity: '0.95' }
+					'50%': { opacity: '0.9' }
+				},
+				'gradient-flow': {
+					'0%, 100%': { 
+						'background-position': '0% 50%'
+					},
+					'50%': { 
+						'background-position': '100% 50%'
+					}
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
-				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
+				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+				'gradient-flow': 'gradient-flow 3s ease infinite'
+			},
+			backgroundImage: {
+				'gradient-primary': 'linear-gradient(135deg, #a855f7, #3b82f6, #14b8a6)',
+				'gradient-secondary': 'linear-gradient(135deg, #3b82f6, #14b8a6, #10b981)',
+				'gradient-accent': 'linear-gradient(135deg, #a855f7, #ec4899, #f59e0b)'
 			}
 		}
 	},
