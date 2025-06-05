@@ -27,29 +27,29 @@ export function StatCard({
   
   return (
     <Card className={cn(
-      "overflow-hidden bg-slate-800/50 border-slate-700 backdrop-blur text-white",
-      isColored && "bg-gradient-to-r from-purple-500 to-blue-500 border-none",
+      "overflow-hidden",
+      isColored && "gym-gradient-bg text-white border-none",
       className
     )}>
       <CardHeader className={cn(
         "flex flex-row items-center justify-between pb-2",
         isColored && "border-white/10"
       )}>
-        <CardTitle className="text-sm font-medium text-slate-300">{title}</CardTitle>
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
         <div className={cn(
           "p-2 rounded-full",
-          isColored ? "bg-white/10" : "bg-slate-700/50"
+          isColored ? "bg-white/10" : "bg-muted"
         )}>
           {icon}
         </div>
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold text-white">{value}</div>
+        <div className="text-2xl font-bold">{value}</div>
       </CardContent>
       {trend && (
         <CardFooter className={cn(
           "pt-0 text-xs", 
-          isColored ? "" : (trend.isPositive ? "text-green-400" : "text-red-400"),
+          isColored ? "" : (trend.isPositive ? "text-green-600" : "text-red-600"),
           isColored && (trend.isPositive ? "text-white/90" : "text-white/90")
         )}>
           <span>

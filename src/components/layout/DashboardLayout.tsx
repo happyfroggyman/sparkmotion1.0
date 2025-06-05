@@ -39,7 +39,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [sidebarExpanded]);
   
   return (
-    <div className={cn("min-h-screen bg-slate-900 flex", `layout-${density}`)}>
+    <div className={cn("min-h-screen bg-background flex", `layout-${density}`)}>
       {!isParentPortal && (
         <Sidebar 
           expanded={sidebarExpanded} 
@@ -63,7 +63,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <Header sidebarExpanded={!isParentPortal && sidebarExpanded && !isMobile} />
         
         <main className={cn(
-          "pt-16 min-h-screen flex-1 bg-slate-900",
+          "pt-16 min-h-screen flex-1",
           // Content padding based on density
           {
             "px-4 pb-4 md:px-6 md:pb-6 lg:px-8 lg:pb-8": density === "expanded",

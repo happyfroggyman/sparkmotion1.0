@@ -39,18 +39,18 @@ export function QuickActions({
   };
 
   const actions = [
-    { name: 'Add Class', icon: CalendarPlus, color: 'text-purple-400' },
-    { name: 'New Student', icon: UserPlus, color: 'text-blue-400' },
-    { name: 'Record Payment', icon: DollarSign, color: 'text-green-400' },
-    { name: 'Send Message', icon: MessageSquare, color: 'text-orange-400' },
-    { name: 'View Reports', icon: BarChart, color: 'text-purple-400' },
-    { name: 'Add Inventory', icon: ShoppingBag, color: 'text-blue-400' },
+    { name: 'Add Class', icon: CalendarPlus, color: 'text-gym-purple' },
+    { name: 'New Student', icon: UserPlus, color: 'text-gym-blue' },
+    { name: 'Record Payment', icon: DollarSign, color: 'text-gym-teal' },
+    { name: 'Send Message', icon: MessageSquare, color: 'text-gym-coral' },
+    { name: 'View Reports', icon: BarChart, color: 'text-gym-purple' },
+    { name: 'Add Inventory', icon: ShoppingBag, color: 'text-gym-blue' },
   ];
 
   return (
-    <Card className="bg-slate-800/50 border-slate-700 backdrop-blur text-white">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-lg text-white">Quick Actions</CardTitle>
+        <CardTitle className="text-lg">Quick Actions</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -58,7 +58,7 @@ export function QuickActions({
             <Button
               key={action.name}
               variant="outline"
-              className="h-auto py-4 flex flex-col items-center gap-2 bg-slate-700/50 border-slate-600 text-white hover:bg-slate-600/50"
+              className="h-auto py-4 flex flex-col items-center gap-2"
               onClick={actionHandlers[action.name as keyof typeof actionHandlers]}
             >
               <action.icon className={`h-5 w-5 ${action.color}`} />
