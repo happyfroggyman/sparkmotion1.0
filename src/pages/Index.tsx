@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
@@ -54,6 +55,10 @@ const Index = () => {
               <a href="#contact" className="text-slate-300 hover:text-white transition-colors">Contact</a>
             </nav>
             
+            <Button variant="ghost" onClick={() => navigate('/auth')} className="text-white hover:bg-slate-800">
+              Login
+            </Button>
+            
             {/* Mobile dropdown menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild className="md:hidden">
@@ -79,10 +84,6 @@ const Index = () => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            
-            <Button variant="ghost" onClick={() => navigate('/auth')} className="text-white hover:bg-slate-800">
-              Login
-            </Button>
           </div>
         </div>
       </header>
