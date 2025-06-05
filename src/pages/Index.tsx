@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star } from 'lucide-react';
@@ -250,7 +249,7 @@ const Index = () => {
         variants={fadeInUp}
       >
         <div className="container mx-auto">
-          <div className="grid md:grid-cols-4 gap-8">
+          <div className="grid md:grid-cols-2 gap-8">
             <div>
               <div className="flex items-center space-x-2 mb-4">
                 <img 
@@ -266,14 +265,6 @@ const Index = () => {
             </div>
             
             <div>
-              <h4 className="text-white font-semibold mb-4">Success</h4>
-              <p className="text-slate-400 text-sm">
-                Powerful gym management software success
-              </p>
-            </div>
-            
-            <div>
-              <h4 className="text-white font-semibold mb-4">Efficient</h4>
               <p className="text-slate-400 text-sm mb-4">
                 Get our latest gym management news
               </p>
@@ -287,11 +278,6 @@ const Index = () => {
                   Subscribe
                 </Button>
               </div>
-            </div>
-            
-            <div>
-              <h4 className="text-white font-semibold mb-4">Innovative</h4>
-              <p className="text-slate-400 text-sm">Quality Gym Business Success</p>
             </div>
           </div>
           
