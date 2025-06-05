@@ -33,8 +33,8 @@ const Index = () => {
     <div className="min-h-screen bg-slate-900 text-white">
       {/* Header */}
       <header className="border-b border-slate-700 bg-slate-900/90 backdrop-blur supports-[backdrop-filter]:bg-slate-900/60 sticky top-0 z-10">
-        <div className="container mx-auto flex flex-col md:flex-row justify-between items-center p-4">
-          <div className="flex items-center space-x-2 mb-4 md:mb-0">
+        <div className="container mx-auto flex justify-between items-center p-4">
+          <div className="flex items-center space-x-2">
             <img 
               src="/lovable-uploads/750f77b5-4eca-4a38-bfcd-c24de506774e.png" 
               alt="SparkMotion Logo" 
@@ -42,11 +42,11 @@ const Index = () => {
             />
             <h2 className="text-xl font-bold text-white">SparkMotion</h2>
           </div>
-          <div className="flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:space-x-6">
-            <nav className="flex flex-col md:flex-row space-y-2 md:space-y-0 md:space-x-6">
-              <a href="#features" className="text-slate-300 hover:text-white transition-colors text-center">Features</a>
-              <a href="#about" className="text-slate-300 hover:text-white transition-colors text-center">About</a>
-              <a href="#contact" className="text-slate-300 hover:text-white transition-colors text-center">Contact</a>
+          <div className="flex items-center space-x-6">
+            <nav className="hidden md:flex space-x-6">
+              <a href="#features" className="text-slate-300 hover:text-white transition-colors">Features</a>
+              <a href="#about" className="text-slate-300 hover:text-white transition-colors">About</a>
+              <a href="#contact" className="text-slate-300 hover:text-white transition-colors">Contact</a>
             </nav>
             <Button variant="ghost" onClick={() => navigate('/auth')} className="text-white hover:bg-slate-800">
               Login
