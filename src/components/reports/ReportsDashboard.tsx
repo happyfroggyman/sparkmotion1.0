@@ -11,10 +11,10 @@ export function ReportsDashboard() {
   const [activeTab, setActiveTab] = useState("enrollment");
 
   return (
-    <Card>
+    <Card className="bg-slate-800/50 border-slate-700 backdrop-blur text-white">
       <CardHeader className="pb-3">
-        <CardTitle>Business Analytics</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-white">Business Analytics</CardTitle>
+        <CardDescription className="text-slate-300">
           Monitor key performance metrics and generate detailed reports
         </CardDescription>
       </CardHeader>
@@ -25,16 +25,16 @@ export function ReportsDashboard() {
           onValueChange={setActiveTab}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-3 mb-6">
-            <TabsTrigger value="enrollment" className="flex items-center gap-2">
+          <TabsList className="grid w-full grid-cols-3 mb-6 bg-slate-700/50">
+            <TabsTrigger value="enrollment" className="flex items-center gap-2 data-[state=active]:bg-slate-600">
               <Users className="h-4 w-4" />
               <span>Enrollment</span>
             </TabsTrigger>
-            <TabsTrigger value="revenue" className="flex items-center gap-2">
+            <TabsTrigger value="revenue" className="flex items-center gap-2 data-[state=active]:bg-slate-600">
               <DollarSign className="h-4 w-4" />
               <span>Revenue</span>
             </TabsTrigger>
-            <TabsTrigger value="performance" className="flex items-center gap-2">
+            <TabsTrigger value="performance" className="flex items-center gap-2 data-[state=active]:bg-slate-600">
               <TrendingUp className="h-4 w-4" />
               <span>Performance</span>
             </TabsTrigger>
