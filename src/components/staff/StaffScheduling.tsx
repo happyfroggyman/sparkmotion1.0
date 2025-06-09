@@ -33,7 +33,6 @@ type Schedule = {
 
 export function StaffScheduling() {
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [isGenerating, setIsGenerating] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
   const { toast } = useToast();
   const { profile } = useAuth();
@@ -95,79 +94,6 @@ export function StaffScheduling() {
       schedule.staff_id === staffId && 
       isSameDay(new Date(schedule.date), day)
     );
-  };
-  
-  // Function to generate AI-optimized schedules
-  const generateSchedules = async () => {
-    setIsGenerating(true);
-    
-    try {
-      // In a real app, this would call an AI service or algorithm
-      // For demo purposes, we'll generate random schedules
-      
-      if (!staff) return;
-      
-      // Delete existing schedules for the week
-      await supabase
-        .from('staff_schedules')
-        .delete()
-        .gte('date', format(startDate, 'yyyy-MM-dd'))
-        .lte('date', format(endDate, 'yyyy-MM-dd'));
-      
-      // Generate new schedules
-      const newSchedules = [];
-      
-      for (const member of staff) {
-        // Randomly assign 3-5 days per week
-        const workDays = Math.floor(Math.random() * 3) + 3;
-        const assignedDays = new Set<number>();
-        
-        while (assignedDays.size < workDays) {
-          const dayIndex = Math.floor(Math.random() * 7);
-          assignedDays.add(dayIndex);
-        }
-        
-        for (const dayIndex of assignedDays) {
-          const scheduleDate = addDays(startDate, dayIndex);
-          
-          // Random start time between 8 AM and 2 PM
-          const startHour = Math.floor(Math.random() * 6) + 8;
-          // Work for 4-8 hours
-          const duration = Math.floor(Math.random() * 4) + 4;
-          const endHour = startHour + duration;
-          
-          newSchedules.push({
-            staff_id: member.id,
-            date: format(scheduleDate, 'yyyy-MM-dd'),
-            start_time: `${startHour}:00:00`,
-            end_time: `${endHour}:00:00`,
-            status: 'scheduled'
-          });
-        }
-      }
-      
-      // Insert new schedules
-      if (newSchedules.length > 0) {
-        await supabase.from('staff_schedules').insert(newSchedules);
-      }
-      
-      // Refetch schedules
-      await refetchSchedules();
-      
-      toast({
-        title: "Schedules generated",
-        description: "AI-optimized schedules have been created.",
-      });
-    } catch (error) {
-      console.error('Error generating schedules:', error);
-      toast({
-        title: "Schedule generation failed",
-        description: "There was an error generating schedules.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsGenerating(false);
-    }
   };
   
   // Function to navigate to the previous week
@@ -264,7 +190,6 @@ export function StaffScheduling() {
           <Skeleton className="h-10 w-32" />
           <div className="flex gap-2">
             <Skeleton className="h-10 w-10" />
-            <Skeleton className="h-10 w-40" />
             <Skeleton className="h-10 w-10" />
           </div>
         </div>
@@ -312,13 +237,6 @@ export function StaffScheduling() {
         <div className="flex gap-2">
           <Button variant="outline" size="icon" onClick={previousWeek}>
             &lt;
-          </Button>
-          <Button 
-            onClick={generateSchedules} 
-            disabled={isGenerating}
-            className="flex gap-2 items-center"
-          >
-            {isGenerating ? "Generating..." : "Generate AI Schedules"}
           </Button>
           <Button variant="outline" size="icon" onClick={nextWeek}>
             &gt;

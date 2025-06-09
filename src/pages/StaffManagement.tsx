@@ -46,7 +46,7 @@ const StaffManagement = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Calendar className="h-5 w-5" />
-                AI-Driven Staff Scheduling
+                Staff Scheduling
               </CardTitle>
               <CardDescription>
                 Optimize staff schedules based on availability, skills, and demand
