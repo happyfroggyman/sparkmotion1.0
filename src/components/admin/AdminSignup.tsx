@@ -1,0 +1,344 @@
+
+import { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { createClient } from '@supabase/supabase-js';
+import { useToast } from '@/hooks/use-toast';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Loader2, ArrowLeft } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+
+const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
+const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
+
+const signupFormSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email address' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+  first_name: z.string().min(1, { message: 'First name is required' }),
+  last_name: z.string().min(1, { message: 'Last name is required' }),
+  gym_name: z.string().min(3, { message: 'Gym name must be at least 3 characters' }),
+});
+
+type SignupFormValues = z.infer<typeof signupFormSchema>;
+
+const AdminSignup = () => {
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const { user, profile } = useAuth();
+
+  const signupForm = useForm<SignupFormValues>({
+    resolver: zodResolver(signupFormSchema),
+    defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
+  });
+
+  // If user is already authenticated and has a gym, redirect to dashboard
+  useEffect(() => {
+    if (user && profile?.gym_id) {
+      console.log('User already authenticated and has gym_id, redirecting to dashboard');
+      navigate('/dashboard');
+    }
+  }, [user, profile, navigate]);
+
+  const checkUserExists = async (email: string): Promise<boolean> => {
+    try {
+      console.log(`Checking if user exists: ${email}`);
+
+      const { data: publicCheckData, error: publicCheckError } = await Promise.race([
+        freshSupabase.functions.invoke('check_user_in_public_users', {
+          body: { email },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Check public.users timed out after 5 seconds')), 5000)
+        ),
+      ]);
+      if (publicCheckError) {
+        console.error("Error checking public.users:", publicCheckError);
+        return false;
+      }
+      const existsInPublicUsers = publicCheckData?.exists || false;
+      console.log(`User exists in public.users: ${existsInPublicUsers}`);
+      if (existsInPublicUsers) return true;
+
+      const { data: authCheckData, error: authCheckError } = await Promise.race([
+        freshSupabase.functions.invoke('check_user_in_auth', {
+          body: { email },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Check auth.users timed out after 5 seconds')), 5000)
+        ),
+      ]);
+      if (authCheckError) {
+        console.error("Error checking auth.users:", authCheckError);
+        return false;
+      }
+      const existsInAuthUsers = authCheckData?.exists || false;
+      console.log(`User exists in auth.users: ${existsInAuthUsers}`);
+      return existsInAuthUsers;
+    } catch (error) {
+      console.error("Error in checkUserExists:", error);
+      return false;
+    }
+  };
+
+  const handleSignup = async (values: SignupFormValues) => {
+    console.log("handleSignup called with values:", values);
+    setIsLoading(true);
+    const startTime = Date.now();
+    const minimumLoadingDuration = 1000; // 1 second minimum loading time
+    
+    try {
+      console.log("Checking if user already exists...");
+      const userExists = await checkUserExists(values.email);
+      
+      if (userExists) {
+        throw new Error("An account with this email already exists. Please use login instead.");
+      }
+      
+      console.log("Starting signup process...");
+      console.log("Creating auth user...");
+      
+      let signupCompleted = false;
+      let authData: any = null;
+      let authError: any = null;
+      
+      try {
+        const result = await Promise.race([
+          freshSupabase.auth.signUp({
+            email: values.email,
+            password: values.password,
+            options: {
+              data: {
+                first_name: values.first_name,
+                last_name: values.last_name,
+                role: 'admin'
+              }
+            },
+          }),
+          new Promise<never>((_, reject) => 
+            setTimeout(() => reject(new Error("Auth signup timed out after 15 seconds")), 15000)
+          )
+        ]);
+        
+        authData = result.data;
+        authError = result.error;
+        signupCompleted = true;
+        
+        console.log("Auth signup completed in", (Date.now() - startTime) / 1000, "seconds");
+      } catch (error: any) {
+        console.error("Auth signup error:", error);
+        authError = error;
+      }
+      
+      if (authError) {
+        console.error("Auth error details:", authError);
+        throw authError;
+      }
+      
+      if (!signupCompleted || !authData?.user) {
+        throw new Error("Failed to create user account");
+      }
+
+      console.log("User created successfully with ID:", authData.user.id);
+      
+      console.log("Proceeding to create gym...");
+      console.log("Calling edge function to create gym and handle user insertion...");
+      
+      const { data: gymData, error: functionError } = await Promise.race([
+        freshSupabase.functions.invoke('create_gym_on_admin_signup', {
+          body: { 
+            user_id: authData.user.id, 
+            email: values.email,
+            first_name: values.first_name,
+            last_name: values.last_name,
+            gym_name: values.gym_name 
+          },
+        }),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error("Create gym function timed out after 20 seconds")), 20000)
+        )
+      ]);
+      
+      if (functionError || !gymData || !gymData.success) {
+        const errorMessage = functionError?.message || gymData?.error || "Failed to create gym";
+        console.error("Edge function error:", errorMessage);
+        throw new Error(errorMessage);
+      }
+      
+      console.log("Gym created successfully with ID:", gymData.gym_id);
+
+      console.log("Signing in with new account...");
+      const { error: loginError } = await Promise.race([
+        freshSupabase.auth.signInWithPassword({
+          email: values.email,
+          password: values.password,
+        }),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error("Login after signup timed out after 10 seconds")), 10000)
+        )
+      ]);
+      
+      if (loginError) {
+        console.error("Login error:", loginError);
+        throw loginError;
+      }
+      
+      console.log("Login successful, ensuring minimum loading time before redirecting to dashboard...");
+      
+      const elapsedTime = Date.now() - startTime;
+      if (elapsedTime < minimumLoadingDuration) {
+        await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
+      }
+      
+      toast({ 
+        title: 'Account created successfully', 
+        description: `Your gym "${values.gym_name}" has been created!` 
+      });
+      
+      navigate('/dashboard');
+    } catch (error: any) {
+      console.error("Signup error:", error);
+      toast({ 
+        title: 'Registration failed', 
+        description: error.message || 'There was a problem creating your account.', 
+        variant: 'destructive' 
+      });
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 flex flex-col">
+      {/* Header */}
+      <header className="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
+        <div className="container mx-auto flex items-center p-4">
+          <Button variant="ghost" onClick={() => navigate('/')} className="mr-2">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Home
+          </Button>
+          <h2 className="text-xl font-bold gym-gradient-text ml-auto">SparkMotion</h2>
+        </div>
+      </header>
+      
+      {/* Auth Container */}
+      <div className="flex-1 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-2xl text-center">Admin Sign Up</CardTitle>
+            <CardDescription className="text-center">
+              Create a new gym administrator account
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...signupForm}>
+              <form onSubmit={signupForm.handleSubmit(handleSignup)} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={signupForm.control}
+                    name="first_name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>First Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="John" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={signupForm.control}
+                    name="last_name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Last Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Doe" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <FormField
+                  control={signupForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input placeholder="you@example.com" type="email" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={signupForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="••••••••" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={signupForm.control}
+                  name="gym_name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Gym Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter your gym name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Creating account...
+                    </>
+                  ) : (
+                    <>Create Account</>
+                  )}
+                </Button>
+              </form>
+            </Form>
+            
+            <div className="mt-4 text-center">
+              <Button variant="link" asChild>
+                <Link to="/admin/login">Already have an account? Login here</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+      
+      {/* Footer */}
+      <footer className="border-t py-6">
+        <div className="container mx-auto text-center text-sm text-muted-foreground">
+          © 2023 SparkMotion. All rights reserved.
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default AdminSignup;

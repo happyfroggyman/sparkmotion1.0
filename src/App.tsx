@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Dashboard from '@/pages/Dashboard';
@@ -15,7 +16,8 @@ import ParentPortal from '@/pages/ParentPortal';
 import NotFound from '@/pages/NotFound';
 import ParentSignup from '@/pages/parent-signup';
 import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
-import AdminAuth from '@/pages/AdminAuth';
+import AdminLogin from '@/components/admin/AdminLogin';
+import AdminSignup from '@/components/admin/AdminSignup';
 import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
@@ -42,12 +44,14 @@ function App() {
             <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
             <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
             
-            {/* Authentication routes - all placed outside the ProtectedRoute */}
-            <Route path="/admin/auth" element={<AdminAuth />} />
+            {/* Authentication routes */}
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin/signup" element={<AdminSignup />} />
             <Route path="/parent/auth" element={<ParentAuth />} />  
             <Route path="/staff/auth" element={<StaffAuth />} />
             
-            {/* Redirect old /login route to /auth */}
+            {/* Redirect old admin auth routes */}
+            <Route path="/admin/auth" element={<Navigate to="/admin/login" replace />} />
             <Route path="/login" element={<Navigate to="/auth" replace />} />
 
             {/* Protected routes */}
