@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
@@ -15,7 +14,7 @@ const Index = () => {
   const navigate = useNavigate();
   
   const handleGetStarted = () => {
-    navigate('/admin/auth');
+    navigate('/admin/signup');
   };
 
   // Animation variants for fade-in effects
