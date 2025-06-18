@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -130,11 +129,6 @@ const AdminSubscribe = () => {
           <div className="grid md:grid-cols-2 gap-6">
             {/* Trial Plan */}
             <Card className="relative">
-              <div className="absolute top-4 right-4">
-                <span className="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
-                  Popular
-                </span>
-              </div>
               <CardHeader>
                 <CardTitle className="text-2xl">7-Day Free Trial</CardTitle>
                 <div className="text-3xl font-bold">
