@@ -11,7 +11,8 @@ const AdminSubscribe = () => {
   const { user, session } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
+  const [loadingTrial, setLoadingTrial] = useState(false);
+  const [loadingMonthly, setLoadingMonthly] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -22,7 +23,7 @@ const AdminSubscribe = () => {
   const handleSubscribeTrial = async () => {
     if (!user) return;
     
-    setLoading(true);
+    setLoadingTrial(true);
     try {
       const response = await fetch('/functions/v1/create-subscription', {
         method: 'POST',
@@ -57,14 +58,14 @@ const AdminSubscribe = () => {
         variant: 'destructive',
       });
     } finally {
-      setLoading(false);
+      setLoadingTrial(false);
     }
   };
 
   const handleSubscribeMonthly = async () => {
     if (!user) return;
     
-    setLoading(true);
+    setLoadingMonthly(true);
     try {
       const response = await fetch('/functions/v1/create-subscription', {
         method: 'POST',
@@ -99,7 +100,7 @@ const AdminSubscribe = () => {
         variant: 'destructive',
       });
     } finally {
-      setLoading(false);
+      setLoadingMonthly(false);
     }
   };
 
@@ -165,10 +166,10 @@ const AdminSubscribe = () => {
                 </div>
                 <Button 
                   onClick={handleSubscribeTrial} 
-                  disabled={loading}
+                  disabled={loadingTrial}
                   className="w-full bg-green-600 hover:bg-green-700"
                 >
-                  {loading ? 'Processing...' : 'Start Free Trial'}
+                  {loadingTrial ? 'Processing...' : 'Start Free Trial'}
                 </Button>
                 <p className="text-sm text-muted-foreground text-center">
                   No credit card required • Cancel anytime
@@ -209,10 +210,10 @@ const AdminSubscribe = () => {
                 </div>
                 <Button 
                   onClick={handleSubscribeMonthly} 
-                  disabled={loading}
+                  disabled={loadingMonthly}
                   className="w-full"
                 >
-                  {loading ? 'Processing...' : 'Subscribe Monthly'}
+                  {loadingMonthly ? 'Processing...' : 'Subscribe Monthly'}
                 </Button>
                 <p className="text-sm text-muted-foreground text-center">
                   Billed monthly • Cancel anytime
