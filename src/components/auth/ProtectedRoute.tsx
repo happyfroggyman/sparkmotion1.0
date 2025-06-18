@@ -1,3 +1,4 @@
+
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,6 +13,8 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const location = useLocation();
   const [sessionChecked, setSessionChecked] = useState(false);
   const [sessionConfirmed, setSessionConfirmed] = useState(false);
+  const [subscriptionChecked, setSubscriptionChecked] = useState(false);
+  const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
 
   // Use useEffect to double-check the session with Supabase directly
   useEffect(() => {
@@ -41,16 +44,64 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     confirmSession();
   }, [loading, session, user]);
 
+  // Check subscription status for admin users
+  useEffect(() => {
+    const checkSubscription = async () => {
+      if (!user || !sessionConfirmed) return;
+
+      const userRole = profile?.role || user?.user_metadata?.role;
+      
+      // Only check subscription for admin users
+      if (userRole === 'admin') {
+        try {
+          console.log('ProtectedRoute: Checking subscription for admin user:', user.id);
+          const { data: subscription, error } = await supabase
+            .from('subscriptions')
+            .select('status')
+            .eq('user_id', user.id)
+            .eq('status', 'active')
+            .single();
+
+          if (error && error.code !== 'PGRST116') { // PGRST116: No rows returned
+            console.error('ProtectedRoute: Subscription check error:', error);
+            setHasActiveSubscription(false);
+          } else {
+            const hasSubscription = !!subscription;
+            console.log('ProtectedRoute: Subscription status:', hasSubscription);
+            setHasActiveSubscription(hasSubscription);
+          }
+        } catch (error) {
+          console.error('ProtectedRoute: Error checking subscription:', error);
+          setHasActiveSubscription(false);
+        }
+      } else {
+        // Non-admin users don't need subscription check
+        setHasActiveSubscription(true);
+      }
+      
+      setSubscriptionChecked(true);
+    };
+
+    checkSubscription();
+  }, [user, sessionConfirmed, profile?.role]);
+
   useEffect(() => {
     console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading);
     console.log('ProtectedRoute: User role from profile:', profile?.role);
     console.log('ProtectedRoute: User role from metadata:', user?.user_metadata?.role);
     console.log('ProtectedRoute: Current path:', location.pathname);
-  }, [user, session, loading, profile?.role, location.pathname, user?.user_metadata?.role]);
+    console.log('ProtectedRoute: Subscription checked:', subscriptionChecked, 'Has subscription:', hasActiveSubscription);
+  }, [user, session, loading, profile?.role, location.pathname, user?.user_metadata?.role, subscriptionChecked, hasActiveSubscription]);
 
   // Allow access to auth pages regardless of authentication state
   if (location.pathname === '/admin/auth' || location.pathname === '/parent/auth' || location.pathname === '/staff/auth' || location.pathname === '/auth') {
     console.log('ProtectedRoute: On auth page, allowing access regardless of auth state');
+    return <Outlet />;
+  }
+
+  // Allow access to subscription page regardless of subscription status
+  if (location.pathname === '/admin/subscribe' || location.pathname === '/admin/success' || location.pathname === '/admin/cancel') {
+    console.log('ProtectedRoute: On subscription-related page, allowing access');
     return <Outlet />;
   }
 
@@ -82,6 +133,22 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
+  }
+
+  // For admin users, check subscription status
+  if (userRole === 'admin' && !subscriptionChecked) {
+    console.log('ProtectedRoute: Admin subscription check in progress, showing spinner...');
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  // If admin user doesn't have active subscription, redirect to subscribe page
+  if (userRole === 'admin' && subscriptionChecked && !hasActiveSubscription) {
+    console.log('ProtectedRoute: Admin user without active subscription, redirecting to /admin/subscribe');
+    return <Navigate to="/admin/subscribe" replace />;
   }
 
   // Check if user has the required role (if allowedRoles is specified)

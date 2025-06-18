@@ -43,6 +43,27 @@ const AdminLogin = () => {
     }
   }, [user, profile, navigate]);
 
+  const checkSubscriptionStatus = async (userId: string) => {
+    try {
+      const { data: subscription, error } = await freshSupabase
+        .from('subscriptions')
+        .select('status')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .single();
+
+      if (error && error.code !== 'PGRST116') { // PGRST116: No rows returned
+        console.error('Subscription check error:', error);
+        return false;
+      }
+
+      return !!subscription;
+    } catch (error) {
+      console.error('Error checking subscription:', error);
+      return false;
+    }
+  };
+
   const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
     const startTime = Date.now();
@@ -50,7 +71,7 @@ const AdminLogin = () => {
     
     try {
       console.log("Starting login process...");
-      const { error } = await freshSupabase.auth.signInWithPassword({
+      const { data, error } = await freshSupabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -70,16 +91,27 @@ const AdminLogin = () => {
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 
-      console.log("Admin role verified, ensuring minimum loading time...");
-      
+      console.log("Admin role verified, checking subscription status...");
+      const hasActiveSubscription = await checkSubscriptionStatus(session.user.id);
+
       const elapsedTime = Date.now() - startTime;
       if (elapsedTime < minimumLoadingDuration) {
         await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
       }
-      
-      console.log("Admin role verified, redirecting to dashboard...");
-      toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
-      navigate('/dashboard');
+
+      if (hasActiveSubscription) {
+        console.log("Active subscription found, redirecting to dashboard...");
+        toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
+        navigate('/dashboard');
+      } else {
+        console.log("No active subscription found, redirecting to subscribe page...");
+        toast({ 
+          title: 'Subscription required', 
+          description: 'Please subscribe to access the admin dashboard.',
+          variant: 'default'
+        });
+        navigate('/admin/subscribe');
+      }
     } catch (error: any) {
       console.error("Login process failed:", error);
       toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
