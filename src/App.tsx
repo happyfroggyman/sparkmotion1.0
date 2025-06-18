@@ -18,6 +18,9 @@ import ParentSignup from '@/pages/parent-signup';
 import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
 import AdminLogin from '@/components/admin/AdminLogin';
 import AdminSignup from '@/components/admin/AdminSignup';
+import AdminSubscribe from '@/components/admin/AdminSubscribe';
+import SubscriptionSuccess from '@/pages/admin/SubscriptionSuccess';
+import SubscriptionCancel from '@/pages/admin/SubscriptionCancel';
 import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
@@ -47,6 +50,9 @@ function App() {
             {/* Authentication routes */}
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin/signup" element={<AdminSignup />} />
+            <Route path="/admin/subscribe" element={<AdminSubscribe />} />
+            <Route path="/admin/success" element={<SubscriptionSuccess />} />
+            <Route path="/admin/cancel" element={<SubscriptionCancel />} />
             <Route path="/parent/auth" element={<ParentAuth />} />  
             <Route path="/staff/auth" element={<StaffAuth />} />
             

@@ -87,6 +87,30 @@ const AdminSignup = () => {
     }
   };
 
+  const checkSubscriptionStatus = async (userId: string): Promise<boolean> => {
+    try {
+      console.log('Checking subscription status for user:', userId);
+      const { data: subscription, error } = await freshSupabase
+        .from('subscriptions')
+        .select('status')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error checking subscription:', error);
+        return false;
+      }
+
+      const hasActiveSubscription = !!subscription;
+      console.log('Has active subscription:', hasActiveSubscription);
+      return hasActiveSubscription;
+    } catch (error) {
+      console.error('Error in checkSubscriptionStatus:', error);
+      return false;
+    }
+  };
+
   const handleSignup = async (values: SignupFormValues) => {
     console.log("handleSignup called with values:", values);
     setIsLoading(true);
@@ -189,7 +213,10 @@ const AdminSignup = () => {
         throw loginError;
       }
       
-      console.log("Login successful, ensuring minimum loading time before redirecting to dashboard...");
+      console.log("Login successful, checking subscription status...");
+      
+      // Check subscription status after successful signup and login
+      const hasActiveSubscription = await checkSubscriptionStatus(authData.user.id);
       
       const elapsedTime = Date.now() - startTime;
       if (elapsedTime < minimumLoadingDuration) {
@@ -201,7 +228,15 @@ const AdminSignup = () => {
         description: `Your gym "${values.gym_name}" has been created!` 
       });
       
-      navigate('/dashboard');
+      // Redirect based on subscription status
+      if (hasActiveSubscription) {
+        console.log("User has active subscription, redirecting to dashboard");
+        navigate('/dashboard');
+      } else {
+        console.log("User has no active subscription, redirecting to subscribe page");
+        navigate('/admin/subscribe');
+      }
+      
     } catch (error: any) {
       console.error("Signup error:", error);
       toast({ 
