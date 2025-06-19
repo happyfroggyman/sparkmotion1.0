@@ -1,4 +1,5 @@
 
+
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -172,7 +173,7 @@ const AdminSubscribe = () => {
                   {loadingTrial ? 'Processing...' : 'Start Free Trial'}
                 </Button>
                 <p className="text-sm text-muted-foreground text-center">
-                  No credit card required • Cancel anytime
+                  No credit card required
                 </p>
               </CardContent>
             </Card>
@@ -241,3 +242,4 @@ const AdminSubscribe = () => {
 };
 
 export default AdminSubscribe;
+
