@@ -1,4 +1,3 @@
-
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,6 +14,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const [sessionConfirmed, setSessionConfirmed] = useState(false);
   const [subscriptionChecked, setSubscriptionChecked] = useState(false);
   const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
+  const [subscriptionInfo, setSubscriptionInfo] = useState<{
+    status: string;
+    plan: string;
+    trial_end?: string;
+  } | null>(null);
 
   // Use useEffect to double-check the session with Supabase directly
   useEffect(() => {
@@ -57,26 +61,40 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
           console.log('ProtectedRoute: Checking subscription for admin user:', user.id);
           const { data: subscriptions, error } = await supabase
             .from('subscriptions')
-            .select('status')
+            .select('status, plan, trial_end')
             .eq('user_id', user.id)
             .in('status', ['active', 'trialing']); // Accept both active and trialing statuses
 
           if (error) {
             console.error('ProtectedRoute: Subscription check error:', error);
             setHasActiveSubscription(false);
+            setSubscriptionInfo(null);
           } else {
             // Check if any row has a valid status (active or trialing)
             const hasSubscription = subscriptions && subscriptions.length > 0;
             console.log('ProtectedRoute: Subscription status:', hasSubscription, subscriptions?.map(s => s.status));
             setHasActiveSubscription(hasSubscription);
+            
+            // Store subscription info for display
+            if (hasSubscription && subscriptions.length > 0) {
+              setSubscriptionInfo({
+                status: subscriptions[0].status,
+                plan: subscriptions[0].plan,
+                trial_end: subscriptions[0].trial_end
+              });
+            } else {
+              setSubscriptionInfo(null);
+            }
           }
         } catch (error) {
           console.error('ProtectedRoute: Error checking subscription:', error);
           setHasActiveSubscription(false);
+          setSubscriptionInfo(null);
         }
       } else {
         // Non-admin users don't need subscription check
         setHasActiveSubscription(true);
+        setSubscriptionInfo(null);
       }
       
       setSubscriptionChecked(true);
@@ -84,6 +102,13 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
     checkSubscription();
   }, [user, sessionConfirmed, profile?.role]);
+
+  // Add subscription info to context if needed
+  useEffect(() => {
+    if (subscriptionInfo && window) {
+      (window as any).subscriptionInfo = subscriptionInfo;
+    }
+  }, [subscriptionInfo]);
 
   useEffect(() => {
     console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading);

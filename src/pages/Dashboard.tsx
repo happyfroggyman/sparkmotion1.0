@@ -9,8 +9,9 @@ import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/componen
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
+import { TrialBanner } from '@/components/dashboard/TrialBanner';
+import { useSubscriptionInfo } from '@/hooks/useSubscriptionInfo';
 import 'react-grid-layout/css/styles.css';
-// Remove the problematic import and rely on the styles from react-grid-layout which already includes what we need
 
 // Create a responsive grid layout with width provider
 const ResponsiveGridLayout = WidthProvider(Responsive);
@@ -42,6 +43,7 @@ interface DashboardConfig {
 const Dashboard = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
+  const { subscriptionInfo, loading: subscriptionLoading } = useSubscriptionInfo();
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingWidget, setIsAddingWidget] = useState(false);
@@ -483,6 +485,11 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+      
+      {/* Trial Banner */}
+      {!subscriptionLoading && subscriptionInfo.status === 'trialing' && subscriptionInfo.daysLeft !== undefined && (
+        <TrialBanner daysLeft={subscriptionInfo.daysLeft} />
+      )}
       
       {isLoading ? (
         <div className="flex justify-center items-center p-12">

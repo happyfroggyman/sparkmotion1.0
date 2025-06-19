@@ -5,8 +5,9 @@ import { NotificationSettings } from "./NotificationSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { SecuritySettings } from "./SecuritySettings";
 import { CustomizationSettings } from "./CustomizationSettings";
+import { SubscriptionSettings } from "./SubscriptionSettings";
 import { AnnouncementManager } from "../admin/AnnouncementManager";
-import { User, Bell, Palette, Shield, Settings, MessageSquare } from "lucide-react";
+import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard } from "lucide-react";
 
 export function SettingsTabs() {
   return (
@@ -18,6 +19,14 @@ export function SettingsTabs() {
         >
           <User className="h-4 w-4" />
           <span>Profile</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="subscription" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <CreditCard className="h-4 w-4" />
+          <span>Subscription</span>
         </TabsTrigger>
         
         <TabsTrigger 
@@ -63,6 +72,10 @@ export function SettingsTabs() {
       
       <TabsContent value="profile" className="p-6">
         <ProfileSettings />
+      </TabsContent>
+      
+      <TabsContent value="subscription" className="p-6">
+        <SubscriptionSettings />
       </TabsContent>
       
       <TabsContent value="notifications" className="p-6">
