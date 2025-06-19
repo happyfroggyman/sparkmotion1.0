@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,18 +26,27 @@ const AdminSubscribe = () => {
     
     setLoadingTrial(true);
     try {
+      const requestBody = {
+        userId: user.id,
+        gymId: user.user_metadata?.gym_id || null,
+        plan: 'trial',
+        trialPeriodDays: 7,
+      };
+      
+      console.log('Sending trial subscription request:', requestBody);
+      console.log('User object:', user);
+      console.log('User metadata:', user.user_metadata);
+
       const { data, error } = await supabase.functions.invoke('create-subscription', {
-        body: {
-          userId: user.id,
-          gymId: user.user_metadata?.gym_id,
-          plan: 'trial',
-          trialPeriodDays: 7,
-        },
+        body: requestBody,
       });
 
       if (error) {
+        console.error('Edge function error:', error);
         throw new Error(`Failed to create subscription: ${error.message}`);
       }
+
+      console.log('Edge function response:', data);
 
       if (data?.url) {
         window.location.href = data.url;
@@ -60,18 +70,27 @@ const AdminSubscribe = () => {
     
     setLoadingMonthly(true);
     try {
+      const requestBody = {
+        userId: user.id,
+        gymId: user.user_metadata?.gym_id || null,
+        plan: 'monthly',
+        amount: 25000, // $250 in cents
+      };
+      
+      console.log('Sending monthly subscription request:', requestBody);
+      console.log('User object:', user);
+      console.log('User metadata:', user.user_metadata);
+
       const { data, error } = await supabase.functions.invoke('create-subscription', {
-        body: {
-          userId: user.id,
-          gymId: user.user_metadata?.gym_id,
-          plan: 'monthly',
-          amount: 25000, // $250 in cents
-        },
+        body: requestBody,
       });
 
       if (error) {
+        console.error('Edge function error:', error);
         throw new Error(`Failed to create subscription: ${error.message}`);
       }
+
+      console.log('Edge function response:', data);
 
       if (data?.url) {
         window.location.href = data.url;

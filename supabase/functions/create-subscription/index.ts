@@ -43,10 +43,18 @@ serve(async (req) => {
 
     const { userId, gymId, plan, trialPeriodDays, amount } = body;
 
-    // Validate input
-    if (!userId || !gymId || !plan) {
+    // Validate input - gymId is now optional
+    if (!userId) {
       console.log("Missing required fields:", { userId, gymId, plan });
-      return new Response(JSON.stringify({ error: "userId, gymId, and plan are required" }), {
+      return new Response(JSON.stringify({ error: "userId is required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!plan || !['trial', 'monthly'].includes(plan)) {
+      console.log("Invalid plan:", plan);
+      return new Response(JSON.stringify({ error: "plan must be 'trial' or 'monthly'" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -84,7 +92,7 @@ serve(async (req) => {
       cancel_url: `${req.headers.get("origin") || "http://localhost:3000"}/admin/subscribe`,
       metadata: {
         user_id: userId,
-        gym_id: gymId,
+        gym_id: gymId || "",
         plan: plan,
       },
     };
@@ -131,6 +139,8 @@ serve(async (req) => {
       });
     }
 
+    console.log("Creating Stripe session with config:", JSON.stringify(sessionConfig, null, 2));
+
     const session = await stripe.checkout.sessions.create(sessionConfig);
 
     console.log("Created Stripe Checkout session:", session.id);
@@ -140,16 +150,24 @@ serve(async (req) => {
       ? new Date(Date.now() + (trialPeriodDays || 7) * 24 * 60 * 60 * 1000).toISOString()
       : null;
 
+    const subscriptionData = {
+      user_id: userId,
+      stripe_subscription_id: session.id, // Temporary; will be updated by webhook
+      status: 'pending',
+      plan: plan,
+      trial_end: trialEndDate,
+    };
+
+    // Only add gym_id if it's provided
+    if (gymId) {
+      subscriptionData.gym_id = gymId;
+    }
+
+    console.log("Inserting subscription data:", subscriptionData);
+
     const { error: insertError } = await supabase
       .from('subscriptions')
-      .insert({
-        user_id: userId,
-        gym_id: gymId,
-        stripe_subscription_id: session.id, // Temporary; will be updated by webhook
-        status: 'pending',
-        plan: plan,
-        trial_end: trialEndDate,
-      });
+      .insert(subscriptionData);
 
     if (insertError) {
       console.error("Error inserting subscription:", insertError);
