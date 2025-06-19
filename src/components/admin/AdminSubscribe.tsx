@@ -1,5 +1,4 @@
 
-
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,7 +40,7 @@ const AdminSubscribe = () => {
       
       const subscriptionData = {
         user_id: userId,
-        stripe_subscription_id: null,
+        stripe_subscription_id: null as string | null,
         status: 'trialing',
         plan: 'trial',
         trial_end: trialEndDate,
@@ -233,7 +232,7 @@ const AdminSubscribe = () => {
                   {loadingMonthly ? 'Processing...' : 'Subscribe Monthly'}
                 </Button>
                 <p className="text-sm text-muted-foreground text-center">
-                  Billed monthly • Cancel anytime
+                  Billed monthly
                 </p>
               </CardContent>
             </Card>
@@ -258,4 +257,3 @@ const AdminSubscribe = () => {
 };
 
 export default AdminSubscribe;
-
