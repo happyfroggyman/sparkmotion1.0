@@ -5,7 +5,7 @@ import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Pencil, Save, Plus } from 'lucide-react';
-import { availableWidgets, defaultWidgetIds, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
+import { availableWidgets, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
@@ -40,6 +40,21 @@ interface DashboardConfig {
   updated_at: string;
 }
 
+// Default widget IDs that should be included for new accounts
+const defaultWidgetIds = [
+  'total_students',
+  'classes_this_week', 
+  'monthly_revenue',
+  'new_enrollments',
+  'quick_actions',
+  'staff_invitation_code',
+  'parent_signup_link',
+  'class_distribution',
+  'top_classes',
+  'enrollment_trends',
+  'class_capacity'
+];
+
 const Dashboard = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -54,7 +69,7 @@ const Dashboard = () => {
   const margin = [16, 16];
   const marginY = margin[1];
 
-  // Default layout configuration for widgets
+  // Default layout configuration for widgets - this is now the standard default
   const defaultLayout = [
     { i: 'total_students', x: 0, y: 0, w: 3, h: 2 },
     { i: 'classes_this_week', x: 3, y: 0, w: 3, h: 2 },
@@ -68,6 +83,30 @@ const Dashboard = () => {
     { i: 'enrollment_trends', x: 8, y: 10, w: 4, h: 4 },
     { i: 'class_capacity', x: 0, y: 14, w: 12, h: 2 }
   ];
+
+  // Function to create default widget instances for new accounts
+  const createDefaultWidgetInstances = (): WidgetInstance[] => {
+    return defaultWidgetIds.map((widgetId, index) => {
+      const normalizedWidgetId = normalizeWidgetId(widgetId);
+      const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
+      
+      return {
+        instanceId: `${normalizedWidgetId}-${Date.now()}-${index}`,
+        widgetId: normalizedWidgetId,
+        position: defaultPosition ? {
+          x: defaultPosition.x,
+          y: defaultPosition.y,
+          w: defaultPosition.w,
+          h: defaultPosition.h
+        } : {
+          x: (index % 3) * 4,
+          y: Math.floor(index / 3) * 4,
+          w: 4,
+          h: 4
+        }
+      };
+    });
+  };
 
   // Function to normalize widgetId values
   const normalizeWidgetId = (widgetId: string): string => {
@@ -178,7 +217,7 @@ const Dashboard = () => {
         let initialWidgets: WidgetInstance[] = [];
         
         if (data?.config) {
-          // Parse config data safely
+          // Parse existing config data
           let configData: WidgetInstance[] = [];
           try {
             configData = Array.isArray(data.config) 
@@ -213,27 +252,27 @@ const Dashboard = () => {
             };
           });
         } else {
-          // Use default widget configuration
-          initialWidgets = defaultWidgetIds.map((widgetId, index) => {
-            const normalizedWidgetId = normalizeWidgetId(widgetId);
-            const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
+          // No existing config - create default layout for new accounts
+          console.log('No existing config found, creating default widget layout');
+          initialWidgets = createDefaultWidgetInstances();
+          
+          // Save the default configuration immediately for new accounts
+          console.log('Saving default configuration for new account');
+          const { error: saveError } = await supabase
+            .from('dashboard_config')
+            .upsert({
+              user_id: profile.id,
+              config: initialWidgets as unknown as any,
+              updated_at: new Date().toISOString()
+            }, {
+              onConflict: 'user_id'
+            });
             
-            return {
-              instanceId: `${normalizedWidgetId}-${Date.now()}-${index}`,
-              widgetId: normalizedWidgetId,
-              position: defaultPosition ? {
-                x: defaultPosition.x,
-                y: defaultPosition.y,
-                w: defaultPosition.w,
-                h: defaultPosition.h
-              } : {
-                x: 0,
-                y: Math.floor(index / 3) * 4,
-                w: 4,
-                h: 4
-              }
-            };
-          });
+          if (saveError) {
+            console.error('Error saving default dashboard config:', saveError);
+          } else {
+            console.log('Default dashboard configuration saved successfully');
+          }
         }
         
         // Adjust positions to prevent overlaps
