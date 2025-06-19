@@ -27,7 +27,23 @@ const AdminSubscribe = () => {
     setLoadingTrial(true);
     try {
       const userId = user.id;
-      const gymId = user.user_metadata?.gym_id || null;
+      // Try multiple sources for gymId
+      let gymId = user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
+      
+      // If still no gymId, try to fetch from users table
+      if (!gymId) {
+        console.log('No gym_id in metadata or localStorage, fetching from users table...');
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('gym_id')
+          .eq('id', userId)
+          .single();
+        
+        if (!userError && userData?.gym_id) {
+          gymId = userData.gym_id;
+          console.log('Found gym_id in users table:', gymId);
+        }
+      }
       
       console.log('Starting free trial for user:', { userId, gymId });
 
@@ -36,7 +52,7 @@ const AdminSubscribe = () => {
       }
 
       if (!gymId) {
-        throw new Error('Gym ID is missing from user metadata');
+        throw new Error('Gym ID is missing. Please contact support or try signing up again.');
       }
 
       // Create trial subscription directly in Supabase
@@ -90,7 +106,7 @@ const AdminSubscribe = () => {
     try {
       const requestBody = {
         userId: user.id,
-        gymId: user.user_metadata?.gym_id || null,
+        gymId: user.user_metadata?.gym_id || localStorage.getItem('signupGymId'),
         plan: 'monthly',
         amount: 25000, // $250 in cents
       };

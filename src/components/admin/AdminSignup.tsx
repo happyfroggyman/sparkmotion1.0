@@ -197,8 +197,12 @@ const AdminSignup = () => {
       
       console.log("Gym created successfully with ID:", gymData.gym_id);
 
+      // Store gym_id in localStorage as fallback
+      localStorage.setItem('signupGymId', gymData.gym_id);
+      console.log("Stored gym_id in localStorage:", gymData.gym_id);
+
       console.log("Signing in with new account...");
-      const { error: loginError } = await Promise.race([
+      const { data: loginData, error: loginError } = await Promise.race([
         freshSupabase.auth.signInWithPassword({
           email: values.email,
           password: values.password,
@@ -211,6 +215,20 @@ const AdminSignup = () => {
       if (loginError) {
         console.error("Login error:", loginError);
         throw loginError;
+      }
+      
+      console.log("Login successful, updating user metadata with gym_id...");
+      
+      // Update user metadata with gym_id
+      const { error: updateError } = await freshSupabase.auth.updateUser({
+        data: { gym_id: gymData.gym_id }
+      });
+      
+      if (updateError) {
+        console.error("Error updating user metadata:", updateError);
+        // Don't throw here, continue with the flow
+      } else {
+        console.log("User metadata updated with gym_id:", gymData.gym_id);
       }
       
       console.log("Login successful, checking subscription status...");
