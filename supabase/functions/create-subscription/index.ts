@@ -41,20 +41,28 @@ serve(async (req) => {
       });
     }
 
-    const { userId, gymId, plan, trialPeriodDays, amount } = body;
+    const { userId, gymId, plan, amount } = body;
 
-    // Validate input - gymId is now optional
+    // Validate input - only handle monthly subscriptions
     if (!userId) {
-      console.log("Missing required fields:", { userId, gymId, plan });
+      console.log("Missing required field: userId");
       return new Response(JSON.stringify({ error: "userId is required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    if (!plan || !['trial', 'monthly'].includes(plan)) {
+    if (plan !== 'monthly') {
       console.log("Invalid plan:", plan);
-      return new Response(JSON.stringify({ error: "plan must be 'trial' or 'monthly'" }), {
+      return new Response(JSON.stringify({ error: "Only monthly plan is supported by this function" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!amount || typeof amount !== 'number' || amount <= 0) {
+      console.log("Invalid amount:", amount);
+      return new Response(JSON.stringify({ error: "Valid amount is required for monthly plan" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -84,7 +92,7 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
 
-    // Create Stripe Checkout session for subscription
+    // Create Stripe Checkout session for monthly subscription
     const sessionConfig: any = {
       payment_method_types: ["card"],
       mode: "subscription",
@@ -95,49 +103,21 @@ serve(async (req) => {
         gym_id: gymId || "",
         plan: plan,
       },
-    };
-
-    if (plan === 'trial') {
-      // Create trial subscription with $0 price
-      sessionConfig.line_items = [{
-        price_data: {
-          currency: 'usd',
-          product_data: {
-            name: 'SparkMotion Admin Dashboard - Free Trial',
-            description: '7-day free trial of gym management features',
-          },
-          unit_amount: 0,
-          recurring: {
-            interval: 'month',
-          },
-        },
-        quantity: 1,
-      }];
-      sessionConfig.subscription_data = {
-        trial_period_days: trialPeriodDays || 7,
-      };
-    } else if (plan === 'monthly') {
-      // Create monthly subscription
-      sessionConfig.line_items = [{
+      line_items: [{
         price_data: {
           currency: 'usd',
           product_data: {
             name: 'SparkMotion Admin Dashboard - Monthly',
             description: 'Full access to gym management features',
           },
-          unit_amount: amount || 25000, // $250 in cents
+          unit_amount: amount, // $250 in cents
           recurring: {
             interval: 'month',
           },
         },
         quantity: 1,
-      }];
-    } else {
-      return new Response(JSON.stringify({ error: "Invalid plan type" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+      }],
+    };
 
     console.log("Creating Stripe session with config:", JSON.stringify(sessionConfig, null, 2));
 
@@ -145,17 +125,13 @@ serve(async (req) => {
 
     console.log("Created Stripe Checkout session:", session.id);
 
-    // Store the subscription intent in Supabase (will be updated by webhook)
-    const trialEndDate = plan === 'trial' 
-      ? new Date(Date.now() + (trialPeriodDays || 7) * 24 * 60 * 60 * 1000).toISOString()
-      : null;
-
+    // Store the subscription intent in Supabase
     const subscriptionData = {
       user_id: userId,
       stripe_subscription_id: session.id, // Temporary; will be updated by webhook
       status: 'pending',
       plan: plan,
-      trial_end: trialEndDate,
+      trial_end: null,
     };
 
     // Only add gym_id if it's provided

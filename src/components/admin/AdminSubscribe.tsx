@@ -27,33 +27,51 @@ const AdminSubscribe = () => {
     
     setLoadingTrial(true);
     try {
-      const requestBody = {
-        userId: user.id,
-        gymId: user.user_metadata?.gym_id || null,
-        plan: 'trial',
-        trialPeriodDays: 7,
-      };
+      const userId = user.id;
+      const gymId = user.user_metadata?.gym_id || null;
       
-      console.log('Sending trial subscription request:', requestBody);
-      console.log('User object:', user);
-      console.log('User metadata:', user.user_metadata);
+      console.log('Starting free trial for user:', { userId, gymId });
 
-      const { data, error } = await supabase.functions.invoke('create-subscription', {
-        body: requestBody,
+      if (!userId) {
+        throw new Error('User ID is missing');
+      }
+
+      // Create trial subscription directly in Supabase
+      const trialEndDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      
+      const subscriptionData = {
+        user_id: userId,
+        stripe_subscription_id: null,
+        status: 'trialing',
+        plan: 'trial',
+        trial_end: trialEndDate,
+      };
+
+      // Only add gym_id if it exists
+      if (gymId) {
+        subscriptionData.gym_id = gymId;
+      }
+
+      console.log('Inserting trial subscription:', subscriptionData);
+
+      const { error: insertError } = await supabase
+        .from('subscriptions')
+        .insert(subscriptionData);
+
+      if (insertError) {
+        console.error('Error inserting trial subscription:', insertError);
+        throw new Error(`Failed to create trial subscription: ${insertError.message}`);
+      }
+
+      console.log('Free trial activated successfully for user:', userId);
+      
+      toast({
+        title: 'Trial Started!',
+        description: 'Your 7-day free trial has been activated.',
       });
 
-      if (error) {
-        console.error('Edge function error:', error);
-        throw new Error(`Failed to create subscription: ${error.message}`);
-      }
-
-      console.log('Edge function response:', data);
-
-      if (data?.url) {
-        window.location.href = data.url;
-      } else {
-        throw new Error('No checkout URL returned');
-      }
+      // Redirect to dashboard after trial activation
+      navigate('/dashboard');
     } catch (error: any) {
       console.error('Error creating trial subscription:', error);
       toast({
@@ -79,8 +97,6 @@ const AdminSubscribe = () => {
       };
       
       console.log('Sending monthly subscription request:', requestBody);
-      console.log('User object:', user);
-      console.log('User metadata:', user.user_metadata);
 
       const { data, error } = await supabase.functions.invoke('create-subscription', {
         body: requestBody,
