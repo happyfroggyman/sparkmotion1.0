@@ -61,7 +61,7 @@ const AdminSubscribe = () => {
       const subscriptionData = {
         user_id: userId,
         gym_id: gymId,
-        stripe_subscription_id: null as string | null,
+        stripe_subscription_id: null, // This is now allowed due to schema update
         status: 'trialing',
         plan: 'trial',
         trial_end: trialEndDate,
