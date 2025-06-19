@@ -2,10 +2,13 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 type Theme = "light" | "dark";
+type ColorScheme = "brand" | "basic";
 
 interface ThemeContextType {
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  colorScheme: ColorScheme;
+  setColorScheme: (colorScheme: ColorScheme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -19,6 +22,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       : "light";
   });
 
+  const [colorScheme, setColorScheme] = useState<ColorScheme>(() => {
+    // Get saved color scheme from localStorage or default to brand
+    const savedColorScheme = localStorage.getItem("colorScheme") as ColorScheme;
+    return savedColorScheme && (savedColorScheme === "brand" || savedColorScheme === "basic")
+      ? savedColorScheme
+      : "brand";
+  });
+
   useEffect(() => {
     // Save theme preference to localStorage
     localStorage.setItem("theme", theme);
@@ -29,7 +40,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     root.classList.add(theme);
   }, [theme]);
 
-  const value = { theme, setTheme };
+  useEffect(() => {
+    // Save color scheme preference to localStorage
+    localStorage.setItem("colorScheme", colorScheme);
+    
+    // Apply the color scheme to the document
+    const root = window.document.documentElement;
+    root.classList.remove("brand-scheme", "basic-scheme");
+    root.classList.add(`${colorScheme}-scheme`);
+  }, [colorScheme]);
+
+  const value = { theme, setTheme, colorScheme, setColorScheme };
   
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

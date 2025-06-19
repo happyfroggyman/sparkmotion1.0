@@ -7,11 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLayout } from "@/contexts/LayoutContext";
-import { Moon, Sun, LayoutGrid, Layers, AlignJustify } from "lucide-react";
+import { Moon, Sun, LayoutGrid, Layers, AlignJustify, Palette, Sparkles } from "lucide-react";
 
 export function AppearanceSettings() {
   const { toast } = useToast();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, colorScheme, setColorScheme } = useTheme();
   const { density, setDensity } = useLayout();
   const [isLoading, setIsLoading] = useState(false);
   const [settings, setSettings] = useState({
@@ -21,6 +21,11 @@ export function AppearanceSettings() {
   const handleThemeChange = (value: string) => {
     // Update theme in ThemeContext
     setTheme(value as "light" | "dark");
+  };
+
+  const handleColorSchemeChange = (value: string) => {
+    // Update color scheme in ThemeContext
+    setColorScheme(value as "brand" | "basic");
   };
 
   const handleDensityChange = (value: string) => {
@@ -79,6 +84,32 @@ export function AppearanceSettings() {
                 <Label htmlFor="theme-dark" className="font-normal flex items-center gap-2">
                   <Moon className="h-4 w-4" />
                   Dark
+                </Label>
+              </div>
+            </RadioGroup>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Color Scheme</Label>
+            <RadioGroup
+              value={colorScheme}
+              onValueChange={handleColorSchemeChange}
+              className="flex flex-col space-y-1"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="brand" id="color-brand" />
+                <Label htmlFor="color-brand" className="font-normal flex items-center gap-2">
+                  <Sparkles className="h-4 w-4" />
+                  Brand Colors (Default)
+                  <span className="text-xs text-muted-foreground">- Colorful gradients</span>
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="basic" id="color-basic" />
+                <Label htmlFor="color-basic" className="font-normal flex items-center gap-2">
+                  <Palette className="h-4 w-4" />
+                  Basic Colors
+                  <span className="text-xs text-muted-foreground">- Neutral grays and blues</span>
                 </Label>
               </div>
             </RadioGroup>

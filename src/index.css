@@ -83,6 +83,68 @@
     --sidebar-border: 240 10% 20%;
     --sidebar-ring: 247 84% 67%;
   }
+
+  /* Basic Color Scheme - neutral grays and blues */
+  .basic-scheme {
+    --primary: 220 13% 30%;
+    --primary-foreground: 210 40% 98%;
+    --accent: 220 13% 30%;
+    --accent-foreground: 210 40% 98%;
+    --sidebar-background: 220 13% 30%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 220 13% 30%;
+    --sidebar-accent: 220 13% 40%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 220 13% 20%;
+    --sidebar-ring: 220 13% 30%;
+  }
+
+  .basic-scheme.dark {
+    --primary: 220 13% 70%;
+    --primary-foreground: 220 13% 10%;
+    --accent: 220 13% 70%;
+    --accent-foreground: 220 13% 10%;
+    --sidebar-background: 220 13% 15%;
+    --sidebar-foreground: 210 40% 98%;
+    --sidebar-primary: 220 13% 70%;
+    --sidebar-primary-foreground: 220 13% 10%;
+    --sidebar-accent: 220 13% 60%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 220 13% 25%;
+    --sidebar-ring: 220 13% 70%;
+  }
+
+  /* Brand Color Scheme - current colorful gradients */
+  .brand-scheme {
+    --primary: 247 84% 67%;
+    --primary-foreground: 210 40% 98%;
+    --accent: 247 84% 67%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --sidebar-background: 247 84% 67%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 247 84% 67%;
+    --sidebar-accent: 263 84% 70%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 247 60% 50%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .brand-scheme.dark {
+    --primary: 247 84% 67%;
+    --primary-foreground: 210 40% 98%;
+    --accent: 247 84% 67%;
+    --accent-foreground: 210 40% 98%;
+    --sidebar-background: 240 10% 11%;
+    --sidebar-foreground: 210 40% 98%;
+    --sidebar-primary: 247 84% 67%;
+    --sidebar-primary-foreground: 210 40% 98%;
+    --sidebar-accent: 263 84% 70%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 240 10% 20%;
+    --sidebar-ring: 247 84% 67%;
+  }
 }
 
 @layer base {
@@ -93,6 +155,11 @@
   body {
     @apply bg-wash-gradient text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* Update body background for basic scheme */
+  .basic-scheme body {
+    @apply bg-background text-foreground;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -145,6 +212,15 @@
   .btn-secondary {
     @apply bg-white text-brand-primary border border-brand-primary/20 hover:bg-brand-primary/5;
   }
+
+  /* Update card styles for basic scheme */
+  .basic-scheme .gym-card {
+    @apply bg-white border-border;
+  }
+
+  .basic-scheme.dark .gym-card {
+    @apply bg-card border-border;
+  }
   
   /* Apply layout density to components */
   .layout-compact .card,
@@ -179,6 +255,15 @@
   .glass-effect {
     @apply backdrop-blur-sm bg-white/70 border border-white/20;
   }
+
+  /* Update glass effect for basic scheme */
+  .basic-scheme .glass-effect {
+    @apply bg-white/90 border border-border;
+  }
+
+  .basic-scheme.dark .glass-effect {
+    @apply bg-card/90 border border-border;
+  }
   
   /* React Grid Layout styles */
   .widget-container {
@@ -192,6 +277,12 @@
     background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1), rgba(6, 182, 212, 0.1));
     border-radius: var(--radius);
     opacity: 0.8;
+  }
+
+  /* Update placeholder for basic scheme */
+  .basic-scheme .react-grid-item.react-grid-placeholder {
+    background: hsl(var(--muted));
+    opacity: 0.6;
   }
 }
 
