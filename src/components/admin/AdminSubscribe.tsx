@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { ArrowLeft, CheckCircle } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
 const AdminSubscribe = () => {
   const { user, session } = useAuth();
@@ -24,28 +25,21 @@ const AdminSubscribe = () => {
     
     setLoadingTrial(true);
     try {
-      const response = await fetch('/functions/v1/create-subscription', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify({
+      const { data, error } = await supabase.functions.invoke('create-subscription', {
+        body: {
           userId: user.id,
           gymId: user.user_metadata?.gym_id,
           plan: 'trial',
           trialPeriodDays: 7,
-        }),
+        },
       });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to create subscription: ${response.status}, ${errorText}`);
+      if (error) {
+        throw new Error(`Failed to create subscription: ${error.message}`);
       }
 
-      const { url } = await response.json();
-      if (url) {
-        window.location.href = url;
+      if (data?.url) {
+        window.location.href = data.url;
       } else {
         throw new Error('No checkout URL returned');
       }
@@ -66,28 +60,21 @@ const AdminSubscribe = () => {
     
     setLoadingMonthly(true);
     try {
-      const response = await fetch('/functions/v1/create-subscription', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify({
+      const { data, error } = await supabase.functions.invoke('create-subscription', {
+        body: {
           userId: user.id,
           gymId: user.user_metadata?.gym_id,
           plan: 'monthly',
           amount: 25000, // $250 in cents
-        }),
+        },
       });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to create subscription: ${response.status}, ${errorText}`);
+      if (error) {
+        throw new Error(`Failed to create subscription: ${error.message}`);
       }
 
-      const { url } = await response.json();
-      if (url) {
-        window.location.href = url;
+      if (data?.url) {
+        window.location.href = data.url;
       } else {
         throw new Error('No checkout URL returned');
       }
