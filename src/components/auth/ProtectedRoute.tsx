@@ -59,15 +59,15 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
             .from('subscriptions')
             .select('status')
             .eq('user_id', user.id)
-            .eq('status', 'active')
-            .single();
+            .in('status', ['active', 'trialing']) // Accept both active and trialing statuses
+            .maybeSingle(); // Use maybeSingle to handle no rows without error
 
-          if (error && error.code !== 'PGRST116') { // PGRST116: No rows returned
+          if (error) {
             console.error('ProtectedRoute: Subscription check error:', error);
             setHasActiveSubscription(false);
           } else {
             const hasSubscription = !!subscription;
-            console.log('ProtectedRoute: Subscription status:', hasSubscription);
+            console.log('ProtectedRoute: Subscription status:', hasSubscription, subscription?.status);
             setHasActiveSubscription(hasSubscription);
           }
         } catch (error) {
@@ -145,9 +145,9 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     );
   }
 
-  // If admin user doesn't have active subscription, redirect to subscribe page
+  // If admin user doesn't have active or trialing subscription, redirect to subscribe page
   if (userRole === 'admin' && subscriptionChecked && !hasActiveSubscription) {
-    console.log('ProtectedRoute: Admin user without active subscription, redirecting to /admin/subscribe');
+    console.log('ProtectedRoute: Admin user without active/trialing subscription, redirecting to /admin/subscribe');
     return <Navigate to="/admin/subscribe" replace />;
   }
 
