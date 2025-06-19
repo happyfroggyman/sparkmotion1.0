@@ -55,19 +55,19 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       if (userRole === 'admin') {
         try {
           console.log('ProtectedRoute: Checking subscription for admin user:', user.id);
-          const { data: subscription, error } = await supabase
+          const { data: subscriptions, error } = await supabase
             .from('subscriptions')
             .select('status')
             .eq('user_id', user.id)
-            .in('status', ['active', 'trialing']) // Accept both active and trialing statuses
-            .maybeSingle(); // Use maybeSingle to handle no rows without error
+            .in('status', ['active', 'trialing']); // Accept both active and trialing statuses
 
           if (error) {
             console.error('ProtectedRoute: Subscription check error:', error);
             setHasActiveSubscription(false);
           } else {
-            const hasSubscription = !!subscription;
-            console.log('ProtectedRoute: Subscription status:', hasSubscription, subscription?.status);
+            // Check if any row has a valid status (active or trialing)
+            const hasSubscription = subscriptions && subscriptions.length > 0;
+            console.log('ProtectedRoute: Subscription status:', hasSubscription, subscriptions?.map(s => s.status));
             setHasActiveSubscription(hasSubscription);
           }
         } catch (error) {
