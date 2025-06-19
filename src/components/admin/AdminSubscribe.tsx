@@ -35,21 +35,21 @@ const AdminSubscribe = () => {
         throw new Error('User ID is missing');
       }
 
+      if (!gymId) {
+        throw new Error('Gym ID is missing from user metadata');
+      }
+
       // Create trial subscription directly in Supabase
       const trialEndDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       
       const subscriptionData = {
         user_id: userId,
+        gym_id: gymId,
         stripe_subscription_id: null as string | null,
         status: 'trialing',
         plan: 'trial',
         trial_end: trialEndDate,
       };
-
-      // Only add gym_id if it exists
-      if (gymId) {
-        subscriptionData.gym_id = gymId;
-      }
 
       console.log('Inserting trial subscription:', subscriptionData);
 
