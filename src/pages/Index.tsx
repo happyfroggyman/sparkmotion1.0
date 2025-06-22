@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
@@ -105,7 +106,7 @@ const Index = () => {
               Transform Your Gym Management Experience Today
             </h2>
             <p className="text-xl text-slate-300 max-w-2xl mx-auto">
-              A powerful software program to organize the quality gymnastics
+              Powerful software to help manage your gymnastics gym
             </p>
             <div className="pt-8">
               <Button 
