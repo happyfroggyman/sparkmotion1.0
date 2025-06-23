@@ -100,12 +100,16 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
       const targetDay = values.day_of_week;
       const currentDay = today.getDay();
       let daysToAdd = targetDay - currentDay;
+      
+      // If the target day is today or has passed this week, start next week
       if (daysToAdd <= 0) {
-        daysToAdd += 7; // If the day has passed this week, start next week
+        daysToAdd += 7;
       }
       
       const firstOccurrence = new Date(today);
       firstOccurrence.setDate(today.getDate() + daysToAdd);
+      
+      console.log('First occurrence will be:', firstOccurrence.toISOString().split('T')[0]);
       
       for (let week = 0; week < values.weeks; week++) {
         const scheduleDate = new Date(firstOccurrence);
@@ -114,7 +118,7 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
         schedules.push({
           staff_id: values.staff_id,
           date: scheduleDate.toISOString().split('T')[0],
-          start_date: scheduleDate.toISOString().split('T')[0], // Add start_date
+          start_date: scheduleDate.toISOString().split('T')[0],
           day_of_week: values.day_of_week,
           start_time: values.start_time,
           end_time: values.end_time

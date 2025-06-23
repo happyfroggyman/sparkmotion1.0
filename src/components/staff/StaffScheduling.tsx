@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -44,10 +45,10 @@ export function StaffScheduling() {
   const { profile } = useAuth();
   
   const startDate = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday
-  const endDate = endOfWeek(currentDate, { weekStartsOn: 1 }); // Sunday
+  const endDate = addDays(startDate, 27); // 4 weeks coverage
   
   // Get the days of the current week
-  const days = eachDayOfInterval({ start: startDate, end: endDate });
+  const days = eachDayOfInterval({ start: startDate, end: addDays(startDate, 6) });
   
   // Staff query - Fetch from users table with role='staff' and matching gym_id
   const { data: staff, isLoading: staffLoading } = useQuery({
@@ -77,14 +78,13 @@ export function StaffScheduling() {
     enabled: !!profile?.gym_id,
   });
   
-  // Schedules query - Updated to use start_date instead of date for filtering
+  // Schedules query - Extended date range to capture 4 weeks of schedules
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
     queryFn: async () => {
       console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
       
-      // Fetch all schedules that could potentially be in this week
-      // This includes schedules where the date falls within the current week
+      // Fetch all schedules that could potentially be in this 4-week period
       const { data, error } = await supabase
         .from('staff_schedules')
         .select('*')
@@ -258,7 +258,7 @@ export function StaffScheduling() {
         <div className="flex items-center gap-2">
           <Label>
             <Calendar className="h-5 w-5 mr-2 inline-block" />
-            Week of {format(startDate, 'MMM d')} - {format(endDate, 'MMM d, yyyy')}
+            Week of {format(startDate, 'MMM d')} - {format(addDays(startDate, 6), 'MMM d, yyyy')}
           </Label>
         </div>
         
