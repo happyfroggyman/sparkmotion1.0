@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,8 @@ type Schedule = {
   day_of_week: number;
   start_time: string;
   end_time: string;
+  class_id?: string | null;
+  class_name?: string;
 };
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -77,17 +80,21 @@ export function StaffScheduling() {
     enabled: !!profile?.gym_id,
   });
   
-  // Schedules query - Updated to use start_date instead of date for filtering
+  // Schedules query - Updated to join with classes table to get class names
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
     queryFn: async () => {
       console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
       
-      // Fetch all schedules that could potentially be in this week
-      // This includes schedules where the date falls within the current week
+      // Fetch schedules with class information
       const { data, error } = await supabase
         .from('staff_schedules')
-        .select('*')
+        .select(`
+          *,
+          classes (
+            name
+          )
+        `)
         .gte('date', format(startDate, 'yyyy-MM-dd'))
         .lte('date', format(endDate, 'yyyy-MM-dd'));
         
@@ -96,16 +103,22 @@ export function StaffScheduling() {
         throw error;
       }
       
-      console.log('Schedules fetched successfully:', data);
-      return data as Schedule[];
+      // Transform the data to include class_name
+      const transformedData = data?.map(schedule => ({
+        ...schedule,
+        class_name: schedule.classes?.name || null
+      })) || [];
+      
+      console.log('Schedules fetched successfully:', transformedData);
+      return transformedData as Schedule[];
     },
   });
   
   // Function to check if a staff member is scheduled on a particular day
-  const getScheduleForStaffOnDay = (staffId: string, day: Date) => {
-    if (!schedules) return null;
+  const getSchedulesForStaffOnDay = (staffId: string, day: Date) => {
+    if (!schedules) return [];
     
-    return schedules.find(schedule => 
+    return schedules.filter(schedule => 
       schedule.staff_id === staffId && 
       isSameDay(new Date(schedule.date), day)
     );
@@ -311,31 +324,42 @@ export function StaffScheduling() {
                 </div>
                 
                 {days.map(day => {
-                  const schedule = getScheduleForStaffOnDay(member.id, day);
+                  const daySchedules = getSchedulesForStaffOnDay(member.id, day);
                   return (
                     <div 
                       key={day.toString()} 
                       className="col-span-1 p-2 border rounded flex flex-col justify-center items-center min-h-[80px] relative hover:bg-accent/10 cursor-pointer"
-                      onClick={() => schedule ? handleEditSchedule(schedule) : handleAddSchedule(member.id, day)}
+                      onClick={() => daySchedules.length === 0 ? handleAddSchedule(member.id, day) : null}
                     >
-                      {schedule ? (
-                        <>
-                          <Badge className="mb-1">
-                            {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
-                          </Badge>
-                          <span className="text-xs text-center text-muted-foreground">
-                            {daysOfWeek[schedule.day_of_week]}
-                          </span>
-                          <button 
-                            className="absolute top-1 right-1 p-1 rounded-full bg-background hover:bg-accent"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEditSchedule(schedule);
-                            }}
-                          >
-                            <Pencil className="h-3 w-3 text-muted-foreground" />
-                          </button>
-                        </>
+                      {daySchedules.length > 0 ? (
+                        <div className="space-y-1 w-full">
+                          {daySchedules.map((schedule) => (
+                            <div key={schedule.id} className="relative">
+                              <Badge className="mb-1 text-xs">
+                                {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
+                              </Badge>
+                              {schedule.class_name && (
+                                <div className="text-xs text-center text-muted-foreground truncate">
+                                  {schedule.class_name}
+                                </div>
+                              )}
+                              {!schedule.class_name && schedule.class_id === null && (
+                                <div className="text-xs text-center text-muted-foreground">
+                                  General
+                                </div>
+                              )}
+                              <button 
+                                className="absolute top-0 right-0 p-1 rounded-full bg-background hover:bg-accent"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEditSchedule(schedule);
+                                }}
+                              >
+                                <Pencil className="h-3 w-3 text-muted-foreground" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground flex items-center gap-1 cursor-pointer">
                           <Clock className="h-3 w-3" /> Add Schedule
