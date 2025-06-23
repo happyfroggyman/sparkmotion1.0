@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -80,33 +79,49 @@ export function StaffScheduling() {
     enabled: !!profile?.gym_id,
   });
   
-  // Schedules query - Updated to join with classes table to get class names
+  // Schedules query - Fixed to handle the relationship properly
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
     queryFn: async () => {
       console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
       
-      // Fetch schedules with class information
-      const { data, error } = await supabase
+      // First fetch schedules
+      const { data: schedulesData, error: schedulesError } = await supabase
         .from('staff_schedules')
-        .select(`
-          *,
-          classes (
-            name
-          )
-        `)
+        .select('id, staff_id, date, start_date, day_of_week, start_time, end_time, class_id')
         .gte('date', format(startDate, 'yyyy-MM-dd'))
         .lte('date', format(endDate, 'yyyy-MM-dd'));
         
-      if (error) {
-        console.error('Error fetching schedules:', error);
-        throw error;
+      if (schedulesError) {
+        console.error('Error fetching schedules:', schedulesError);
+        throw schedulesError;
       }
       
-      // Transform the data to include class_name
-      const transformedData = data?.map(schedule => ({
+      // Then fetch classes separately if we have schedules with class_ids
+      const classIds = schedulesData
+        ?.filter(schedule => schedule.class_id)
+        .map(schedule => schedule.class_id) || [];
+      
+      let classesData: any[] = [];
+      if (classIds.length > 0) {
+        const { data: classes, error: classesError } = await supabase
+          .from('classes')
+          .select('id, name')
+          .in('id', classIds);
+          
+        if (classesError) {
+          console.error('Error fetching classes:', classesError);
+        } else {
+          classesData = classes || [];
+        }
+      }
+      
+      // Combine the data
+      const transformedData = schedulesData?.map(schedule => ({
         ...schedule,
-        class_name: schedule.classes?.name || null
+        class_name: schedule.class_id 
+          ? classesData.find(cls => cls.id === schedule.class_id)?.name || null
+          : null
       })) || [];
       
       console.log('Schedules fetched successfully:', transformedData);
