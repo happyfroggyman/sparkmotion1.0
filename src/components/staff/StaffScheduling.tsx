@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -109,9 +108,12 @@ export function StaffScheduling() {
   const getScheduleForStaffOnDay = (staffId: string, day: Date) => {
     if (!schedules) return null;
     
+    // Get the day of week for the calendar day (0 = Sunday, 1 = Monday, etc.)
+    const dayOfWeek = day.getDay();
+    
     return schedules.find(schedule => 
       schedule.staff_id === staffId && 
-      isSameDay(new Date(schedule.date), day)
+      schedule.day_of_week === dayOfWeek
     );
   };
   
