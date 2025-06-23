@@ -817,6 +817,7 @@ export type Database = {
           end_time: string
           id: string
           staff_id: string
+          start_date: string
           start_time: string
         }
         Insert: {
@@ -826,6 +827,7 @@ export type Database = {
           end_time?: string
           id?: string
           staff_id: string
+          start_date?: string
           start_time?: string
         }
         Update: {
@@ -835,6 +837,7 @@ export type Database = {
           end_time?: string
           id?: string
           staff_id?: string
+          start_date?: string
           start_time?: string
         }
         Relationships: []

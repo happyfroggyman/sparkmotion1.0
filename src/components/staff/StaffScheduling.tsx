@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
+import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
@@ -28,6 +28,7 @@ type Schedule = {
   id: string;
   staff_id: string;
   date: string;
+  start_date: string;
   day_of_week: number;
   start_time: string;
   end_time: string;
@@ -43,7 +44,7 @@ export function StaffScheduling() {
   const { profile } = useAuth();
   
   const startDate = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday
-  const endDate = addDays(startDate, 6); // Sunday
+  const endDate = endOfWeek(currentDate, { weekStartsOn: 1 }); // Sunday
   
   // Get the days of the current week
   const days = eachDayOfInterval({ start: startDate, end: endDate });
@@ -76,12 +77,14 @@ export function StaffScheduling() {
     enabled: !!profile?.gym_id,
   });
   
-  // Schedules query
+  // Schedules query - Updated to use start_date instead of date for filtering
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
     queryFn: async () => {
       console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
       
+      // Fetch all schedules that could potentially be in this week
+      // This includes schedules where the date falls within the current week
       const { data, error } = await supabase
         .from('staff_schedules')
         .select('*')
@@ -130,6 +133,7 @@ export function StaffScheduling() {
       id: '',
       staff_id: staffId,
       date: format(day, 'yyyy-MM-dd'),
+      start_date: format(day, 'yyyy-MM-dd'),
       day_of_week: dayOfWeek,
       start_time: '09:00:00',
       end_time: '10:00:00'
@@ -152,7 +156,8 @@ export function StaffScheduling() {
           .update({
             day_of_week: schedule.day_of_week,
             start_time: schedule.start_time,
-            end_time: schedule.end_time
+            end_time: schedule.end_time,
+            start_date: schedule.start_date
           })
           .eq('id', schedule.id);
           
@@ -169,6 +174,7 @@ export function StaffScheduling() {
           .insert({
             staff_id: schedule.staff_id,
             date: schedule.date,
+            start_date: schedule.start_date,
             day_of_week: schedule.day_of_week,
             start_time: schedule.start_time,
             end_time: schedule.end_time
