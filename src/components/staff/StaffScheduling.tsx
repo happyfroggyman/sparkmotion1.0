@@ -3,7 +3,7 @@ import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek }
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
-import { Calendar, Clock, Pencil, Plus } from 'lucide-react';
+import { Calendar, Clock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
@@ -13,7 +13,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types/supabase';
 import { StaffScheduleEditor } from './StaffScheduleEditor';
 import { StaffScheduleForm } from './StaffScheduleForm';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formatTimeTo12Hour } from '@/lib/utils';
 
 type Staff = {
@@ -32,6 +34,7 @@ type Schedule = {
   day_of_week: number;
   start_time: string;
   end_time: string;
+  class_id?: string;
 };
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -40,6 +43,8 @@ export function StaffScheduling() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
   const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const [scheduleToDelete, setScheduleToDelete] = useState<Schedule | null>(null);
+  const [deleteAll, setDeleteAll] = useState(false);
   const { toast } = useToast();
   const { profile } = useAuth();
   
@@ -209,6 +214,79 @@ export function StaffScheduling() {
     }
   };
 
+  // Enhanced deletion function
+  const handleDeleteSchedule = async () => {
+    if (!scheduleToDelete) return;
+
+    try {
+      if (deleteAll) {
+        console.log('Deleting all recurring instances for:', scheduleToDelete);
+        
+        // Build filter for all recurring instances
+        let query = supabase
+          .from('staff_schedules')
+          .delete()
+          .eq('staff_id', scheduleToDelete.staff_id)
+          .eq('day_of_week', scheduleToDelete.day_of_week)
+          .eq('start_time', scheduleToDelete.start_time)
+          .eq('end_time', scheduleToDelete.end_time);
+
+        // Include class_id filter if present
+        if (scheduleToDelete.class_id) {
+          query = query.eq('class_id', scheduleToDelete.class_id);
+        } else {
+          query = query.is('class_id', null);
+        }
+
+        // Set date range based on the schedule's start_date
+        const firstDate = new Date(scheduleToDelete.start_date);
+        const lastDate = new Date(firstDate);
+        lastDate.setDate(firstDate.getDate() + 27); // 4 weeks range
+
+        query = query
+          .gte('start_date', scheduleToDelete.start_date)
+          .lte('start_date', lastDate.toISOString().split('T')[0]);
+
+        const { error } = await query;
+        
+        if (error) throw error;
+        
+        console.log('All recurring instances deleted successfully');
+        toast({
+          title: "Schedules deleted",
+          description: "All recurring schedule instances have been deleted successfully."
+        });
+      } else {
+        console.log('Deleting single instance:', scheduleToDelete.id);
+        
+        const { error } = await supabase
+          .from('staff_schedules')
+          .delete()
+          .eq('id', scheduleToDelete.id);
+          
+        if (error) throw error;
+        
+        console.log('Single instance deleted successfully');
+        toast({
+          title: "Schedule deleted",
+          description: "Schedule has been deleted successfully."
+        });
+      }
+      
+      // Refetch schedules and close dialog
+      refetchSchedules();
+      setScheduleToDelete(null);
+      setDeleteAll(false);
+    } catch (error) {
+      console.error('Error deleting schedule:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete schedule.",
+        variant: "destructive"
+      });
+    }
+  };
+
   // Handle schedule form completion
   const handleScheduleCreated = () => {
     console.log('Schedule created, triggering refresh...');
@@ -217,7 +295,7 @@ export function StaffScheduling() {
   };
   
   // If data is loading, show skeletons
-  if (staffLoading || schedulesLoading) {
+  if (schedulesLoading) {
     return (
       <div className="space-y-4">
         <div className="flex justify-between mb-6">
@@ -334,15 +412,26 @@ export function StaffScheduling() {
                           <span className="text-xs text-center text-muted-foreground">
                             {daysOfWeek[schedule.day_of_week]}
                           </span>
-                          <button 
-                            className="absolute top-1 right-1 p-1 rounded-full bg-background hover:bg-accent"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEditSchedule(schedule);
-                            }}
-                          >
-                            <Pencil className="h-3 w-3 text-muted-foreground" />
-                          </button>
+                          <div className="absolute top-1 right-1 flex gap-1">
+                            <button 
+                              className="p-1 rounded-full bg-background hover:bg-accent"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleEditSchedule(schedule);
+                              }}
+                            >
+                              <Pencil className="h-3 w-3 text-muted-foreground" />
+                            </button>
+                            <button 
+                              className="p-1 rounded-full bg-background hover:bg-accent"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setScheduleToDelete(schedule);
+                              }}
+                            >
+                              <Trash2 className="h-3 w-3 text-destructive" />
+                            </button>
+                          </div>
                         </>
                       ) : (
                         <span className="text-xs text-muted-foreground flex items-center gap-1 cursor-pointer">
@@ -363,6 +452,59 @@ export function StaffScheduling() {
           )}
         </div>
       </div>
+
+      {/* Enhanced Delete Confirmation Dialog */}
+      <AlertDialog open={!!scheduleToDelete} onOpenChange={() => {
+        setScheduleToDelete(null);
+        setDeleteAll(false);
+      }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Schedule</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <p>
+                Are you sure you want to delete this schedule for {' '}
+                {scheduleToDelete && staff?.find(s => s.id === scheduleToDelete.staff_id)?.first_name} {' '}
+                {scheduleToDelete && staff?.find(s => s.id === scheduleToDelete.staff_id)?.last_name} on{' '}
+                {scheduleToDelete && daysOfWeek[scheduleToDelete.day_of_week]}?
+              </p>
+              
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="delete-all"
+                  checked={deleteAll}
+                  onCheckedChange={(checked) => setDeleteAll(!!checked)}
+                />
+                <label htmlFor="delete-all" className="text-sm">
+                  Delete all recurring instances (all weeks for this schedule: {' '}
+                  {scheduleToDelete && daysOfWeek[scheduleToDelete.day_of_week]} {' '}
+                  {scheduleToDelete && formatTimeTo12Hour(scheduleToDelete.start_time)} - {' '}
+                  {scheduleToDelete && formatTimeTo12Hour(scheduleToDelete.end_time)}
+                  {scheduleToDelete?.class_id && `, Class: ${scheduleToDelete.class_id}`})
+                </label>
+              </div>
+              
+              {deleteAll && (
+                <p className="text-sm text-muted-foreground">
+                  This will delete all schedules that match the staff member, day of week, time, and class (if applicable) 
+                  within a 4-week range starting from {scheduleToDelete?.start_date}.
+                </p>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setScheduleToDelete(null);
+              setDeleteAll(false);
+            }}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteSchedule} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deleteAll ? 'Delete All Instances' : 'Delete Single Instance'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
