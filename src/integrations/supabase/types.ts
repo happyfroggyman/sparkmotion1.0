@@ -837,15 +837,7 @@ export type Database = {
           staff_id?: string
           start_time?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "staff_schedules_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "staff"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       student_skills: {
         Row: {

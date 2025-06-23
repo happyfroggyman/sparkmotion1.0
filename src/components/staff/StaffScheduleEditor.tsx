@@ -69,9 +69,9 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
   
   return (
     <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <Card className="max-w-md w-full">
+      <Card className="max-w-md w-full" role="dialog" aria-labelledby="schedule-editor-title" aria-describedby="schedule-editor-description">
         <CardHeader>
-          <CardTitle>
+          <CardTitle id="schedule-editor-title">
             {schedule.id ? 'Edit Schedule' : 'Add Schedule'}
           </CardTitle>
         </CardHeader>
@@ -133,6 +133,9 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
             {error && (
               <p className="text-sm text-red-500">{error}</p>
             )}
+          </div>
+          <div id="schedule-editor-description" className="sr-only">
+            Edit staff schedule with start and end times for the selected day
           </div>
         </CardContent>
         <CardFooter className="flex justify-between">
