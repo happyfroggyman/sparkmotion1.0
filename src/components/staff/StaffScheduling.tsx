@@ -97,6 +97,10 @@ export function StaffScheduling() {
       }
       
       console.log('Schedules fetched successfully:', data);
+      // Add debug logging for day_of_week values
+      data?.forEach(schedule => {
+        console.log(`Schedule ${schedule.id}: day_of_week=${schedule.day_of_week}, date=${schedule.date}`);
+      });
       return data as Schedule[];
     },
   });
