@@ -29,7 +29,8 @@ type Schedule = {
   staff_id: string;
   date: string;
   day_of_week: number;
-  time: string;
+  start_time: string;
+  end_time: string;
 };
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -123,7 +124,8 @@ export function StaffScheduling() {
       staff_id: staffId,
       date: format(day, 'yyyy-MM-dd'),
       day_of_week: dayOfWeek,
-      time: '09:00:00'
+      start_time: '09:00:00',
+      end_time: '10:00:00'
     };
     setEditingSchedule(newSchedule);
   };
@@ -142,7 +144,8 @@ export function StaffScheduling() {
           .from('staff_schedules')
           .update({
             day_of_week: schedule.day_of_week,
-            time: schedule.time
+            start_time: schedule.start_time,
+            end_time: schedule.end_time
           })
           .eq('id', schedule.id);
           
@@ -160,7 +163,8 @@ export function StaffScheduling() {
             staff_id: schedule.staff_id,
             date: schedule.date,
             day_of_week: schedule.day_of_week,
-            time: schedule.time
+            start_time: schedule.start_time,
+            end_time: schedule.end_time
           });
           
         if (error) throw error;
@@ -303,7 +307,7 @@ export function StaffScheduling() {
                       {schedule ? (
                         <>
                           <Badge className="mb-1">
-                            {schedule.time.substring(0, 5)}
+                            {schedule.start_time.substring(0, 5)} - {schedule.end_time.substring(0, 5)}
                           </Badge>
                           <span className="text-xs text-center text-muted-foreground">
                             {daysOfWeek[schedule.day_of_week]}

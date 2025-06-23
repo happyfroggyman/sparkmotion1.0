@@ -12,7 +12,8 @@ type Schedule = {
   staff_id: string;
   date: string;
   day_of_week: number;
-  time: string;
+  start_time: string;
+  end_time: string;
 };
 
 const daysOfWeek = [
@@ -35,18 +36,35 @@ interface StaffScheduleEditorProps {
 
 export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCancel }: StaffScheduleEditorProps) {
   const [editedSchedule, setEditedSchedule] = useState<Schedule>({...schedule});
+  const [error, setError] = useState<string>('');
   
   const handleInputChange = (field: keyof Schedule, value: string | number) => {
     setEditedSchedule(prev => ({ ...prev, [field]: value }));
+    setError(''); // Clear error when user makes changes
   };
   
-  const handleTimeChange = (time: string) => {
+  const handleTimeChange = (field: 'start_time' | 'end_time', time: string) => {
     // Add seconds to the time string if it doesn't have them
     const formattedTime = time.includes(':') && time.split(':').length === 2
       ? `${time}:00`
       : time;
       
-    handleInputChange('time', formattedTime);
+    handleInputChange(field, formattedTime);
+  };
+
+  const validateAndSave = () => {
+    // Validate that end time is after start time
+    if (editedSchedule.start_time && editedSchedule.end_time) {
+      const start = new Date(`1970-01-01T${editedSchedule.start_time}`);
+      const end = new Date(`1970-01-01T${editedSchedule.end_time}`);
+      
+      if (end <= start) {
+        setError('End time must be after start time');
+        return;
+      }
+    }
+    
+    onSave(editedSchedule);
   };
   
   return (
@@ -90,20 +108,36 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
               </Select>
             </div>
             
-            <div className="space-y-2">
-              <Label htmlFor="time">Time</Label>
-              <Input
-                id="time"
-                type="time"
-                value={editedSchedule.time.substring(0, 5)}
-                onChange={(e) => handleTimeChange(e.target.value)}
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="start_time">Start Time</Label>
+                <Input
+                  id="start_time"
+                  type="time"
+                  value={editedSchedule.start_time?.substring(0, 5) || ''}
+                  onChange={(e) => handleTimeChange('start_time', e.target.value)}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="end_time">End Time</Label>
+                <Input
+                  id="end_time"
+                  type="time"
+                  value={editedSchedule.end_time?.substring(0, 5) || ''}
+                  onChange={(e) => handleTimeChange('end_time', e.target.value)}
+                />
+              </div>
             </div>
+            
+            {error && (
+              <p className="text-sm text-red-500">{error}</p>
+            )}
           </div>
         </CardContent>
         <CardFooter className="flex justify-between">
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button onClick={() => onSave(editedSchedule)}>
+          <Button onClick={validateAndSave}>
             {schedule.id ? 'Save Changes' : 'Add Schedule'}
           </Button>
         </CardFooter>

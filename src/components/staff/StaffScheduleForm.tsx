@@ -16,8 +16,19 @@ import { useQuery } from '@tanstack/react-query';
 const scheduleFormSchema = z.object({
   staff_id: z.string().min(1, 'Please select a staff member'),
   day_of_week: z.number().min(0).max(6, 'Please select a day of week'),
-  time: z.string().min(1, 'Please enter time'),
+  start_time: z.string().min(1, 'Please enter start time'),
+  end_time: z.string().min(1, 'Please enter end time'),
   weeks: z.number().min(1).max(52).default(4)
+}).refine((data) => {
+  if (data.start_time && data.end_time) {
+    const start = new Date(`1970-01-01T${data.start_time}:00`);
+    const end = new Date(`1970-01-01T${data.end_time}:00`);
+    return end > start;
+  }
+  return true;
+}, {
+  message: "End time must be after start time",
+  path: ["end_time"]
 });
 
 type ScheduleFormValues = z.infer<typeof scheduleFormSchema>;
@@ -42,7 +53,8 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
     defaultValues: {
       staff_id: '',
       day_of_week: 1,
-      time: '09:00',
+      start_time: '09:00',
+      end_time: '10:00',
       weeks: 4
     }
   });
@@ -98,7 +110,8 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
           staff_id: values.staff_id,
           date: scheduleDate.toISOString().split('T')[0],
           day_of_week: values.day_of_week,
-          time: values.time
+          start_time: values.start_time,
+          end_time: values.end_time
         });
       }
 
@@ -110,7 +123,7 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
 
       toast({
         title: "Recurring schedule created",
-        description: `Created ${values.weeks} weekly schedules for ${daysOfWeek.find(d => d.value === values.day_of_week)?.label} at ${values.time}.`
+        description: `Created ${values.weeks} weekly schedules for ${daysOfWeek.find(d => d.value === values.day_of_week)?.label} from ${values.start_time} to ${values.end_time}.`
       });
 
       form.reset();
@@ -175,16 +188,30 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
             )}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="time">Time</Label>
-            <Input
-              id="time"
-              type="time"
-              {...form.register('time')}
-            />
-            {form.formState.errors.time && (
-              <p className="text-sm text-red-500">{form.formState.errors.time.message}</p>
-            )}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="start_time">Start Time</Label>
+              <Input
+                id="start_time"
+                type="time"
+                {...form.register('start_time')}
+              />
+              {form.formState.errors.start_time && (
+                <p className="text-sm text-red-500">{form.formState.errors.start_time.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="end_time">End Time</Label>
+              <Input
+                id="end_time"
+                type="time"
+                {...form.register('end_time')}
+              />
+              {form.formState.errors.end_time && (
+                <p className="text-sm text-red-500">{form.formState.errors.end_time.message}</p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2">

@@ -814,25 +814,28 @@ export type Database = {
           created_at: string
           date: string
           day_of_week: number
+          end_time: string
           id: string
           staff_id: string
-          time: string
+          start_time: string
         }
         Insert: {
           created_at?: string
           date: string
           day_of_week?: number
+          end_time?: string
           id?: string
           staff_id: string
-          time?: string
+          start_time?: string
         }
         Update: {
           created_at?: string
           date?: string
           day_of_week?: number
+          end_time?: string
           id?: string
           staff_id?: string
-          time?: string
+          start_time?: string
         }
         Relationships: [
           {
