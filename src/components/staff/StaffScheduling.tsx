@@ -4,7 +4,7 @@ import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
-import { Calendar, Clock, Pencil } from 'lucide-react';
+import { Calendar, Clock, Pencil, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types/supabase';
 import { StaffScheduleEditor } from './StaffScheduleEditor';
+import { StaffScheduleForm } from './StaffScheduleForm';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 type Staff = {
   id: string;
@@ -34,6 +36,7 @@ type Schedule = {
 export function StaffScheduling() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
+  const [showScheduleForm, setShowScheduleForm] = useState(false);
   const { toast } = useToast();
   const { profile } = useAuth();
   
@@ -181,6 +184,12 @@ export function StaffScheduling() {
       });
     }
   };
+
+  // Handle schedule form completion
+  const handleScheduleCreated = () => {
+    setShowScheduleForm(false);
+    refetchSchedules();
+  };
   
   // If data is loading, show skeletons
   if (staffLoading || schedulesLoading) {
@@ -235,6 +244,21 @@ export function StaffScheduling() {
         </div>
         
         <div className="flex gap-2">
+          <Dialog open={showScheduleForm} onOpenChange={setShowScheduleForm}>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="sm">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Recurring Schedule
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>Create Staff Schedule</DialogTitle>
+              </DialogHeader>
+              <StaffScheduleForm onScheduleCreated={handleScheduleCreated} />
+            </DialogContent>
+          </Dialog>
+          
           <Button variant="outline" size="icon" onClick={previousWeek}>
             &lt;
           </Button>
@@ -274,7 +298,7 @@ export function StaffScheduling() {
                   return (
                     <div 
                       key={day.toString()} 
-                      className="col-span-1 p-2 border rounded flex flex-col justify-center items-center min-h-[80px] relative hover:bg-accent/10"
+                      className="col-span-1 p-2 border rounded flex flex-col justify-center items-center min-h-[80px] relative hover:bg-accent/10 cursor-pointer"
                       onClick={() => schedule ? handleEditSchedule(schedule) : handleAddSchedule(member.id, day)}
                     >
                       {schedule ? (
