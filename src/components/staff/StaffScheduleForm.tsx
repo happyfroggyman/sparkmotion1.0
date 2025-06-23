@@ -67,6 +67,8 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
         throw new Error('Gym ID not found');
       }
 
+      console.log('Fetching staff members for gym_id:', profile.gym_id);
+
       const { data, error } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role')
@@ -79,6 +81,7 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
         throw error;
       }
       
+      console.log('Staff members fetched:', data);
       return data;
     },
     enabled: !!profile?.gym_id,
@@ -86,6 +89,8 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
 
   const handleSubmit = async (values: ScheduleFormValues) => {
     setIsSubmitting(true);
+    console.log('Creating schedule with values:', values);
+    
     try {
       // Create multiple schedules for the specified number of weeks
       const schedules = [];
@@ -115,11 +120,18 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
         });
       }
 
+      console.log('Inserting schedules:', schedules);
+
       const { error } = await supabase
         .from('staff_schedules')
         .insert(schedules);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error creating schedules:', error);
+        throw error;
+      }
+
+      console.log('Schedules created successfully');
 
       toast({
         title: "Recurring schedule created",

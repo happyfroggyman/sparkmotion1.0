@@ -80,13 +80,20 @@ export function StaffScheduling() {
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
     queryFn: async () => {
+      console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
+      
       const { data, error } = await supabase
         .from('staff_schedules')
         .select('*')
         .gte('date', format(startDate, 'yyyy-MM-dd'))
         .lte('date', format(endDate, 'yyyy-MM-dd'));
         
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching schedules:', error);
+        throw error;
+      }
+      
+      console.log('Schedules fetched successfully:', data);
       return data as Schedule[];
     },
   });
@@ -190,6 +197,7 @@ export function StaffScheduling() {
 
   // Handle schedule form completion
   const handleScheduleCreated = () => {
+    console.log('Schedule created, triggering refresh...');
     setShowScheduleForm(false);
     refetchSchedules();
   };
