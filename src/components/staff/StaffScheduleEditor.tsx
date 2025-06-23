@@ -11,10 +11,19 @@ type Schedule = {
   id: string;
   staff_id: string;
   date: string;
-  start_time: string;
-  end_time: string;
-  status: string;
+  day_of_week: number;
+  time: string;
 };
+
+const daysOfWeek = [
+  { value: 0, label: 'Sunday' },
+  { value: 1, label: 'Monday' },
+  { value: 2, label: 'Tuesday' },
+  { value: 3, label: 'Wednesday' },
+  { value: 4, label: 'Thursday' },
+  { value: 5, label: 'Friday' },
+  { value: 6, label: 'Saturday' },
+];
 
 interface StaffScheduleEditorProps {
   schedule: Schedule;
@@ -27,17 +36,17 @@ interface StaffScheduleEditorProps {
 export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCancel }: StaffScheduleEditorProps) {
   const [editedSchedule, setEditedSchedule] = useState<Schedule>({...schedule});
   
-  const handleInputChange = (field: keyof Schedule, value: string) => {
+  const handleInputChange = (field: keyof Schedule, value: string | number) => {
     setEditedSchedule(prev => ({ ...prev, [field]: value }));
   };
   
-  const handleTimeChange = (field: 'start_time' | 'end_time', time: string) => {
+  const handleTimeChange = (time: string) => {
     // Add seconds to the time string if it doesn't have them
     const formattedTime = time.includes(':') && time.split(':').length === 2
       ? `${time}:00`
       : time;
       
-    handleInputChange(field, formattedTime);
+    handleInputChange('time', formattedTime);
   };
   
   return (
@@ -61,43 +70,34 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="start_time">Start Time</Label>
-              <Input
-                id="start_time"
-                type="time"
-                value={editedSchedule.start_time.substring(0, 5)}
-                onChange={(e) => handleTimeChange('start_time', e.target.value)}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="end_time">End Time</Label>
-              <Input
-                id="end_time"
-                type="time"
-                value={editedSchedule.end_time.substring(0, 5)}
-                onChange={(e) => handleTimeChange('end_time', e.target.value)}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
+              <Label htmlFor="day_of_week">Day of Week</Label>
               <Select 
-                value={editedSchedule.status} 
-                onValueChange={(value) => handleInputChange('status', value)}
+                value={editedSchedule.day_of_week.toString()} 
+                onValueChange={(value) => handleInputChange('day_of_week', parseInt(value))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select status" />
+                  <SelectValue placeholder="Select day of week" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="scheduled">Scheduled</SelectItem>
-                    <SelectItem value="confirmed">Confirmed</SelectItem>
-                    <SelectItem value="completed">Completed</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                    {daysOfWeek.map((day) => (
+                      <SelectItem key={day.value} value={day.value.toString()}>
+                        {day.label}
+                      </SelectItem>
+                    ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="time">Time</Label>
+              <Input
+                id="time"
+                type="time"
+                value={editedSchedule.time.substring(0, 5)}
+                onChange={(e) => handleTimeChange(e.target.value)}
+              />
             </div>
           </div>
         </CardContent>

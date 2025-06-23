@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,14 +15,22 @@ import { useQuery } from '@tanstack/react-query';
 
 const scheduleFormSchema = z.object({
   staff_id: z.string().min(1, 'Please select a staff member'),
-  date: z.string().min(1, 'Please select a date'),
-  start_time: z.string().min(1, 'Please enter start time'),
-  end_time: z.string().min(1, 'Please enter end time'),
-  recurring: z.boolean().default(false),
+  day_of_week: z.number().min(0).max(6, 'Please select a day of week'),
+  time: z.string().min(1, 'Please enter time'),
   weeks: z.number().min(1).max(52).default(4)
 });
 
 type ScheduleFormValues = z.infer<typeof scheduleFormSchema>;
+
+const daysOfWeek = [
+  { value: 0, label: 'Sunday' },
+  { value: 1, label: 'Monday' },
+  { value: 2, label: 'Tuesday' },
+  { value: 3, label: 'Wednesday' },
+  { value: 4, label: 'Thursday' },
+  { value: 5, label: 'Friday' },
+  { value: 6, label: 'Saturday' },
+];
 
 export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: () => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34,10 +41,8 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
     resolver: zodResolver(scheduleFormSchema),
     defaultValues: {
       staff_id: '',
-      date: '',
-      start_time: '09:00',
-      end_time: '17:00',
-      recurring: false,
+      day_of_week: 1,
+      time: '09:00',
       weeks: 4
     }
   });
@@ -70,53 +75,43 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
   const handleSubmit = async (values: ScheduleFormValues) => {
     setIsSubmitting(true);
     try {
-      if (values.recurring) {
-        // Create multiple schedules for recurring pattern
-        const schedules = [];
-        const startDate = new Date(values.date);
+      // Create multiple schedules for the specified number of weeks
+      const schedules = [];
+      const startDate = new Date();
+      
+      // Find the next occurrence of the selected day
+      const targetDay = values.day_of_week;
+      const currentDay = startDate.getDay();
+      let daysToAdd = targetDay - currentDay;
+      if (daysToAdd <= 0) {
+        daysToAdd += 7; // If the day has passed this week, start next week
+      }
+      
+      const firstOccurrence = new Date(startDate);
+      firstOccurrence.setDate(startDate.getDate() + daysToAdd);
+      
+      for (let week = 0; week < values.weeks; week++) {
+        const scheduleDate = new Date(firstOccurrence);
+        scheduleDate.setDate(firstOccurrence.getDate() + (week * 7));
         
-        for (let week = 0; week < values.weeks; week++) {
-          const scheduleDate = new Date(startDate);
-          scheduleDate.setDate(startDate.getDate() + (week * 7));
-          
-          schedules.push({
-            staff_id: values.staff_id,
-            date: scheduleDate.toISOString().split('T')[0],
-            start_time: values.start_time,
-            end_time: values.end_time,
-            status: 'scheduled'
-          });
-        }
-
-        const { error } = await supabase
-          .from('staff_schedules')
-          .insert(schedules);
-
-        if (error) throw error;
-
-        toast({
-          title: "Recurring schedule created",
-          description: `Created ${values.weeks} weekly schedules for staff member.`
-        });
-      } else {
-        // Create single schedule
-        const { error } = await supabase
-          .from('staff_schedules')
-          .insert({
-            staff_id: values.staff_id,
-            date: values.date,
-            start_time: values.start_time,
-            end_time: values.end_time,
-            status: 'scheduled'
-          });
-
-        if (error) throw error;
-
-        toast({
-          title: "Schedule created",
-          description: "Staff schedule has been created successfully."
+        schedules.push({
+          staff_id: values.staff_id,
+          date: scheduleDate.toISOString().split('T')[0],
+          day_of_week: values.day_of_week,
+          time: values.time
         });
       }
+
+      const { error } = await supabase
+        .from('staff_schedules')
+        .insert(schedules);
+
+      if (error) throw error;
+
+      toast({
+        title: "Recurring schedule created",
+        description: `Created ${values.weeks} weekly schedules for ${daysOfWeek.find(d => d.value === values.day_of_week)?.label} at ${values.time}.`
+      });
 
       form.reset();
       onScheduleCreated?.();
@@ -131,8 +126,6 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
       setIsSubmitting(false);
     }
   };
-
-  const isRecurring = form.watch('recurring');
 
   return (
     <Card>
@@ -161,72 +154,55 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="date">Date</Label>
-            <Input
-              id="date"
-              type="date"
-              {...form.register('date')}
-            />
-            {form.formState.errors.date && (
-              <p className="text-sm text-red-500">{form.formState.errors.date.message}</p>
+            <Label htmlFor="day_of_week">Day of Week</Label>
+            <Select 
+              value={form.watch('day_of_week').toString()} 
+              onValueChange={(value) => form.setValue('day_of_week', parseInt(value))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select day of week" />
+              </SelectTrigger>
+              <SelectContent>
+                {daysOfWeek.map((day) => (
+                  <SelectItem key={day.value} value={day.value.toString()}>
+                    {day.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {form.formState.errors.day_of_week && (
+              <p className="text-sm text-red-500">{form.formState.errors.day_of_week.message}</p>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="start_time">Start Time</Label>
-              <Input
-                id="start_time"
-                type="time"
-                {...form.register('start_time')}
-              />
-              {form.formState.errors.start_time && (
-                <p className="text-sm text-red-500">{form.formState.errors.start_time.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="end_time">End Time</Label>
-              <Input
-                id="end_time"
-                type="time"
-                {...form.register('end_time')}
-              />
-              {form.formState.errors.end_time && (
-                <p className="text-sm text-red-500">{form.formState.errors.end_time.message}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="recurring"
-              checked={form.watch('recurring')}
-              onCheckedChange={(checked) => form.setValue('recurring', !!checked)}
+          <div className="space-y-2">
+            <Label htmlFor="time">Time</Label>
+            <Input
+              id="time"
+              type="time"
+              {...form.register('time')}
             />
-            <Label htmlFor="recurring" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-              Create recurring weekly schedule
-            </Label>
+            {form.formState.errors.time && (
+              <p className="text-sm text-red-500">{form.formState.errors.time.message}</p>
+            )}
           </div>
 
-          {isRecurring && (
-            <div className="space-y-2">
-              <Label htmlFor="weeks">Number of weeks</Label>
-              <Input
-                id="weeks"
-                type="number"
-                min="1"
-                max="52"
-                {...form.register('weeks', { valueAsNumber: true })}
-              />
-              {form.formState.errors.weeks && (
-                <p className="text-sm text-red-500">{form.formState.errors.weeks.message}</p>
-              )}
-              <p className="text-sm text-muted-foreground">
-                This will create {form.watch('weeks')} weekly schedules starting from the selected date.
-              </p>
-            </div>
-          )}
+          <div className="space-y-2">
+            <Label htmlFor="weeks">Number of weeks</Label>
+            <Input
+              id="weeks"
+              type="number"
+              min="1"
+              max="52"
+              {...form.register('weeks', { valueAsNumber: true })}
+            />
+            {form.formState.errors.weeks && (
+              <p className="text-sm text-red-500">{form.formState.errors.weeks.message}</p>
+            )}
+            <p className="text-sm text-muted-foreground">
+              This will create {form.watch('weeks')} weekly schedules starting from the next {daysOfWeek.find(d => d.value === form.watch('day_of_week'))?.label}.
+            </p>
+          </div>
 
           <Button type="submit" disabled={isSubmitting || staffLoading} className="w-full">
             {isSubmitting ? 'Creating Schedule...' : 'Create Schedule'}

@@ -28,10 +28,11 @@ type Schedule = {
   id: string;
   staff_id: string;
   date: string;
-  start_time: string;
-  end_time: string;
-  status: string;
+  day_of_week: number;
+  time: string;
 };
+
+const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function StaffScheduling() {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -116,13 +117,13 @@ export function StaffScheduling() {
 
   // Function to add a new schedule
   const handleAddSchedule = (staffId: string, day: Date) => {
+    const dayOfWeek = day.getDay();
     const newSchedule: Schedule = {
       id: '',
       staff_id: staffId,
       date: format(day, 'yyyy-MM-dd'),
-      start_time: '09:00:00',
-      end_time: '17:00:00',
-      status: 'scheduled'
+      day_of_week: dayOfWeek,
+      time: '09:00:00'
     };
     setEditingSchedule(newSchedule);
   };
@@ -140,9 +141,8 @@ export function StaffScheduling() {
         const { error } = await supabase
           .from('staff_schedules')
           .update({
-            start_time: schedule.start_time,
-            end_time: schedule.end_time,
-            status: schedule.status
+            day_of_week: schedule.day_of_week,
+            time: schedule.time
           })
           .eq('id', schedule.id);
           
@@ -159,9 +159,8 @@ export function StaffScheduling() {
           .insert({
             staff_id: schedule.staff_id,
             date: schedule.date,
-            start_time: schedule.start_time,
-            end_time: schedule.end_time,
-            status: schedule.status
+            day_of_week: schedule.day_of_week,
+            time: schedule.time
           });
           
         if (error) throw error;
@@ -304,10 +303,10 @@ export function StaffScheduling() {
                       {schedule ? (
                         <>
                           <Badge className="mb-1">
-                            {schedule.start_time.substring(0, 5)} - {schedule.end_time.substring(0, 5)}
+                            {schedule.time.substring(0, 5)}
                           </Badge>
                           <span className="text-xs text-center text-muted-foreground">
-                            {schedule.status}
+                            {daysOfWeek[schedule.day_of_week]}
                           </span>
                           <button 
                             className="absolute top-1 right-1 p-1 rounded-full bg-background hover:bg-accent"
