@@ -32,8 +32,6 @@ type Schedule = {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_id?: string | null;
-  class_name?: string;
 };
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -79,61 +77,35 @@ export function StaffScheduling() {
     enabled: !!profile?.gym_id,
   });
   
-  // Schedules query - Fixed to handle the relationship properly
+  // Schedules query - Updated to use start_date instead of date for filtering
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
     queryFn: async () => {
       console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
       
-      // First fetch schedules
-      const { data: schedulesData, error: schedulesError } = await supabase
+      // Fetch all schedules that could potentially be in this week
+      // This includes schedules where the date falls within the current week
+      const { data, error } = await supabase
         .from('staff_schedules')
-        .select('id, staff_id, date, start_date, day_of_week, start_time, end_time, class_id')
+        .select('*')
         .gte('date', format(startDate, 'yyyy-MM-dd'))
         .lte('date', format(endDate, 'yyyy-MM-dd'));
         
-      if (schedulesError) {
-        console.error('Error fetching schedules:', schedulesError);
-        throw schedulesError;
+      if (error) {
+        console.error('Error fetching schedules:', error);
+        throw error;
       }
       
-      // Then fetch classes separately if we have schedules with class_ids
-      const classIds = schedulesData
-        ?.filter(schedule => schedule.class_id)
-        .map(schedule => schedule.class_id) || [];
-      
-      let classesData: any[] = [];
-      if (classIds.length > 0) {
-        const { data: classes, error: classesError } = await supabase
-          .from('classes')
-          .select('id, name')
-          .in('id', classIds);
-          
-        if (classesError) {
-          console.error('Error fetching classes:', classesError);
-        } else {
-          classesData = classes || [];
-        }
-      }
-      
-      // Combine the data
-      const transformedData = schedulesData?.map(schedule => ({
-        ...schedule,
-        class_name: schedule.class_id 
-          ? classesData.find(cls => cls.id === schedule.class_id)?.name || null
-          : null
-      })) || [];
-      
-      console.log('Schedules fetched successfully:', transformedData);
-      return transformedData as Schedule[];
+      console.log('Schedules fetched successfully:', data);
+      return data as Schedule[];
     },
   });
   
   // Function to check if a staff member is scheduled on a particular day
-  const getSchedulesForStaffOnDay = (staffId: string, day: Date) => {
-    if (!schedules) return [];
+  const getScheduleForStaffOnDay = (staffId: string, day: Date) => {
+    if (!schedules) return null;
     
-    return schedules.filter(schedule => 
+    return schedules.find(schedule => 
       schedule.staff_id === staffId && 
       isSameDay(new Date(schedule.date), day)
     );
@@ -339,42 +311,31 @@ export function StaffScheduling() {
                 </div>
                 
                 {days.map(day => {
-                  const daySchedules = getSchedulesForStaffOnDay(member.id, day);
+                  const schedule = getScheduleForStaffOnDay(member.id, day);
                   return (
                     <div 
                       key={day.toString()} 
                       className="col-span-1 p-2 border rounded flex flex-col justify-center items-center min-h-[80px] relative hover:bg-accent/10 cursor-pointer"
-                      onClick={() => daySchedules.length === 0 ? handleAddSchedule(member.id, day) : null}
+                      onClick={() => schedule ? handleEditSchedule(schedule) : handleAddSchedule(member.id, day)}
                     >
-                      {daySchedules.length > 0 ? (
-                        <div className="space-y-1 w-full">
-                          {daySchedules.map((schedule) => (
-                            <div key={schedule.id} className="relative">
-                              <Badge className="mb-1 text-xs">
-                                {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
-                              </Badge>
-                              {schedule.class_name && (
-                                <div className="text-xs text-center text-muted-foreground truncate">
-                                  {schedule.class_name}
-                                </div>
-                              )}
-                              {!schedule.class_name && schedule.class_id === null && (
-                                <div className="text-xs text-center text-muted-foreground">
-                                  General
-                                </div>
-                              )}
-                              <button 
-                                className="absolute top-0 right-0 p-1 rounded-full bg-background hover:bg-accent"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleEditSchedule(schedule);
-                                }}
-                              >
-                                <Pencil className="h-3 w-3 text-muted-foreground" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
+                      {schedule ? (
+                        <>
+                          <Badge className="mb-1">
+                            {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
+                          </Badge>
+                          <span className="text-xs text-center text-muted-foreground">
+                            {daysOfWeek[schedule.day_of_week]}
+                          </span>
+                          <button 
+                            className="absolute top-1 right-1 p-1 rounded-full bg-background hover:bg-accent"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditSchedule(schedule);
+                            }}
+                          >
+                            <Pencil className="h-3 w-3 text-muted-foreground" />
+                          </button>
+                        </>
                       ) : (
                         <span className="text-xs text-muted-foreground flex items-center gap-1 cursor-pointer">
                           <Clock className="h-3 w-3" /> Add Schedule

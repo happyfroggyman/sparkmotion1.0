@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -19,8 +18,7 @@ const scheduleFormSchema = z.object({
   day_of_week: z.number().min(0).max(6, 'Please select a day of week'),
   start_time: z.string().min(1, 'Please enter start time'),
   end_time: z.string().min(1, 'Please enter end time'),
-  weeks: z.number().min(1).max(52).default(4),
-  class_ids: z.array(z.string()).optional()
+  weeks: z.number().min(1).max(52).default(4)
 }).refine((data) => {
   if (data.start_time && data.end_time) {
     const start = new Date(`1970-01-01T${data.start_time}:00`);
@@ -47,7 +45,6 @@ const daysOfWeek = [
 
 export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: () => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
   const { toast } = useToast();
   const { profile } = useAuth();
 
@@ -58,8 +55,7 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
       day_of_week: 1,
       start_time: '09:00',
       end_time: '10:00',
-      weeks: 4,
-      class_ids: []
+      weeks: 4
     }
   });
 
@@ -91,48 +87,13 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
     enabled: !!profile?.gym_id,
   });
 
-  // Fetch classes for the gym
-  const { data: classes, isLoading: classesLoading } = useQuery({
-    queryKey: ['classes', profile?.gym_id],
-    queryFn: async () => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
-      }
-
-      console.log('Fetching classes for gym_id:', profile.gym_id);
-
-      const { data, error } = await supabase
-        .from('classes')
-        .select('id, name')
-        .eq('gym_id', profile.gym_id)
-        .order('name');
-        
-      if (error) {
-        console.error('Error fetching classes:', error);
-        throw error;
-      }
-      
-      console.log('Classes fetched:', data);
-      return data;
-    },
-    enabled: !!profile?.gym_id,
-  });
-
-  const handleClassToggle = (classId: string, checked: boolean) => {
-    if (checked) {
-      setSelectedClasses(prev => [...prev, classId]);
-    } else {
-      setSelectedClasses(prev => prev.filter(id => id !== classId));
-    }
-  };
-
   const handleSubmit = async (values: ScheduleFormValues) => {
     setIsSubmitting(true);
-    console.log('Creating schedule with values:', { ...values, selectedClasses });
+    console.log('Creating schedule with values:', values);
     
     try {
-      // Create schedules for the specified number of weeks
-      const schedulesToInsert = [];
+      // Create multiple schedules for the specified number of weeks
+      const schedules = [];
       const today = new Date();
       
       // Find the next occurrence of the selected day
@@ -150,37 +111,21 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
         const scheduleDate = new Date(firstOccurrence);
         scheduleDate.setDate(firstOccurrence.getDate() + (week * 7));
         
-        const baseSchedule = {
+        schedules.push({
           staff_id: values.staff_id,
           date: scheduleDate.toISOString().split('T')[0],
-          start_date: scheduleDate.toISOString().split('T')[0],
+          start_date: scheduleDate.toISOString().split('T')[0], // Add start_date
           day_of_week: values.day_of_week,
           start_time: values.start_time,
           end_time: values.end_time
-        };
-
-        // If classes are selected, create one schedule per class
-        if (selectedClasses.length > 0) {
-          selectedClasses.forEach(classId => {
-            schedulesToInsert.push({
-              ...baseSchedule,
-              class_id: classId
-            });
-          });
-        } else {
-          // If no classes selected, create one schedule with null class_id
-          schedulesToInsert.push({
-            ...baseSchedule,
-            class_id: null
-          });
-        }
+        });
       }
 
-      console.log('Inserting schedules:', schedulesToInsert);
+      console.log('Inserting schedules:', schedules);
 
       const { error } = await supabase
         .from('staff_schedules')
-        .insert(schedulesToInsert);
+        .insert(schedules);
 
       if (error) {
         console.error('Error creating schedules:', error);
@@ -191,11 +136,10 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
 
       toast({
         title: "Recurring schedule created",
-        description: `Created ${values.weeks} weekly schedules for ${daysOfWeek.find(d => d.value === values.day_of_week)?.label} from ${values.start_time} to ${values.end_time}${selectedClasses.length > 0 ? ` for ${selectedClasses.length} class(es)` : ' (no specific class)'}.`
+        description: `Created ${values.weeks} weekly schedules for ${daysOfWeek.find(d => d.value === values.day_of_week)?.label} from ${values.start_time} to ${values.end_time}.`
       });
 
       form.reset();
-      setSelectedClasses([]);
       onScheduleCreated?.();
     } catch (error) {
       console.error('Error creating schedule:', error);
@@ -233,38 +177,6 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
             {form.formState.errors.staff_id && (
               <p className="text-sm text-red-500">{form.formState.errors.staff_id.message}</p>
             )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Classes (Optional)</Label>
-            <div className="border rounded-md p-3 max-h-32 overflow-y-auto">
-              {classesLoading ? (
-                <p className="text-sm text-muted-foreground">Loading classes...</p>
-              ) : classes && classes.length > 0 ? (
-                <div className="space-y-2">
-                  {classes.map((classItem) => (
-                    <div key={classItem.id} className="flex items-center space-x-2">
-                      <Checkbox
-                        id={`class-${classItem.id}`}
-                        checked={selectedClasses.includes(classItem.id)}
-                        onCheckedChange={(checked) => handleClassToggle(classItem.id, checked as boolean)}
-                      />
-                      <Label 
-                        htmlFor={`class-${classItem.id}`}
-                        className="text-sm font-normal cursor-pointer"
-                      >
-                        {classItem.name}
-                      </Label>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">No classes available</p>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Select one or more classes, or leave empty for general availability
-            </p>
           </div>
 
           <div className="space-y-2">
@@ -332,7 +244,7 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
             </p>
           </div>
 
-          <Button type="submit" disabled={isSubmitting || staffLoading || classesLoading} className="w-full">
+          <Button type="submit" disabled={isSubmitting || staffLoading} className="w-full">
             {isSubmitting ? 'Creating Schedule...' : 'Create Schedule'}
           </Button>
         </form>
