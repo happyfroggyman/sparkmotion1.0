@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -15,6 +14,7 @@ import { UserRole } from '@/types/supabase';
 import { StaffScheduleEditor } from './StaffScheduleEditor';
 import { StaffScheduleForm } from './StaffScheduleForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { formatTimeTo12Hour } from '@/lib/utils';
 
 type Staff = {
   id: string;
@@ -321,7 +321,7 @@ export function StaffScheduling() {
                       {schedule ? (
                         <>
                           <Badge className="mb-1">
-                            {schedule.start_time.substring(0, 5)} - {schedule.end_time.substring(0, 5)}
+                            {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
                           </Badge>
                           <span className="text-xs text-center text-muted-foreground">
                             {daysOfWeek[schedule.day_of_week]}
