@@ -6,6 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { Trash2 } from 'lucide-react';
 
 type Schedule = {
   id: string;
@@ -37,6 +41,8 @@ interface StaffScheduleEditorProps {
 export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCancel }: StaffScheduleEditorProps) {
   const [editedSchedule, setEditedSchedule] = useState<Schedule>({...schedule});
   const [error, setError] = useState<string>('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
   
   const handleInputChange = (field: keyof Schedule, value: string | number) => {
     setEditedSchedule(prev => ({ ...prev, [field]: value }));
@@ -65,6 +71,41 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
     }
     
     onSave(editedSchedule);
+  };
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    
+    try {
+      const { error } = await supabase
+        .from('staff_schedules')
+        .delete()
+        .eq('id', schedule.id);
+        
+      if (error) {
+        console.error('Error deleting schedule:', error);
+        toast({
+          title: "Error",
+          description: "Failed to delete schedule.",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Schedule deleted",
+          description: "Staff schedule has been deleted successfully."
+        });
+        onCancel(); // Close the editor and refresh the parent component
+      }
+    } catch (error) {
+      console.error('Error deleting schedule:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete schedule.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsDeleting(false);
+    }
   };
   
   return (
@@ -139,7 +180,33 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
           </div>
         </CardContent>
         <CardFooter className="flex justify-between">
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onCancel}>Cancel</Button>
+            {schedule.id && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" size="sm" disabled={isDeleting}>
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete Schedule</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Are you sure you want to delete this schedule for {staffName} on {format(date, 'EEEE, MMMM d, yyyy')}? This action cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} disabled={isDeleting}>
+                      {isDeleting ? 'Deleting...' : 'Delete'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </div>
           <Button onClick={validateAndSave}>
             {schedule.id ? 'Save Changes' : 'Add Schedule'}
           </Button>

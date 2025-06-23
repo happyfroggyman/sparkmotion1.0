@@ -141,9 +141,11 @@ export function StaffScheduling() {
     setEditingSchedule(newSchedule);
   };
 
-  // Function to close schedule editor
+  // Function to close schedule editor and refresh data
   const handleCloseEditor = () => {
     setEditingSchedule(null);
+    // Refetch schedules when editor closes (in case of deletion)
+    refetchSchedules();
   };
 
   // Function to save schedule changes
