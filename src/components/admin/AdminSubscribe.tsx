@@ -55,6 +55,34 @@ const AdminSubscribe = () => {
         throw new Error('Gym ID is missing. Please contact support or try signing up again.');
       }
 
+      // Check for existing subscription first to prevent duplicates
+      const { data: existingSubscription, error: fetchError } = await supabase
+        .from('subscriptions')
+        .select('status, plan')
+        .eq('user_id', userId)
+        .eq('gym_id', gymId)
+        .maybeSingle();
+
+      if (fetchError && fetchError.code !== 'PGRST116') {
+        console.error('Error checking existing subscription:', fetchError);
+        throw new Error(`Failed to check existing subscription: ${fetchError.message}`);
+      }
+
+      if (existingSubscription) {
+        console.log('Existing subscription found:', existingSubscription);
+        toast({
+          title: 'Subscription Already Exists',
+          description: `You already have a ${existingSubscription.status} subscription (${existingSubscription.plan}). Please contact support if you need assistance.`,
+          variant: 'default',
+        });
+        
+        // If they already have a valid subscription, redirect to dashboard
+        if (existingSubscription.status === 'active' || existingSubscription.status === 'trialing') {
+          navigate('/dashboard');
+        }
+        return;
+      }
+
       // Create trial subscription directly in Supabase
       const trialEndDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       

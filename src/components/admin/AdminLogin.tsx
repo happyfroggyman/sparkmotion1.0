@@ -45,19 +45,21 @@ const AdminLogin = () => {
 
   const checkSubscriptionStatus = async (userId: string) => {
     try {
-      const { data: subscription, error } = await freshSupabase
+      // Updated to check for both 'active' and 'trialing' statuses
+      const { data: subscriptions, error } = await freshSupabase
         .from('subscriptions')
         .select('status')
         .eq('user_id', userId)
-        .eq('status', 'active')
-        .single();
+        .in('status', ['active', 'trialing']);
 
       if (error && error.code !== 'PGRST116') { // PGRST116: No rows returned
         console.error('Subscription check error:', error);
         return false;
       }
 
-      return !!subscription;
+      const hasValidSubscription = subscriptions && subscriptions.length > 0;
+      console.log('Subscription check result:', { subscriptions, hasValidSubscription });
+      return hasValidSubscription;
     } catch (error) {
       console.error('Error checking subscription:', error);
       return false;
@@ -100,11 +102,11 @@ const AdminLogin = () => {
       }
 
       if (hasActiveSubscription) {
-        console.log("Active subscription found, redirecting to dashboard...");
+        console.log("Valid subscription found (active or trialing), redirecting to dashboard...");
         toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
         navigate('/dashboard');
       } else {
-        console.log("No active subscription found, redirecting to subscribe page...");
+        console.log("No valid subscription found, redirecting to subscribe page...");
         toast({ 
           title: 'Subscription required', 
           description: 'Please subscribe to access the admin dashboard.',

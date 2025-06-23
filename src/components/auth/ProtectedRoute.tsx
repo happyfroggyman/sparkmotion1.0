@@ -1,3 +1,4 @@
+
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -59,6 +60,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       if (userRole === 'admin') {
         try {
           console.log('ProtectedRoute: Checking subscription for admin user:', user.id);
+          // Updated to check for both 'active' and 'trialing' statuses
           const { data: subscriptions, error } = await supabase
             .from('subscriptions')
             .select('status, plan, trial_end')
