@@ -35,11 +35,11 @@ const AdminLogin = () => {
     defaultValues: { email: '', password: '' },
   });
 
-  // If user is already authenticated and has a gym, redirect to dashboard
+  // If user is already authenticated and has a gym, redirect to admin dashboard
   useEffect(() => {
     if (user && profile?.gym_id) {
-      console.log('User already authenticated and has gym_id, redirecting to dashboard');
-      navigate('/dashboard');
+      console.log('User already authenticated and has gym_id, redirecting to admin dashboard');
+      navigate('/admin');
     }
   }, [user, profile, navigate]);
 
@@ -102,9 +102,9 @@ const AdminLogin = () => {
       }
 
       if (hasActiveSubscription) {
-        console.log("Valid subscription found (active or trialing), redirecting to dashboard...");
-        toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
-        navigate('/dashboard');
+        console.log("Valid subscription found (active or trialing), redirecting to admin dashboard...");
+        toast({ title: 'Login successful', description: 'Redirecting to admin dashboard...' });
+        navigate('/admin');
       } else {
         console.log("No valid subscription found, redirecting to subscribe page...");
         toast({ 

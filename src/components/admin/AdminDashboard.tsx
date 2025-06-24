@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Progress } from '@/components/ui/progress';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Upload, Database, AlertCircle, CheckCircle } from 'lucide-react';
+import { Upload, Database, AlertCircle, CheckCircle, Settings, Users, Calendar, BarChart3 } from 'lucide-react';
 
 const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -172,151 +172,178 @@ const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <h1 className="text-3xl font-bold mb-6">Admin Dashboard</h1>
-      
-      <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Database className="h-5 w-5" />
-              Database Management
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <h3 className="text-lg font-semibold mb-2">Import from Other Systems</h3>
-              <p className="text-muted-foreground mb-4">
-                Import your existing data from iClassPro, JackRabbit, or other management systems. 
-                Upload a .SQL export file to migrate your students, classes, and family information.
-              </p>
-              <Button 
-                onClick={() => setImportDialogOpen(true)}
-                className="flex items-center gap-2"
-              >
-                <Upload className="h-4 w-4" />
-                Import Database
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20">
+      {/* Header */}
+      <header className="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
+        <div className="container mx-auto flex items-center justify-between p-4">
+          <h1 className="text-2xl font-bold gym-gradient-text">Admin Dashboard</h1>
+          <Button variant="outline" onClick={() => navigate('/admin/subscribe')}>
+            Manage Subscription
+          </Button>
+        </div>
+      </header>
 
-        {/* Additional admin features can be added here */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Button 
-                variant="outline" 
-                onClick={() => navigate('/staff-management')}
-              >
-                Manage Staff
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => navigate('/students')}
-              >
-                Manage Students
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => navigate('/classes')}
-              >
-                Manage Classes
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => navigate('/reports')}
-              >
-                View Reports
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Import Dialog */}
-      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Database className="h-5 w-5" />
-              Import Database
-            </DialogTitle>
-          </DialogHeader>
-          
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
-              <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
-              <div className="text-sm">
-                <p className="font-medium text-blue-900">Supported Formats</p>
-                <p className="text-blue-700">
-                  Upload .SQL files exported from iClassPro, JackRabbit, or similar systems.
-                </p>
+      <div className="container mx-auto p-6">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {/* Quick Actions Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5" />
+                Quick Actions
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-3">
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate('/dashboard')}
+                  className="justify-start"
+                >
+                  <Calendar className="h-4 w-4 mr-2" />
+                  View Dashboard
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate('/students')}
+                  className="justify-start"
+                >
+                  <Users className="h-4 w-4 mr-2" />
+                  Manage Students
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate('/classes')}
+                  className="justify-start"
+                >
+                  <Calendar className="h-4 w-4 mr-2" />
+                  Manage Classes
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate('/reports')}
+                  className="justify-start"
+                >
+                  <BarChart3 className="h-4 w-4 mr-2" />
+                  View Reports
+                </Button>
               </div>
-            </div>
+            </CardContent>
+          </Card>
 
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                Select SQL File
-              </label>
-              <Input 
-                type="file" 
-                accept=".sql"
-                onChange={handleFileUpload}
-                disabled={isImporting}
-                className="cursor-pointer"
-              />
-              {sqlFile && (
-                <p className="text-sm text-muted-foreground mt-1">
-                  Selected: {sqlFile.name} ({(sqlFile.size / 1024).toFixed(1)} KB)
-                </p>
+          {/* Settings Card with Import Database Feature */}
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Settings
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="border rounded-lg p-4">
+                <div className="flex items-start gap-4">
+                  <Database className="h-8 w-8 text-primary mt-1" />
+                  <div className="flex-1">
+                    <h3 className="text-lg font-semibold mb-2">Database Management</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Import your existing data from iClassPro, JackRabbit, or other management systems. 
+                      Upload a .SQL export file to migrate your students, classes, and family information.
+                    </p>
+                    <Button 
+                      onClick={() => setImportDialogOpen(true)}
+                      className="flex items-center gap-2"
+                    >
+                      <Upload className="h-4 w-4" />
+                      Import Database
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Import Dialog */}
+        <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Database className="h-5 w-5" />
+                Import Database
+              </DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
+                <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-medium text-blue-900">Supported Formats</p>
+                  <p className="text-blue-700">
+                    Upload .SQL files exported from iClassPro, JackRabbit, or similar systems.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Select SQL File
+                </label>
+                <Input 
+                  type="file" 
+                  accept=".sql"
+                  onChange={handleFileUpload}
+                  disabled={isImporting}
+                  className="cursor-pointer"
+                />
+                {sqlFile && (
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Selected: {sqlFile.name} ({(sqlFile.size / 1024).toFixed(1)} KB)
+                  </p>
+                )}
+              </div>
+
+              {isImporting && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span>{importStatus}</span>
+                    <span>{importProgress}%</span>
+                  </div>
+                  <Progress value={importProgress} className="w-full" />
+                </div>
+              )}
+
+              {importStatus && !isImporting && (
+                <div className={`flex items-center gap-2 text-sm ${
+                  importStatus.includes('failed') ? 'text-destructive' : 'text-green-600'
+                }`}>
+                  {importStatus.includes('failed') ? (
+                    <AlertCircle className="h-4 w-4" />
+                  ) : (
+                    <CheckCircle className="h-4 w-4" />
+                  )}
+                  {importStatus}
+                </div>
               )}
             </div>
 
-            {isImporting && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span>{importStatus}</span>
-                  <span>{importProgress}%</span>
-                </div>
-                <Progress value={importProgress} className="w-full" />
-              </div>
-            )}
-
-            {importStatus && !isImporting && (
-              <div className={`flex items-center gap-2 text-sm ${
-                importStatus.includes('failed') ? 'text-destructive' : 'text-green-600'
-              }`}>
-                {importStatus.includes('failed') ? (
-                  <AlertCircle className="h-4 w-4" />
-                ) : (
-                  <CheckCircle className="h-4 w-4" />
-                )}
-                {importStatus}
-              </div>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button 
-              variant="outline" 
-              onClick={resetImportDialog}
-              disabled={isImporting}
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleImport} 
-              disabled={!sqlFile || isImporting}
-            >
-              {isImporting ? 'Importing...' : 'Import'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={resetImportDialog}
+                disabled={isImporting}
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleImport} 
+                disabled={!sqlFile || isImporting}
+              >
+                {isImporting ? 'Importing...' : 'Import'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </div>
   );
 };
