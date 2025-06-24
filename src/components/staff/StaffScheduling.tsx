@@ -27,6 +27,7 @@ interface Staff {
   email: string;
 }
 
+// Define interface based on actual database schema
 interface Schedule {
   id: string;
   staff_id: string;
@@ -35,7 +36,6 @@ interface Schedule {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_id?: string;
 }
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -215,7 +215,7 @@ export function StaffScheduling() {
     }
   };
 
-  // Simplified deletion function to avoid type recursion
+  // Simplified deletion function to avoid type recursion and schema mismatch
   const handleDeleteSchedule = async () => {
     if (!scheduleToDelete) return;
 
@@ -223,36 +223,19 @@ export function StaffScheduling() {
       if (deleteAll) {
         console.log('Deleting all recurring instances for:', scheduleToDelete);
         
-        // Create filter object to avoid complex chaining
-        const deleteFilters = {
-          staff_id: scheduleToDelete.staff_id,
-          day_of_week: scheduleToDelete.day_of_week,
-          start_time: scheduleToDelete.start_time,
-          end_time: scheduleToDelete.end_time
-        };
-
         // Set date range based on the schedule's start_date
         const firstDate = new Date(scheduleToDelete.start_date);
         const lastDate = new Date(firstDate);
         lastDate.setDate(firstDate.getDate() + 27); // 4 weeks range
 
-        let deleteQuery = supabase
+        // Use a simple approach to avoid type recursion
+        const { error } = await supabase
           .from('staff_schedules')
           .delete()
-          .eq('staff_id', deleteFilters.staff_id)
-          .eq('day_of_week', deleteFilters.day_of_week)
-          .eq('start_time', deleteFilters.start_time)
-          .eq('end_time', deleteFilters.end_time);
-
-        // Add class_id filter if present
-        if (scheduleToDelete.class_id) {
-          deleteQuery = deleteQuery.eq('class_id', scheduleToDelete.class_id);
-        } else {
-          deleteQuery = deleteQuery.is('class_id', null);
-        }
-
-        // Add date range filters
-        const { error } = await deleteQuery
+          .eq('staff_id', scheduleToDelete.staff_id)
+          .eq('day_of_week', scheduleToDelete.day_of_week)
+          .eq('start_time', scheduleToDelete.start_time)
+          .eq('end_time', scheduleToDelete.end_time)
           .gte('start_date', scheduleToDelete.start_date)
           .lte('start_date', lastDate.toISOString().split('T')[0]);
 
@@ -486,14 +469,13 @@ export function StaffScheduling() {
                   Delete all recurring instances (all weeks for this schedule: {' '}
                   {scheduleToDelete && daysOfWeek[scheduleToDelete.day_of_week]} {' '}
                   {scheduleToDelete && formatTimeTo12Hour(scheduleToDelete.start_time)} - {' '}
-                  {scheduleToDelete && formatTimeTo12Hour(scheduleToDelete.end_time)}
-                  {scheduleToDelete?.class_id && `, Class: ${scheduleToDelete.class_id}`})
+                  {scheduleToDelete && formatTimeTo12Hour(scheduleToDelete.end_time)})
                 </label>
               </div>
               
               {deleteAll && (
                 <p className="text-sm text-muted-foreground">
-                  This will delete all schedules that match the staff member, day of week, time, and class (if applicable) 
+                  This will delete all schedules that match the staff member, day of week, and time 
                   within a 4-week range starting from {scheduleToDelete?.start_date}.
                 </p>
               )}
