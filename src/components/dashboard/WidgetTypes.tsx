@@ -1,3 +1,4 @@
+
 import { ReactNode, useState, useEffect } from 'react';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { QuickActions } from '@/components/dashboard/QuickActions';
@@ -27,10 +28,10 @@ import { useToast } from '@/hooks/use-toast';
 // Define the widget interface
 export interface WidgetDefinition {
   id: string;
-  title: string;
+  name: string;
   description: string;
-  component: React.ComponentType;
-  defaultSize: { w: number; h: number };
+  component: ReactNode;
+  defaultWidth: 'full' | 'half' | 'third';
 }
 
 // Widget components - Original widgets
@@ -785,74 +786,74 @@ export const TopClassesWidget = () => {
 export const availableWidgets: WidgetDefinition[] = [
   { 
     id: 'total_students', 
-    title: 'Key Stats', 
+    name: 'Key Stats', 
     description: 'Display important statistics about your gym',
     component: <StatsWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'full' 
   },
   { 
     id: 'quick_actions', 
-    title: 'Quick Actions', 
+    name: 'Quick Actions', 
     description: 'Access common tasks quickly',
     component: <QuickActionsWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'full' 
   },
   { 
     id: 'staff_invitation_code', 
-    title: 'Staff Invitation Code', 
+    name: 'Staff Invitation Code', 
     description: 'Share code for staff to join your gym',
     component: <StaffInvitationCodeWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'full' 
   },
   { 
     id: 'parent_signup_link', 
-    title: 'Parent Signup Link', 
-    description: 'Display and manage parent signup registration link',
-    component: ParentSignupLinkWidget,
-    defaultSize: { w: 6, h: 4 } 
+    name: 'Parent Signup Link', 
+    description: 'QR code and link for parent registration',
+    component: <ParentSignupLinkWidget />, 
+    defaultWidth: 'full' 
   },
   // Report widgets
   { 
     id: 'total-students', 
-    title: 'Total Students', 
+    name: 'Total Students', 
     description: 'Display total student count with trend',
     component: <TotalStudentsWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'third' 
   },
   { 
     id: 'retention-rate', 
-    title: 'Retention Rate', 
+    name: 'Retention Rate', 
     description: 'Show student retention statistics',
     component: <RetentionRateWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'third' 
   },
   { 
     id: 'class-capacity', 
-    title: 'Class Capacity', 
+    name: 'Class Capacity', 
     description: 'Display overall class capacity usage',
     component: <ClassCapacityWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'third' 
   },
   { 
     id: 'enrollment-trends', 
-    title: 'Enrollment Trends', 
+    name: 'Enrollment Trends', 
     description: 'Monthly enrollment statistics chart',
     component: <EnrollmentTrendsWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'full' 
   },
   { 
     id: 'class-distribution', 
-    title: 'Class Distribution', 
+    name: 'Class Distribution', 
     description: 'Pie chart showing enrollment by class type',
     component: <ClassDistributionWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'half' 
   },
   { 
     id: 'top-classes', 
-    title: 'Top Classes', 
+    name: 'Top Classes', 
     description: 'List of classes with highest enrollment',
     component: <TopClassesWidget />, 
-    defaultSize: { w: 6, h: 4 } 
+    defaultWidth: 'half' 
   }
 ];
 

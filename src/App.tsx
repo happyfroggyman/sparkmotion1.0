@@ -19,7 +19,6 @@ import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
 import AdminLogin from '@/components/admin/AdminLogin';
 import AdminSignup from '@/components/admin/AdminSignup';
 import AdminSubscribe from '@/components/admin/AdminSubscribe';
-import AdminDashboard from '@/components/admin/AdminDashboard';
 import SubscriptionSuccess from '@/pages/admin/SubscriptionSuccess';
 import SubscriptionCancel from '@/pages/admin/SubscriptionCancel';
 import ParentAuth from '@/pages/ParentAuth';
@@ -60,11 +59,6 @@ function App() {
             {/* Redirect old admin auth routes */}
             <Route path="/admin/auth" element={<Navigate to="/admin/login" replace />} />
             <Route path="/login" element={<Navigate to="/auth" replace />} />
-
-            {/* Admin dashboard route */}
-            <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-              <Route path="/admin" element={<AdminDashboard />} />
-            </Route>
 
             {/* Protected routes */}
             <Route element={<ProtectedRoute />}>

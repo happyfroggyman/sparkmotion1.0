@@ -340,7 +340,7 @@ export function InventoryTracker() {
                 </div>
                 <Progress 
                   value={category.percentage} 
-                  className="w-full"
+                  indicatorClassName={category.color} 
                 />
               </div>
             ))}

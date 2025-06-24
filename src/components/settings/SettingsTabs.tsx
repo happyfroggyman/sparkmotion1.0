@@ -1,35 +1,102 @@
-import React from "react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Button } from "@/components/ui/button"
-import { Link } from "react-router-dom"
-import { Settings } from "lucide-react"
 
-export const SettingsTabs = () => {
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProfileSettings } from "./ProfileSettings";
+import { NotificationSettings } from "./NotificationSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { SecuritySettings } from "./SecuritySettings";
+import { CustomizationSettings } from "./CustomizationSettings";
+import { SubscriptionSettings } from "./SubscriptionSettings";
+import { AnnouncementManager } from "../admin/AnnouncementManager";
+import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard } from "lucide-react";
+
+export function SettingsTabs() {
   return (
     <Tabs defaultValue="profile" className="w-full">
-      <TabsList className="grid w-full grid-cols-6">
-        <TabsTrigger value="profile">Profile</TabsTrigger>
-        <TabsTrigger value="security">Security</TabsTrigger>
-        <TabsTrigger value="notifications">Notifications</TabsTrigger>
-        <TabsTrigger value="subscription">Subscription</TabsTrigger>
-        <TabsTrigger value="appearance">Appearance</TabsTrigger>
-        <TabsTrigger value="gym">Gym Settings</TabsTrigger>
+      <TabsList className="flex w-full border-b rounded-none h-auto p-0 bg-transparent space-x-4 px-6 pt-4">
+        <TabsTrigger 
+          value="profile" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <User className="h-4 w-4" />
+          <span>Profile</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="subscription" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <CreditCard className="h-4 w-4" />
+          <span>Subscription</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="notifications" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Bell className="h-4 w-4" />
+          <span>Notifications</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="appearance" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Palette className="h-4 w-4" />
+          <span>Appearance</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="security" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Shield className="h-4 w-4" />
+          <span>Security</span>
+        </TabsTrigger>
+
+        <TabsTrigger 
+          value="customization" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Settings className="h-4 w-4" />
+          <span>Customization</span>
+        </TabsTrigger>
+
+        <TabsTrigger 
+          value="announcements" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <MessageSquare className="h-4 w-4" />
+          <span>Announcements</span>
+        </TabsTrigger>
       </TabsList>
       
-      <TabsContent value="gym" className="space-y-6">
-        <div className="space-y-2">
-          <h3 className="text-lg font-medium">Gym Settings</h3>
-          <p className="text-sm text-muted-foreground">
-            Configure gym-specific settings including parent signup codes and other preferences.
-          </p>
-        </div>
-        <Button asChild>
-          <Link to="/settings/gym">
-            <Settings className="h-4 w-4 mr-2" />
-            Manage Gym Settings
-          </Link>
-        </Button>
+      <TabsContent value="profile" className="p-6">
+        <ProfileSettings />
+      </TabsContent>
+      
+      <TabsContent value="subscription" className="p-6">
+        <SubscriptionSettings />
+      </TabsContent>
+      
+      <TabsContent value="notifications" className="p-6">
+        <NotificationSettings />
+      </TabsContent>
+      
+      <TabsContent value="appearance" className="p-6">
+        <AppearanceSettings />
+      </TabsContent>
+      
+      <TabsContent value="security" className="p-6">
+        <SecuritySettings />
+      </TabsContent>
+
+      <TabsContent value="customization" className="p-6">
+        <CustomizationSettings />
+      </TabsContent>
+
+      <TabsContent value="announcements" className="p-6">
+        <AnnouncementManager />
       </TabsContent>
     </Tabs>
   );
-};
+}
