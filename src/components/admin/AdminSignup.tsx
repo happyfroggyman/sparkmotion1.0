@@ -46,6 +46,11 @@ const AdminSignup = () => {
     }
   }, [user, profile, navigate]);
 
+  // Generate a unique signup code
+  const generateSignupCode = () => {
+    return Math.random().toString(36).substring(2, 8).toUpperCase();
+  };
+
   const checkUserExists = async (email: string): Promise<boolean> => {
     try {
       console.log(`Checking if user exists: ${email}`);
@@ -172,6 +177,13 @@ const AdminSignup = () => {
       console.log("User created successfully with ID:", authData.user.id);
       
       console.log("Proceeding to create gym...");
+      
+      // Generate unique codes for the gym
+      const staffSignupCode = generateSignupCode();
+      const parentSignupCode = generateSignupCode();
+      
+      console.log("Generated codes - Staff:", staffSignupCode, "Parent:", parentSignupCode);
+      
       console.log("Calling edge function to create gym and handle user insertion...");
       
       const { data: gymData, error: functionError } = await Promise.race([
@@ -181,7 +193,9 @@ const AdminSignup = () => {
             email: values.email,
             first_name: values.first_name,
             last_name: values.last_name,
-            gym_name: values.gym_name 
+            gym_name: values.gym_name,
+            staff_signup_code: staffSignupCode,
+            parent_signup_code: parentSignupCode
           },
         }),
         new Promise<never>((_, reject) => 
@@ -196,6 +210,7 @@ const AdminSignup = () => {
       }
       
       console.log("Gym created successfully with ID:", gymData.gym_id);
+      console.log("Parent signup code set:", parentSignupCode);
 
       // Store gym_id in localStorage as fallback
       localStorage.setItem('signupGymId', gymData.gym_id);
@@ -243,7 +258,7 @@ const AdminSignup = () => {
       
       toast({ 
         title: 'Account created successfully', 
-        description: `Your gym "${values.gym_name}" has been created!` 
+        description: `Your gym "${values.gym_name}" has been created with parent signup enabled!` 
       });
       
       // Redirect based on subscription status
