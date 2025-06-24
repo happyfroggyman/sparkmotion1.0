@@ -1,3 +1,4 @@
+
 import { ReactNode, useState, useEffect } from 'react';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { QuickActions } from '@/components/dashboard/QuickActions';
@@ -599,7 +600,7 @@ export const ClassDistributionWidget = () => {
     <Card>
       <CardHeader>
         <CardTitle>Class Distribution</CardTitle>
-        <CardDescription>Enrollment by class type</CardHeader>
+        <CardDescription>Enrollment by class type</CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (
