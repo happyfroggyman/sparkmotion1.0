@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -214,7 +215,7 @@ export function StaffScheduling() {
     }
   };
 
-  // Enhanced deletion function
+  // Simplified deletion function to avoid type recursion
   const handleDeleteSchedule = async () => {
     if (!scheduleToDelete) return;
 
@@ -222,33 +223,39 @@ export function StaffScheduling() {
       if (deleteAll) {
         console.log('Deleting all recurring instances for:', scheduleToDelete);
         
-        // Build filter for all recurring instances
-        let query = supabase
-          .from('staff_schedules')
-          .delete()
-          .eq('staff_id', scheduleToDelete.staff_id)
-          .eq('day_of_week', scheduleToDelete.day_of_week)
-          .eq('start_time', scheduleToDelete.start_time)
-          .eq('end_time', scheduleToDelete.end_time);
-
-        // Include class_id filter if present
-        if (scheduleToDelete.class_id) {
-          query = query.eq('class_id', scheduleToDelete.class_id);
-        } else {
-          query = query.is('class_id', null);
-        }
+        // Create filter object to avoid complex chaining
+        const deleteFilters = {
+          staff_id: scheduleToDelete.staff_id,
+          day_of_week: scheduleToDelete.day_of_week,
+          start_time: scheduleToDelete.start_time,
+          end_time: scheduleToDelete.end_time
+        };
 
         // Set date range based on the schedule's start_date
         const firstDate = new Date(scheduleToDelete.start_date);
         const lastDate = new Date(firstDate);
         lastDate.setDate(firstDate.getDate() + 27); // 4 weeks range
 
-        query = query
+        let deleteQuery = supabase
+          .from('staff_schedules')
+          .delete()
+          .eq('staff_id', deleteFilters.staff_id)
+          .eq('day_of_week', deleteFilters.day_of_week)
+          .eq('start_time', deleteFilters.start_time)
+          .eq('end_time', deleteFilters.end_time);
+
+        // Add class_id filter if present
+        if (scheduleToDelete.class_id) {
+          deleteQuery = deleteQuery.eq('class_id', scheduleToDelete.class_id);
+        } else {
+          deleteQuery = deleteQuery.is('class_id', null);
+        }
+
+        // Add date range filters
+        const { error } = await deleteQuery
           .gte('start_date', scheduleToDelete.start_date)
           .lte('start_date', lastDate.toISOString().split('T')[0]);
 
-        const { error } = await query;
-        
         if (error) throw error;
         
         console.log('All recurring instances deleted successfully');
