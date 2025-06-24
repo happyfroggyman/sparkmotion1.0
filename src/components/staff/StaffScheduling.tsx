@@ -18,15 +18,15 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatTimeTo12Hour } from '@/lib/utils';
 
-type Staff = {
+interface Staff {
   id: string;
   first_name: string;
   last_name: string;
   role: UserRole;
   email: string;
-};
+}
 
-type Schedule = {
+interface Schedule {
   id: string;
   staff_id: string;
   date: string;
@@ -35,7 +35,7 @@ type Schedule = {
   start_time: string;
   end_time: string;
   class_id?: string;
-};
+}
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -57,7 +57,7 @@ export function StaffScheduling() {
   // Staff query - Fetch from users table with role='staff' and matching gym_id
   const { data: staff, isLoading: staffLoading } = useQuery({
     queryKey: ['staff-members', profile?.gym_id],
-    queryFn: async () => {
+    queryFn: async (): Promise<Staff[]> => {
       if (!profile?.gym_id) {
         throw new Error('Gym ID not found');
       }
@@ -85,7 +85,7 @@ export function StaffScheduling() {
   // Schedules query - Extended date range to capture 4 weeks of schedules
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
-    queryFn: async () => {
+    queryFn: async (): Promise<Schedule[]> => {
       console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
       
       // Fetch all schedules that could potentially be in this 4-week period
@@ -110,7 +110,7 @@ export function StaffScheduling() {
   });
   
   // Function to check if a staff member is scheduled on a particular day
-  const getScheduleForStaffOnDay = (staffId: string, day: Date) => {
+  const getScheduleForStaffOnDay = (staffId: string, day: Date): Schedule | null => {
     if (!schedules) return null;
     
     // Get the day of week for the calendar day (0 = Sunday, 1 = Monday, etc.)
@@ -119,7 +119,7 @@ export function StaffScheduling() {
     return schedules.find(schedule => 
       schedule.staff_id === staffId && 
       schedule.day_of_week === dayOfWeek
-    );
+    ) || null;
   };
   
   // Function to navigate to the previous week
