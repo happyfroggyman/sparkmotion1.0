@@ -147,28 +147,36 @@ export function PerformanceReport() {
               <span className="text-sm font-medium">Strength Program Completion</span>
               <span className="text-sm font-medium">75%</span>
             </div>
-            <Progress value={75} className="h-2" indicatorClassName="bg-blue-500" />
+            <Progress value={75} className="h-2 bg-blue-100">
+              <div className="h-full bg-blue-500 transition-all" style={{ width: '75%' }} />
+            </Progress>
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-sm font-medium">Flexibility Targets</span>
               <span className="text-sm font-medium">82%</span>
             </div>
-            <Progress value={82} className="h-2" indicatorClassName="bg-green-500" />
+            <Progress value={82} className="h-2 bg-green-100">
+              <div className="h-full bg-green-500 transition-all" style={{ width: '82%' }} />
+            </Progress>
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-sm font-medium">Advanced Techniques</span>
               <span className="text-sm font-medium">60%</span>
             </div>
-            <Progress value={60} className="h-2" indicatorClassName="bg-purple-500" />
+            <Progress value={60} className="h-2 bg-purple-100">
+              <div className="h-full bg-purple-500 transition-all" style={{ width: '60%' }} />
+            </Progress>
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-sm font-medium">Attendance Goals</span>
               <span className="text-sm font-medium">90%</span>
             </div>
-            <Progress value={90} className="h-2" indicatorClassName="bg-amber-500" />
+            <Progress value={90} className="h-2 bg-amber-100">
+              <div className="h-full bg-amber-500 transition-all" style={{ width: '90%' }} />
+            </Progress>
           </div>
         </CardContent>
       </Card>

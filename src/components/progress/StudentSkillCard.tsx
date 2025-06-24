@@ -1,4 +1,3 @@
-
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Check, Star, Target, TrendingUp, Edit } from "lucide-react";
@@ -134,7 +133,6 @@ export function StudentSkillCard({ student, isSelected, onSelect, onUpdateSkill 
                   <Progress 
                     value={skill.level * 10} 
                     className="h-2"
-                    indicatorClassName={getProgressColor(skill.level)}
                   />
                   <span className="text-xs font-medium">{skill.level}/10</span>
                 </div>
