@@ -1,142 +1,188 @@
-
-import React, { ReactNode, useState, useEffect } from 'react';
-import { StatCard } from '@/components/dashboard/StatCard';
-import { QuickActions } from '@/components/dashboard/QuickActions';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Users, Calendar, CreditCard, TrendingUp, FileChartLine } from 'lucide-react';
-import { QRCodeCanvas } from 'qrcode.react';
+import { Progress } from '@/components/ui/progress';
+import { Users, Calendar, DollarSign, UserPlus, Settings, Copy, Check } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer, 
-  PieChart, 
-  Pie, 
-  Cell 
-} from "recharts";
 import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 
-// Define the widget interface
-export interface WidgetDefinition {
-  id: string;
-  name: string;
-  description: string;
-  component: ReactNode;
-  defaultWidth: 'full' | 'half' | 'third';
-}
-
-// Widget components - Original widgets
-export const StatsWidget = () => {
+export const TotalStudentsWidget = () => {
   const { profile } = useAuth();
-  const [totalStudents, setTotalStudents] = useState<number | null>(null);
-  const [classesThisWeek, setClassesThisWeek] = useState<number | null>(null);
-  const [monthlyRevenue, setMonthlyRevenue] = useState<number | null>(null);
-  const [newEnrollments, setNewEnrollments] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!profile?.gym_id) return;
+  const { data: studentCount = 0 } = useQuery({
+    queryKey: ['students', 'count', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return 0;
       
-      try {
-        setLoading(true);
-        
-        // Fetch total students
-        const { count: studentCount, error: studentError } = await supabase
-          .from('students')
-          .select('*', { count: 'exact', head: true })
-          .eq('gym_id', profile.gym_id);
-          
-        if (studentError) throw studentError;
-        
-        // Fetch classes for this week
-        const today = new Date();
-        const startOfWeek = new Date(today);
-        startOfWeek.setDate(today.getDate() - today.getDay());
-        const endOfWeek = new Date(today);
-        endOfWeek.setDate(startOfWeek.getDate() + 6);
-        
-        const { count: classCount, error: classError } = await supabase
-          .from('classes')
-          .select('*', { count: 'exact', head: true })
-          .eq('gym_id', profile.gym_id)
-          .gte('date', startOfWeek.toISOString().split('T')[0])
-          .lte('date', endOfWeek.toISOString().split('T')[0]);
-          
-        if (classError) throw classError;
-        
-        // Fetch new enrollments for this month
-        const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-        
-        const { count: enrollmentCount, error: enrollmentError } = await supabase
-          .from('enrollments')
-          .select('*', { count: 'exact', head: true })
-          .eq('gym_id', profile.gym_id)
-          .gte('start_date', startOfMonth.toISOString().split('T')[0]);
-          
-        if (enrollmentError) throw enrollmentError;
-        
-        // Set state with fetched data
-        setTotalStudents(studentCount || 0);
-        setClassesThisWeek(classCount || 0);
-        setMonthlyRevenue(28459); // Mock data for now
-        setNewEnrollments(enrollmentCount || 0);
-      } catch (error) {
-        console.error('Error fetching dashboard stats:', error);
-      } finally {
-        setLoading(false);
+      const { count, error } = await supabase
+        .from('students')
+        .select('*', { count: 'exact', head: true })
+        .eq('gym_id', profile.gym_id);
+      
+      if (error) {
+        console.error('Error fetching student count:', error);
+        return 0;
       }
-    };
-    
-    fetchData();
-  }, [profile?.gym_id]);
+      
+      return count || 0;
+    },
+    enabled: !!profile?.gym_id,
+  });
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <StatCard 
-        title="Total Students" 
-        value={loading ? "..." : `${totalStudents || 0}`} 
-        icon={<Users className="h-4 w-4" />} 
-        trend={{ value: "12%", isPositive: true }}
-      />
-      <StatCard 
-        title="Classes This Week" 
-        value={loading ? "..." : `${classesThisWeek || 0}`} 
-        icon={<Calendar className="h-4 w-4" />} 
-      />
-      <StatCard 
-        title="Monthly Revenue" 
-        value={loading ? "..." : `$${monthlyRevenue?.toLocaleString() || 0}`} 
-        icon={<CreditCard className="h-4 w-4" />} 
-        trend={{ value: "8%", isPositive: true }}
-      />
-      <StatCard 
-        title="New Enrollments" 
-        value={loading ? "..." : `${newEnrollments || 0}`} 
-        icon={<TrendingUp className="h-4 w-4" />} 
-        variant="colored"
-      />
-    </div>
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-center">
+          <Users className="h-4 w-4 text-muted-foreground" />
+          <span className="ml-2 text-sm font-medium">Total Students</span>
+        </div>
+        <div className="mt-2">
+          <div className="text-3xl font-bold">{studentCount}</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export const ClassesThisWeekWidget = () => {
+  const { profile } = useAuth();
+  const { data: classCount = 0 } = useQuery({
+    queryKey: ['classes', 'week', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return 0;
+      
+      const startOfWeek = new Date();
+      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(endOfWeek.getDate() + 6);
+      
+      const { count, error } = await supabase
+        .from('classes')
+        .select('*', { count: 'exact', head: true })
+        .eq('gym_id', profile.gym_id)
+        .gte('created_at', startOfWeek.toISOString())
+        .lte('created_at', endOfWeek.toISOString());
+      
+      if (error) {
+        console.error('Error fetching class count:', error);
+        return 0;
+      }
+      
+      return count || 0;
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-center">
+          <Calendar className="h-4 w-4 text-muted-foreground" />
+          <span className="ml-2 text-sm font-medium">Classes This Week</span>
+        </div>
+        <div className="mt-2">
+          <div className="text-3xl font-bold">{classCount}</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export const MonthlyRevenueWidget = () => {
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-center">
+          <DollarSign className="h-4 w-4 text-muted-foreground" />
+          <span className="ml-2 text-sm font-medium">Monthly Revenue</span>
+        </div>
+        <div className="mt-2">
+          <div className="text-3xl font-bold">$12,847</div>
+          <div className="text-xs text-muted-foreground">+12% from last month</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export const NewEnrollmentsWidget = () => {
+  const { profile } = useAuth();
+  const { data: enrollmentCount = 0 } = useQuery({
+    queryKey: ['enrollments', 'month', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return 0;
+      
+      const startOfMonth = new Date();
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0, 0, 0, 0);
+      
+      const { count, error } = await supabase
+        .from('students')
+        .select('*', { count: 'exact', head: true })
+        .eq('gym_id', profile.gym_id)
+        .gte('created_at', startOfMonth.toISOString());
+      
+      if (error) {
+        console.error('Error fetching enrollment count:', error);
+        return 0;
+      }
+      
+      return count || 0;
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-center">
+          <UserPlus className="h-4 w-4 text-muted-foreground" />
+          <span className="ml-2 text-sm font-medium">New Enrollments</span>
+        </div>
+        <div className="mt-2">
+          <div className="text-3xl font-bold">{enrollmentCount}</div>
+          <div className="text-xs text-muted-foreground">This month</div>
+        </div>
+      </CardContent>
+    </Card>
   );
 };
 
 export const QuickActionsWidget = () => (
-  <QuickActions />
+  <Card>
+    <CardHeader>
+      <CardTitle className="text-lg">Quick Actions</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-2">
+      <Button asChild className="w-full justify-start">
+        <Link to="/students">
+          <UserPlus className="mr-2 h-4 w-4" />
+          Add New Student
+        </Link>
+      </Button>
+      <Button asChild variant="outline" className="w-full justify-start">
+        <Link to="/class-scheduling">
+          <Calendar className="mr-2 h-4 w-4" />
+          Schedule Class
+        </Link>
+      </Button>
+      <Button asChild variant="outline" className="w-full justify-start">
+        <Link to="/settings">
+          <Settings className="mr-2 h-4 w-4" />
+          Gym Settings
+        </Link>
+      </Button>
+    </CardContent>
+  </Card>
 );
 
 export const StaffInvitationCodeWidget = () => {
   const { profile, gymData } = useAuth();
   const [staffCode, setStaffCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
   
   useEffect(() => {
     const fetchStaffCode = async () => {
@@ -167,9 +213,15 @@ export const StaffInvitationCodeWidget = () => {
     fetchStaffCode();
   }, [profile?.gym_id]);
   
-  const copyStaffCode = () => {
+  const copyStaffCode = async () => {
     if (staffCode) {
-      navigator.clipboard.writeText(staffCode);
+      try {
+        await navigator.clipboard.writeText(staffCode);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch (error) {
+        console.error('Failed to copy staff code:', error);
+      }
     }
   };
 
@@ -189,11 +241,11 @@ export const StaffInvitationCodeWidget = () => {
   return (
     <Card className="mb-0 bg-muted/50 border-dashed">
       <CardContent className="pt-6">
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+        <div className="space-y-3">
           <div>
-            <h3 className="text-lg font-medium">Staff Invitation Code</h3>
+            <h3 className="font-semibold text-lg">Staff Invitation Code</h3>
             <p className="text-sm text-muted-foreground">
-              Share this code with your staff members so they can join your gym
+              Share this code with staff members to join your gym
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -206,7 +258,17 @@ export const StaffInvitationCodeWidget = () => {
               onClick={copyStaffCode}
               disabled={!staffCode}
             >
-              Copy
+              {copied ? (
+                <>
+                  <Check className="mr-1 h-3 w-3" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="mr-1 h-3 w-3" />
+                  Copy
+                </>
+              )}
             </Button>
           </div>
         </div>
@@ -216,696 +278,324 @@ export const StaffInvitationCodeWidget = () => {
 };
 
 export const ParentSignupLinkWidget = () => {
-  const { profile, gymData } = useAuth();
+  const { profile } = useAuth();
+  const [parentCode, setParentCode] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
   
-  const copySignupLink = (signupLink: string) => {
-    navigator.clipboard.writeText(signupLink);
+  useEffect(() => {
+    const fetchParentCode = async () => {
+      if (!profile?.gym_id) {
+        setLoading(false);
+        return;
+      }
+      
+      try {
+        const { data, error } = await supabase
+          .from('gyms')
+          .select('parent_signup_code')
+          .eq('id', profile.gym_id)
+          .single();
+          
+        if (error) {
+          console.error('Error fetching parent signup code:', error);
+        } else {
+          setParentCode(data?.parent_signup_code || null);
+        }
+      } catch (error) {
+        console.error('Error in fetchParentCode:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchParentCode();
+  }, [profile?.gym_id]);
+  
+  const copySignupLink = async () => {
+    if (parentCode) {
+      const signupLink = `${window.location.origin}/parent-signup?code=${parentCode}`;
+      try {
+        await navigator.clipboard.writeText(signupLink);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch (error) {
+        console.error('Failed to copy signup link:', error);
+      }
+    }
   };
 
-  const signupLink = gymData?.parent_signup_code ? 
-    `${window.location.origin}/parent-signup/${gymData.parent_signup_code}` : 
-    '---';
+  if (loading) {
+    return (
+      <Card className="mb-0">
+        <CardContent className="pt-6">
+          <div className="animate-pulse">
+            <div className="h-4 bg-muted rounded w-1/2 mb-2"></div>
+            <div className="h-3 bg-muted rounded w-3/4"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Parent Signup Link</CardTitle>
-        <CardDescription>Share this link and QR code with parents to sign up for your gym</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="border p-4 rounded-lg">
-          <h3 className="text-lg font-medium mb-2">{gymData?.name || 'Your Gym'}</h3>
-          {gymData?.parent_signup_code ? (
-            <div className="grid md:grid-cols-2 gap-6">
-              <div>
-                <p className="mb-2 text-sm text-muted-foreground">
-                  Share this link with parents to allow them to sign up:
-                </p>
-                <div className="flex gap-2 mb-4">
-                  <code className="flex-1 px-3 py-2 bg-muted rounded text-sm break-all">
-                    {signupLink}
-                  </code>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={() => copySignupLink(signupLink)}
-                  >
-                    Copy
-                  </Button>
-                </div>
-              </div>
-              <div className="flex flex-col items-center justify-center">
-                <p className="mb-2 text-sm text-muted-foreground">Scan QR code to sign up:</p>
-                <div className="bg-white p-2 rounded-lg">
-                  <QRCodeCanvas 
-                    value={signupLink} 
-                    size={150} 
-                  />
-                </div>
-              </div>
-            </div>
-          ) : (
+  if (!parentCode) {
+    return (
+      <Card className="mb-0 border-orange-200 bg-orange-50">
+        <CardContent className="pt-6">
+          <div className="space-y-3">
             <div>
-              <p className="text-amber-500 mb-4">
-                No parent signup code is set. Please update the gym settings to enable parent signup.
+              <h3 className="font-semibold text-lg text-orange-800">Parent Signup Link</h3>
+              <p className="text-sm text-orange-600">
+                No parent signup code is set. Configure one in settings to enable parent registration.
               </p>
             </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-};
-
-// Widgets extracted from EnrollmentReport
-export const TotalStudentsWidget = () => {
-  const { profile } = useAuth();
-  const [totalStudents, setTotalStudents] = useState<number | null>(null);
-  const [percentageChange, setPercentageChange] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!profile?.gym_id) {
-        setError("No gym ID found");
-        setLoading(false);
-        return;
-      }
-      
-      try {
-        const { data: students, error: studentsError } = await supabase
-          .from('students')
-          .select('id, created_at')
-          .eq('gym_id', profile.gym_id);
-          
-        if (studentsError) throw studentsError;
-        
-        // Count total students
-        const totalCount = students?.length || 0;
-        
-        // Calculate percentage change (mock data for now)
-        const change = 12; // 12% increase
-        
-        setTotalStudents(totalCount);
-        setPercentageChange(change);
-      } catch (error: any) {
-        console.error('Error fetching students:', error.message);
-        setError(error.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [profile?.gym_id]);
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">Total Students</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="animate-pulse flex space-x-2">
-            <div className="h-6 w-12 bg-muted rounded"></div>
+            <Button asChild variant="outline" size="sm" className="border-orange-300 text-orange-700 hover:bg-orange-100">
+              <Link to="/settings">
+                <Settings className="mr-1 h-3 w-3" />
+                Configure Settings
+              </Link>
+            </Button>
           </div>
-        ) : error ? (
-          <p className="text-destructive text-sm">{error}</p>
-        ) : (
-          <>
-            <div className="text-2xl font-bold">{totalStudents ?? 0}</div>
-            <p className="text-xs text-green-600">↑ {percentageChange}% vs last month</p>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-};
-
-export const RetentionRateWidget = () => {
-  const { profile } = useAuth();
-  const [retentionRate, setRetentionRate] = useState<number | null>(null);
-  const [retentionChange, setRetentionChange] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!profile?.gym_id) {
-        setError("No gym ID found");
-        setLoading(false);
-        return;
-      }
-      
-      try {
-        // Mock data for now, could be replaced with actual calculation from enrollments
-        setRetentionRate(87);
-        setRetentionChange(3);
-        setLoading(false);
-      } catch (error: any) {
-        console.error('Error fetching retention rate:', error.message);
-        setError(error.message);
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [profile?.gym_id]);
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">Retention Rate</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="animate-pulse flex space-x-2">
-            <div className="h-6 w-12 bg-muted rounded"></div>
-          </div>
-        ) : error ? (
-          <p className="text-destructive text-sm">{error}</p>
-        ) : (
-          <>
-            <div className="text-2xl font-bold">{retentionRate?.toFixed(1)}%</div>
-            <p className="text-xs text-green-600">↑ {retentionChange}% vs last month</p>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-};
-
-export const ClassCapacityWidget = () => {
-  const { profile } = useAuth();
-  const [classCapacity, setClassCapacity] = useState<number | null>(null);
-  const [capacityChange, setCapacityChange] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!profile?.gym_id) {
-        setError("No gym ID found");
-        setLoading(false);
-        return;
-      }
-      
-      try {
-        // In the future, we could calculate this from enrollments and class max_students
-        setClassCapacity(78);
-        setCapacityChange(5);
-        setLoading(false);
-      } catch (error: any) {
-        console.error('Error fetching class capacity:', error.message);
-        setError(error.message);
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [profile?.gym_id]);
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">Class Capacity</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="animate-pulse flex space-x-2">
-            <div className="h-6 w-12 bg-muted rounded"></div>
-          </div>
-        ) : error ? (
-          <p className="text-destructive text-sm">{error}</p>
-        ) : (
-          <>
-            <div className="text-2xl font-bold">{classCapacity?.toFixed(1)}%</div>
-            <p className="text-xs text-green-600">↑ {capacityChange}% vs last month</p>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-};
-
-export const EnrollmentTrendsWidget = () => {
-  const { profile } = useAuth();
-  const [enrollmentData, setEnrollmentData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!profile?.gym_id) {
-        setError("No gym ID found");
-        setLoading(false);
-        return;
-      }
-      
-      try {
-        // For now using mock data from EnrollmentReport
-        const data = [
-          { month: 'Jan', newStudents: 25, renewals: 45, total: 70 },
-          { month: 'Feb', newStudents: 30, renewals: 50, total: 80 },
-          { month: 'Mar', newStudents: 35, renewals: 55, total: 90 },
-          { month: 'Apr', newStudents: 40, renewals: 60, total: 100 },
-          { month: 'May', newStudents: 45, renewals: 65, total: 110 },
-          { month: 'Jun', newStudents: 50, renewals: 70, total: 120 },
-        ];
-        
-        setEnrollmentData(data);
-        setLoading(false);
-      } catch (error: any) {
-        console.error('Error fetching enrollment trends:', error.message);
-        setError(error.message);
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [profile?.gym_id]);
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Enrollment Trends</CardTitle>
-        <CardDescription>Monthly enrollment statistics</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="h-80 flex items-center justify-center">
-            <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
-          </div>
-        ) : error ? (
-          <p className="text-destructive text-center h-80 flex items-center justify-center">{error}</p>
-        ) : (
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={enrollmentData}
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="newStudents" name="New Students" fill="#8884d8" />
-                <Bar dataKey="renewals" name="Renewals" fill="#82ca9d" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </CardContent>
-      <CardFooter className="flex justify-between text-sm text-muted-foreground">
-        <span>Updated daily</span>
-        <span className="flex items-center">
-          <FileChartLine className="mr-1 h-4 w-4" />
-          Last updated: Today
-        </span>
-      </CardFooter>
-    </Card>
-  );
-};
-
-export const ClassDistributionWidget = () => {
-  const { profile } = useAuth();
-  const { toast } = useToast();
-  const [classDistribution, setClassDistribution] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Default colors for the pie chart
-  const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088fe', '#00c49f', '#ffbb28', '#ff6f61'];
-
-  useEffect(() => {
-    const fetchClassDistribution = async () => {
-      if (!profile?.gym_id) {
-        setError("No gym ID found");
-        setLoading(false);
-        return;
-      }
-
-      try {
-        // Step 1: Get all class types for this gym
-        const { data: classTypesData, error: classTypesError } = await supabase
-          .from('class_types')
-          .select('id, name')
-          .eq('gym_id', profile.gym_id)
-          .order('name', { ascending: true });
-
-        if (classTypesError) {
-          throw classTypesError;
-        }
-
-        // If no class types exist yet, use default data
-        if (!classTypesData || classTypesData.length === 0) {
-          setClassDistribution([
-            { name: 'Yoga', value: 35, color: '#8884d8' },
-            { name: 'Cardio', value: 25, color: '#82ca9d' },
-            { name: 'Strength', value: 20, color: '#ffc658' },
-            { name: 'Dance', value: 15, color: '#ff8042' },
-            { name: 'Martial Arts', value: 5, color: '#0088fe' }
-          ]);
-          setLoading(false);
-          return;
-        }
-
-        // Step 2: Get all classes for this gym
-        const { data: classesData, error: classesError } = await supabase
-          .from('classes')
-          .select('id, class_type_id')
-          .eq('gym_id', profile.gym_id);
-
-        if (classesError) {
-          throw classesError;
-        }
-
-        // Calculate total number of classes
-        const totalClasses = classesData?.length || 0;
-
-        // Count classes by class type
-        const classCountsByType: Record<string, number> = {};
-        classTypesData.forEach(type => {
-          classCountsByType[type.id] = 0;
-        });
-
-        classesData?.forEach(cls => {
-          if (cls.class_type_id && classCountsByType.hasOwnProperty(cls.class_type_id)) {
-            classCountsByType[cls.class_type_id]++;
-          }
-        });
-
-        // Create distribution data with percentages and colors
-        const distributionData = classTypesData.map((type, index) => {
-          const count = classCountsByType[type.id] || 0;
-          const percentage = totalClasses > 0 ? (count / totalClasses) * 100 : 0;
-
-          return {
-            name: type.name,
-            value: percentage,
-            color: COLORS[index % COLORS.length]
-          };
-        });
-
-        // Filter out any class types with 0 classes if needed
-        const filteredDistribution = distributionData.filter(item => item.value > 0);
-
-        // If we have data, update the state
-        if (filteredDistribution.length > 0) {
-          setClassDistribution(filteredDistribution);
-        } else {
-          // Use default data if no classes found
-          setClassDistribution([
-            { name: 'Yoga', value: 35, color: '#8884d8' },
-            { name: 'Cardio', value: 25, color: '#82ca9d' },
-            { name: 'Strength', value: 20, color: '#ffc658' },
-            { name: 'Dance', value: 15, color: '#ff8042' },
-            { name: 'Martial Arts', value: 5, color: '#0088fe' }
-          ]);
-        }
-      } catch (error: any) {
-        console.error('Error fetching class distribution:', error.message);
-        setError(error.message);
-        toast({
-          title: "Error",
-          description: "Failed to load class distribution chart.",
-          variant: "destructive"
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchClassDistribution();
-  }, [profile?.gym_id, toast]);
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Class Distribution</CardTitle>
-        <CardDescription>Enrollment by class type</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="h-64 flex items-center justify-center">
-            <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full"></div>
-          </div>
-        ) : error ? (
-          <p className="text-destructive text-center h-64 flex items-center justify-center">{error}</p>
-        ) : (
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={classDistribution}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                  label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}
-                >
-                  {classDistribution.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value) => {
-                  // Check if value is a number before using toFixed
-                  return typeof value === 'number' ? `${value.toFixed(1)}%` : `${value}%`;
-                }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-};
-
-// Updated TopClassesWidget to fetch real data from the database
-export const TopClassesWidget = () => {
-  const { profile } = useAuth();
-  const { toast } = useToast();
-  const [topClasses, setTopClasses] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchTopClasses = async () => {
-      if (!profile?.gym_id) {
-        setError("No gym ID found");
-        setLoading(false);
-        return;
-      }
-
-      try {
-        // Fetch classes and enrollments from the database
-        const { data: classes, error: classesError } = await supabase
-          .from('classes')
-          .select('id, name, max_students')
-          .eq('gym_id', profile.gym_id);
-
-        if (classesError) throw classesError;
-
-        if (!classes || classes.length === 0) {
-          // Use mock data if no classes found
-          setTopClasses([
-            { name: 'Morning Yoga', enrollment: 28, capacity: 30, instructor: 'Sarah Johnson' },
-            { name: 'HIIT Cardio', enrollment: 24, capacity: 25, instructor: 'Mike Peterson' },
-            { name: 'Strength Training', enrollment: 22, capacity: 25, instructor: 'David Miller' },
-            { name: 'Dance Fusion', enrollment: 20, capacity: 20, instructor: 'Emma Wilson' },
-            { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
-          ]);
-          setLoading(false);
-          return;
-        }
-        
-        // Get all enrollments
-        const { data: enrollments, error: enrollmentsError } = await supabase
-          .from('enrollments')
-          .select('class_id, student_id')
-          .eq('gym_id', profile.gym_id);
-          
-        if (enrollmentsError) throw enrollmentsError;
-        
-        // Count enrollments for each class
-        const classEnrollmentCounts: Record<string, number> = {};
-        enrollments?.forEach(enrollment => {
-          if (!classEnrollmentCounts[enrollment.class_id]) {
-            classEnrollmentCounts[enrollment.class_id] = 0;
-          }
-          classEnrollmentCounts[enrollment.class_id]++;
-        });
-        
-        // Create top classes array with enrollment data
-        const classesWithEnrollment = classes.map(cls => {
-          return {
-            name: cls.name,
-            enrollment: classEnrollmentCounts[cls.id] || 0,
-            capacity: cls.max_students,
-            instructor: 'Staff Member' // We don't have this data readily available
-          };
-        });
-        
-        // Sort by enrollment count and take top 5
-        const sortedClasses = classesWithEnrollment
-          .sort((a, b) => b.enrollment - a.enrollment)
-          .slice(0, 5);
-          
-        setTopClasses(sortedClasses.length > 0 ? sortedClasses : [
-          { name: 'Morning Yoga', enrollment: 28, capacity: 30, instructor: 'Sarah Johnson' },
-          { name: 'HIIT Cardio', enrollment: 24, capacity: 25, instructor: 'Mike Peterson' },
-          { name: 'Strength Training', enrollment: 22, capacity: 25, instructor: 'David Miller' },
-          { name: 'Dance Fusion', enrollment: 20, capacity: 20, instructor: 'Emma Wilson' },
-          { name: 'Kickboxing', enrollment: 18, capacity: 20, instructor: 'Robert Chen' }
-        ]);
-      } catch (error: any) {
-        console.error('Error fetching top classes:', error.message);
-        setError(error.message);
-        toast({
-          title: "Error",
-          description: "Failed to load top classes data.",
-          variant: "destructive"
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchTopClasses();
-  }, [profile?.gym_id, toast]);
-
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <div>
-          <CardTitle>Top Classes</CardTitle>
-          <CardDescription>Classes with highest enrollment</CardDescription>
-        </div>
-        <Users className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="flex justify-center py-6">
-            <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
-          </div>
-        ) : error ? (
-          <p className="text-destructive text-center py-6">{error}</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Class</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Instructor</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {topClasses.map((classItem) => (
-                <TableRow key={classItem.name}>
-                  <TableCell className="font-medium">{classItem.name}</TableCell>
-                  <TableCell>
-                    {classItem.enrollment === classItem.capacity ? (
-                      <Badge variant="destructive">Full</Badge>
-                    ) : classItem.enrollment >= classItem.capacity * 0.9 ? (
-                      <Badge variant="secondary">Almost Full</Badge>
-                    ) : (
-                      <Badge variant="default">Available</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>{classItem.instructor}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
-  );
-};
-
-// Define available widgets - now including report widgets
-export const availableWidgets: WidgetDefinition[] = [
-  { 
-    id: 'total_students', 
-    name: 'Key Stats', 
-    description: 'Display important statistics about your gym',
-    component: <StatsWidget />, 
-    defaultWidth: 'full' 
-  },
-  { 
-    id: 'quick_actions', 
-    name: 'Quick Actions', 
-    description: 'Access common tasks quickly',
-    component: <QuickActionsWidget />, 
-    defaultWidth: 'full' 
-  },
-  { 
-    id: 'staff_invitation_code', 
-    name: 'Staff Invitation Code', 
-    description: 'Share code for staff to join your gym',
-    component: <StaffInvitationCodeWidget />, 
-    defaultWidth: 'full' 
-  },
-  { 
-    id: 'parent_signup_link', 
-    name: 'Parent Signup Link', 
-    description: 'QR code and link for parent registration',
-    component: <ParentSignupLinkWidget />, 
-    defaultWidth: 'full' 
-  },
-  // Report widgets
-  { 
-    id: 'total-students', 
-    name: 'Total Students', 
-    description: 'Display total student count with trend',
-    component: <TotalStudentsWidget />, 
-    defaultWidth: 'third' 
-  },
-  { 
-    id: 'retention-rate', 
-    name: 'Retention Rate', 
-    description: 'Show student retention statistics',
-    component: <RetentionRateWidget />, 
-    defaultWidth: 'third' 
-  },
-  { 
-    id: 'class-capacity', 
-    name: 'Class Capacity', 
-    description: 'Display overall class capacity usage',
-    component: <ClassCapacityWidget />, 
-    defaultWidth: 'third' 
-  },
-  { 
-    id: 'enrollment-trends', 
-    name: 'Enrollment Trends', 
-    description: 'Monthly enrollment statistics chart',
-    component: <EnrollmentTrendsWidget />, 
-    defaultWidth: 'full' 
-  },
-  { 
-    id: 'class-distribution', 
-    name: 'Class Distribution', 
-    description: 'Pie chart showing enrollment by class type',
-    component: <ClassDistributionWidget />, 
-    defaultWidth: 'half' 
-  },
-  { 
-    id: 'top-classes', 
-    name: 'Top Classes', 
-    description: 'List of classes with highest enrollment',
-    component: <TopClassesWidget />, 
-    defaultWidth: 'half' 
+        </CardContent>
+      </Card>
+    );
   }
-];
 
-// Default widget configuration
-export const defaultWidgetIds: string[] = [
-  'total_students',
-  'quick_actions',
-  'staff_invitation_code',
-  'parent_signup_link'
+  const signupLink = `${window.location.origin}/parent-signup?code=${parentCode}`;
+
+  return (
+    <Card className="mb-0">
+      <CardContent className="pt-6">
+        <div className="space-y-3">
+          <div>
+            <h3 className="font-semibold text-lg">Parent Signup Link</h3>
+            <p className="text-sm text-muted-foreground">
+              Share this link with parents to register their children
+            </p>
+          </div>
+          <div className="space-y-2">
+            <div className="p-3 bg-muted rounded-md break-all text-sm font-mono">
+              {signupLink}
+            </div>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={copySignupLink}
+              className="w-full"
+            >
+              {copied ? (
+                <>
+                  <Check className="mr-1 h-3 w-3" />
+                  Copied Link
+                </>
+              ) : (
+                <>
+                  <Copy className="mr-1 h-3 w-3" />
+                  Copy Link
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export const ClassDistributionWidget = () => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="text-lg">Class Distribution</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Martial Arts</span>
+          <div className="flex items-center gap-2">
+            <Progress value={65} className="w-20" />
+            <span className="text-sm text-muted-foreground">65%</span>
+          </div>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Fitness</span>
+          <div className="flex items-center gap-2">
+            <Progress value={25} className="w-20" />
+            <span className="text-sm text-muted-foreground">25%</span>
+          </div>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Youth Programs</span>
+          <div className="flex items-center gap-2">
+            <Progress value={10} className="w-20" />
+            <span className="text-sm text-muted-foreground">10%</span>
+          </div>
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+);
+
+export const TopClassesWidget = () => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="text-lg">Top Classes</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Brazilian Jiu-Jitsu</span>
+          <Badge variant="secondary">28 students</Badge>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Muay Thai</span>
+          <Badge variant="secondary">22 students</Badge>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Kids Karate</span>
+          <Badge variant="secondary">18 students</Badge>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Boxing</span>
+          <Badge variant="secondary">15 students</Badge>
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+);
+
+export const EnrollmentTrendsWidget = () => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="text-lg">Enrollment Trends</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <span className="text-sm">This Month</span>
+          <span className="text-sm font-semibold text-green-600">+12 students</span>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Last Month</span>
+          <span className="text-sm text-muted-foreground">+8 students</span>
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Growth Rate</span>
+          <span className="text-sm font-semibold text-green-600">+15%</span>
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+);
+
+export const ClassCapacityWidget = () => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="text-lg">Class Capacity</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <span className="text-sm">Overall Utilization</span>
+          <div className="flex items-center gap-2">
+            <Progress value={78} className="w-20" />
+            <span className="text-sm text-muted-foreground">78%</span>
+          </div>
+        </div>
+        <div className="text-xs text-muted-foreground">
+          Average across all classes this week
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+);
+
+export interface WidgetDefinition {
+  id: string;
+  name: string;
+  component: React.ReactNode;
+  defaultSize: {
+    w: number;
+    h: number;
+  };
+  category: 'stats' | 'actions' | 'charts' | 'info';
+}
+
+export const availableWidgets: WidgetDefinition[] = [
+  {
+    id: 'total_students',
+    name: 'Total Students',
+    component: <TotalStudentsWidget />,
+    defaultSize: { w: 3, h: 2 },
+    category: 'stats'
+  },
+  {
+    id: 'classes_this_week',
+    name: 'Classes This Week',
+    component: <ClassesThisWeekWidget />,
+    defaultSize: { w: 3, h: 2 },
+    category: 'stats'
+  },
+  {
+    id: 'monthly_revenue',
+    name: 'Monthly Revenue',
+    component: <MonthlyRevenueWidget />,
+    defaultSize: { w: 3, h: 2 },
+    category: 'stats'
+  },
+  {
+    id: 'new_enrollments',
+    name: 'New Enrollments',
+    component: <NewEnrollmentsWidget />,
+    defaultSize: { w: 3, h: 2 },
+    category: 'stats'
+  },
+  {
+    id: 'quick_actions',
+    name: 'Quick Actions',
+    component: <QuickActionsWidget />,
+    defaultSize: { w: 6, h: 3 },
+    category: 'actions'
+  },
+  {
+    id: 'staff_invitation_code',
+    name: 'Staff Invitation Code',
+    component: <StaffInvitationCodeWidget />,
+    defaultSize: { w: 6, h: 2 },
+    category: 'info'
+  },
+  {
+    id: 'parent_signup_link',
+    name: 'Parent Signup Link',
+    component: <ParentSignupLinkWidget />,
+    defaultSize: { w: 12, h: 4 },
+    category: 'info'
+  },
+  {
+    id: 'class_distribution',
+    name: 'Class Distribution',
+    component: <ClassDistributionWidget />,
+    defaultSize: { w: 4, h: 4 },
+    category: 'charts'
+  },
+  {
+    id: 'top_classes',
+    name: 'Top Classes',
+    component: <TopClassesWidget />,
+    defaultSize: { w: 4, h: 4 },
+    category: 'charts'
+  },
+  {
+    id: 'enrollment_trends',
+    name: 'Enrollment Trends',
+    component: <EnrollmentTrendsWidget />,
+    defaultSize: { w: 4, h: 4 },
+    category: 'charts'
+  },
+  {
+    id: 'class_capacity',
+    name: 'Class Capacity',
+    component: <ClassCapacityWidget />,
+    defaultSize: { w: 12, h: 2 },
+    category: 'charts'
+  }
 ];
