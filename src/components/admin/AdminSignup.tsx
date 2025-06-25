@@ -178,7 +178,7 @@ const AdminSignup = () => {
       
       console.log("Proceeding to create gym...");
       
-      // Generate unique codes for the gym
+      // Generate unique codes for the gym - both staff and parent codes
       const staffSignupCode = generateSignupCode();
       const parentSignupCode = generateSignupCode();
       
@@ -210,6 +210,7 @@ const AdminSignup = () => {
       }
       
       console.log("Gym created successfully with ID:", gymData.gym_id);
+      console.log("Staff signup code set:", staffSignupCode);
       console.log("Parent signup code set:", parentSignupCode);
 
       // Store gym_id in localStorage as fallback
@@ -241,7 +242,6 @@ const AdminSignup = () => {
       
       if (updateError) {
         console.error("Error updating user metadata:", updateError);
-        // Don't throw here, continue with the flow
       } else {
         console.log("User metadata updated with gym_id:", gymData.gym_id);
       }
@@ -258,7 +258,7 @@ const AdminSignup = () => {
       
       toast({ 
         title: 'Account created successfully', 
-        description: `Your gym "${values.gym_name}" has been created with parent signup enabled!` 
+        description: `Your gym "${values.gym_name}" has been created with staff and parent signup enabled!` 
       });
       
       // Redirect based on subscription status

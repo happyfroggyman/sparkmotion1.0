@@ -134,13 +134,57 @@ export const QuickActionsWidget = () => (
 );
 
 export const StaffInvitationCodeWidget = () => {
-  const { gymData } = useAuth();
+  const { profile, gymData } = useAuth();
+  const [staffCode, setStaffCode] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   
-  const copyGymCode = () => {
-    if (gymData?.code) {
-      navigator.clipboard.writeText(gymData.code);
+  useEffect(() => {
+    const fetchStaffCode = async () => {
+      if (!profile?.gym_id) {
+        setLoading(false);
+        return;
+      }
+      
+      try {
+        const { data, error } = await supabase
+          .from('gyms')
+          .select('signup_code')
+          .eq('id', profile.gym_id)
+          .single();
+          
+        if (error) {
+          console.error('Error fetching staff invitation code:', error);
+        } else {
+          setStaffCode(data?.signup_code || null);
+        }
+      } catch (error) {
+        console.error('Error in fetchStaffCode:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchStaffCode();
+  }, [profile?.gym_id]);
+  
+  const copyStaffCode = () => {
+    if (staffCode) {
+      navigator.clipboard.writeText(staffCode);
     }
   };
+
+  if (loading) {
+    return (
+      <Card className="mb-0 bg-muted/50 border-dashed">
+        <CardContent className="pt-6">
+          <div className="animate-pulse">
+            <div className="h-4 bg-muted rounded w-1/2 mb-2"></div>
+            <div className="h-3 bg-muted rounded w-3/4"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="mb-0 bg-muted/50 border-dashed">
@@ -154,12 +198,13 @@ export const StaffInvitationCodeWidget = () => {
           </div>
           <div className="flex items-center gap-2">
             <code className="px-4 py-2 bg-background rounded-md font-mono text-lg">
-              {gymData?.code || '------'}
+              {staffCode || '------'}
             </code>
             <Button 
               variant="outline" 
               size="sm" 
-              onClick={copyGymCode}
+              onClick={copyStaffCode}
+              disabled={!staffCode}
             >
               Copy
             </Button>
