@@ -18,6 +18,18 @@ export const AddWidgetDialog: React.FC<AddWidgetDialogProps> = ({ onAddWidget })
     setOpen(false);
   };
 
+  const getWidgetDescription = (title: string) => {
+    const descriptions: Record<string, string> = {
+      'Quick Stats': 'View key metrics at a glance',
+      'Recent Classes': 'See upcoming and recent classes',
+      'Student Progress': 'Track student achievements',
+      'Revenue Chart': 'Monitor revenue trends',
+      'Attendance': 'View attendance statistics',
+      'Announcements': 'Display important announcements'
+    };
+    return descriptions[title] || 'Widget description';
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -45,12 +57,7 @@ export const AddWidgetDialog: React.FC<AddWidgetDialogProps> = ({ onAddWidget })
                   {widget.title}
                 </CardTitle>
                 <CardDescription>
-                  {widget.title === 'Quick Stats' && 'View key metrics at a glance'}
-                  {widget.title === 'Recent Classes' && 'See upcoming and recent classes'}
-                  {widget.title === 'Student Progress' && 'Track student achievements'}
-                  {widget.title === 'Revenue Chart' && 'Monitor revenue trends'}
-                  {widget.title === 'Attendance' && 'View attendance statistics'}
-                  {widget.title === 'Announcements' && 'Display important announcements'}
+                  {getWidgetDescription(widget.title)}
                 </CardDescription>
               </CardHeader>
             </Card>
