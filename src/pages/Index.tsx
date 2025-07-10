@@ -94,8 +94,8 @@ const Index = () => {
         animate="visible"
         variants={staggerContainer}
       >
-        {/* Enhanced Flame Background */}
-        <div className="absolute inset-0 opacity-60 pointer-events-none">
+        {/* Enhanced Flame Background - Much More Visible */}
+        <div className="absolute inset-0 pointer-events-none">
           <div className="flame-background-1"></div>
           <div className="flame-background-2"></div>
           <div className="flame-background-3"></div>
