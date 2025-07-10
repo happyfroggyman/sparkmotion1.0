@@ -45,9 +45,9 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
 
     /* Flame background theme colors */
-    --flame-primary: rgba(99, 102, 241, 0.12); /* Purple with opacity */
-    --flame-secondary: rgba(139, 92, 246, 0.12); /* Violet with opacity */
-    --flame-accent: rgba(6, 182, 212, 0.12); /* Cyan with opacity */
+    --flame-primary: 99, 102, 241, 0.15; /* Purple with opacity */
+    --flame-secondary: 139, 92, 246, 0.12; /* Violet with opacity */
+    --flame-accent: 6, 182, 212, 0.1; /* Cyan with opacity */
   }
 
   .dark {
@@ -89,9 +89,9 @@
     --sidebar-ring: 247 84% 67%;
 
     /* Dark mode flame colors */
-    --flame-primary: rgba(99, 102, 241, 0.08);
-    --flame-secondary: rgba(139, 92, 246, 0.08);
-    --flame-accent: rgba(6, 182, 212, 0.08);
+    --flame-primary: 99, 102, 241, 0.12;
+    --flame-secondary: 139, 92, 246, 0.1;
+    --flame-accent: 6, 182, 212, 0.08;
   }
 
   /* Basic Color Scheme - neutral grays and blues */
@@ -265,11 +265,11 @@
   @keyframes flameAnimation {
     0% { 
       transform: translateY(100%) scale(1) rotate(-2deg); 
-      opacity: 0.12; 
+      opacity: 0.15; 
     }
     50% { 
       transform: translateY(50%) scale(1.2) rotate(2deg); 
-      opacity: 0.08; 
+      opacity: 0.1; 
     }
     100% { 
       transform: translateY(0) scale(0.8) rotate(-1deg); 
@@ -280,22 +280,41 @@
   @keyframes flameFlicker {
     0% { 
       transform: translateY(100%) scale(1) rotate(-1deg); 
-      opacity: 0.10; 
+      opacity: 0.12; 
     }
     25% { 
       transform: translateY(75%) scale(1.1) rotate(1deg); 
-      opacity: 0.12; 
+      opacity: 0.15; 
     }
     50% { 
       transform: translateY(50%) scale(1.3) rotate(-2deg); 
-      opacity: 0.06; 
+      opacity: 0.08; 
     }
     75% { 
       transform: translateY(25%) scale(0.9) rotate(1deg); 
-      opacity: 0.04; 
+      opacity: 0.06; 
     }
     100% { 
       transform: translateY(0) scale(0.7) rotate(0deg); 
+      opacity: 0; 
+    }
+  }
+
+  @keyframes flameDance {
+    0% { 
+      transform: translateY(100%) scale(0.9) rotate(1deg); 
+      opacity: 0.1; 
+    }
+    33% { 
+      transform: translateY(60%) scale(1.1) rotate(-1deg); 
+      opacity: 0.12; 
+    }
+    66% { 
+      transform: translateY(30%) scale(1.2) rotate(2deg); 
+      opacity: 0.08; 
+    }
+    100% { 
+      transform: translateY(0) scale(0.8) rotate(-1deg); 
       opacity: 0; 
     }
   }
@@ -312,7 +331,23 @@
     pointer-events: none;
   }
 
-  .flame-background::before,
+  .flame-background::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 70%;
+    background: radial-gradient(
+      ellipse 120% 80% at 50% 100%,
+      rgba(var(--flame-primary)) 0%,
+      rgba(var(--flame-secondary)) 30%,
+      rgba(var(--flame-accent)) 60%,
+      transparent 80%
+    );
+    animation: flameAnimation 4s infinite ease-out;
+  }
+
   .flame-background::after {
     content: '';
     position: absolute;
@@ -321,49 +356,67 @@
     width: 100%;
     height: 60%;
     background: radial-gradient(
-      ellipse 120% 80% at 50% 100%,
-      var(--flame-primary) 0%,
-      var(--flame-secondary) 30%,
-      var(--flame-accent) 60%,
-      transparent 80%
+      ellipse 100% 60% at 50% 100%,
+      rgba(var(--flame-secondary)) 0%,
+      rgba(var(--flame-accent)) 40%,
+      transparent 70%
     );
-    animation: flameAnimation 4s infinite ease-out;
-  }
-
-  .flame-background::after {
     animation: flameFlicker 5s infinite ease-in-out;
     animation-delay: 2s;
     opacity: 0.8;
-    height: 50%;
-    background: radial-gradient(
-      ellipse 100% 60% at 50% 100%,
-      var(--flame-secondary) 0%,
-      var(--flame-accent) 40%,
-      transparent 70%
-    );
   }
 
-  /* Additional flame layers */
-  .flame-background .flame-layer-1,
+  /* Additional flame layers for richer effect */
+  .flame-background .flame-layer-1 {
+    position: absolute;
+    bottom: 0;
+    left: 10%;
+    width: 30%;
+    height: 50%;
+    background: linear-gradient(
+      to top,
+      rgba(var(--flame-primary)),
+      rgba(var(--flame-secondary)),
+      transparent
+    );
+    animation: flameDance 3.5s infinite ease-out;
+    border-radius: 50% 50% 0 0;
+  }
+
   .flame-background .flame-layer-2 {
     position: absolute;
     bottom: 0;
-    width: 100%;
+    right: 15%;
+    width: 25%;
+    height: 45%;
+    background: linear-gradient(
+      to top,
+      rgba(var(--flame-accent)),
+      rgba(var(--flame-secondary)),
+      transparent
+    );
+    animation: flameFlicker 4.5s infinite ease-out;
+    animation-delay: 1s;
+    border-radius: 50% 50% 0 0;
+    opacity: 0.7;
+  }
+
+  .flame-background .flame-layer-3 {
+    position: absolute;
+    bottom: 0;
+    left: 60%;
+    width: 20%;
     height: 40%;
     background: linear-gradient(
       to top,
-      var(--flame-primary),
-      var(--flame-secondary),
+      rgba(var(--flame-primary)),
+      rgba(var(--flame-accent)),
       transparent
     );
-    animation: flameAnimation 3.5s infinite ease-out;
-  }
-
-  .flame-background .flame-layer-2 {
-    animation-delay: 1s;
-    height: 35%;
+    animation: flameDance 6s infinite ease-out;
+    animation-delay: 3s;
+    border-radius: 50% 50% 0 0;
     opacity: 0.6;
-    animation-duration: 4.5s;
   }
 
   /* Top Section with proper z-index */

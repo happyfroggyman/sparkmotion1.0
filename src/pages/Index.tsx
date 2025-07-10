@@ -41,6 +41,7 @@ const Index = () => {
       <div className="flame-background">
         <div className="flame-layer-1"></div>
         <div className="flame-layer-2"></div>
+        <div className="flame-layer-3"></div>
       </div>
 
       {/* Header */}
