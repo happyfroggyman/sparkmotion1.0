@@ -36,7 +36,13 @@ const Index = () => {
   };
   
   return (
-    <div className="min-h-screen bg-slate-900 text-white">
+    <div className="min-h-screen bg-slate-900 text-white relative">
+      {/* Flame Background Effect */}
+      <div className="flame-background">
+        <div className="flame-layer-1"></div>
+        <div className="flame-layer-2"></div>
+      </div>
+
       {/* Header */}
       <header className="border-b border-slate-700 bg-slate-900/90 backdrop-blur supports-[backdrop-filter]:bg-slate-900/60 sticky top-0 z-10">
         <div className="container mx-auto flex justify-between items-center p-4">
@@ -88,9 +94,9 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section */}
+      {/* Hero Section - Top Section with Flame Background */}
       <motion.section 
-        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative"
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative top-section"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}
