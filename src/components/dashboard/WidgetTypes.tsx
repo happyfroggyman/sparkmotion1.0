@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -85,6 +86,7 @@ interface ParentSignupLinkWidgetProps { }
 
 const ParentSignupLinkWidget: React.FC<ParentSignupLinkWidgetProps> = () => {
   const [signupLink, setSignupLink] = useState<string>('');
+  const [copied, setCopied] = useState(false);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -112,7 +114,8 @@ const ParentSignupLinkWidget: React.FC<ParentSignupLinkWidgetProps> = () => {
 
   const handleCopyClick = () => {
     navigator.clipboard.writeText(signupLink);
-    alert('Signup link copied to clipboard!');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -127,7 +130,7 @@ const ParentSignupLinkWidget: React.FC<ParentSignupLinkWidgetProps> = () => {
               {signupLink}
             </a>
             <Button variant="secondary" size="icon" onClick={handleCopyClick}>
-              <Copy className="h-4 w-4 mr-2" />
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
         ) : (
@@ -142,6 +145,7 @@ interface StaffInvitationCodeWidgetProps { }
 
 const StaffInvitationCodeWidget: React.FC<StaffInvitationCodeWidgetProps> = () => {
   const [invitationCode, setInvitationCode] = useState<string>('');
+  const [copied, setCopied] = useState(false);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -149,7 +153,7 @@ const StaffInvitationCodeWidget: React.FC<StaffInvitationCodeWidgetProps> = () =
       const fetchGymData = async () => {
         const { data, error } = await supabase
           .from('gyms')
-          .select('staff_invitation_code')
+          .select('signup_code')
           .eq('id', user.user_metadata.gym_id)
           .single();
 
@@ -158,8 +162,8 @@ const StaffInvitationCodeWidget: React.FC<StaffInvitationCodeWidgetProps> = () =
           return;
         }
 
-        if (data && data.staff_invitation_code) {
-          setInvitationCode(data.staff_invitation_code);
+        if (data && data.signup_code) {
+          setInvitationCode(data.signup_code);
         }
       };
 
@@ -169,7 +173,8 @@ const StaffInvitationCodeWidget: React.FC<StaffInvitationCodeWidgetProps> = () =
 
   const handleCopyClick = () => {
     navigator.clipboard.writeText(invitationCode);
-    alert('Invitation code copied to clipboard!');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -182,7 +187,7 @@ const StaffInvitationCodeWidget: React.FC<StaffInvitationCodeWidgetProps> = () =
           <div className="flex items-center justify-between">
             <span>{invitationCode}</span>
             <Button variant="secondary" size="icon" onClick={handleCopyClick}>
-              <Copy className="h-4 w-4 mr-2" />
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
         ) : (
@@ -273,7 +278,7 @@ const TopClassesWidget: React.FC<TopClassesWidgetProps> = () => {
           const classEnrollmentCounts: { [classId: string]: number } = {};
           for (const classItem of data) {
             const { data: studentData, error: studentError } = await supabase
-              .from('class_students')
+              .from('enrollments')
               .select('*', { count: 'exact' })
               .eq('class_id', classItem.id);
 
@@ -397,7 +402,7 @@ const ClassCapacityWidget: React.FC<ClassCapacityWidgetProps> = () => {
       try {
         const { data: classesData, error: classesError } = await supabase
           .from('classes')
-          .select('id, name, capacity')
+          .select('id, name, max_students')
           .eq('gym_id', user.user_metadata.gym_id);
 
         if (classesError) {
@@ -409,7 +414,7 @@ const ClassCapacityWidget: React.FC<ClassCapacityWidgetProps> = () => {
           const capacities = [];
           for (const classItem of classesData) {
             const { data: studentData, error: studentError } = await supabase
-              .from('class_students')
+              .from('enrollments')
               .select('*', { count: 'exact' })
               .eq('class_id', classItem.id);
 
@@ -422,7 +427,7 @@ const ClassCapacityWidget: React.FC<ClassCapacityWidgetProps> = () => {
             capacities.push({
               name: classItem.name,
               enrolled: enrolledCount,
-              capacity: classItem.capacity,
+              capacity: classItem.max_students,
             });
           }
           setClassCapacities(capacities);

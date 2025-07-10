@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -5,7 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Pencil, Save, Plus } from 'lucide-react';
-import { availableWidgets, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
+import { widgetDefinitions, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
 import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
@@ -404,15 +405,15 @@ const Dashboard = () => {
     const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
     console.log('Default position:', defaultPosition);
     
-    // Check if widget exists in availableWidgets
-    const widgetExists = availableWidgets.some(w => normalizeWidgetId(w.id) === normalizedWidgetId);
-    console.log(`Widget exists in availableWidgets: ${widgetExists}`);
+    // Check if widget exists in widgetDefinitions
+    const widgetExists = widgetDefinitions.some(w => normalizeWidgetId(w.id) === normalizedWidgetId);
+    console.log(`Widget exists in widgetDefinitions: ${widgetExists}`);
     
     // All available widget IDs for debugging
-    console.log('Available widget IDs:', availableWidgets.map(w => w.id));
+    console.log('Available widget IDs:', widgetDefinitions.map(w => w.id));
     
     if (!widgetExists) {
-      console.error(`Widget with ID ${normalizedWidgetId} not found in availableWidgets`);
+      console.error(`Widget with ID ${normalizedWidgetId} not found in widgetDefinitions`);
       toast({
         title: 'Error adding widget',
         description: `Widget ${widgetId} could not be found`,
@@ -470,7 +471,7 @@ const Dashboard = () => {
     
     return widgetInstances.map((instance) => {
       // Find the widget definition by ID - handle normalization
-      const widget = availableWidgets.find(w => normalizeWidgetId(w.id) === instance.widgetId);
+      const widget = widgetDefinitions.find(w => normalizeWidgetId(w.id) === instance.widgetId);
       
       if (!widget) {
         console.warn(`No widget found with ID: ${instance.widgetId}`);
@@ -558,7 +559,7 @@ const Dashboard = () => {
       <AddWidgetDialog
         open={isAddingWidget}
         onOpenChange={setIsAddingWidget}
-        availableWidgets={availableWidgets}
+        availableWidgets={widgetDefinitions}
         onAddWidget={addWidget}
       />
     </DashboardLayout>
