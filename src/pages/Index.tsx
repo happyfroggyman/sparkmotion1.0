@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
@@ -36,16 +35,16 @@ const Index = () => {
   };
   
   return (
-    <div className="min-h-screen bg-slate-900 text-white relative">
-      {/* Flame Background Effect */}
-      <div className="flame-background">
-        <div className="flame-layer-1"></div>
-        <div className="flame-layer-2"></div>
-        <div className="flame-layer-3"></div>
+    <div className="min-h-screen bg-slate-900 text-white relative overflow-hidden">
+      {/* Simplified Flame Background Effect */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <div className="absolute bottom-0 left-0 w-full h-96 bg-gradient-to-t from-purple-500/20 via-purple-400/10 to-transparent animate-pulse"></div>
+        <div className="absolute bottom-0 right-0 w-3/4 h-80 bg-gradient-to-t from-blue-500/15 via-blue-400/8 to-transparent animate-pulse" style={{animationDelay: '1s'}}></div>
+        <div className="absolute bottom-0 left-1/4 w-1/2 h-72 bg-gradient-to-t from-cyan-500/10 via-cyan-400/5 to-transparent animate-pulse" style={{animationDelay: '2s'}}></div>
       </div>
 
       {/* Header */}
-      <header className="border-b border-slate-700 bg-slate-900/90 backdrop-blur supports-[backdrop-filter]:bg-slate-900/60 sticky top-0 z-10">
+      <header className="border-b border-slate-700 bg-slate-900/90 backdrop-blur supports-[backdrop-filter]:bg-slate-900/60 sticky top-0 z-50 relative">
         <div className="container mx-auto flex justify-between items-center p-4">
           <div className="flex items-center space-x-2">
             <img 
@@ -97,7 +96,7 @@ const Index = () => {
       
       {/* Hero Section - Top Section with Flame Background */}
       <motion.section 
-        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative top-section"
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative z-10"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}
