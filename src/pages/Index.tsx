@@ -1,9 +1,9 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { motion } from 'framer-motion';
+import FlameBackground from '@/components/ui/flame-background';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -88,13 +88,16 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section */}
+      {/* Hero Section with Flame Background */}
       <motion.section 
-        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative"
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative overflow-hidden"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}
       >
+        {/* Flame Background */}
+        <FlameBackground height={700} opacity={0.12} particleCount={35} />
+        
         <div className="flex flex-col items-center text-center relative z-10">
           <motion.div className="space-y-8 max-w-4xl mx-auto" variants={fadeInUp}>
             <h1 className="text-6xl md:text-7xl font-bold tracking-tight">
@@ -122,7 +125,7 @@ const Index = () => {
         
         {/* Feature Cards */}
         <motion.div 
-          className="grid md:grid-cols-3 gap-6 mt-20 max-w-6xl mx-auto"
+          className="grid md:grid-cols-3 gap-6 mt-20 max-w-6xl mx-auto relative z-10"
           variants={staggerContainer}
           initial="hidden"
           whileInView="visible"
