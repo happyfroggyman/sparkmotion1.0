@@ -95,7 +95,7 @@ const Index = () => {
         variants={staggerContainer}
       >
         {/* Enhanced Flame Background */}
-        <div className="absolute inset-0 opacity-40 pointer-events-none">
+        <div className="absolute inset-0 opacity-60 pointer-events-none">
           <div className="flame-background-1"></div>
           <div className="flame-background-2"></div>
           <div className="flame-background-3"></div>
@@ -160,7 +160,7 @@ const Index = () => {
           </motion.div>
         </motion.div>
       </motion.section>
-      
+
       {/* Success Section - Made taller for full image */}
       <motion.section 
         className="py-32 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
