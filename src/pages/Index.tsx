@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
@@ -87,20 +88,13 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section with Flame Background */}
+      {/* Hero Section */}
       <motion.section 
-        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative overflow-hidden"
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}
       >
-        {/* Flame Background - Now inline in CSS with higher visibility */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ zIndex: 0 }}>
-          <div className="flame-background-1"></div>
-          <div className="flame-background-2"></div>
-          <div className="flame-background-3"></div>
-        </div>
-        
         <div className="flex flex-col items-center text-center relative z-10">
           <motion.div className="space-y-8 max-w-4xl mx-auto" variants={fadeInUp}>
             <h1 className="text-6xl md:text-7xl font-bold tracking-tight">
@@ -160,7 +154,7 @@ const Index = () => {
           </motion.div>
         </motion.div>
       </motion.section>
-
+      
       {/* Success Section - Made taller for full image */}
       <motion.section 
         className="py-32 px-6 bg-gradient-to-r from-slate-800 to-slate-900"
