@@ -480,6 +480,9 @@ const Dashboard = () => {
       
       console.log(`Rendering widget: ${instance.widgetId}, instanceId: ${instance.instanceId}`);
       
+      // Render the component as a ReactNode
+      const WidgetComponent = widget.component;
+      
       return (
         <div key={instance.instanceId}>
           <WidgetWrapper
@@ -489,7 +492,7 @@ const Dashboard = () => {
             rowHeight={rowHeight}
             marginY={marginY}
           >
-            {widget.component}
+            <WidgetComponent />
           </WidgetWrapper>
         </div>
       );
