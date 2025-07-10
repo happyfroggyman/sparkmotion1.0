@@ -36,54 +36,65 @@ const Index = () => {
   
   return (
     <div className="min-h-screen bg-slate-900 text-white relative overflow-hidden">
-      {/* Enhanced Flame Background Effect - Much More Visible */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        {/* Main flame layer - much more visible */}
+      {/* Visible Flame Background Effect */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        {/* Main bottom flame - highly visible */}
         <div 
-          className="absolute bottom-0 left-0 w-full h-96 opacity-30"
+          className="absolute bottom-0 left-0 w-full h-96"
           style={{
-            background: 'radial-gradient(ellipse 120% 80% at 50% 100%, rgba(147, 51, 234, 0.4) 0%, rgba(59, 130, 246, 0.3) 30%, rgba(6, 182, 212, 0.2) 60%, transparent 80%)',
-            animation: 'pulse 4s ease-in-out infinite'
+            background: 'radial-gradient(ellipse 120% 80% at 50% 100%, rgba(139, 92, 246, 0.6) 0%, rgba(99, 102, 241, 0.4) 30%, rgba(59, 130, 246, 0.3) 50%, rgba(6, 182, 212, 0.2) 70%, transparent 90%)',
+            filter: 'blur(2px)',
           }}
         />
         
         {/* Secondary flame layer */}
         <div 
-          className="absolute bottom-0 right-0 w-3/4 h-80 opacity-25"
+          className="absolute bottom-0 right-0 w-3/4 h-80"
           style={{
-            background: 'radial-gradient(ellipse 100% 60% at 50% 100%, rgba(59, 130, 246, 0.3) 0%, rgba(6, 182, 212, 0.2) 40%, transparent 70%)',
-            animation: 'pulse 5s ease-in-out infinite',
+            background: 'radial-gradient(ellipse 100% 60% at 60% 100%, rgba(99, 102, 241, 0.5) 0%, rgba(59, 130, 246, 0.3) 40%, rgba(6, 182, 212, 0.2) 70%, transparent 90%)',
+            filter: 'blur(1px)',
             animationDelay: '1s'
           }}
         />
         
-        {/* Third flame layer */}
+        {/* Left side accent */}
         <div 
-          className="absolute bottom-0 left-1/4 w-1/2 h-72 opacity-20"
+          className="absolute bottom-0 left-1/4 w-1/2 h-64"
           style={{
-            background: 'radial-gradient(ellipse 80% 50% at 50% 100%, rgba(6, 182, 212, 0.25) 0%, rgba(147, 51, 234, 0.15) 50%, transparent 80%)',
-            animation: 'pulse 6s ease-in-out infinite',
+            background: 'radial-gradient(ellipse 80% 50% at 30% 100%, rgba(6, 182, 212, 0.4) 0%, rgba(139, 92, 246, 0.3) 50%, transparent 80%)',
+            filter: 'blur(1.5px)',
             animationDelay: '2s'
           }}
         />
 
-        {/* Additional dancing flame effects */}
+        {/* Dancing flame elements */}
         <div 
-          className="absolute bottom-0 left-10 w-32 h-64 opacity-15"
+          className="absolute bottom-0 left-10 w-32 h-56 rounded-t-full"
           style={{
-            background: 'linear-gradient(to top, rgba(147, 51, 234, 0.3), rgba(59, 130, 246, 0.2), transparent)',
-            borderRadius: '50% 50% 0 0',
-            animation: 'flame-dance 3s ease-in-out infinite'
+            background: 'linear-gradient(to top, rgba(139, 92, 246, 0.5), rgba(99, 102, 241, 0.3), transparent)',
+            filter: 'blur(1px)',
+            animation: 'pulse 3s ease-in-out infinite'
           }}
         />
         
         <div 
-          className="absolute bottom-0 right-20 w-24 h-48 opacity-15"
+          className="absolute bottom-0 right-20 w-24 h-48 rounded-t-full"
           style={{
-            background: 'linear-gradient(to top, rgba(59, 130, 246, 0.3), rgba(6, 182, 212, 0.2), transparent)',
-            borderRadius: '50% 50% 0 0',
-            animation: 'flame-dance 4s ease-in-out infinite',
+            background: 'linear-gradient(to top, rgba(99, 102, 241, 0.5), rgba(6, 182, 212, 0.3), transparent)',
+            filter: 'blur(1px)',
+            animation: 'pulse 4s ease-in-out infinite',
             animationDelay: '1.5s'
+          }}
+        />
+
+        {/* Additional accent flames */}
+        <div 
+          className="absolute bottom-0 left-1/2 w-20 h-40 rounded-t-full"
+          style={{
+            background: 'linear-gradient(to top, rgba(6, 182, 212, 0.4), rgba(139, 92, 246, 0.2), transparent)',
+            filter: 'blur(1px)',
+            animation: 'pulse 5s ease-in-out infinite',
+            animationDelay: '3s'
           }}
         />
       </div>
@@ -418,16 +429,6 @@ const Index = () => {
           </div>
         </div>
       </motion.footer>
-
-      {/* Custom CSS for flame animations */}
-      <style jsx>{`
-        @keyframes flame-dance {
-          0% { transform: translateY(0) scale(1) rotate(-1deg); }
-          33% { transform: translateY(-10px) scale(1.1) rotate(1deg); }
-          66% { transform: translateY(-5px) scale(0.9) rotate(-0.5deg); }
-          100% { transform: translateY(0) scale(1) rotate(-1deg); }
-        }
-      `}</style>
     </div>
   );
 };
