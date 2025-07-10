@@ -1,7 +1,9 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Import flame background styles */
+@import url('./components/ui/flame-background.css');
 
 @layer base {
   :root {

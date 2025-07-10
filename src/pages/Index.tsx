@@ -88,13 +88,20 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section */}
+      {/* Hero Section with Flame Background */}
       <motion.section 
-        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative"
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative overflow-hidden"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}
       >
+        {/* Subtle Flame Background */}
+        <div className="absolute inset-0 opacity-20 pointer-events-none">
+          <div className="flame-background-1"></div>
+          <div className="flame-background-2"></div>
+          <div className="flame-background-3"></div>
+        </div>
+        
         <div className="flex flex-col items-center text-center relative z-10">
           <motion.div className="space-y-8 max-w-4xl mx-auto" variants={fadeInUp}>
             <h1 className="text-6xl md:text-7xl font-bold tracking-tight">
