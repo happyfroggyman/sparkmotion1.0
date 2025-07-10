@@ -1,4 +1,3 @@
-
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
@@ -95,8 +94,8 @@ const Index = () => {
         animate="visible"
         variants={staggerContainer}
       >
-        {/* Subtle Flame Background */}
-        <div className="absolute inset-0 opacity-20 pointer-events-none">
+        {/* Enhanced Flame Background */}
+        <div className="absolute inset-0 opacity-40 pointer-events-none">
           <div className="flame-background-1"></div>
           <div className="flame-background-2"></div>
           <div className="flame-background-3"></div>
