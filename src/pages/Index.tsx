@@ -1,3 +1,4 @@
+
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
@@ -35,72 +36,9 @@ const Index = () => {
   };
   
   return (
-    <div className="min-h-screen bg-slate-900 text-white relative overflow-hidden">
-      {/* Visible Flame Background Effect */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        {/* Main bottom flame - highly visible */}
-        <div 
-          className="absolute bottom-0 left-0 w-full h-96"
-          style={{
-            background: 'radial-gradient(ellipse 120% 80% at 50% 100%, rgba(139, 92, 246, 0.6) 0%, rgba(99, 102, 241, 0.4) 30%, rgba(59, 130, 246, 0.3) 50%, rgba(6, 182, 212, 0.2) 70%, transparent 90%)',
-            filter: 'blur(2px)',
-          }}
-        />
-        
-        {/* Secondary flame layer */}
-        <div 
-          className="absolute bottom-0 right-0 w-3/4 h-80"
-          style={{
-            background: 'radial-gradient(ellipse 100% 60% at 60% 100%, rgba(99, 102, 241, 0.5) 0%, rgba(59, 130, 246, 0.3) 40%, rgba(6, 182, 212, 0.2) 70%, transparent 90%)',
-            filter: 'blur(1px)',
-            animationDelay: '1s'
-          }}
-        />
-        
-        {/* Left side accent */}
-        <div 
-          className="absolute bottom-0 left-1/4 w-1/2 h-64"
-          style={{
-            background: 'radial-gradient(ellipse 80% 50% at 30% 100%, rgba(6, 182, 212, 0.4) 0%, rgba(139, 92, 246, 0.3) 50%, transparent 80%)',
-            filter: 'blur(1.5px)',
-            animationDelay: '2s'
-          }}
-        />
-
-        {/* Dancing flame elements */}
-        <div 
-          className="absolute bottom-0 left-10 w-32 h-56 rounded-t-full"
-          style={{
-            background: 'linear-gradient(to top, rgba(139, 92, 246, 0.5), rgba(99, 102, 241, 0.3), transparent)',
-            filter: 'blur(1px)',
-            animation: 'pulse 3s ease-in-out infinite'
-          }}
-        />
-        
-        <div 
-          className="absolute bottom-0 right-20 w-24 h-48 rounded-t-full"
-          style={{
-            background: 'linear-gradient(to top, rgba(99, 102, 241, 0.5), rgba(6, 182, 212, 0.3), transparent)',
-            filter: 'blur(1px)',
-            animation: 'pulse 4s ease-in-out infinite',
-            animationDelay: '1.5s'
-          }}
-        />
-
-        {/* Additional accent flames */}
-        <div 
-          className="absolute bottom-0 left-1/2 w-20 h-40 rounded-t-full"
-          style={{
-            background: 'linear-gradient(to top, rgba(6, 182, 212, 0.4), rgba(139, 92, 246, 0.2), transparent)',
-            filter: 'blur(1px)',
-            animation: 'pulse 5s ease-in-out infinite',
-            animationDelay: '3s'
-          }}
-        />
-      </div>
-
+    <div className="min-h-screen bg-slate-900 text-white">
       {/* Header */}
-      <header className="border-b border-slate-700 bg-slate-900/90 backdrop-blur supports-[backdrop-filter]:bg-slate-900/60 sticky top-0 z-50 relative">
+      <header className="border-b border-slate-700 bg-slate-900/90 backdrop-blur supports-[backdrop-filter]:bg-slate-900/60 sticky top-0 z-10">
         <div className="container mx-auto flex justify-between items-center p-4">
           <div className="flex items-center space-x-2">
             <img 
@@ -150,9 +88,9 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section - Top Section with Enhanced Flame Background */}
+      {/* Hero Section */}
       <motion.section 
-        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative z-10"
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}

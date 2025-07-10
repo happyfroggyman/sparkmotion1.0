@@ -1,69 +1,70 @@
 
-import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus } from 'lucide-react';
-import { WidgetDefinition, WIDGET_DEFINITIONS } from './WidgetTypes';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { WidgetDefinition } from './WidgetTypes';
+import { PlusCircle } from 'lucide-react';
 
 interface AddWidgetDialogProps {
-  onAddWidget: (widget: WidgetDefinition) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  availableWidgets: WidgetDefinition[];
+  onAddWidget: (widgetId: string) => void;
 }
 
-export const AddWidgetDialog: React.FC<AddWidgetDialogProps> = ({ onAddWidget }) => {
-  const [open, setOpen] = useState(false);
-
-  const handleAddWidget = (widget: WidgetDefinition) => {
-    onAddWidget(widget);
-    setOpen(false);
+export function AddWidgetDialog({
+  open,
+  onOpenChange,
+  availableWidgets,
+  onAddWidget
+}: AddWidgetDialogProps) {
+  // For debugging
+  const handleAddWidget = (widgetId: string) => {
+    console.log(`AddWidgetDialog: Adding widget with ID ${widgetId}`);
+    onAddWidget(widgetId);
+    onOpenChange(false);
   };
-
-  const getWidgetDescription = (title: string) => {
-    const descriptions: Record<string, string> = {
-      'Quick Stats': 'View key metrics at a glance',
-      'Recent Classes': 'See upcoming and recent classes',
-      'Student Progress': 'Track student achievements',
-      'Revenue Chart': 'Monitor revenue trends',
-      'Attendance': 'View attendance statistics',
-      'Announcements': 'Display important announcements'
-    };
-    return descriptions[title] || 'Widget description';
-  };
+  
+  if (availableWidgets.length === 0) {
+    return null;
+  }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="h-full min-h-[200px] border-dashed">
-          <div className="flex flex-col items-center gap-2">
-            <Plus className="h-8 w-8" />
-            <span>Add Widget</span>
-          </div>
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-4xl">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Add Widget to Dashboard</DialogTitle>
+          <DialogTitle>Add Widget</DialogTitle>
+          <DialogDescription>
+            Choose a widget to add to your dashboard
+          </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-96 overflow-y-auto">
-          {WIDGET_DEFINITIONS.map((widget) => (
-            <Card 
-              key={widget.id} 
-              className="cursor-pointer hover:shadow-md transition-shadow"
-              onClick={() => handleAddWidget(widget)}
-            >
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <widget.icon className="h-5 w-5" />
-                  {widget.title}
-                </CardTitle>
-                <CardDescription>
-                  {getWidgetDescription(widget.title)}
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+        
+        <ScrollArea className="max-h-[60vh]">
+          <div className="space-y-4 p-1">
+            {availableWidgets.map((widget) => (
+              <div 
+                key={widget.id}
+                className="flex flex-col border rounded-lg p-4 hover:border-primary transition-colors"
+              >
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h3 className="font-medium">{widget.name}</h3>
+                    <p className="text-sm text-muted-foreground">{widget.description}</p>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => handleAddWidget(widget.id)}
+                  >
+                    <PlusCircle className="h-4 w-4 mr-1" /> Add
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );
-};
+}
