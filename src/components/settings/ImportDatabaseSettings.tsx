@@ -1,293 +1,186 @@
 
-import React, { useState, useRef } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import React, { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Upload, FileText, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Upload, AlertCircle, CheckCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
-
-interface ImportProgress {
-  status: 'idle' | 'uploading' | 'processing' | 'completed' | 'error';
-  progress: number;
-  message: string;
-}
+import { supabase } from '@/integrations/supabase/client';
 
 export function ImportDatabaseSettings() {
   const { user } = useAuth();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [sourceSystem, setSourceSystem] = useState<string>('');
-  const [importProgress, setImportProgress] = useState<ImportProgress>({
-    status: 'idle',
-    progress: 0,
-    message: ''
-  });
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStatus, setUploadStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string>('');
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (!file.name.endsWith('.sql')) {
-        toast.error('Please select a valid .sql file');
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = event.target.files?.[0];
+    if (selectedFile) {
+      // Validate file type
+      if (!selectedFile.name.toLowerCase().endsWith('.sql')) {
+        setErrorMessage('Please select a .sql file');
         return;
       }
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('File size must be less than 10MB');
+      
+      // Validate file size (10MB limit)
+      if (selectedFile.size > 10 * 1024 * 1024) {
+        setErrorMessage('File size must be less than 10MB');
         return;
       }
-      setSelectedFile(file);
+      
+      setFile(selectedFile);
+      setErrorMessage('');
+      setUploadStatus('idle');
     }
   };
 
-  const handleImport = async () => {
-    if (!selectedFile || !sourceSystem || !user) {
-      toast.error('Please select a file and source system');
+  const handleUpload = async () => {
+    if (!file || !sourceSystem || !user) {
+      setErrorMessage('Please select a file and source system');
       return;
     }
 
-    // Get user's gym_id
-    const { data: userData } = await supabase
-      .from('users')
-      .select('gym_id')
-      .eq('id', user.id)
-      .single();
-
-    if (!userData?.gym_id) {
-      toast.error('Unable to determine gym association');
-      return;
-    }
-
-    setImportProgress({
-      status: 'uploading',
-      progress: 0,
-      message: 'Preparing import...'
-    });
+    setIsUploading(true);
+    setUploadProgress(0);
+    setErrorMessage('');
 
     try {
+      // Create FormData for file upload
       const formData = new FormData();
-      formData.append('file', selectedFile);
+      formData.append('file', file);
       formData.append('sourceSystem', sourceSystem);
-      formData.append('gymId', userData.gym_id);
 
-      const { data: { session } } = await supabase.auth.getSession();
+      // Get the project URL from the supabase client configuration
+      const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
       
-      const response = await fetch(`${supabase.supabaseUrl}/functions/v1/import-sql`, {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('No active session');
+      }
+
+      // Call the edge function
+      const response = await fetch(`${supabaseUrl}/functions/v1/import-sql`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${session?.access_token}`,
+          'Authorization': `Bearer ${session.access_token}`,
         },
         body: formData,
       });
 
-      const result = await response.json();
-
       if (!response.ok) {
-        throw new Error(result.error || 'Import failed');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Upload failed');
       }
 
-      setImportProgress({
-        status: 'completed',
-        progress: 100,
-        message: `Import completed successfully. Processed ${result.processedRecords} of ${result.totalRecords} records.`
-      });
-
-      toast.success('Database import completed successfully!');
+      const result = await response.json();
       
-      // Reset form
-      setSelectedFile(null);
-      setSourceSystem('');
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      // Simulate progress updates
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + 10;
+        });
+      }, 500);
+
+      // Complete the upload
+      setTimeout(() => {
+        setUploadProgress(100);
+        setUploadStatus('success');
+        setIsUploading(false);
+      }, 3000);
 
     } catch (error) {
-      console.error('Import error:', error);
-      setImportProgress({
-        status: 'error',
-        progress: 0,
-        message: error instanceof Error ? error.message : 'Import failed'
-      });
-      toast.error('Import failed. Please try again.');
-    }
-  };
-
-  const resetImport = () => {
-    setImportProgress({
-      status: 'idle',
-      progress: 0,
-      message: ''
-    });
-    setSelectedFile(null);
-    setSourceSystem('');
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      console.error('Upload error:', error);
+      setErrorMessage(error instanceof Error ? error.message : 'Upload failed');
+      setUploadStatus('error');
+      setIsUploading(false);
+      setUploadProgress(0);
     }
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-medium">Import Database</h3>
-        <p className="text-sm text-muted-foreground">
-          Import your existing data from iClassPro or JackRabbit systems.
-        </p>
-      </div>
-
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Database Import
-          </CardTitle>
-          <CardDescription>
-            Upload a .sql export file from your previous management system. 
-            Supported formats: iClassPro and JackRabbit exports.
-          </CardDescription>
+          <CardTitle>Import Database</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {importProgress.status === 'idle' && (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="source-system">Source System</Label>
-                <Select value={sourceSystem} onValueChange={setSourceSystem}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select your previous system" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="iClassPro">iClassPro</SelectItem>
-                    <SelectItem value="JackRabbit">JackRabbit</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="sql-file">SQL Export File</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="sql-file"
-                    type="file"
-                    accept=".sql"
-                    ref={fileInputRef}
-                    onChange={handleFileSelect}
-                    className="file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-muted file:text-muted-foreground hover:file:bg-muted/80"
-                  />
-                </div>
-                {selectedFile && (
-                  <p className="text-sm text-muted-foreground">
-                    Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-                  </p>
-                )}
-              </div>
-
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  <strong>Important:</strong> This process will import data into your SparkMotion database. 
-                  Make sure to backup your current data before proceeding. Large files may take several minutes to process.
-                </AlertDescription>
-              </Alert>
-
-              <div className="flex gap-2">
-                <Button 
-                  onClick={handleImport}
-                  disabled={!selectedFile || !sourceSystem}
-                  className="flex items-center gap-2"
-                >
-                  <Upload className="h-4 w-4" />
-                  Start Import
-                </Button>
-              </div>
-            </>
-          )}
-
-          {(importProgress.status === 'uploading' || importProgress.status === 'processing') && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
-                <span className="text-sm">{importProgress.message}</span>
-              </div>
-              <Progress value={importProgress.progress} className="w-full" />
-            </div>
-          )}
-
-          {importProgress.status === 'completed' && (
-            <div className="space-y-4">
-              <Alert>
-                <CheckCircle2 className="h-4 w-4" />
-                <AlertDescription>
-                  {importProgress.message}
-                </AlertDescription>
-              </Alert>
-              <Button onClick={resetImport} variant="outline">
-                Import Another File
-              </Button>
-            </div>
-          )}
-
-          {importProgress.status === 'error' && (
-            <div className="space-y-4">
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  {importProgress.message}
-                </AlertDescription>
-              </Alert>
-              <Button onClick={resetImport} variant="outline">
-                Try Again
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Supported Data Types</CardTitle>
-          <CardDescription>
-            The following data will be imported and mapped to SparkMotion:
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div>
-              <h4 className="font-medium mb-2">Student Information</h4>
-              <ul className="space-y-1 text-muted-foreground">
-                <li>• Names and contact details</li>
-                <li>• Birth dates and medical info</li>
-                <li>• Skill levels and progress</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-medium mb-2">Parent/Family Data</h4>
-              <ul className="space-y-1 text-muted-foreground">
-                <li>• Parent contact information</li>
-                <li>• Family relationships</li>
-                <li>• Account settings</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-medium mb-2">Classes & Schedules</h4>
-              <ul className="space-y-1 text-muted-foreground">
-                <li>• Class types and descriptions</li>
-                <li>• Schedule information</li>
-                <li>• Enrollment history</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-medium mb-2">Staff Information</h4>
-              <ul className="space-y-1 text-muted-foreground">
-                <li>• Staff profiles</li>
-                <li>• Role assignments</li>
-                <li>• Schedule preferences</li>
-              </ul>
-            </div>
+          <div>
+            <Label htmlFor="source-system">Source System</Label>
+            <Select value={sourceSystem} onValueChange={setSourceSystem}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select source system" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="iClassPro">iClassPro</SelectItem>
+                <SelectItem value="JackRabbit">JackRabbit</SelectItem>
+                <SelectItem value="Other">Other</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
+
+          <div>
+            <Label htmlFor="sql-file">SQL File (.sql, max 10MB)</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="sql-file"
+                type="file"
+                accept=".sql"
+                onChange={handleFileChange}
+                disabled={isUploading}
+              />
+              <Upload className="h-4 w-4 text-muted-foreground" />
+            </div>
+            {file && (
+              <p className="text-sm text-muted-foreground mt-1">
+                Selected: {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+              </p>
+            )}
+          </div>
+
+          {isUploading && (
+            <div className="space-y-2">
+              <Label>Import Progress</Label>
+              <Progress value={uploadProgress} />
+              <p className="text-sm text-muted-foreground">
+                {uploadProgress}% complete
+              </p>
+            </div>
+          )}
+
+          {errorMessage && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          )}
+
+          {uploadStatus === 'success' && (
+            <Alert>
+              <CheckCircle className="h-4 w-4" />
+              <AlertDescription>
+                Database import completed successfully!
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <Button 
+            onClick={handleUpload} 
+            disabled={!file || !sourceSystem || isUploading}
+            className="w-full"
+          >
+            {isUploading ? 'Importing...' : 'Import Database'}
+          </Button>
         </CardContent>
       </Card>
     </div>

@@ -1,6 +1,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { useNavigate } from 'react-router-dom';
 import { 
   CalendarPlus, 
   UserPlus, 
@@ -28,9 +29,20 @@ export function QuickActions({
   onViewReports,
   onAddInventory
 }: QuickActionsProps) {
+  const navigate = useNavigate();
+
+  // Handle "Add Class" action with navigation
+  const handleAddClass = () => {
+    if (onAddClass) {
+      onAddClass();
+    } else {
+      navigate('/classes');
+    }
+  };
+
   // Map of action names to their respective handlers
   const actionHandlers = {
-    'Add Class': onAddClass,
+    'Add Class': handleAddClass,
     'New Student': onNewStudent,
     'Record Payment': onRecordPayment,
     'Send Message': onSendMessage,
