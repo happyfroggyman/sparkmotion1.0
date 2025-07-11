@@ -60,7 +60,7 @@ function App() {
             <Route path="/admin/auth" element={<Navigate to="/admin/login" replace />} />
             <Route path="/login" element={<Navigate to="/auth" replace />} />
 
-            {/* Protected routes */}
+            {/* Protected routes for admin and staff */}
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/calendar" element={<Calendar />} />
