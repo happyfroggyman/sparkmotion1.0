@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { CartProvider } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CheckCircle } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 // Define the enrollment type
 interface Enrollment {
@@ -42,6 +43,7 @@ export default function ParentPortal() {
   const { toast } = useToast();
   const checkoutSuccessRef = useRef(location.state?.checkoutSuccess || false);
   const paymentSuccessRef = useRef(searchParams.get('success') === 'true');
+  const isMobile = useIsMobile();
   
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
@@ -256,14 +258,14 @@ export default function ParentPortal() {
           )}
 
           <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid grid-cols-7 md:w-fit w-full">
-              <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-              <TabsTrigger value="enrollment">Enrollment</TabsTrigger>
-              <TabsTrigger value="classes">Classes / Events</TabsTrigger>
-              <TabsTrigger value="students">Your Students</TabsTrigger>
-              <TabsTrigger value="payments">Payments</TabsTrigger>
-              <TabsTrigger value="progress">Progress</TabsTrigger>
-              <TabsTrigger value="profile">Profile</TabsTrigger>
+            <TabsList className={`${isMobile ? 'flex flex-col h-auto space-x-0 space-y-1 p-1' : 'grid grid-cols-7'} md:w-fit w-full`}>
+              <TabsTrigger value="dashboard" className={isMobile ? 'w-full justify-start' : ''}>Dashboard</TabsTrigger>
+              <TabsTrigger value="enrollment" className={isMobile ? 'w-full justify-start' : ''}>Enrollment</TabsTrigger>
+              <TabsTrigger value="classes" className={isMobile ? 'w-full justify-start' : ''}>Classes / Events</TabsTrigger>
+              <TabsTrigger value="students" className={isMobile ? 'w-full justify-start' : ''}>Your Students</TabsTrigger>
+              <TabsTrigger value="payments" className={isMobile ? 'w-full justify-start' : ''}>Payments</TabsTrigger>
+              <TabsTrigger value="progress" className={isMobile ? 'w-full justify-start' : ''}>Progress</TabsTrigger>
+              <TabsTrigger value="profile" className={isMobile ? 'w-full justify-start' : ''}>Profile</TabsTrigger>
             </TabsList>
             
             <Card className="mt-6">
