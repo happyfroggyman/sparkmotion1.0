@@ -33,14 +33,8 @@ export function QuickActions({
 
   // Handle "Schedule Class" action with navigation
   const handleScheduleClass = () => {
-    console.log('Schedule Class button clicked');
-    if (onScheduleClass) {
-      console.log('Using provided onScheduleClass callback');
-      onScheduleClass();
-    } else {
-      console.log('Navigating to /classes');
-      navigate('/classes');
-    }
+    console.log('Schedule Class button clicked - navigating to /classes');
+    navigate('/classes');
   };
 
   // Map of action names to their respective handlers
