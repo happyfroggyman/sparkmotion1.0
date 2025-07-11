@@ -88,20 +88,20 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section with Flame Background */}
+      {/* Hero Section with Enhanced Flame Background */}
       <motion.section 
         className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative overflow-hidden"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}
       >
-        {/* Animated Flame Background */}
+        {/* Enhanced Animated Flame Background */}
         <div className="absolute inset-0 z-0">
-          {/* Main flame gradients */}
+          {/* Main large flames */}
           <div 
-            className="absolute bottom-0 left-1/4 w-32 h-64 opacity-20 animate-pulse"
+            className="absolute bottom-0 left-1/4 w-32 h-64 opacity-30 animate-pulse"
             style={{
-              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.4) 0%, rgba(99, 102, 241, 0.3) 50%, rgba(6, 182, 212, 0.2) 100%)',
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.5) 0%, rgba(99, 102, 241, 0.4) 50%, rgba(6, 182, 212, 0.3) 100%)',
               borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
               filter: 'blur(20px)',
               animationDelay: '0s',
@@ -109,9 +109,9 @@ const Index = () => {
             }}
           />
           <div 
-            className="absolute bottom-0 right-1/3 w-40 h-72 opacity-25 animate-pulse"
+            className="absolute bottom-0 right-1/3 w-40 h-72 opacity-35 animate-pulse"
             style={{
-              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.4) 0%, rgba(147, 51, 234, 0.3) 50%, rgba(6, 182, 212, 0.2) 100%)',
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.5) 0%, rgba(147, 51, 234, 0.4) 50%, rgba(6, 182, 212, 0.3) 100%)',
               borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
               filter: 'blur(25px)',
               animationDelay: '1s',
@@ -119,9 +119,9 @@ const Index = () => {
             }}
           />
           <div 
-            className="absolute bottom-0 left-1/2 w-28 h-56 opacity-30 animate-pulse"
+            className="absolute bottom-0 left-1/2 w-28 h-56 opacity-40 animate-pulse"
             style={{
-              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.4) 0%, rgba(99, 102, 241, 0.3) 50%, rgba(147, 51, 234, 0.2) 100%)',
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.5) 0%, rgba(99, 102, 241, 0.4) 50%, rgba(147, 51, 234, 0.3) 100%)',
               borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
               filter: 'blur(15px)',
               animationDelay: '2s',
@@ -129,25 +129,99 @@ const Index = () => {
             }}
           />
           
-          {/* Smaller accent flames */}
+          {/* Medium flames */}
           <div 
-            className="absolute bottom-0 left-1/6 w-20 h-40 opacity-15 animate-pulse"
+            className="absolute bottom-0 left-1/6 w-24 h-48 opacity-25 animate-pulse"
             style={{
-              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.5) 0%, rgba(6, 182, 212, 0.3) 100%)',
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.6) 0%, rgba(6, 182, 212, 0.4) 100%)',
               borderRadius: '50% 50% 50% 50% / 70% 70% 30% 30%',
-              filter: 'blur(10px)',
+              filter: 'blur(12px)',
               animationDelay: '0.5s',
               animationDuration: '2.5s'
             }}
           />
           <div 
-            className="absolute bottom-0 right-1/4 w-24 h-48 opacity-20 animate-pulse"
+            className="absolute bottom-0 right-1/4 w-30 h-60 opacity-30 animate-pulse"
             style={{
-              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.5) 0%, rgba(99, 102, 241, 0.3) 100%)',
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.6) 0%, rgba(99, 102, 241, 0.4) 100%)',
               borderRadius: '50% 50% 50% 50% / 70% 70% 30% 30%',
-              filter: 'blur(12px)',
+              filter: 'blur(14px)',
               animationDelay: '1.5s',
               animationDuration: '3s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 left-2/3 w-26 h-52 opacity-28 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.6) 0%, rgba(147, 51, 234, 0.4) 50%, rgba(6, 182, 212, 0.3) 100%)',
+              borderRadius: '50% 50% 50% 50% / 65% 65% 35% 35%',
+              filter: 'blur(16px)',
+              animationDelay: '2.5s',
+              animationDuration: '4.5s'
+            }}
+          />
+          
+          {/* Small accent flames */}
+          <div 
+            className="absolute bottom-0 left-1/12 w-18 h-36 opacity-20 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.7) 0%, rgba(6, 182, 212, 0.4) 100%)',
+              borderRadius: '50% 50% 50% 50% / 75% 75% 25% 25%',
+              filter: 'blur(8px)',
+              animationDelay: '0.8s',
+              animationDuration: '2s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 right-1/8 w-22 h-44 opacity-25 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.7) 0%, rgba(99, 102, 241, 0.4) 100%)',
+              borderRadius: '50% 50% 50% 50% / 75% 75% 25% 25%',
+              filter: 'blur(10px)',
+              animationDelay: '1.8s',
+              animationDuration: '2.8s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 left-3/4 w-20 h-40 opacity-22 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.7) 0%, rgba(147, 51, 234, 0.4) 100%)',
+              borderRadius: '50% 50% 50% 50% / 70% 70% 30% 30%',
+              filter: 'blur(9px)',
+              animationDelay: '3s',
+              animationDuration: '3.2s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 right-2/3 w-16 h-32 opacity-18 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.8) 0%, rgba(6, 182, 212, 0.3) 100%)',
+              borderRadius: '50% 50% 50% 50% / 80% 80% 20% 20%',
+              filter: 'blur(6px)',
+              animationDelay: '2.2s',
+              animationDuration: '1.8s'
+            }}
+          />
+          
+          {/* Tiny dancing flames */}
+          <div 
+            className="absolute bottom-0 left-1/5 w-14 h-28 opacity-15 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.8) 0%, rgba(99, 102, 241, 0.3) 100%)',
+              borderRadius: '50% 50% 50% 50% / 80% 80% 20% 20%',
+              filter: 'blur(5px)',
+              animationDelay: '1.2s',
+              animationDuration: '1.5s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 right-1/5 w-12 h-24 opacity-12 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.8) 0%, rgba(147, 51, 234, 0.3) 100%)',
+              borderRadius: '50% 50% 50% 50% / 85% 85% 15% 15%',
+              filter: 'blur(4px)',
+              animationDelay: '0.3s',
+              animationDuration: '1.3s'
             }}
           />
         </div>
