@@ -88,13 +88,70 @@ const Index = () => {
         </div>
       </header>
       
-      {/* Hero Section */}
+      {/* Hero Section with Flame Background */}
       <motion.section 
-        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative"
+        className="pt-20 pb-32 px-6 md:px-12 lg:px-20 container mx-auto relative overflow-hidden"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}
       >
+        {/* Animated Flame Background */}
+        <div className="absolute inset-0 z-0">
+          {/* Main flame gradients */}
+          <div 
+            className="absolute bottom-0 left-1/4 w-32 h-64 opacity-20 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.4) 0%, rgba(99, 102, 241, 0.3) 50%, rgba(6, 182, 212, 0.2) 100%)',
+              borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
+              filter: 'blur(20px)',
+              animationDelay: '0s',
+              animationDuration: '3s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 right-1/3 w-40 h-72 opacity-25 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.4) 0%, rgba(147, 51, 234, 0.3) 50%, rgba(6, 182, 212, 0.2) 100%)',
+              borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
+              filter: 'blur(25px)',
+              animationDelay: '1s',
+              animationDuration: '4s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 left-1/2 w-28 h-56 opacity-30 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.4) 0%, rgba(99, 102, 241, 0.3) 50%, rgba(147, 51, 234, 0.2) 100%)',
+              borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
+              filter: 'blur(15px)',
+              animationDelay: '2s',
+              animationDuration: '3.5s'
+            }}
+          />
+          
+          {/* Smaller accent flames */}
+          <div 
+            className="absolute bottom-0 left-1/6 w-20 h-40 opacity-15 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.5) 0%, rgba(6, 182, 212, 0.3) 100%)',
+              borderRadius: '50% 50% 50% 50% / 70% 70% 30% 30%',
+              filter: 'blur(10px)',
+              animationDelay: '0.5s',
+              animationDuration: '2.5s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 right-1/4 w-24 h-48 opacity-20 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.5) 0%, rgba(99, 102, 241, 0.3) 100%)',
+              borderRadius: '50% 50% 50% 50% / 70% 70% 30% 30%',
+              filter: 'blur(12px)',
+              animationDelay: '1.5s',
+              animationDuration: '3s'
+            }}
+          />
+        </div>
+
         <div className="flex flex-col items-center text-center relative z-10">
           <motion.div className="space-y-8 max-w-4xl mx-auto" variants={fadeInUp}>
             <h1 className="text-6xl md:text-7xl font-bold tracking-tight">
