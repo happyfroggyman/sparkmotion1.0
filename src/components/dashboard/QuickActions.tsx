@@ -9,7 +9,6 @@ import {
   BarChart, 
   ShoppingBag 
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 
 // Define the props for the QuickActions component
 interface QuickActionsProps {
@@ -29,20 +28,9 @@ export function QuickActions({
   onViewReports,
   onAddInventory
 }: QuickActionsProps) {
-  const navigate = useNavigate();
-
-  // Handle navigation to classes page for "Add Class" action
-  const handleAddClass = () => {
-    if (onAddClass) {
-      onAddClass();
-    } else {
-      navigate('/classes');
-    }
-  };
-
   // Map of action names to their respective handlers
   const actionHandlers = {
-    'Add Class': handleAddClass,
+    'Add Class': onAddClass,
     'New Student': onNewStudent,
     'Record Payment': onRecordPayment,
     'Send Message': onSendMessage,
