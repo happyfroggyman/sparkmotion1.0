@@ -35,6 +35,7 @@ export function QuickActions({
   const handleScheduleClass = () => {
     console.log('Schedule Class button clicked');
     if (onScheduleClass) {
+      console.log('Using provided onScheduleClass callback');
       onScheduleClass();
     } else {
       console.log('Navigating to /classes');

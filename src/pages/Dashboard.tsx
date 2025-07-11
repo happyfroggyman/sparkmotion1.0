@@ -479,6 +479,13 @@ const Dashboard = () => {
       
       console.log(`Rendering widget: ${instance.widgetId}, instanceId: ${instance.instanceId}`);
       
+      // Handle QuickActions widget specifically to ensure proper navigation
+      let widgetComponent = widget.component;
+      if (instance.widgetId === 'quick_actions') {
+        console.log('Rendering QuickActions widget without any overrides');
+        widgetComponent = widget.component; // Use the component as-is, no onScheduleClass prop
+      }
+      
       return (
         <div key={instance.instanceId}>
           <WidgetWrapper
@@ -488,7 +495,7 @@ const Dashboard = () => {
             rowHeight={rowHeight}
             marginY={marginY}
           >
-            {widget.component}
+            {widgetComponent}
           </WidgetWrapper>
         </div>
       );
