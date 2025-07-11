@@ -1,4 +1,3 @@
-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProfileSettings } from "./ProfileSettings";
 import { NotificationSettings } from "./NotificationSettings";
@@ -7,7 +6,8 @@ import { SecuritySettings } from "./SecuritySettings";
 import { CustomizationSettings } from "./CustomizationSettings";
 import { SubscriptionSettings } from "./SubscriptionSettings";
 import { AnnouncementManager } from "../admin/AnnouncementManager";
-import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard } from "lucide-react";
+import { ImportDatabaseSettings } from "./ImportDatabaseSettings";
+import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard, Database } from "lucide-react";
 
 export function SettingsTabs() {
   return (
@@ -62,6 +62,14 @@ export function SettingsTabs() {
         </TabsTrigger>
 
         <TabsTrigger 
+          value="import-database" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <Database className="h-4 w-4" />
+          <span>Import Database</span>
+        </TabsTrigger>
+
+        <TabsTrigger 
           value="announcements" 
           className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
         >
@@ -92,6 +100,10 @@ export function SettingsTabs() {
 
       <TabsContent value="customization" className="p-6">
         <CustomizationSettings />
+      </TabsContent>
+
+      <TabsContent value="import-database" className="p-6">
+        <ImportDatabaseSettings />
       </TabsContent>
 
       <TabsContent value="announcements" className="p-6">
