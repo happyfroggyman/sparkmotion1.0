@@ -94,9 +94,9 @@ const Index = () => {
         animate="visible"
         variants={staggerContainer}
       >
-        {/* Enhanced Animated Flame Background */}
+        {/* Enhanced Animated Flame Background with Full Coverage */}
         <div className="absolute inset-0 z-0">
-          {/* Bottom Layer - Large flames */}
+          {/* Bottom Layer - Large flames across the full width */}
           <div 
             className="absolute bottom-0 left-1/4 w-32 h-64 opacity-20 animate-pulse"
             style={{
@@ -128,7 +128,51 @@ const Index = () => {
             }}
           />
           
-          {/* Middle Layer - Medium flames */}
+          {/* Right Side Coverage - Large flames */}
+          <div 
+            className="absolute bottom-0 right-1/6 w-36 h-68 opacity-22 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.45) 0%, rgba(6, 182, 212, 0.3) 50%, rgba(99, 102, 241, 0.2) 100%)',
+              borderRadius: '50% 50% 50% 50% / 65% 65% 35% 35%',
+              filter: 'blur(22px)',
+              animationDelay: '0.8s',
+              animationDuration: '3.8s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 right-1/12 w-30 h-60 opacity-20 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.4) 0%, rgba(147, 51, 234, 0.3) 50%, rgba(99, 102, 241, 0.25) 100%)',
+              borderRadius: '50% 50% 50% 50% / 70% 70% 30% 30%',
+              filter: 'blur(18px)',
+              animationDelay: '1.5s',
+              animationDuration: '3.2s'
+            }}
+          />
+          
+          {/* Left Side Coverage - Large flames */}
+          <div 
+            className="absolute bottom-0 left-1/12 w-34 h-64 opacity-24 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.4) 0%, rgba(6, 182, 212, 0.3) 50%, rgba(147, 51, 234, 0.25) 100%)',
+              borderRadius: '50% 50% 50% 50% / 65% 65% 35% 35%',
+              filter: 'blur(20px)',
+              animationDelay: '2.2s',
+              animationDuration: '3.6s'
+            }}
+          />
+          <div 
+            className="absolute bottom-0 left-1/8 w-26 h-50 opacity-18 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.35) 0%, rgba(99, 102, 241, 0.25) 100%)',
+              borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
+              filter: 'blur(16px)',
+              animationDelay: '0.5s',
+              animationDuration: '2.8s'
+            }}
+          />
+          
+          {/* Middle Layer - Medium flames with better distribution */}
           <div 
             className="absolute bottom-10 left-1/6 w-20 h-40 opacity-15 animate-pulse"
             style={{
@@ -150,7 +194,29 @@ const Index = () => {
             }}
           />
           
-          {/* Top Layer - Smaller flames that go behind text */}
+          {/* Additional middle flames for right side coverage */}
+          <div 
+            className="absolute bottom-8 right-1/8 w-22 h-44 opacity-17 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.4) 0%, rgba(147, 51, 234, 0.3) 100%)',
+              borderRadius: '50% 50% 50% 50% / 68% 68% 32% 32%',
+              filter: 'blur(14px)',
+              animationDelay: '2.8s',
+              animationDuration: '2.7s'
+            }}
+          />
+          <div 
+            className="absolute bottom-12 right-1/5 w-18 h-36 opacity-16 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.4) 0%, rgba(99, 102, 241, 0.25) 100%)',
+              borderRadius: '50% 50% 50% 50% / 65% 65% 35% 35%',
+              filter: 'blur(11px)',
+              animationDelay: '1.8s',
+              animationDuration: '2.9s'
+            }}
+          />
+          
+          {/* Top Layer - Smaller flames that go behind text with full coverage */}
           <div 
             className="absolute top-20 left-1/5 w-16 h-32 opacity-12 animate-pulse"
             style={{
@@ -182,7 +248,39 @@ const Index = () => {
             }}
           />
           
-          {/* Additional side flames */}
+          {/* Additional top flames for better coverage */}
+          <div 
+            className="absolute top-24 right-1/10 w-20 h-40 opacity-11 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.28) 0%, rgba(6, 182, 212, 0.18) 50%, rgba(99, 102, 241, 0.12) 100%)',
+              borderRadius: '50% 50% 50% 50% / 62% 62% 38% 38%',
+              filter: 'blur(9px)',
+              animationDelay: '3.1s',
+              animationDuration: '2.6s'
+            }}
+          />
+          <div 
+            className="absolute top-18 right-2/5 w-16 h-32 opacity-9 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.26) 0%, rgba(99, 102, 241, 0.16) 100%)',
+              borderRadius: '50% 50% 50% 50% / 63% 63% 37% 37%',
+              filter: 'blur(7px)',
+              animationDelay: '1.7s',
+              animationDuration: '2.4s'
+            }}
+          />
+          <div 
+            className="absolute top-28 left-1/8 w-17 h-34 opacity-10 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.27) 0%, rgba(147, 51, 234, 0.17) 100%)',
+              borderRadius: '50% 50% 50% 50% / 64% 64% 36% 36%',
+              filter: 'blur(8px)',
+              animationDelay: '2.3s',
+              animationDuration: '2.5s'
+            }}
+          />
+          
+          {/* Additional side flames for complete coverage */}
           <div 
             className="absolute bottom-20 left-0 w-22 h-44 opacity-18 animate-pulse"
             style={{
@@ -201,6 +299,28 @@ const Index = () => {
               filter: 'blur(16px)',
               animationDelay: '1.8s',
               animationDuration: '3.4s'
+            }}
+          />
+          
+          {/* Mid-height flames for better vertical coverage */}
+          <div 
+            className="absolute top-1/2 left-1/10 w-19 h-38 opacity-13 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.32) 0%, rgba(99, 102, 241, 0.22) 50%, rgba(6, 182, 212, 0.16) 100%)',
+              borderRadius: '50% 50% 50% 50% / 66% 66% 34% 34%',
+              filter: 'blur(10px)',
+              animationDelay: '2.6s',
+              animationDuration: '2.8s'
+            }}
+          />
+          <div 
+            className="absolute top-1/2 right-1/12 w-21 h-42 opacity-14 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.35) 0%, rgba(147, 51, 234, 0.22) 50%, rgba(99, 102, 241, 0.18) 100%)',
+              borderRadius: '50% 50% 50% 50% / 67% 67% 33% 33%',
+              filter: 'blur(12px)',
+              animationDelay: '0.9s',
+              animationDuration: '3.1s'
             }}
           />
           
@@ -223,6 +343,38 @@ const Index = () => {
               filter: 'blur(7px)',
               animationDelay: '2.2s',
               animationDuration: '2.9s'
+            }}
+          />
+          
+          {/* Additional scattered flames for complete coverage */}
+          <div 
+            className="absolute top-36 left-1/4 w-15 h-30 opacity-9 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(99, 102, 241, 0.24) 0%, rgba(6, 182, 212, 0.14) 100%)',
+              borderRadius: '50% 50% 50% 50% / 62% 62% 38% 38%',
+              filter: 'blur(6px)',
+              animationDelay: '3.4s',
+              animationDuration: '2.3s'
+            }}
+          />
+          <div 
+            className="absolute bottom-24 left-3/4 w-18 h-36 opacity-11 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(147, 51, 234, 0.29) 0%, rgba(6, 182, 212, 0.19) 100%)',
+              borderRadius: '50% 50% 50% 50% / 64% 64% 36% 36%',
+              filter: 'blur(11px)',
+              animationDelay: '1.4s',
+              animationDuration: '2.7s'
+            }}
+          />
+          <div 
+            className="absolute bottom-32 right-3/4 w-17 h-34 opacity-12 animate-pulse"
+            style={{
+              background: 'linear-gradient(0deg, rgba(6, 182, 212, 0.31) 0%, rgba(99, 102, 241, 0.21) 100%)',
+              borderRadius: '50% 50% 50% 50% / 63% 63% 37% 37%',
+              filter: 'blur(9px)',
+              animationDelay: '2.9s',
+              animationDuration: '2.4s'
             }}
           />
         </div>
