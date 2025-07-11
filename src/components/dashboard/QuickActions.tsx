@@ -14,7 +14,7 @@ import {
 // Define the props for the QuickActions component
 interface QuickActionsProps {
   onNewStudent?: () => void;
-  onAddClass?: () => void;
+  onScheduleClass?: () => void;
   onRecordPayment?: () => void;
   onSendMessage?: () => void;
   onViewReports?: () => void;
@@ -23,7 +23,7 @@ interface QuickActionsProps {
 
 export function QuickActions({
   onNewStudent,
-  onAddClass,
+  onScheduleClass,
   onRecordPayment,
   onSendMessage,
   onViewReports,
@@ -31,10 +31,10 @@ export function QuickActions({
 }: QuickActionsProps) {
   const navigate = useNavigate();
 
-  // Handle "Add Class" action with navigation
-  const handleAddClass = () => {
-    if (onAddClass) {
-      onAddClass();
+  // Handle "Schedule Class" action with navigation
+  const handleScheduleClass = () => {
+    if (onScheduleClass) {
+      onScheduleClass();
     } else {
       navigate('/classes');
     }
@@ -42,7 +42,7 @@ export function QuickActions({
 
   // Map of action names to their respective handlers
   const actionHandlers = {
-    'Add Class': handleAddClass,
+    'Schedule Class': handleScheduleClass,
     'New Student': onNewStudent,
     'Record Payment': onRecordPayment,
     'Send Message': onSendMessage,
@@ -51,7 +51,7 @@ export function QuickActions({
   };
 
   const actions = [
-    { name: 'Add Class', icon: CalendarPlus, color: 'text-gym-purple' },
+    { name: 'Schedule Class', icon: CalendarPlus, color: 'text-gym-purple' },
     { name: 'New Student', icon: UserPlus, color: 'text-gym-blue' },
     { name: 'Record Payment', icon: DollarSign, color: 'text-gym-teal' },
     { name: 'Send Message', icon: MessageSquare, color: 'text-gym-coral' },
