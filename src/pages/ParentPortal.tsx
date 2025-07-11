@@ -1,4 +1,3 @@
-
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ParentDashboard } from "@/components/parent-portal/ParentDashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -219,6 +218,12 @@ export default function ParentPortal() {
     }
   };
 
+  // Add a function to handle tab navigation from dashboard
+  const handleTabNavigation = (tabValue: string) => {
+    console.log(`Navigating to tab: ${tabValue}`);
+    setActiveTab(tabValue);
+  };
+
   return (
     <CartProvider>
       <DashboardLayout>
@@ -263,7 +268,7 @@ export default function ParentPortal() {
             
             <Card className="mt-6">
               <TabsContent value="dashboard" className="p-4 md:p-6">
-                <ParentDashboard />
+                <ParentDashboard onNavigateToTab={handleTabNavigation} />
               </TabsContent>
               
               <TabsContent value="enrollment" className="p-4 md:p-6">
