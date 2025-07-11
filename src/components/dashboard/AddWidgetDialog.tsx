@@ -50,7 +50,6 @@ export function AddWidgetDialog({
                 <div className="flex justify-between items-start">
                   <div>
                     <h3 className="font-medium">{widget.name}</h3>
-                    <p className="text-sm text-muted-foreground">{widget.description}</p>
                   </div>
                   <Button 
                     variant="outline" 
