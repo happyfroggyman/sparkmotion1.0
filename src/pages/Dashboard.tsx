@@ -11,6 +11,7 @@ import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
 import { TrialBanner } from '@/components/dashboard/TrialBanner';
 import { useSubscriptionInfo } from '@/hooks/useSubscriptionInfo';
+import QRCode from 'qrcode.react';
 import 'react-grid-layout/css/styles.css';
 
 // Create a responsive grid layout with width provider
@@ -77,7 +78,7 @@ const Dashboard = () => {
     { i: 'new_enrollments', x: 9, y: 0, w: 3, h: 2 },
     { i: 'quick_actions', x: 0, y: 2, w: 6, h: 3 },
     { i: 'staff_invitation_code', x: 6, y: 2, w: 6, h: 2 },
-    { i: 'parent_signup_link', x: 0, y: 5, w: 12, h: 4 },
+    { i: 'parent_signup_link', x: 0, y: 5, w: 12, h: 5 },
     { i: 'class_distribution', x: 0, y: 10, w: 4, h: 4 },
     { i: 'top_classes', x: 4, y: 10, w: 4, h: 4 },
     { i: 'enrollment_trends', x: 8, y: 10, w: 4, h: 4 },
