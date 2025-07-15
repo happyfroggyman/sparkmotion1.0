@@ -11,7 +11,6 @@ import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
 import { TrialBanner } from '@/components/dashboard/TrialBanner';
 import { useSubscriptionInfo } from '@/hooks/useSubscriptionInfo';
-import QRCode from 'qrcode.react';
 import 'react-grid-layout/css/styles.css';
 
 // Create a responsive grid layout with width provider
@@ -480,12 +479,8 @@ const Dashboard = () => {
       
       console.log(`Rendering widget: ${instance.widgetId}, instanceId: ${instance.instanceId}`);
       
-      // Handle QuickActions widget specifically to ensure proper navigation
-      let widgetComponent = widget.component;
-      if (instance.widgetId === 'quick_actions') {
-        console.log('Rendering QuickActions widget without any overrides');
-        widgetComponent = widget.component; // Use the component as-is, no onScheduleClass prop
-      }
+      // Render the component as ReactNode
+      const WidgetComponent = widget.component;
       
       return (
         <div key={instance.instanceId}>
@@ -496,7 +491,7 @@ const Dashboard = () => {
             rowHeight={rowHeight}
             marginY={marginY}
           >
-            {widgetComponent}
+            <WidgetComponent />
           </WidgetWrapper>
         </div>
       );
