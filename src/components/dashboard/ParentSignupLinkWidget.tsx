@@ -50,6 +50,7 @@ export function ParentSignupLinkWidget() {
         if (gymError) {
           console.error('Error fetching gym:', gymError);
         } else {
+          console.log('Gym data fetched:', gymData);
           setGym(gymData);
         }
       } catch (error) {
@@ -120,6 +121,7 @@ export function ParentSignupLinkWidget() {
   }
 
   const signupUrl = `${window.location.origin}/parent-signup?code=${gym.parent_signup_code}`;
+  console.log('Rendering QR code with link:', signupUrl);
 
   return (
     <Card>
@@ -159,14 +161,21 @@ export function ParentSignupLinkWidget() {
 
         <div className="flex flex-col items-center space-y-2">
           <p className="text-xs text-muted-foreground">Scan QR Code:</p>
-          <QRCode 
-            value={signupUrl} 
-            size={100}
-            level="M"
-            includeMargin={true}
-            className="border rounded-md p-2 bg-white"
-            title="Scan to join as a parent"
-          />
+          <div style={{ position: 'relative', display: 'block' }}>
+            <QRCode 
+              value={signupUrl} 
+              size={100}
+              level="M"
+              includeMargin={true}
+              className="border rounded-md p-2 bg-white"
+              title="Scan to join as a parent"
+            />
+            {process.env.NODE_ENV === 'development' && (
+              <p style={{ fontSize: '10px', color: 'gray', textAlign: 'center', marginTop: '5px' }}>
+                QR Debug: Check console for errors
+              </p>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>

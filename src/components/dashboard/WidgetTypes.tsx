@@ -1,5 +1,3 @@
-
-
 import React from 'react';
 import { QuickActions } from './QuickActions';
 import { StatCard } from './StatCard';
