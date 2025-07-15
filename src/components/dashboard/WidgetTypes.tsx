@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { QuickActions } from './QuickActions';
 import { StatCard } from './StatCard';
@@ -54,14 +55,18 @@ const StaffInvitationCodeWidget = () => {
         // Fetch gym data including staff_invitation_code
         const { data: gymData, error: gymError } = await supabase
           .from('gyms')
-          .select('id, staff_invitation_code, name')
+          .select('id, signup_code, name')
           .eq('id', userData.gym_id)
           .single();
 
         if (gymError) {
           console.error('Error fetching gym:', gymError);
         } else {
-          setGym(gymData);
+          setGym({
+            id: gymData.id,
+            staff_invitation_code: gymData.signup_code,
+            name: gymData.name
+          });
         }
       } catch (error) {
         console.error('Error in fetchGym:', error);
@@ -199,8 +204,7 @@ const TotalStudentsWidget = () => {
     <StatCard
       title="Total Students"
       value={loading ? "..." : totalStudents.toString()}
-      change={"+12%"}
-      changeType="positive"
+      trend={{ value: "+12%", isPositive: true }}
       icon="👥"
     />
   );
@@ -258,8 +262,7 @@ const ClassesThisWeekWidget = () => {
     <StatCard
       title="Classes This Week"
       value={loading ? "..." : classCount.toString()}
-      change="+3"
-      changeType="positive"
+      trend={{ value: "+3", isPositive: true }}
       icon="📅"
     />
   );
@@ -271,8 +274,7 @@ const MonthlyRevenueWidget = () => {
     <StatCard
       title="Monthly Revenue"
       value="$2,840"
-      change="+15%"
-      changeType="positive"
+      trend={{ value: "+15%", isPositive: true }}
       icon="💰"
     />
   );
@@ -327,8 +329,7 @@ const NewEnrollmentsWidget = () => {
     <StatCard
       title="New Enrollments"
       value={loading ? "..." : newEnrollments.toString()}
-      change="+8"
-      changeType="positive"
+      trend={{ value: "+8", isPositive: true }}
       icon="🎯"
     />
   );
@@ -362,7 +363,7 @@ const ClassDistributionWidget = () => {
 
         if (error) {
           console.error('Error fetching class distribution:', error);
-        } else {
+        } else if (classData) {
           // Count occurrences of each class name
           const distribution = classData.reduce((acc, cls) => {
             acc[cls.name] = (acc[cls.name] || 0) + 1;
@@ -453,7 +454,7 @@ const TopClassesWidget = () => {
 
         if (error) {
           console.error('Error fetching top classes:', error);
-        } else {
+        } else if (enrollmentData) {
           // Count enrollments per class
           const classEnrollments = enrollmentData.reduce((acc, enrollment) => {
             const className = enrollment.classes?.name;
