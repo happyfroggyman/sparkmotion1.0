@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
-// import QRCode from 'qrcode.react'; // Temporarily disabled
+import * as QRCode from 'qrcode.react';
 
 interface Gym {
   id: string;
@@ -160,10 +160,8 @@ export function ParentSignupLinkWidget() {
         </div>
 
         <div className="flex flex-col items-center space-y-2">
-          <p className="text-xs text-muted-foreground">QR Code feature temporarily disabled</p>
-          <div className="w-[100px] h-[100px] border rounded-md p-2 bg-muted flex items-center justify-center">
-            <p className="text-xs text-muted-foreground text-center">QR Code</p>
-          </div>
+          <p className="text-xs text-muted-foreground">QR Code</p>
+          <QRCode.QRCodeSVG value={signupUrl} size={100} />
         </div>
       </CardContent>
     </Card>
