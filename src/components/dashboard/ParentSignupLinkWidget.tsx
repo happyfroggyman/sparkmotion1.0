@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
-import QRCode from 'qrcode.react';
+// import QRCode from 'qrcode.react'; // Temporarily disabled
 
 interface Gym {
   id: string;
@@ -160,21 +160,9 @@ export function ParentSignupLinkWidget() {
         </div>
 
         <div className="flex flex-col items-center space-y-2">
-          <p className="text-xs text-muted-foreground">Scan QR Code:</p>
-          <div style={{ position: 'relative', display: 'block' }}>
-            <QRCode 
-              value={signupUrl} 
-              size={100}
-              level="M"
-              includeMargin={true}
-              className="border rounded-md p-2 bg-white"
-              title="Scan to join as a parent"
-            />
-            {process.env.NODE_ENV === 'development' && (
-              <p style={{ fontSize: '10px', color: 'gray', textAlign: 'center', marginTop: '5px' }}>
-                QR Debug: Check console for errors
-              </p>
-            )}
+          <p className="text-xs text-muted-foreground">QR Code feature temporarily disabled</p>
+          <div className="w-[100px] h-[100px] border rounded-md p-2 bg-muted flex items-center justify-center">
+            <p className="text-xs text-muted-foreground text-center">QR Code</p>
           </div>
         </div>
       </CardContent>

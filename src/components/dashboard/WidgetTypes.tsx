@@ -422,7 +422,7 @@ const ClassDistributionWidget = () => {
   );
 };
 
-// Top Classes Widget - simplified to avoid enrollments errors
+// Top Classes Widget - now with real enrollment data
 const TopClassesWidget = () => {
   const { profile } = useAuth();
   const [data, setData] = React.useState([]);
@@ -442,26 +442,58 @@ const TopClassesWidget = () => {
 
         if (!userData?.gym_id) return;
 
-        // Fetch classes and use placeholder data for now
-        const { data: classData, error } = await supabase
-          .from('classes')
-          .select('name')
-          .eq('gym_id', userData.gym_id)
-          .limit(5);
+        // First, get enrollment counts by class
+        const { data: enrollmentCounts, error: enrollmentError } = await supabase
+          .from('enrollments')
+          .select('class_id')
+          .eq('gym_id', userData.gym_id);
 
-        if (error) {
-          console.error('Error fetching classes:', error);
-        } else if (classData) {
-          // Use placeholder enrollment data for display
-          const chartData = classData.map((cls, index) => ({
-            name: cls.name,
-            enrollments: Math.floor(Math.random() * 20) + 5 // Placeholder data
-          }));
-
-          setData(chartData);
+        if (enrollmentError) {
+          console.error('Error fetching enrollments:', enrollmentError);
+          setData([]);
+          return;
         }
+
+        // Count enrollments per class
+        const classEnrollmentMap = enrollmentCounts.reduce((acc, enrollment) => {
+          acc[enrollment.class_id] = (acc[enrollment.class_id] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>);
+
+        // Get unique class IDs that have enrollments
+        const classIds = Object.keys(classEnrollmentMap);
+
+        if (classIds.length === 0) {
+          setData([]);
+          return;
+        }
+
+        // Fetch class details for those classes
+        const { data: classData, error: classError } = await supabase
+          .from('classes')
+          .select('id, name')
+          .in('id', classIds)
+          .eq('gym_id', userData.gym_id);
+
+        if (classError) {
+          console.error('Error fetching classes:', classError);
+          setData([]);
+          return;
+        }
+
+        // Combine class data with enrollment counts and sort by enrollment count
+        const chartData = classData
+          .map((cls) => ({
+            name: cls.name,
+            enrollments: classEnrollmentMap[cls.id] || 0,
+          }))
+          .sort((a, b) => b.enrollments - a.enrollments)
+          .slice(0, 5); // Top 5 classes
+
+        setData(chartData);
       } catch (error) {
         console.error('Error in fetchTopClasses:', error);
+        setData([]);
       } finally {
         setLoading(false);
       }
@@ -496,7 +528,32 @@ const TopClassesWidget = () => {
 
 // Enrollment Trends Widget
 const EnrollmentTrendsWidget = () => {
-  const { data, loading } = useEnrollmentTrends();
+  const { profile } = useAuth();
+  const [gymId, setGymId] = React.useState<string | undefined>(undefined);
+  
+  React.useEffect(() => {
+    const fetchGymId = async () => {
+      if (!profile?.id) return;
+      
+      try {
+        const { data: userData } = await supabase
+          .from('users')
+          .select('gym_id')
+          .eq('id', profile.id)
+          .single();
+
+        if (userData?.gym_id) {
+          setGymId(userData.gym_id);
+        }
+      } catch (error) {
+        console.error('Error fetching gym ID:', error);
+      }
+    };
+
+    fetchGymId();
+  }, [profile?.id]);
+
+  const { data, loading } = useEnrollmentTrends(gymId);
 
   return (
     <Card>
@@ -524,7 +581,33 @@ const EnrollmentTrendsWidget = () => {
 
 // Class Capacity Widget
 const ClassCapacityWidget = () => {
-  const { data, loading } = useClassCapacity();
+  const { profile } = useAuth();
+  const [gymId, setGymId] = React.useState<string | undefined>(undefined);
+  const [currentDate] = React.useState(new Date());
+  
+  React.useEffect(() => {
+    const fetchGymId = async () => {
+      if (!profile?.id) return;
+      
+      try {
+        const { data: userData } = await supabase
+          .from('users')
+          .select('gym_id')
+          .eq('id', profile.id)
+          .single();
+
+        if (userData?.gym_id) {
+          setGymId(userData.gym_id);
+        }
+      } catch (error) {
+        console.error('Error fetching gym ID:', error);
+      }
+    };
+
+    fetchGymId();
+  }, [profile?.id]);
+
+  const { capacity, loading } = useClassCapacity(gymId, currentDate);
 
   return (
     <Card>
@@ -535,15 +618,14 @@ const ClassCapacityWidget = () => {
         {loading ? (
           <p>Loading...</p>
         ) : (
-          <ResponsiveContainer width="100%" height={150}>
-            <BarChart data={data} layout="horizontal">
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis type="number" domain={[0, 100]} />
-              <YAxis dataKey="name" type="category" width={100} />
-              <Tooltip formatter={(value) => [`${value}%`, 'Capacity']} />
-              <Bar dataKey="capacity" fill="#8884d8" />
-            </BarChart>
-          </ResponsiveContainer>
+          <div className="space-y-2">
+            <div className="text-2xl font-bold">
+              {capacity !== null ? `${capacity.toFixed(1)}%` : 'N/A'}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Average class capacity utilization
+            </p>
+          </div>
         )}
       </CardContent>
     </Card>
