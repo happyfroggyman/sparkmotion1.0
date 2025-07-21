@@ -120,7 +120,7 @@ export function ParentSignupLinkWidget() {
     );
   }
 
-  const signupUrl = `${window.location.origin}/parent-signup?code=${gym.parent_signup_code}`;
+  const signupUrl = `${window.location.origin}/parent-signup/${gym.parent_signup_code}`;
   console.log('Rendering QR code with link:', signupUrl);
 
   return (
