@@ -551,6 +551,30 @@ export type Database = {
           },
         ]
       }
+      inventory_sales: {
+        Row: {
+          created_at: string
+          gym_id: string
+          id: string
+          sale_amount: number
+          sale_date: string
+        }
+        Insert: {
+          created_at?: string
+          gym_id: string
+          id?: string
+          sale_amount: number
+          sale_date?: string
+        }
+        Update: {
+          created_at?: string
+          gym_id?: string
+          id?: string
+          sale_amount?: number
+          sale_date?: string
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           amount_total: number | null
@@ -588,6 +612,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      payments: {
+        Row: {
+          amount: number
+          class_id: string | null
+          created_at: string
+          event_id: string | null
+          gym_id: string
+          id: string
+          payment_date: string
+        }
+        Insert: {
+          amount: number
+          class_id?: string | null
+          created_at?: string
+          event_id?: string | null
+          gym_id: string
+          id?: string
+          payment_date?: string
+        }
+        Update: {
+          amount?: number
+          class_id?: string | null
+          created_at?: string
+          event_id?: string | null
+          gym_id?: string
+          id?: string
+          payment_date?: string
+        }
+        Relationships: []
       }
       payroll: {
         Row: {

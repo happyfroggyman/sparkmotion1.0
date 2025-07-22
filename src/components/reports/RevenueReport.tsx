@@ -1,4 +1,4 @@
-
+import { useState, useEffect } from "react";
 import { 
   LineChart, 
   Line, 
@@ -12,7 +12,9 @@ import {
   Bar
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { FileChartLine, DollarSign } from "lucide-react";
+import { FileChartLine, DollarSign, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 // Mock data for revenue reports
 const REVENUE_DATA = [
@@ -31,7 +33,131 @@ const MEMBERSHIP_REVENUE = [
 ];
 
 export function RevenueReport() {
+  const [monthlyRevenue, setMonthlyRevenue] = useState<number>(0);
+  const [changePercentage, setChangePercentage] = useState<string>('0%');
+  const [merchandiseSales, setMerchandiseSales] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
+
   const formatCurrency = (value: number) => `$${value.toLocaleString()}`;
+
+  useEffect(() => {
+    const fetchRevenueData = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Get current user to find their gym_id
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        if (userError) throw userError;
+        if (!user) throw new Error('User not authenticated');
+
+        // Get gym_id from users table
+        const { data: userData, error: userDataError } = await supabase
+          .from('users')
+          .select('gym_id')
+          .eq('id', user.id)
+          .single();
+
+        if (userDataError) throw userDataError;
+        if (!userData?.gym_id) throw new Error('User gym not found');
+
+        const gymId = userData.gym_id;
+        const now = new Date();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+        const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+        const lastYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+
+        // Get current month date range
+        const currentMonthStart = new Date(currentYear, currentMonth, 1);
+        const currentMonthEnd = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59);
+
+        // Get last month date range
+        const lastMonthStart = new Date(lastYear, lastMonth, 1);
+        const lastMonthEnd = new Date(lastYear, lastMonth + 1, 0, 23, 59, 59);
+
+        // Fetch current month's sales data
+        const { data: currentSales, error: currentSalesError } = await supabase
+          .from('inventory_sales')
+          .select('sale_amount')
+          .eq('gym_id', gymId)
+          .gte('sale_date', currentMonthStart.toISOString())
+          .lte('sale_date', currentMonthEnd.toISOString());
+
+        if (currentSalesError) throw currentSalesError;
+
+        // Fetch current month's payments data
+        const { data: currentPayments, error: currentPaymentsError } = await supabase
+          .from('payments')
+          .select('amount')
+          .eq('gym_id', gymId)
+          .gte('payment_date', currentMonthStart.toISOString())
+          .lte('payment_date', currentMonthEnd.toISOString());
+
+        if (currentPaymentsError) throw currentPaymentsError;
+
+        // Calculate current month totals
+        const currentSalesTotal = (currentSales || []).reduce((sum, sale) => sum + Number(sale.sale_amount || 0), 0);
+        const currentPaymentsTotal = (currentPayments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        const currentTotal = currentSalesTotal + currentPaymentsTotal;
+
+        // Fetch last month's sales data
+        const { data: lastSales, error: lastSalesError } = await supabase
+          .from('inventory_sales')
+          .select('sale_amount')
+          .eq('gym_id', gymId)
+          .gte('sale_date', lastMonthStart.toISOString())
+          .lte('sale_date', lastMonthEnd.toISOString());
+
+        if (lastSalesError) throw lastSalesError;
+
+        // Fetch last month's payments data
+        const { data: lastPayments, error: lastPaymentsError } = await supabase
+          .from('payments')
+          .select('amount')
+          .eq('gym_id', gymId)
+          .gte('payment_date', lastMonthStart.toISOString())
+          .lte('payment_date', lastMonthEnd.toISOString());
+
+        if (lastPaymentsError) throw lastPaymentsError;
+
+        // Calculate last month totals
+        const lastSalesTotal = (lastSales || []).reduce((sum, sale) => sum + Number(sale.sale_amount || 0), 0);
+        const lastPaymentsTotal = (lastPayments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        const lastTotal = lastSalesTotal + lastPaymentsTotal;
+
+        // Calculate percentage change
+        let change = 0;
+        if (lastTotal > 0) {
+          change = ((currentTotal - lastTotal) / lastTotal) * 100;
+        } else if (currentTotal > 0) {
+          change = 100;
+        }
+
+        const changeText = change >= 0 ? `↑ ${change.toFixed(1)}%` : `↓ ${Math.abs(change).toFixed(1)}%`;
+
+        // Update state
+        setMonthlyRevenue(currentTotal);
+        setMerchandiseSales(currentSalesTotal);
+        setChangePercentage(`${changeText} vs last month`);
+
+      } catch (err) {
+        console.error('Error fetching revenue data:', err);
+        setError('Failed to load revenue data');
+        toast({
+          title: "Error",
+          description: "Failed to load revenue data. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRevenueData();
+  }, [toast]);
 
   return (
     <div className="space-y-6">
@@ -41,8 +167,21 @@ export function RevenueReport() {
             <CardTitle className="text-sm font-medium">Monthly Revenue</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$22,000</div>
-            <p className="text-xs text-green-600">↑ 7.3% vs last month</p>
+            {loading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm">Loading...</span>
+              </div>
+            ) : error ? (
+              <div className="text-sm text-destructive">{error}</div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{formatCurrency(monthlyRevenue)}</div>
+                <p className={`text-xs ${changePercentage.includes('↑') ? 'text-green-600' : 'text-red-600'}`}>
+                  {changePercentage}
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -59,8 +198,19 @@ export function RevenueReport() {
             <CardTitle className="text-sm font-medium">Merchandise Sales</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$4,000</div>
-            <p className="text-xs text-green-600">↑ 14.3% vs last month</p>
+            {loading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm">Loading...</span>
+              </div>
+            ) : error ? (
+              <div className="text-sm text-destructive">{error}</div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{formatCurrency(merchandiseSales)}</div>
+                <p className="text-xs text-green-600">Current month total</p>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
