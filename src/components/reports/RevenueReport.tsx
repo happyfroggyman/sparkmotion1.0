@@ -36,6 +36,8 @@ export function RevenueReport() {
   const [monthlyRevenue, setMonthlyRevenue] = useState<number>(0);
   const [changePercentage, setChangePercentage] = useState<string>('0%');
   const [merchandiseSales, setMerchandiseSales] = useState<number>(0);
+  const [revenuePerStudent, setRevenuePerStudent] = useState<number>(0);
+  const [revenuePerStudentChange, setRevenuePerStudentChange] = useState<string>('0%');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
@@ -128,7 +130,21 @@ export function RevenueReport() {
         const lastPaymentsTotal = (lastPayments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
         const lastTotal = lastSalesTotal + lastPaymentsTotal;
 
-        // Calculate percentage change
+        // Fetch current student count
+        const { data: currentStudents, error: currentStudentsError } = await supabase
+          .from('students')
+          .select('id', { count: 'exact' })
+          .eq('gym_id', gymId);
+
+        if (currentStudentsError) throw currentStudentsError;
+
+        const currentStudentCount = currentStudents?.length || 0;
+
+        // Calculate revenue per student
+        const currentRevenuePerStudent = currentStudentCount > 0 ? currentTotal / currentStudentCount : 0;
+        const lastRevenuePerStudent = currentStudentCount > 0 ? lastTotal / currentStudentCount : 0;
+
+        // Calculate percentage change for monthly revenue
         let change = 0;
         if (lastTotal > 0) {
           change = ((currentTotal - lastTotal) / lastTotal) * 100;
@@ -136,12 +152,25 @@ export function RevenueReport() {
           change = 100;
         }
 
+        // Calculate percentage change for revenue per student
+        let revenuePerStudentChangeValue = 0;
+        if (lastRevenuePerStudent > 0) {
+          revenuePerStudentChangeValue = ((currentRevenuePerStudent - lastRevenuePerStudent) / lastRevenuePerStudent) * 100;
+        } else if (currentRevenuePerStudent > 0) {
+          revenuePerStudentChangeValue = 100;
+        }
+
         const changeText = change >= 0 ? `↑ ${change.toFixed(1)}%` : `↓ ${Math.abs(change).toFixed(1)}%`;
+        const revenuePerStudentChangeText = revenuePerStudentChangeValue >= 0 
+          ? `↑ ${revenuePerStudentChangeValue.toFixed(1)}%` 
+          : `↓ ${Math.abs(revenuePerStudentChangeValue).toFixed(1)}%`;
 
         // Update state
         setMonthlyRevenue(currentTotal);
         setMerchandiseSales(currentSalesTotal);
         setChangePercentage(`${changeText} vs last month`);
+        setRevenuePerStudent(currentRevenuePerStudent);
+        setRevenuePerStudentChange(`${revenuePerStudentChangeText} vs last month`);
 
       } catch (err) {
         console.error('Error fetching revenue data:', err);
@@ -189,8 +218,21 @@ export function RevenueReport() {
             <CardTitle className="text-sm font-medium">Revenue Per Student</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$64.33</div>
-            <p className="text-xs text-green-600">↑ 2.1% vs last month</p>
+            {loading ? (
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm">Loading...</span>
+              </div>
+            ) : error ? (
+              <div className="text-sm text-destructive">{error}</div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold">{formatCurrency(revenuePerStudent)}</div>
+                <p className={`text-xs ${revenuePerStudentChange.includes('↑') ? 'text-green-600' : 'text-red-600'}`}>
+                  {revenuePerStudentChange}
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
