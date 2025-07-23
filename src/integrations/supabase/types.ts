@@ -575,6 +575,30 @@ export type Database = {
         }
         Relationships: []
       }
+      memberships: {
+        Row: {
+          amount: number
+          created_at: string
+          gym_id: string
+          id: string
+          start_date: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          gym_id: string
+          id?: string
+          start_date?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          gym_id?: string
+          id?: string
+          start_date?: string
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           amount_total: number | null

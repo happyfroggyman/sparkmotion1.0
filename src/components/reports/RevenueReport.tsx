@@ -16,15 +16,7 @@ import { FileChartLine, DollarSign, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
-// Mock data for revenue reports
-const REVENUE_DATA = [
-  { month: 'Jan', memberships: 12500, merchandise: 2500, events: 1500, total: 16500 },
-  { month: 'Feb', memberships: 13000, merchandise: 3000, events: 1000, total: 17000 },
-  { month: 'Mar', memberships: 13500, merchandise: 3200, events: 2000, total: 18700 },
-  { month: 'Apr', memberships: 14000, merchandise: 2800, events: 1800, total: 18600 },
-  { month: 'May', memberships: 14500, merchandise: 3500, events: 2500, total: 20500 },
-  { month: 'Jun', memberships: 15000, merchandise: 4000, events: 3000, total: 22000 },
-];
+// Revenue trends data will be fetched dynamically
 
 const MEMBERSHIP_REVENUE = [
   { name: 'Monthly', value: 45 },
@@ -38,6 +30,8 @@ export function RevenueReport() {
   const [merchandiseSales, setMerchandiseSales] = useState<number>(0);
   const [revenuePerStudent, setRevenuePerStudent] = useState<number>(0);
   const [revenuePerStudentChange, setRevenuePerStudentChange] = useState<string>('0%');
+  const [revenueTrendsData, setRevenueTrendsData] = useState<any[]>([]);
+  const [lastUpdated, setLastUpdated] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
@@ -165,12 +159,77 @@ export function RevenueReport() {
           ? `↑ ${revenuePerStudentChangeValue.toFixed(1)}%` 
           : `↓ ${Math.abs(revenuePerStudentChangeValue).toFixed(1)}%`;
 
+        // Fetch revenue trends for the last 12 months
+        const months = Array.from({ length: 12 }, (_, i) => {
+          const month = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          return {
+            year: month.getFullYear(),
+            month: month.getMonth(),
+            monthName: month.toLocaleString('default', { month: 'short' }),
+          };
+        }).reverse();
+
+        const trendsData = await Promise.all(months.map(async (m) => {
+          const startDate = new Date(m.year, m.month, 1);
+          const endDate = new Date(m.year, m.month + 1, 0, 23, 59, 59);
+
+          // Fetch merchandise revenue for this month
+          const { data: salesData } = await supabase
+            .from('inventory_sales')
+            .select('sale_amount')
+            .eq('gym_id', gymId)
+            .gte('sale_date', startDate.toISOString())
+            .lte('sale_date', endDate.toISOString());
+
+          // Fetch class payments (non-event payments)
+          const { data: classPaymentsData } = await supabase
+            .from('payments')
+            .select('amount')
+            .eq('gym_id', gymId)
+            .not('class_id', 'is', null)
+            .gte('payment_date', startDate.toISOString())
+            .lte('payment_date', endDate.toISOString());
+
+          // Fetch event payments
+          const { data: eventPaymentsData } = await supabase
+            .from('payments')
+            .select('amount')
+            .eq('gym_id', gymId)
+            .not('event_id', 'is', null)
+            .gte('payment_date', startDate.toISOString())
+            .lte('payment_date', endDate.toISOString());
+
+          // Fetch membership revenue
+          const { data: membershipData } = await supabase
+            .from('memberships')
+            .select('amount')
+            .eq('gym_id', gymId)
+            .gte('start_date', startDate.toISOString())
+            .lte('start_date', endDate.toISOString());
+
+          const merchandise = (salesData || []).reduce((sum, s) => sum + Number(s.sale_amount || 0), 0);
+          const events = (eventPaymentsData || []).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          const classes = (classPaymentsData || []).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          const memberships = (membershipData || []).reduce((sum, m) => sum + Number(m.amount || 0), 0);
+          const total = merchandise + events + classes + memberships;
+
+          return {
+            month: `${m.monthName}`,
+            total: Math.round(total * 100) / 100,
+            merchandise: Math.round(merchandise * 100) / 100,
+            events: Math.round(events * 100) / 100,
+            memberships: Math.round(memberships * 100) / 100,
+          };
+        }));
+
         // Update state
         setMonthlyRevenue(currentTotal);
         setMerchandiseSales(currentSalesTotal);
         setChangePercentage(`${changeText} vs last month`);
         setRevenuePerStudent(currentRevenuePerStudent);
         setRevenuePerStudentChange(`${revenuePerStudentChangeText} vs last month`);
+        setRevenueTrendsData(trendsData);
+        setLastUpdated(new Date().toLocaleString());
 
       } catch (err) {
         console.error('Error fetching revenue data:', err);
@@ -263,37 +322,50 @@ export function RevenueReport() {
           <CardDescription>Monthly revenue breakdown</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={REVENUE_DATA}
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis tickFormatter={(value) => `$${value/1000}k`} />
-                <Tooltip formatter={(value) => [`$${value}`, `Revenue`]} />
-                <Legend />
-                <Line 
-                  type="monotone" 
-                  dataKey="total" 
-                  name="Total Revenue" 
-                  stroke="#8884d8" 
-                  activeDot={{ r: 8 }}
-                  strokeWidth={2}
-                />
-                <Line type="monotone" dataKey="memberships" name="Memberships" stroke="#82ca9d" />
-                <Line type="monotone" dataKey="merchandise" name="Merchandise" stroke="#ffc658" />
-                <Line type="monotone" dataKey="events" name="Events" stroke="#ff8042" />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          {loading ? (
+            <div className="flex items-center justify-center h-80">
+              <div className="flex items-center space-x-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm">Loading revenue trends...</span>
+              </div>
+            </div>
+          ) : error ? (
+            <div className="flex items-center justify-center h-80">
+              <div className="text-sm text-destructive">{error}</div>
+            </div>
+          ) : (
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={revenueTrendsData}
+                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis tickFormatter={(value) => `$${value >= 1000 ? (value/1000).toFixed(1) + 'k' : value}`} />
+                  <Tooltip formatter={(value) => [`$${value}`, `Revenue`]} />
+                  <Legend />
+                  <Line 
+                    type="monotone" 
+                    dataKey="total" 
+                    name="Total Revenue" 
+                    stroke="#8884d8" 
+                    activeDot={{ r: 8 }}
+                    strokeWidth={2}
+                  />
+                  <Line type="monotone" dataKey="memberships" name="Memberships" stroke="#82ca9d" />
+                  <Line type="monotone" dataKey="merchandise" name="Merchandise" stroke="#ffc658" />
+                  <Line type="monotone" dataKey="events" name="Events" stroke="#ff8042" />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
         <CardFooter className="flex justify-between text-sm text-muted-foreground">
           <span>Updated daily</span>
           <span className="flex items-center">
             <FileChartLine className="mr-1 h-4 w-4" />
-            Last updated: Today
+            Last updated: {lastUpdated || 'Loading...'}
           </span>
         </CardFooter>
       </Card>
