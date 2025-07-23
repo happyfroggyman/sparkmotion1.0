@@ -582,6 +582,7 @@ export type Database = {
           gym_id: string
           id: string
           start_date: string
+          type: string | null
         }
         Insert: {
           amount: number
@@ -589,6 +590,7 @@ export type Database = {
           gym_id: string
           id?: string
           start_date?: string
+          type?: string | null
         }
         Update: {
           amount?: number
@@ -596,6 +598,7 @@ export type Database = {
           gym_id?: string
           id?: string
           start_date?: string
+          type?: string | null
         }
         Relationships: []
       }

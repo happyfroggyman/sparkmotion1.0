@@ -18,11 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 
 // Revenue trends data will be fetched dynamically
 
-const MEMBERSHIP_REVENUE = [
-  { name: 'Monthly', value: 45 },
-  { name: 'Quarterly', value: 25 },
-  { name: 'Annual', value: 30 },
-];
+// Dynamic membership revenue data will be fetched from Supabase
 
 export function RevenueReport() {
   const [monthlyRevenue, setMonthlyRevenue] = useState<number>(0);
@@ -31,6 +27,7 @@ export function RevenueReport() {
   const [revenuePerStudent, setRevenuePerStudent] = useState<number>(0);
   const [revenuePerStudentChange, setRevenuePerStudentChange] = useState<string>('0%');
   const [revenueTrendsData, setRevenueTrendsData] = useState<any[]>([]);
+  const [membershipRevenueData, setMembershipRevenueData] = useState<any[]>([]);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +219,40 @@ export function RevenueReport() {
           };
         }));
 
+        // Fetch membership revenue by type for the current month
+        const { data: membershipTypeData, error: membershipTypeError } = await supabase
+          .from('memberships')
+          .select('amount, type')
+          .eq('gym_id', gymId)
+          .gte('start_date', currentMonthStart.toISOString())
+          .lte('start_date', currentMonthEnd.toISOString());
+
+        if (membershipTypeError) throw membershipTypeError;
+
+        // Calculate membership revenue percentages
+        const totalMembershipRevenue = (membershipTypeData || []).reduce((sum, m) => sum + Number(m.amount || 0), 0);
+        
+        const membershipPercentages = [
+          { 
+            name: 'Monthly', 
+            value: totalMembershipRevenue > 0 
+              ? Math.round((membershipTypeData?.filter(m => m.type === 'Monthly').reduce((sum, m) => sum + Number(m.amount || 0), 0) / totalMembershipRevenue) * 100) 
+              : 0 
+          },
+          { 
+            name: 'Quarterly', 
+            value: totalMembershipRevenue > 0 
+              ? Math.round((membershipTypeData?.filter(m => m.type === 'Quarterly').reduce((sum, m) => sum + Number(m.amount || 0), 0) / totalMembershipRevenue) * 100) 
+              : 0 
+          },
+          { 
+            name: 'Annual', 
+            value: totalMembershipRevenue > 0 
+              ? Math.round((membershipTypeData?.filter(m => m.type === 'Annual').reduce((sum, m) => sum + Number(m.amount || 0), 0) / totalMembershipRevenue) * 100) 
+              : 0 
+          },
+        ];
+
         // Update state
         setMonthlyRevenue(currentTotal);
         setMerchandiseSales(currentSalesTotal);
@@ -229,6 +260,7 @@ export function RevenueReport() {
         setRevenuePerStudent(currentRevenuePerStudent);
         setRevenuePerStudentChange(`${revenuePerStudentChangeText} vs last month`);
         setRevenueTrendsData(trendsData);
+        setMembershipRevenueData(membershipPercentages);
         setLastUpdated(new Date().toLocaleString());
 
       } catch (err) {
@@ -377,22 +409,35 @@ export function RevenueReport() {
             <CardDescription>Revenue by membership type</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={MEMBERSHIP_REVENUE}
-                  layout="vertical"
-                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis type="number" tickFormatter={(value) => `${value}%`} />
-                  <YAxis type="category" dataKey="name" />
-                  <Tooltip formatter={(value) => [`${value}%`, 'Percentage']} />
-                  <Legend />
-                  <Bar dataKey="value" name="Revenue %" fill="#8884d8" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {loading ? (
+              <div className="flex items-center justify-center h-64">
+                <div className="flex items-center space-x-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-sm">Loading membership data...</span>
+                </div>
+              </div>
+            ) : error ? (
+              <div className="flex items-center justify-center h-64">
+                <div className="text-sm text-destructive">{error}</div>
+              </div>
+            ) : (
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={membershipRevenueData}
+                    layout="vertical"
+                    margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis type="number" tickFormatter={(value) => `${value}%`} />
+                    <YAxis type="category" dataKey="name" />
+                    <Tooltip formatter={(value) => [`${value}%`, 'Percentage']} />
+                    <Legend />
+                    <Bar dataKey="value" name="Revenue %" fill="#8884d8" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
