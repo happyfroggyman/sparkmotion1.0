@@ -824,6 +824,39 @@ export type Database = {
           },
         ]
       }
+      ratings: {
+        Row: {
+          class_id: string | null
+          created_at: string
+          gym_id: string
+          id: string
+          instructor_rating: number
+          parent_id: string
+          satisfaction_rating: number
+          student_id: string
+        }
+        Insert: {
+          class_id?: string | null
+          created_at?: string
+          gym_id: string
+          id?: string
+          instructor_rating: number
+          parent_id: string
+          satisfaction_rating: number
+          student_id: string
+        }
+        Update: {
+          class_id?: string | null
+          created_at?: string
+          gym_id?: string
+          id?: string
+          instructor_rating?: number
+          parent_id?: string
+          satisfaction_rating?: number
+          student_id?: string
+        }
+        Relationships: []
+      }
       skills: {
         Row: {
           created_at: string | null

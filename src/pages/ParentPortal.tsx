@@ -8,6 +8,7 @@ import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import { ClassesTab } from "@/components/parent-portal/ClassesTab";
 import { StudentsTab } from "@/components/parent-portal/StudentsTab";
+import { RatingForm } from "@/components/parent-portal/RatingForm";
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
@@ -291,6 +292,7 @@ export default function ParentPortal() {
               
               <TabsContent value="progress" className="p-4 md:p-6">
                 <SkillProgress />
+                <RatingForm />
               </TabsContent>
               
               <TabsContent value="profile" className="p-4 md:p-6">
