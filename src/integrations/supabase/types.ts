@@ -1434,6 +1434,8 @@ export type Database = {
           gym_id: string | null
           id: string
           last_name: string
+          notification_preferences: Json | null
+          phone_number: string | null
           role: Database["public"]["Enums"]["user_role"]
         }
         Insert: {
@@ -1443,6 +1445,8 @@ export type Database = {
           gym_id?: string | null
           id: string
           last_name: string
+          notification_preferences?: Json | null
+          phone_number?: string | null
           role: Database["public"]["Enums"]["user_role"]
         }
         Update: {
@@ -1452,6 +1456,8 @@ export type Database = {
           gym_id?: string | null
           id?: string
           last_name?: string
+          notification_preferences?: Json | null
+          phone_number?: string | null
           role?: Database["public"]["Enums"]["user_role"]
         }
         Relationships: [

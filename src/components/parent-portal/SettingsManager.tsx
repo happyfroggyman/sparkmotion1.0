@@ -64,7 +64,7 @@ export function SettingsManager() {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['user-profile', user?.id]);
+      queryClient.invalidateQueries({ queryKey: ['user-profile', user?.id] });
       setEditProfileOpen(false);
       toast({
         title: "Success",
@@ -130,7 +130,7 @@ export function SettingsManager() {
         <p className="text-destructive">Error loading profile: {profileError.message}</p>
         <Button 
           variant="outline" 
-          onClick={() => queryClient.invalidateQueries(['user-profile', user?.id])}
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['user-profile', user?.id] })}
           className="mt-4"
         >
           Retry

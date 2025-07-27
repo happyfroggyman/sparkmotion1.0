@@ -9,6 +9,7 @@ import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import { ClassesTab } from "@/components/parent-portal/ClassesTab";
 import { StudentsTab } from "@/components/parent-portal/StudentsTab";
 import { RatingForm } from "@/components/parent-portal/RatingForm";
+import { SettingsManager } from "@/components/parent-portal/SettingsManager";
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
@@ -260,7 +261,7 @@ export default function ParentPortal() {
           )}
 
           <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className={`${isMobile ? 'flex flex-col h-auto space-x-0 space-y-1 p-1' : 'grid grid-cols-7'} md:w-fit w-full`}>
+            <TabsList className={`${isMobile ? 'flex flex-col h-auto space-x-0 space-y-1 p-1' : 'grid grid-cols-8'} md:w-fit w-full`}>
               <TabsTrigger value="dashboard" className={isMobile ? 'w-full justify-start' : ''}>Dashboard</TabsTrigger>
               <TabsTrigger value="enrollment" className={isMobile ? 'w-full justify-start' : ''}>Enrollment</TabsTrigger>
               <TabsTrigger value="classes" className={isMobile ? 'w-full justify-start' : ''}>Classes / Events</TabsTrigger>
@@ -268,6 +269,7 @@ export default function ParentPortal() {
               <TabsTrigger value="payments" className={isMobile ? 'w-full justify-start' : ''}>Payments</TabsTrigger>
               <TabsTrigger value="progress" className={isMobile ? 'w-full justify-start' : ''}>Progress</TabsTrigger>
               <TabsTrigger value="profile" className={isMobile ? 'w-full justify-start' : ''}>Profile</TabsTrigger>
+              <TabsTrigger value="settings" className={isMobile ? 'w-full justify-start' : ''}>Settings</TabsTrigger>
             </TabsList>
             
             <Card className="mt-6">
@@ -298,6 +300,10 @@ export default function ParentPortal() {
               
               <TabsContent value="profile" className="p-4 md:p-6">
                 <ProfileManager />
+              </TabsContent>
+              
+              <TabsContent value="settings" className="p-4 md:p-6">
+                <SettingsManager />
               </TabsContent>
             </Card>
           </Tabs>
