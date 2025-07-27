@@ -536,6 +536,126 @@ export function PerformanceReport() {
     retry: 1,
   });
 
+  const { data: milestoneData, isLoading: milestonesLoading, error: milestonesError } = useQuery({
+    queryKey: ['milestoneProgress', gymId],
+    queryFn: async () => {
+      if (!gymId) {
+        console.error('No gym ID available for milestone progress query');
+        throw new Error('No gym ID available');
+      }
+
+      console.log('Querying milestone progress for gym:', gymId);
+      
+      const now = new Date();
+      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
+
+      console.log('Milestone progress date range - Current month:', currentMonth);
+
+      // 1. Strength Program Completion: % of Advanced students in strength classes
+      const { data: allStudents, error: studentsError } = await supabase
+        .from('students')
+        .select('id, skill_level')
+        .eq('gym_id', gymId);
+
+      if (studentsError) {
+        console.error('Students query error:', studentsError);
+        throw new Error(`Failed to fetch students: ${studentsError.message}`);
+      }
+
+      const advancedStudents = allStudents?.filter(s => s.skill_level?.toLowerCase() === 'advanced') || [];
+      const strengthCompletion = allStudents?.length > 0 ? (advancedStudents.length / allStudents.length) * 100 : 0;
+
+      console.log('Strength completion calculation:', {
+        totalStudents: allStudents?.length,
+        advancedStudents: advancedStudents.length,
+        strengthCompletion
+      });
+
+      // 2. Flexibility Targets: % of students with high satisfaction ratings (proxy for improvement)
+      const { data: allRatings, error: ratingsError } = await supabase
+        .from('ratings')
+        .select('satisfaction_rating')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${currentMonth}-01`)
+        .lt('created_at', `${currentMonth}-32`);
+
+      if (ratingsError) {
+        console.error('Ratings query error:', ratingsError);
+        throw new Error(`Failed to fetch ratings: ${ratingsError.message}`);
+      }
+
+      const highSatisfactionRatings = allRatings?.filter(r => r.satisfaction_rating >= 4.0) || [];
+      const flexibilityTargets = allRatings?.length > 0 ? (highSatisfactionRatings.length / allRatings.length) * 100 : 0;
+
+      console.log('Flexibility targets calculation:', {
+        totalRatings: allRatings?.length,
+        highSatisfactionRatings: highSatisfactionRatings.length,
+        flexibilityTargets
+      });
+
+      // 3. Advanced Techniques: % of enrollments in advanced-level classes
+      const { data: allEnrollments, error: enrollmentsError } = await supabase
+        .from('enrollments')
+        .select('id, class_id, end_date')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${currentMonth}-01`)
+        .lt('created_at', `${currentMonth}-32`);
+
+      if (enrollmentsError) {
+        console.error('Enrollments query error:', enrollmentsError);
+        throw new Error(`Failed to fetch enrollments: ${enrollmentsError.message}`);
+      }
+
+      const { data: advancedClasses, error: classesError } = await supabase
+        .from('classes')
+        .select('id')
+        .eq('gym_id', gymId)
+        .ilike('name', '%advanced%');
+
+      if (classesError) {
+        console.error('Classes query error:', classesError);
+        throw new Error(`Failed to fetch classes: ${classesError.message}`);
+      }
+
+      const advancedClassIds = advancedClasses?.map(c => c.id) || [];
+      const advancedEnrollments = allEnrollments?.filter(e => advancedClassIds.includes(e.class_id)) || [];
+      const advancedTechniques = allEnrollments?.length > 0 ? (advancedEnrollments.length / allEnrollments.length) * 100 : 0;
+
+      console.log('Advanced techniques calculation:', {
+        totalEnrollments: allEnrollments?.length,
+        advancedClassIds: advancedClassIds.length,
+        advancedEnrollments: advancedEnrollments.length,
+        advancedTechniques
+      });
+
+      // 4. Attendance Goals: % of enrollments with end_date indicating completion
+      const completedEnrollments = allEnrollments?.filter(e => {
+        // Consider enrollment complete if it has an end_date in the past
+        return e.end_date && new Date(e.end_date) < now;
+      }) || [];
+      
+      const attendanceGoals = allEnrollments?.length > 0 ? (completedEnrollments.length / allEnrollments.length) * 100 : 0;
+
+      console.log('Attendance goals calculation:', {
+        totalEnrollments: allEnrollments?.length,
+        completedEnrollments: completedEnrollments.length,
+        attendanceGoals
+      });
+
+      const milestones = {
+        strengthCompletion: Math.round(strengthCompletion),
+        flexibilityTargets: Math.round(flexibilityTargets),
+        advancedTechniques: Math.round(advancedTechniques),
+        attendanceGoals: Math.round(attendanceGoals)
+      };
+
+      console.log('Final milestone data:', milestones);
+      return milestones;
+    },
+    enabled: !!gymId,
+    retry: 1,
+  });
+
   const renderSatisfactionCard = () => {
     if (satisfactionLoading) {
       return (
@@ -847,34 +967,48 @@ export function PerformanceReport() {
           <CardDescription>Key performance indicators</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-sm font-medium">Strength Program Completion</span>
-              <span className="text-sm font-medium">75%</span>
+          {milestonesLoading ? (
+            <div className="text-center py-8">
+              <div className="text-lg font-medium">Loading milestone data...</div>
+              <p className="text-sm text-muted-foreground">Fetching performance indicators...</p>
             </div>
-            <Progress value={75} className="h-2" indicatorClassName="bg-blue-500" />
-          </div>
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-sm font-medium">Flexibility Targets</span>
-              <span className="text-sm font-medium">82%</span>
+          ) : milestonesError ? (
+            <div className="text-center py-8">
+              <div className="text-lg font-medium text-destructive">Error loading data</div>
+              <p className="text-sm text-destructive">Failed to load milestone progress data</p>
             </div>
-            <Progress value={82} className="h-2" indicatorClassName="bg-green-500" />
-          </div>
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-sm font-medium">Advanced Techniques</span>
-              <span className="text-sm font-medium">60%</span>
-            </div>
-            <Progress value={60} className="h-2" indicatorClassName="bg-purple-500" />
-          </div>
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-sm font-medium">Attendance Goals</span>
-              <span className="text-sm font-medium">90%</span>
-            </div>
-            <Progress value={90} className="h-2" indicatorClassName="bg-amber-500" />
-          </div>
+          ) : (
+            <>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium">Strength Program Completion</span>
+                  <span className="text-sm font-medium">{milestoneData?.strengthCompletion || 0}%</span>
+                </div>
+                <Progress value={milestoneData?.strengthCompletion || 0} className="h-2" indicatorClassName="bg-blue-500" />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium">Flexibility Targets</span>
+                  <span className="text-sm font-medium">{milestoneData?.flexibilityTargets || 0}%</span>
+                </div>
+                <Progress value={milestoneData?.flexibilityTargets || 0} className="h-2" indicatorClassName="bg-green-500" />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium">Advanced Techniques</span>
+                  <span className="text-sm font-medium">{milestoneData?.advancedTechniques || 0}%</span>
+                </div>
+                <Progress value={milestoneData?.advancedTechniques || 0} className="h-2" indicatorClassName="bg-purple-500" />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium">Attendance Goals</span>
+                  <span className="text-sm font-medium">{milestoneData?.attendanceGoals || 0}%</span>
+                </div>
+                <Progress value={milestoneData?.attendanceGoals || 0} className="h-2" indicatorClassName="bg-amber-500" />
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
