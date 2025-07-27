@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { v4 as uuidv4 } from 'uuid';
 
 export interface Message {
   id: string;
@@ -10,7 +11,16 @@ export interface Message {
   content: string;
   read: boolean;
   created_at: string;
+  thread_id: string;
+  parent_id: string | null;
   sender_name?: string;
+  recipient_name?: string;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  role: string;
 }
 
 interface MessageContextType {
@@ -18,9 +28,14 @@ interface MessageContextType {
   unreadCount: number;
   loading: boolean;
   error: string | null;
+  selectedThreadId: string | null;
+  setSelectedThreadId: (threadId: string | null) => void;
+  availableUsers: User[];
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
-  sendMessage: (recipientId: string, content: string) => Promise<void>;
+  sendMessage: (recipientId: string, content: string, threadId?: string) => Promise<void>;
+  getThreadMessages: (threadId: string) => Message[];
+  getUserThreads: () => { [threadId: string]: Message[] };
 }
 
 const MessageContext = createContext<MessageContextType | undefined>(undefined);
@@ -31,17 +46,36 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
+  const [availableUsers, setAvailableUsers] = useState<User[]>([]);
 
   useEffect(() => {
-    const fetchMessages = async () => {
-      if (!user?.id) return;
+    const fetchData = async () => {
+      if (!user?.id || !user.user_metadata?.gym_id) return;
 
       setLoading(true);
       setError(null);
 
       try {
-        // Fetch messages where user is recipient
-        const { data: messagesData, error: fetchError } = await supabase
+        // Fetch available users in the same gym (excluding current user)
+        const { data: usersData, error: usersError } = await supabase
+          .from('users')
+          .select('id, first_name, last_name, role')
+          .eq('gym_id', user.user_metadata.gym_id)
+          .neq('id', user.id);
+
+        if (usersError) {
+          console.error('Error fetching users:', usersError);
+        } else {
+          setAvailableUsers(usersData?.map(u => ({
+            id: u.id,
+            name: `${u.first_name} ${u.last_name}`,
+            role: u.role,
+          })) || []);
+        }
+
+        // Fetch messages where user is either sender or recipient
+        const { data: messagesData, error: messagesError } = await supabase
           .from('messages')
           .select(`
             id,
@@ -49,32 +83,43 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
             recipient_id,
             content,
             read,
-            created_at
+            created_at,
+            thread_id,
+            parent_id
           `)
-          .eq('recipient_id', user.id)
+          .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
           .order('created_at', { ascending: false });
 
-        if (fetchError) throw fetchError;
+        if (messagesError) throw messagesError;
 
-        // Fetch sender information separately to avoid join issues
+        // Fetch sender and recipient information separately
         const formattedMessages = [];
         if (messagesData) {
           for (const msg of messagesData) {
+            // Get sender info
             const { data: senderData } = await supabase
               .from('users')
               .select('first_name, last_name')
               .eq('id', msg.sender_id)
               .single();
 
+            // Get recipient info
+            const { data: recipientData } = await supabase
+              .from('users')
+              .select('first_name, last_name')
+              .eq('id', msg.recipient_id)
+              .single();
+
             formattedMessages.push({
               ...msg,
               sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
+              recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}` : 'Unknown User',
             });
           }
         }
 
         setMessages(formattedMessages);
-        setUnreadCount(formattedMessages.filter(m => !m.read).length);
+        setUnreadCount(formattedMessages.filter(m => !m.read && m.recipient_id === user.id).length);
       } catch (err) {
         console.error('Error fetching messages:', err);
         setError('Failed to load messages');
@@ -83,9 +128,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     };
 
-    fetchMessages();
+    fetchData();
 
-    // Set up real-time subscription for new messages
+    // Set up real-time subscription
     const subscription = supabase
       .channel('message_changes')
       .on(
@@ -94,10 +139,10 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           event: '*', 
           schema: 'public', 
           table: 'messages',
-          filter: `recipient_id=eq.${user?.id}`
+          filter: `or(sender_id.eq.${user?.id},recipient_id.eq.${user?.id})`
         },
         () => {
-          fetchMessages();
+          fetchData();
         }
       )
       .subscribe();
@@ -105,7 +150,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       subscription.unsubscribe();
     };
-  }, [user?.id]);
+  }, [user?.id, user?.user_metadata?.gym_id]);
 
   const markAsRead = async (id: string) => {
     if (!user?.id) return;
@@ -134,7 +179,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const markAllAsRead = async () => {
     if (!user?.id) return;
 
-    const unreadMessages = messages.filter(m => !m.read);
+    const unreadMessages = messages.filter(m => !m.read && m.recipient_id === user.id);
     if (unreadMessages.length === 0) return;
 
     try {
@@ -147,7 +192,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (error) throw error;
 
       setMessages(prev => 
-        prev.map(msg => ({ ...msg, read: true }))
+        prev.map(msg => 
+          msg.recipient_id === user.id ? { ...msg, read: true } : msg
+        )
       );
       setUnreadCount(0);
     } catch (err) {
@@ -156,25 +203,63 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const sendMessage = async (recipientId: string, content: string) => {
+  const sendMessage = async (recipientId: string, content: string, threadId?: string) => {
     if (!user?.id || !content.trim()) return;
 
     try {
-      const { error } = await supabase
+      const messageData = {
+        sender_id: user.id,
+        recipient_id: recipientId,
+        content: content.trim(),
+        gym_id: user.user_metadata?.gym_id,
+        thread_id: threadId || uuidv4(),
+      };
+
+      const { data, error } = await supabase
         .from('messages')
-        .insert({
-          sender_id: user.id,
-          recipient_id: recipientId,
-          content: content.trim(),
-          gym_id: user.user_metadata?.gym_id,
-        });
+        .insert(messageData)
+        .select()
+        .single();
 
       if (error) throw error;
+
+      // Add sender info to the new message
+      const newMessage = {
+        ...data,
+        sender_name: `${user.user_metadata?.first_name || ''} ${user.user_metadata?.last_name || ''}`.trim(),
+        recipient_name: availableUsers.find(u => u.id === recipientId)?.name || 'Unknown User',
+      };
+
+      setMessages(prev => [newMessage, ...prev]);
     } catch (err) {
       console.error('Error sending message:', err);
       setError('Failed to send message');
       throw err;
     }
+  };
+
+  const getThreadMessages = (threadId: string): Message[] => {
+    return messages
+      .filter(msg => msg.thread_id === threadId)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  };
+
+  const getUserThreads = (): { [threadId: string]: Message[] } => {
+    const threads: { [threadId: string]: Message[] } = {};
+    
+    messages.forEach(msg => {
+      if (!threads[msg.thread_id]) {
+        threads[msg.thread_id] = [];
+      }
+      threads[msg.thread_id].push(msg);
+    });
+
+    // Sort messages within each thread by timestamp
+    Object.keys(threads).forEach(threadId => {
+      threads[threadId].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    });
+
+    return threads;
   };
 
   return (
@@ -183,9 +268,14 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       unreadCount, 
       loading,
       error,
+      selectedThreadId,
+      setSelectedThreadId,
+      availableUsers,
       markAsRead, 
       markAllAsRead, 
-      sendMessage 
+      sendMessage,
+      getThreadMessages,
+      getUserThreads
     }}>
       {children}
     </MessageContext.Provider>

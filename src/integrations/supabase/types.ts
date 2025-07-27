@@ -657,27 +657,33 @@ export type Database = {
           created_at: string
           gym_id: string | null
           id: string
+          parent_id: string | null
           read: boolean
           recipient_id: string
           sender_id: string
+          thread_id: string | null
         }
         Insert: {
           content: string
           created_at?: string
           gym_id?: string | null
           id?: string
+          parent_id?: string | null
           read?: boolean
           recipient_id: string
           sender_id: string
+          thread_id?: string | null
         }
         Update: {
           content?: string
           created_at?: string
           gym_id?: string | null
           id?: string
+          parent_id?: string | null
           read?: boolean
           recipient_id?: string
           sender_id?: string
+          thread_id?: string | null
         }
         Relationships: [
           {
@@ -685,6 +691,13 @@ export type Database = {
             columns: ["gym_id"]
             isOneToOne: false
             referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
             referencedColumns: ["id"]
           },
         ]
