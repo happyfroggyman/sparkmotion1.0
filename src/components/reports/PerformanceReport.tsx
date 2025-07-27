@@ -389,6 +389,153 @@ export function PerformanceReport() {
     retry: 1,
   });
 
+  const { data: skillMetricsData, isLoading: skillMetricsLoading, error: skillMetricsError } = useQuery({
+    queryKey: ['studentSkillMetrics', gymId],
+    queryFn: async () => {
+      if (!gymId) {
+        console.error('No gym ID available for skill metrics query');
+        throw new Error('No gym ID available');
+      }
+
+      console.log('Querying student skill metrics for gym:', gymId);
+      
+      const now = new Date();
+      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
+      const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3).toISOString().slice(0, 7); // e.g., '2025-04'
+
+      console.log('Skill metrics date ranges - Current month:', currentMonth, 'Three months ago:', threeMonthsAgo);
+
+      // Get current month enrollments
+      const { data: currentEnrollments, error: currentEnrollError } = await supabase
+        .from('enrollments')
+        .select('student_id')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${currentMonth}-01`)
+        .lt('created_at', `${currentMonth}-32`);
+      
+      if (currentEnrollError) {
+        console.error('Current month enrollments query error:', currentEnrollError);
+        throw new Error(`Failed to fetch current month enrollments: ${currentEnrollError.message}`);
+      }
+
+      console.log('Current month enrollments for skill metrics:', currentEnrollments);
+
+      // Get three months ago enrollments
+      const { data: pastEnrollments, error: pastEnrollError } = await supabase
+        .from('enrollments')
+        .select('student_id')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${threeMonthsAgo}-01`)
+        .lt('created_at', `${threeMonthsAgo}-32`);
+      
+      if (pastEnrollError) {
+        console.error('Past month enrollments query error:', pastEnrollError);
+        throw new Error(`Failed to fetch past month enrollments: ${pastEnrollError.message}`);
+      }
+
+      console.log('Past month enrollments for skill metrics:', pastEnrollments);
+
+      // Get unique student IDs
+      const currentStudentIds = [...new Set(currentEnrollments?.map(e => e.student_id) || [])];
+      const pastStudentIds = [...new Set(pastEnrollments?.map(e => e.student_id) || [])];
+
+      console.log('Current student IDs:', currentStudentIds);
+      console.log('Past student IDs:', pastStudentIds);
+
+      // Get students with their skill levels
+      const { data: currentStudents, error: currentStudentsError } = await supabase
+        .from('students')
+        .select('skill_level')
+        .in('id', currentStudentIds);
+
+      if (currentStudentsError) {
+        console.error('Current students query error:', currentStudentsError);
+        throw new Error(`Failed to fetch current students: ${currentStudentsError.message}`);
+      }
+
+      const { data: pastStudents, error: pastStudentsError } = await supabase
+        .from('students')
+        .select('skill_level')
+        .in('id', pastStudentIds);
+
+      if (pastStudentsError) {
+        console.error('Past students query error:', pastStudentsError);
+        throw new Error(`Failed to fetch past students: ${pastStudentsError.message}`);
+      }
+
+      console.log('Current students skill data:', currentStudents);
+      console.log('Past students skill data:', pastStudents);
+
+      // Map skill level to metric scores
+      const mapSkillToMetric = (skillLevel: string | null) => {
+        switch (skillLevel?.toLowerCase()) {
+          case 'beginner':
+          case 'beginners':
+            return { Technique: 60, Strength: 50, Flexibility: 70, Endurance: 40, Focus: 65, Teamwork: 55 };
+          case 'intermediate':
+            return { Technique: 80, Strength: 75, Flexibility: 85, Endurance: 70, Focus: 80, Teamwork: 75 };
+          case 'advanced':
+            return { Technique: 95, Strength: 90, Flexibility: 95, Endurance: 85, Focus: 90, Teamwork: 85 };
+          default:
+            return { Technique: 50, Strength: 50, Flexibility: 50, Endurance: 50, Focus: 50, Teamwork: 50 };
+        }
+      };
+
+      // Calculate averages for current period
+      const currentMetrics = { Technique: 0, Strength: 0, Flexibility: 0, Endurance: 0, Focus: 0, Teamwork: 0 };
+      const currentCount = currentStudents?.length || 0;
+
+      currentStudents?.forEach(student => {
+        const metrics = mapSkillToMetric(student.skill_level);
+        Object.keys(metrics).forEach(key => {
+          currentMetrics[key] += metrics[key];
+        });
+      });
+
+      // Average the current metrics
+      Object.keys(currentMetrics).forEach(key => {
+        currentMetrics[key] = currentCount > 0 ? currentMetrics[key] / currentCount : 0;
+      });
+
+      // Calculate averages for past period
+      const pastMetrics = { Technique: 0, Strength: 0, Flexibility: 0, Endurance: 0, Focus: 0, Teamwork: 0 };
+      const pastCount = pastStudents?.length || 0;
+
+      pastStudents?.forEach(student => {
+        const metrics = mapSkillToMetric(student.skill_level);
+        Object.keys(metrics).forEach(key => {
+          pastMetrics[key] += metrics[key];
+        });
+      });
+
+      // Average the past metrics
+      Object.keys(pastMetrics).forEach(key => {
+        pastMetrics[key] = pastCount > 0 ? pastMetrics[key] / pastCount : 0;
+      });
+
+      const skillMetrics = [
+        { subject: 'Technique', A: Math.round(currentMetrics.Technique), B: Math.round(pastMetrics.Technique), fullMark: 100 },
+        { subject: 'Strength', A: Math.round(currentMetrics.Strength), B: Math.round(pastMetrics.Strength), fullMark: 100 },
+        { subject: 'Flexibility', A: Math.round(currentMetrics.Flexibility), B: Math.round(pastMetrics.Flexibility), fullMark: 100 },
+        { subject: 'Endurance', A: Math.round(currentMetrics.Endurance), B: Math.round(pastMetrics.Endurance), fullMark: 100 },
+        { subject: 'Focus', A: Math.round(currentMetrics.Focus), B: Math.round(pastMetrics.Focus), fullMark: 100 },
+        { subject: 'Teamwork', A: Math.round(currentMetrics.Teamwork), B: Math.round(pastMetrics.Teamwork), fullMark: 100 },
+      ];
+
+      console.log('Calculated skill metrics:', {
+        currentMetrics,
+        pastMetrics,
+        skillMetrics,
+        currentCount,
+        pastCount
+      });
+
+      return skillMetrics;
+    },
+    enabled: !!gymId,
+    retry: 1,
+  });
+
   const renderSatisfactionCard = () => {
     if (satisfactionLoading) {
       return (
@@ -662,19 +809,35 @@ export function PerformanceReport() {
           <CardDescription>Current vs Target Skills</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="80%" data={SKILL_METRICS}>
-                <PolarGrid />
-                <PolarAngleAxis dataKey="subject" />
-                <PolarRadiusAxis domain={[0, 100]} />
-                <Radar name="Current Level" dataKey="A" stroke="#8884d8" fill="#8884d8" fillOpacity={0.6} />
-                <Radar name="3 Months Ago" dataKey="B" stroke="#82ca9d" fill="#82ca9d" fillOpacity={0.6} />
-                <Legend />
-                <Tooltip />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
+          {skillMetricsLoading ? (
+            <div className="h-80 flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-lg font-medium">Loading skill metrics...</div>
+                <p className="text-sm text-muted-foreground">Fetching student skill data...</p>
+              </div>
+            </div>
+          ) : skillMetricsError ? (
+            <div className="h-80 flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-lg font-medium text-destructive">Error loading data</div>
+                <p className="text-sm text-destructive">Failed to load skill metrics data</p>
+              </div>
+            </div>
+          ) : (
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart cx="50%" cy="50%" outerRadius="80%" data={skillMetricsData || SKILL_METRICS}>
+                  <PolarGrid />
+                  <PolarAngleAxis dataKey="subject" />
+                  <PolarRadiusAxis domain={[0, 100]} />
+                  <Radar name="Current Level" dataKey="A" stroke="#8884d8" fill="#8884d8" fillOpacity={0.6} />
+                  <Radar name="3 Months Ago" dataKey="B" stroke="#82ca9d" fill="#82ca9d" fillOpacity={0.6} />
+                  <Legend />
+                  <Tooltip />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
       </Card>
 
