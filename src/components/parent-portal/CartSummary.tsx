@@ -91,11 +91,6 @@ export const CartSummary = () => {
                     For: {getStudentName(item.studentId)}
                   </p>
                 )}
-                {item.type === 'class' && !item.studentId && (
-                  <p className="text-sm text-orange-600">
-                    Child not selected
-                  </p>
-                )}
               </div>
               <div className="flex items-center gap-2 ml-2">
                 <span className="font-semibold">${item.price.toFixed(2)}</span>
