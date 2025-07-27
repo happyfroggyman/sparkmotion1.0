@@ -78,17 +78,18 @@ export function SkillProgress() {
   // Fetch initial data
   useEffect(() => {
     const fetchInitialData = async () => {
-      if (!profile?.gym_id) return;
+      if (!profile?.gym_id || !user?.id) return;
 
       setLoading(true);
       setError(null);
 
       try {
-        // Fetch students from the parent's gym
+        // Fetch students associated with the current parent (filter by parent_id)
         const { data: studentsData, error: studentsError } = await supabase
           .from('students')
           .select('id, first_name, last_name')
-          .eq('gym_id', profile.gym_id);
+          .eq('gym_id', profile.gym_id)
+          .eq('parent_id', user.id);
 
         if (studentsError) throw studentsError;
 
