@@ -14,6 +14,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
   const { user, profile } = useAuth();
   const [activeEnrollments, setActiveEnrollments] = useState<number>(0);
   const [studentsCount, setStudentsCount] = useState<number>(0);
+  const [upcomingClasses, setUpcomingClasses] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +36,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
         if (studentError) throw studentError;
         setStudentsCount(studentCount || 0);
 
-        // Fetch students data for enrollment counting
+        // Fetch students data for enrollment and class counting
         const { data: studentData, error: studentDataError } = await supabase
           .from('students')
           .select('id')
@@ -49,7 +50,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
           const today = new Date();
 
           // Count active enrollments for these students
-          const { count, error: enrollmentError } = await supabase
+          const { count: enrollmentCount, error: enrollmentError } = await supabase
             .from('enrollments')
             .select('*', { count: 'exact', head: true })
             .in('student_id', studentIds)
@@ -57,15 +58,70 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             .or(`end_date.is.null,end_date.gte.${today.toISOString()}`);
 
           if (enrollmentError) throw enrollmentError;
-          setActiveEnrollments(count || 0);
+          setActiveEnrollments(enrollmentCount || 0);
+
+          // Calculate start and end of current week (Sunday to Saturday)
+          const now = new Date();
+          const startOfWeek = new Date(now);
+          startOfWeek.setDate(now.getDate() - now.getDay());
+          startOfWeek.setHours(0, 0, 0, 0);
+          
+          const endOfWeek = new Date(startOfWeek);
+          endOfWeek.setDate(startOfWeek.getDate() + 6);
+          endOfWeek.setHours(23, 59, 59, 999);
+
+          // Get current day names for the week
+          const weekDays = [];
+          for (let i = 0; i < 7; i++) {
+            const day = new Date(startOfWeek);
+            day.setDate(startOfWeek.getDate() + i);
+            weekDays.push(day.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase());
+          }
+
+          // Get active enrollments with class details
+          const { data: enrollmentsWithClasses, error: enrollmentsWithClassesError } = await supabase
+            .from('enrollments')
+            .select(`
+              id,
+              classes!inner(
+                id,
+                name,
+                day_of_week,
+                start_time,
+                end_time
+              )
+            `)
+            .in('student_id', studentIds)
+            .lte('start_date', today.toISOString())
+            .or(`end_date.is.null,end_date.gte.${today.toISOString()}`);
+
+          if (enrollmentsWithClassesError) throw enrollmentsWithClassesError;
+
+          // Count classes happening this week
+          let weeklyClassCount = 0;
+          if (enrollmentsWithClasses) {
+            enrollmentsWithClasses.forEach((enrollment: any) => {
+              const classData = enrollment.classes;
+              if (classData && classData.day_of_week) {
+                const classDayLower = classData.day_of_week.toLowerCase();
+                if (weekDays.includes(classDayLower)) {
+                  weeklyClassCount++;
+                }
+              }
+            });
+          }
+
+          setUpcomingClasses(weeklyClassCount);
         } else {
           setActiveEnrollments(0);
+          setUpcomingClasses(0);
         }
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
         setError('Failed to load dashboard data');
         setActiveEnrollments(0);
         setStudentsCount(0);
+        setUpcomingClasses(0);
       } finally {
         setLoading(false);
       }
@@ -203,9 +259,15 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             <GraduationCap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">5</div>
+            {loading ? (
+              <div className="text-2xl font-bold">...</div>
+            ) : error ? (
+              <div className="text-2xl font-bold text-destructive">--</div>
+            ) : (
+              <div className="text-2xl font-bold">{upcomingClasses}</div>
+            )}
             <p className="text-xs text-muted-foreground">
-              This week
+              {error ? 'Error loading data' : 'This week'}
             </p>
           </CardContent>
         </Card>
