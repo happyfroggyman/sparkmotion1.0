@@ -10,11 +10,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export function ProfileManager() {
   const { user, profile } = useAuth();
+  const queryClient = useQueryClient();
   const [edit, setEdit] = useState<Record<string, boolean>>({});
+  const [selectedPolicy, setSelectedPolicy] = useState<any>(null);
   
   // Mock family data
   const familyData = {
@@ -61,37 +66,44 @@ export function ProfileManager() {
     ]
   };
   
-  // Mock policy data
-  const policyData = [
-    {
-      id: "policy1",
-      title: "General Terms & Conditions",
-      accepted: true,
-      acceptedDate: "2023-03-15",
-      required: true
+  // Fetch policies from Supabase
+  const { data: policies = [], isLoading: loadingPolicies, error: policiesError } = useQuery({
+    queryKey: ['policies', user?.user_metadata?.gym_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('policies')
+        .select('*')
+        .eq('gym_id', user?.user_metadata?.gym_id);
+      if (error) throw error;
+      return data || [];
     },
-    {
-      id: "policy2",
-      title: "Liability Waiver",
-      accepted: true,
-      acceptedDate: "2023-03-15",
-      required: true
+    enabled: !!user?.user_metadata?.gym_id,
+  });
+
+  // Mutation to accept a policy
+  const acceptMutation = useMutation({
+    mutationFn: async (policyId: string) => {
+      const policy = policies.find(p => p.id === policyId);
+      const currentAccepted = policy?.accepted_by as Record<string, boolean> || {};
+      const updatedAcceptedBy = {
+        ...currentAccepted,
+        [user?.id]: true
+      };
+      
+      const { data, error } = await supabase
+        .from('policies')
+        .update({ accepted_by: updatedAcceptedBy })
+        .eq('id', policyId)
+        .eq('gym_id', user?.user_metadata?.gym_id)
+        .select();
+      if (error) throw error;
+      return data;
     },
-    {
-      id: "policy3",
-      title: "Photo & Video Release",
-      accepted: false,
-      acceptedDate: null,
-      required: false
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['policies', user?.user_metadata?.gym_id] });
+      setSelectedPolicy(null);
     },
-    {
-      id: "policy4",
-      title: "COVID-19 Guidelines",
-      accepted: true,
-      acceptedDate: "2023-03-15",
-      required: true
-    }
-  ];
+  });
   
   // Toggle edit mode for a specific section
   const toggleEdit = (section: string) => {
@@ -358,54 +370,105 @@ export function ProfileManager() {
             </CardHeader>
             <CardContent>
               <div className="space-y-6">
-                {policyData.map((policy) => (
-                  <div key={policy.id} className="border rounded-md p-4">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h3 className="font-medium">{policy.title}</h3>
-                        {policy.required && (
-                          <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded mt-1 inline-block">
-                            Required
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center">
-                        {policy.accepted ? (
-                          <div className="flex items-center text-green-600">
-                            <Check className="h-4 w-4 mr-1" />
-                            <span className="text-sm">Accepted</span>
+                {loadingPolicies ? (
+                  <p>Loading policies...</p>
+                ) : policiesError ? (
+                  <p className="text-red-500">Error loading policies: {policiesError.message}</p>
+                ) : policies.length === 0 ? (
+                  <p>No policies to review</p>
+                ) : (
+                  policies.map((policy) => {
+                    const acceptedBy = policy.accepted_by as Record<string, boolean> || {};
+                    const isAccepted = acceptedBy[user?.id];
+                    return (
+                      <div key={policy.id} className="border rounded-md p-4">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <h3 className="font-medium">{policy.title}</h3>
                           </div>
-                        ) : (
-                          <div className="flex items-center text-amber-600">
-                            <AlertTriangle className="h-4 w-4 mr-1" />
-                            <span className="text-sm">Not Accepted</span>
+                          <div className="flex items-center">
+                            {isAccepted ? (
+                              <div className="flex items-center text-green-600">
+                                <Check className="h-4 w-4 mr-1" />
+                                <span className="text-sm">Accepted</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center text-amber-600">
+                                <AlertTriangle className="h-4 w-4 mr-1" />
+                                <span className="text-sm">Not Accepted</span>
+                              </div>
+                            )}
                           </div>
+                        </div>
+                        
+                        {isAccepted && (
+                          <p className="text-xs text-muted-foreground mt-2">
+                            Accepted on {new Date(policy.uploaded_at).toLocaleDateString()}
+                          </p>
                         )}
+                        
+                        <div className="mt-4 flex justify-between items-center">
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => setSelectedPolicy(policy)}
+                          >
+                            View Policy
+                          </Button>
+                          
+                          {!isAccepted && (
+                            <Button 
+                              size="sm"
+                              onClick={() => acceptMutation.mutate(policy.id)}
+                              disabled={acceptMutation.isPending}
+                            >
+                              {acceptMutation.isPending ? 'Accepting...' : 'Accept'}
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    
-                    {policy.acceptedDate && (
-                      <p className="text-xs text-muted-foreground mt-2">
-                        Accepted on {new Date(policy.acceptedDate).toLocaleDateString()}
-                      </p>
-                    )}
-                    
-                    <div className="mt-4 flex justify-between items-center">
-                      <Button variant="outline" size="sm">
-                        View Policy
-                      </Button>
-                      
-                      {!policy.accepted && (
-                        <Button size="sm">
-                          Accept
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                    );
+                  })
+                )}
               </div>
             </CardContent>
           </Card>
+
+          {/* Policy Viewing Dialog */}
+          <Dialog open={!!selectedPolicy} onOpenChange={() => setSelectedPolicy(null)}>
+            <DialogContent className="max-w-4xl max-h-[80vh]">
+              <DialogHeader>
+                <DialogTitle>{selectedPolicy?.title}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <iframe
+                  src={`https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/policies/${selectedPolicy?.file_path}`}
+                  width="100%"
+                  height="400"
+                  title={selectedPolicy?.title}
+                  className="border rounded"
+                />
+                <p><strong>Uploaded:</strong> {selectedPolicy && new Date(selectedPolicy.uploaded_at).toLocaleDateString()}</p>
+                <p><strong>Accepted By:</strong> {selectedPolicy && Object.keys((selectedPolicy.accepted_by as Record<string, boolean>) || {}).length > 0 ? Object.keys((selectedPolicy.accepted_by as Record<string, boolean>) || {}).length + ' users' : 'None'}</p>
+              </div>
+              {selectedPolicy && !((selectedPolicy.accepted_by as Record<string, boolean>) || {})[user?.id] && (
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => setSelectedPolicy(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => acceptMutation.mutate(selectedPolicy.id)}
+                    disabled={acceptMutation.isPending}
+                  >
+                    {acceptMutation.isPending ? 'Accepting...' : 'Accept Agreement'}
+                  </Button>
+                </DialogFooter>
+              )}
+            </DialogContent>
+          </Dialog>
         </TabsContent>
       </Tabs>
     </div>
