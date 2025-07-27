@@ -279,6 +279,116 @@ export function PerformanceReport() {
     retry: 1,
   });
 
+  const { data: progressData, isLoading: progressLoading, error: progressError } = useQuery({
+    queryKey: ['studentProgress', gymId],
+    queryFn: async () => {
+      if (!gymId) {
+        console.error('No gym ID available for student progress query');
+        throw new Error('No gym ID available');
+      }
+
+      console.log('Querying student progress for gym:', gymId);
+      
+      // Generate last 6 months
+      const months = [];
+      const now = new Date();
+      for (let i = 5; i >= 0; i--) {
+        const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const monthStr = date.toISOString().slice(0, 7); // e.g., '2025-07'
+        months.push(monthStr);
+      }
+
+      console.log('Analyzing months:', months);
+
+      const progressData = await Promise.all(months.map(async (month) => {
+        const monthStart = `${month}-01`;
+        const monthEnd = `${month}-31`;
+
+        console.log(`Querying enrollments for ${month}: ${monthStart} to ${monthEnd}`);
+
+        // Get enrollments for this month
+        const { data: enrollments, error: enrollError } = await supabase
+          .from('enrollments')
+          .select('student_id')
+          .eq('gym_id', gymId)
+          .gte('start_date', monthStart)
+          .lte('start_date', monthEnd);
+
+        if (enrollError) {
+          console.error(`Error fetching enrollments for ${month}:`, enrollError);
+          return {
+            month: new Date(month).toLocaleString('default', { month: 'short' }),
+            beginners: 0,
+            intermediate: 0,
+            advanced: 0,
+          };
+        }
+
+        console.log(`Enrollments for ${month}:`, enrollments);
+
+        if (!enrollments || enrollments.length === 0) {
+          return {
+            month: new Date(month).toLocaleString('default', { month: 'short' }),
+            beginners: 0,
+            intermediate: 0,
+            advanced: 0,
+          };
+        }
+
+        // Get unique student IDs
+        const studentIds = [...new Set(enrollments.map(e => e.student_id))];
+        
+        console.log(`Unique student IDs for ${month}:`, studentIds);
+
+        // Get users with their skill levels
+        const { data: students, error: studentsError } = await supabase
+          .from('students')
+          .select('skill_level')
+          .in('id', studentIds);
+
+        if (studentsError) {
+          console.error(`Error fetching students for ${month}:`, studentsError);
+          return {
+            month: new Date(month).toLocaleString('default', { month: 'short' }),
+            beginners: 0,
+            intermediate: 0,
+            advanced: 0,
+          };
+        }
+
+        console.log(`Students data for ${month}:`, students);
+
+        // Count by skill level
+        const counts = { beginners: 0, intermediate: 0, advanced: 0 };
+        
+        students?.forEach(student => {
+          const skillLevel = student.skill_level?.toLowerCase();
+          if (skillLevel === 'beginner' || skillLevel === 'beginners') {
+            counts.beginners++;
+          } else if (skillLevel === 'intermediate') {
+            counts.intermediate++;
+          } else if (skillLevel === 'advanced') {
+            counts.advanced++;
+          }
+        });
+
+        console.log(`Skill level counts for ${month}:`, counts);
+
+        return {
+          month: new Date(month).toLocaleString('default', { month: 'short' }),
+          beginners: counts.beginners,
+          intermediate: counts.intermediate,
+          advanced: counts.advanced,
+        };
+      }));
+
+      console.log('Final progress data:', progressData);
+      return progressData;
+    },
+    enabled: !!gymId,
+    retry: 1,
+  });
+
   const renderSatisfactionCard = () => {
     if (satisfactionLoading) {
       return (
@@ -503,29 +613,45 @@ export function PerformanceReport() {
           <CardDescription>Student progression by skill level</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={STUDENT_PROGRESS_DATA}
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="beginners" name="Beginners" fill="#ffc658" />
-                <Bar dataKey="intermediate" name="Intermediate" fill="#82ca9d" />
-                <Bar dataKey="advanced" name="Advanced" fill="#8884d8" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {progressLoading ? (
+            <div className="h-80 flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-lg font-medium">Loading progress data...</div>
+                <p className="text-sm text-muted-foreground">Fetching student skill level data...</p>
+              </div>
+            </div>
+          ) : progressError ? (
+            <div className="h-80 flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-lg font-medium text-destructive">Error loading data</div>
+                <p className="text-sm text-destructive">Failed to load student progress data</p>
+              </div>
+            </div>
+          ) : (
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={progressData || STUDENT_PROGRESS_DATA}
+                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="beginners" name="Beginners" fill="#ffc658" />
+                  <Bar dataKey="intermediate" name="Intermediate" fill="#82ca9d" />
+                  <Bar dataKey="advanced" name="Advanced" fill="#8884d8" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
         <CardFooter className="flex justify-between text-sm text-muted-foreground">
           <span>Updated weekly</span>
           <span className="flex items-center">
             <FileChartLine className="mr-1 h-4 w-4" />
-            Last updated: Yesterday
+            Last updated: {progressData ? 'Today' : 'Yesterday'}
           </span>
         </CardFooter>
       </Card>
