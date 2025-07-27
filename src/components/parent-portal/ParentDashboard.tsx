@@ -1,14 +1,67 @@
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { GraduationCap, CreditCard, TrendingUp, User, Calendar, Users } from "lucide-react";
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
 
 interface ParentDashboardProps {
   onNavigateToTab?: (tabValue: string) => void;
 }
 
 export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
+  const { user, profile } = useAuth();
+  const [activeEnrollments, setActiveEnrollments] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchActiveEnrollments = async () => {
+      if (!user?.id || !profile?.gym_id) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        // First get students for this parent
+        const { data: studentData, error: studentError } = await supabase
+          .from('students')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('gym_id', profile.gym_id);
+        
+        if (studentError) throw studentError;
+
+        if (studentData && studentData.length > 0) {
+          const studentIds = studentData.map(s => s.id);
+          const today = new Date();
+
+          // Count active enrollments for these students
+          const { count, error: enrollmentError } = await supabase
+            .from('enrollments')
+            .select('*', { count: 'exact', head: true })
+            .in('student_id', studentIds)
+            .lte('start_date', today.toISOString())
+            .or(`end_date.is.null,end_date.gte.${today.toISOString()}`);
+
+          if (enrollmentError) throw enrollmentError;
+          setActiveEnrollments(count || 0);
+        } else {
+          setActiveEnrollments(0);
+        }
+      } catch (err) {
+        console.error('Error fetching active enrollments:', err);
+        setError('Failed to load enrollment data');
+        setActiveEnrollments(0);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchActiveEnrollments();
+  }, [user, profile]);
+
   const quickActions = [
     {
       title: "Enroll in Class",
@@ -96,9 +149,15 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">3</div>
+            {loading ? (
+              <div className="text-2xl font-bold">...</div>
+            ) : error ? (
+              <div className="text-2xl font-bold text-destructive">--</div>
+            ) : (
+              <div className="text-2xl font-bold">{activeEnrollments}</div>
+            )}
             <p className="text-xs text-muted-foreground">
-              Currently enrolled classes
+              {error ? 'Error loading data' : 'Currently enrolled classes'}
             </p>
           </CardContent>
         </Card>
