@@ -786,6 +786,27 @@ export type Database = {
         }
         Relationships: []
       }
+      programs: {
+        Row: {
+          created_at: string | null
+          gym_id: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string | null
+          gym_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string | null
+          gym_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       progress_reports: {
         Row: {
           created_at: string | null
@@ -870,6 +891,7 @@ export type Database = {
           gym_id: string | null
           id: string
           name: string
+          program_id: string | null
           updated_at: string | null
         }
         Insert: {
@@ -878,6 +900,7 @@ export type Database = {
           gym_id?: string | null
           id?: string
           name: string
+          program_id?: string | null
           updated_at?: string | null
         }
         Update: {
@@ -886,6 +909,7 @@ export type Database = {
           gym_id?: string | null
           id?: string
           name?: string
+          program_id?: string | null
           updated_at?: string | null
         }
         Relationships: [
@@ -894,6 +918,13 @@ export type Database = {
             columns: ["gym_id"]
             isOneToOne: false
             referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "skills_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
             referencedColumns: ["id"]
           },
         ]
