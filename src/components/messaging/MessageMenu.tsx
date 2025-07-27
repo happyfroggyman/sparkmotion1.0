@@ -1,11 +1,11 @@
 
 import React, { useState } from 'react';
-import { format } from 'date-fns';
+import { format, isToday } from 'date-fns';
 import { 
   MessageSquare, 
   Check, 
   CheckCheck, 
-  Bell
+  Loader2
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -18,10 +18,10 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useMessages, Message } from '@/contexts/MessageContext';
+import { useMessages } from '@/contexts/MessageContext';
 
 export function MessageMenu() {
-  const { messages, unreadCount, markAsRead, markAllAsRead } = useMessages();
+  const { messages, unreadCount, loading, error, markAsRead, markAllAsRead } = useMessages();
   const [open, setOpen] = useState(false);
 
   const handleMarkAsRead = (id: string, e: React.MouseEvent) => {
@@ -36,12 +36,10 @@ export function MessageMenu() {
 
   const formatMessageDate = (timestamp: string) => {
     const date = new Date(timestamp);
-    const now = new Date();
-    const isToday = date.toDateString() === now.toDateString();
     
-    return isToday 
+    return isToday(date) 
       ? format(date, 'h:mm a') 
-      : format(date, 'MMM d');
+      : format(date, 'MMM d, yyyy');
   };
 
   return (
@@ -59,7 +57,7 @@ export function MessageMenu() {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" className="w-80" style={{ maxHeight: '300px' }}>
         <DropdownMenuLabel className="flex justify-between items-center">
           <span>Messages</span>
           {unreadCount > 0 && (
@@ -76,8 +74,17 @@ export function MessageMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         
-        <ScrollArea className="h-[300px]">
-          {messages.length === 0 ? (
+        <ScrollArea className="h-full">
+          {loading ? (
+            <div className="py-6 text-center text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin mx-auto mb-2" />
+              Loading messages...
+            </div>
+          ) : error ? (
+            <div className="py-6 text-center text-red-500">
+              {error}
+            </div>
+          ) : messages.length === 0 ? (
             <div className="py-6 text-center text-muted-foreground">
               No messages
             </div>
@@ -85,31 +92,19 @@ export function MessageMenu() {
             messages.map((message) => (
               <DropdownMenuItem 
                 key={message.id} 
-                className={`flex flex-col items-start p-3 cursor-pointer space-y-1 ${!message.read ? 'bg-accent/50' : ''}`}
-                onClick={() => markAsRead(message.id)}
+                className={`flex justify-between items-center cursor-pointer ${!message.read ? 'bg-accent/50' : ''}`}
+                onClick={() => !message.read && markAsRead(message.id)}
               >
-                <div className="flex justify-between w-full">
-                  <span className="font-medium">{message.sender}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatMessageDate(message.timestamp)}
-                  </span>
+                <div className="flex-1">
+                  <p className="font-medium text-sm">{message.sender_name || 'Unknown User'}</p>
+                  <p className="text-xs text-muted-foreground line-clamp-1">
+                    {message.content}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatMessageDate(message.created_at)}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground line-clamp-2 w-full">
-                  {message.content}
-                </p>
-                {!message.read && (
-                  <div className="flex justify-between w-full items-center mt-1">
-                    <Badge variant="secondary" className="h-5 text-xs">New</Badge>
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={(e) => handleMarkAsRead(message.id, e)}
-                    >
-                      <Check className="h-3 w-3" />
-                    </Button>
-                  </div>
-                )}
+                {!message.read && <Badge variant="secondary">New</Badge>}
               </DropdownMenuItem>
             ))
           )}
