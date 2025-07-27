@@ -195,6 +195,90 @@ export function PerformanceReport() {
     retry: 1,
   });
 
+  const { data: completionRateData, isLoading: completionLoading, error: completionError } = useQuery({
+    queryKey: ['classCompletionRate', gymId],
+    queryFn: async () => {
+      if (!gymId) {
+        console.error('No gym ID available for completion rate query');
+        throw new Error('No gym ID available');
+      }
+
+      console.log('Querying class completion rate for gym:', gymId);
+      
+      const now = new Date();
+      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
+      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1).toISOString().slice(0, 7); // e.g., '2025-06'
+
+      console.log('Completion rate date ranges - Current month:', currentMonth, 'Last month:', lastMonth);
+
+      // Get current month enrollments
+      const { data: currentEnrollments, error: currentEnrollError } = await supabase
+        .from('enrollments')
+        .select('id, class_id, start_date, end_date')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${currentMonth}-01`)
+        .lt('created_at', `${currentMonth}-32`);
+      
+      if (currentEnrollError) {
+        console.error('Current month enrollments query error:', currentEnrollError);
+        throw new Error(`Failed to fetch current month enrollments: ${currentEnrollError.message}`);
+      }
+
+      console.log('Current month enrollments data:', currentEnrollments);
+
+      // Get previous month enrollments
+      const { data: lastEnrollments, error: lastEnrollError } = await supabase
+        .from('enrollments')
+        .select('id, class_id, start_date, end_date')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${lastMonth}-01`)
+        .lt('created_at', `${lastMonth}-32`);
+      
+      if (lastEnrollError) {
+        console.error('Last month enrollments query error:', lastEnrollError);
+        throw new Error(`Failed to fetch last month enrollments: ${lastEnrollError.message}`);
+      }
+
+      console.log('Last month enrollments data:', lastEnrollments);
+
+      // Calculate completion rates based on end_date
+      const currentCompleted = currentEnrollments.filter(e => 
+        e.end_date && new Date(e.end_date) < now
+      ).length;
+      const currentTotal = currentEnrollments.length;
+      const currentRate = currentTotal > 0 ? (currentCompleted / currentTotal) * 100 : 0;
+
+      const lastCompleted = lastEnrollments.filter(e => 
+        e.end_date && new Date(e.end_date) < now
+      ).length;
+      const lastTotal = lastEnrollments.length;
+      const lastRate = lastTotal > 0 ? (lastCompleted / lastTotal) * 100 : 0;
+      
+      const trend = currentRate - lastRate;
+
+      console.log('Calculated completion rate metrics:', {
+        currentRate,
+        lastRate,
+        trend,
+        currentCompleted,
+        currentTotal,
+        lastCompleted,
+        lastTotal
+      });
+
+      return { 
+        currentRate, 
+        trend, 
+        currentCompleted, 
+        currentTotal, 
+        lastCompleted, 
+        lastTotal 
+      };
+    },
+    enabled: !!gymId,
+    retry: 1,
+  });
+
   const renderSatisfactionCard = () => {
     if (satisfactionLoading) {
       return (
@@ -335,20 +419,82 @@ export function PerformanceReport() {
     );
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {renderSatisfactionCard()}
-        {renderInstructorRatingCard()}
+  const renderCompletionRateCard = () => {
+    if (completionLoading) {
+      return (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Class Completion Rate</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">94%</div>
-            <p className="text-xs text-green-600">↑ 2% vs last month</p>
+            <div className="text-2xl font-bold">Loading...</div>
+            <p className="text-xs text-muted-foreground">Fetching completion rate data...</p>
           </CardContent>
         </Card>
+      );
+    }
+
+    if (completionError) {
+      return (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Class Completion Rate</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-destructive">Error</div>
+            <p className="text-xs text-destructive">Failed to load completion rate data</p>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    const { currentRate, trend, currentTotal } = completionRateData || { currentRate: 0, trend: 0, currentTotal: 0 };
+    
+    const renderTrendIndicator = () => {
+      if (Math.abs(trend) < 0.01) {
+        return <span className="text-muted-foreground">No change vs last month</span>;
+      }
+      
+      if (trend > 0) {
+        return (
+          <span className="text-green-600 flex items-center text-xs">
+            <ArrowUp className="h-3 w-3 mr-1" />
+            ↑ {trend.toFixed(1)}% vs last month
+          </span>
+        );
+      } else {
+        return (
+          <span className="text-destructive flex items-center text-xs">
+            <ArrowDown className="h-3 w-3 mr-1" />
+            ↓ {Math.abs(trend).toFixed(1)}% vs last month
+          </span>
+        );
+      }
+    };
+
+    return (
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium">Class Completion Rate</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-2xl font-bold">
+            {currentTotal > 0 ? `${currentRate.toFixed(1)}%` : 'No data'}
+          </div>
+          <p className="text-xs">
+            {currentTotal > 0 ? renderTrendIndicator() : 'No enrollments this month'}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {renderSatisfactionCard()}
+        {renderInstructorRatingCard()}
+        {renderCompletionRateCard()}
       </div>
 
       <Card>
