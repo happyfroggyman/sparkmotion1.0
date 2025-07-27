@@ -125,6 +125,76 @@ export function PerformanceReport() {
     retry: 1,
   });
 
+  const { data: instructorRatingData, isLoading: instructorLoading, error: instructorError } = useQuery({
+    queryKey: ['averageInstructorRating', gymId],
+    queryFn: async () => {
+      if (!gymId) {
+        console.error('No gym ID available for instructor rating query');
+        throw new Error('No gym ID available');
+      }
+
+      console.log('Querying instructor ratings for gym:', gymId);
+      
+      const now = new Date();
+      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
+      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1).toISOString().slice(0, 7); // e.g., '2025-06'
+
+      console.log('Instructor rating date ranges - Current month:', currentMonth, 'Last month:', lastMonth);
+
+      // Get current month instructor ratings
+      const { data: currentData, error: currentError } = await supabase
+        .from('ratings')
+        .select('instructor_rating')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${currentMonth}-01`)
+        .lt('created_at', `${currentMonth}-32`);
+      
+      if (currentError) {
+        console.error('Current month instructor rating query error:', currentError);
+        throw new Error(`Failed to fetch current month instructor ratings: ${currentError.message}`);
+      }
+
+      console.log('Current month instructor ratings data:', currentData);
+
+      // Get previous month instructor ratings
+      const { data: lastData, error: lastError } = await supabase
+        .from('ratings')
+        .select('instructor_rating')
+        .eq('gym_id', gymId)
+        .gte('created_at', `${lastMonth}-01`)
+        .lt('created_at', `${lastMonth}-32`);
+      
+      if (lastError) {
+        console.error('Last month instructor rating query error:', lastError);
+        throw new Error(`Failed to fetch last month instructor ratings: ${lastError.message}`);
+      }
+
+      console.log('Last month instructor ratings data:', lastData);
+
+      const currentAvg = currentData.length > 0 
+        ? currentData.reduce((sum, r) => sum + r.instructor_rating, 0) / currentData.length 
+        : 0;
+      
+      const lastAvg = lastData.length > 0 
+        ? lastData.reduce((sum, r) => sum + r.instructor_rating, 0) / lastData.length 
+        : 0;
+      
+      const trend = currentAvg - lastAvg;
+
+      console.log('Calculated instructor rating metrics:', {
+        currentAvg,
+        lastAvg,
+        trend,
+        currentCount: currentData.length,
+        lastCount: lastData.length
+      });
+
+      return { currentAvg, trend, currentCount: currentData.length, lastCount: lastData.length };
+    },
+    enabled: !!gymId,
+    retry: 1,
+  });
+
   const renderSatisfactionCard = () => {
     if (satisfactionLoading) {
       return (
@@ -195,19 +265,81 @@ export function PerformanceReport() {
     );
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {renderSatisfactionCard()}
+  const renderInstructorRatingCard = () => {
+    if (instructorLoading) {
+      return (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Instructor Rating</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">4.8/5.0</div>
-            <p className="text-xs text-green-600">↑ 0.1 vs last month</p>
+            <div className="text-2xl font-bold">Loading...</div>
+            <p className="text-xs text-muted-foreground">Fetching instructor rating data...</p>
           </CardContent>
         </Card>
+      );
+    }
+
+    if (instructorError) {
+      return (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Instructor Rating</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-destructive">Error</div>
+            <p className="text-xs text-destructive">Failed to load instructor rating data</p>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    const { currentAvg, trend, currentCount } = instructorRatingData || { currentAvg: 0, trend: 0, currentCount: 0 };
+    
+    const renderTrendIndicator = () => {
+      if (Math.abs(trend) < 0.01) {
+        return <span className="text-muted-foreground">No change vs last month</span>;
+      }
+      
+      if (trend > 0) {
+        return (
+          <span className="text-green-600 flex items-center text-xs">
+            <ArrowUp className="h-3 w-3 mr-1" />
+            ↑ {trend.toFixed(1)} vs last month
+          </span>
+        );
+      } else {
+        return (
+          <span className="text-destructive flex items-center text-xs">
+            <ArrowDown className="h-3 w-3 mr-1" />
+            ↓ {Math.abs(trend).toFixed(1)} vs last month
+          </span>
+        );
+      }
+    };
+
+    return (
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium">Instructor Rating</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-2xl font-bold">
+            {currentCount > 0 ? `${currentAvg.toFixed(1)}/5.0` : 'No data'}
+          </div>
+          <p className="text-xs">
+            {currentCount > 0 ? renderTrendIndicator() : 'No ratings this month'}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {renderSatisfactionCard()}
+        {renderInstructorRatingCard()}
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Class Completion Rate</CardTitle>
