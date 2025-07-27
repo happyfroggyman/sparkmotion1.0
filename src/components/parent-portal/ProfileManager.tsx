@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ProfilePictureUpload } from "./ProfilePictureUpload";
 
 export function ProfileManager() {
   const { user, profile } = useAuth();
@@ -125,6 +126,9 @@ export function ProfileManager() {
         </TabsList>
         
         <TabsContent value="family" className="space-y-6 mt-4">
+          {/* Profile Picture Upload */}
+          <ProfilePictureUpload />
+          
           {/* Primary Guardian Information */}
           <Card>
             <CardHeader className="flex flex-row items-start justify-between">
