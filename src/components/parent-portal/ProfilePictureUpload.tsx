@@ -180,6 +180,8 @@ export function ProfilePictureUpload() {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    console.log('File selected:', file.name, 'Type:', file.type, 'Size:', file.size);
+
     // Validate file type
     if (!file.type.startsWith('image/')) {
       toast({
@@ -200,8 +202,12 @@ export function ProfilePictureUpload() {
       return;
     }
 
+    // Create object URL and log it
+    const objectUrl = URL.createObjectURL(file);
+    console.log('Created preview URL:', objectUrl);
+    
     setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
+    setPreviewUrl(objectUrl);
     setCropModalOpen(true);
     setImageLoaded(false);
   };
@@ -230,6 +236,7 @@ export function ProfilePictureUpload() {
 
   const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
+    console.log('Image loaded successfully - naturalWidth:', width, 'naturalHeight:', height);
     const newCrop = centerCrop(
       makeAspectCrop(
         {
@@ -243,6 +250,7 @@ export function ProfilePictureUpload() {
       width,
       height
     );
+    console.log('Setting crop:', newCrop);
     setCrop(newCrop);
     setImageLoaded(true);
   }, []);
@@ -337,6 +345,14 @@ export function ProfilePictureUpload() {
                       alt="Crop preview"
                       style={{ maxWidth: '100%', maxHeight: '400px' }}
                       onLoad={onImageLoad}
+                      onError={(e) => {
+                        console.error('Image failed to load:', previewUrl, e);
+                        toast({
+                          title: "Error",
+                          description: "Failed to load image for cropping",
+                          variant: "destructive",
+                        });
+                      }}
                     />
                   </ReactCrop>
                 </div>
