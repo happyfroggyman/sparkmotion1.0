@@ -876,6 +876,47 @@ export type Database = {
         }
         Relationships: []
       }
+      policies: {
+        Row: {
+          accepted_by: Json | null
+          created_at: string | null
+          file_path: string
+          gym_id: string
+          id: string
+          title: string
+          updated_at: string | null
+          uploaded_at: string | null
+        }
+        Insert: {
+          accepted_by?: Json | null
+          created_at?: string | null
+          file_path: string
+          gym_id: string
+          id?: string
+          title: string
+          updated_at?: string | null
+          uploaded_at?: string | null
+        }
+        Update: {
+          accepted_by?: Json | null
+          created_at?: string | null
+          file_path?: string
+          gym_id?: string
+          id?: string
+          title?: string
+          updated_at?: string | null
+          uploaded_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "policies_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           address: string | null

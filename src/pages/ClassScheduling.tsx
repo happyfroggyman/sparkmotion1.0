@@ -2,12 +2,13 @@
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar, ClipboardCheck, List, PartyPopper, CreditCard } from "lucide-react";
+import { Calendar, ClipboardCheck, List, PartyPopper, CreditCard, FileText } from "lucide-react";
 import { ClassScheduler } from '@/components/classes/ClassScheduler';
 import { AttendanceTracker } from '@/components/classes/AttendanceTracker';
 import { ClassTypesTab } from '@/components/classes/ClassTypesTab';
 import { EventsTab } from '@/components/classes/EventsTab';
 import { PaymentProcessingTab } from '@/components/classes/PaymentProcessingTab';
+import { PoliciesTab } from '@/components/classes/PoliciesTab';
 import { useState, useEffect } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useToast } from "@/hooks/use-toast";
@@ -48,7 +49,7 @@ const ClassScheduling = () => {
       </div>
 
       <Tabs defaultValue="schedule" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-5 w-full max-w-md mb-8">
+        <TabsList className="grid grid-cols-6 w-full max-w-2xl mb-8">
           <TabsTrigger value="schedule" className="flex items-center gap-2">
             <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">Schedule</span>
@@ -68,6 +69,10 @@ const ClassScheduling = () => {
           <TabsTrigger value="payment" className="flex items-center gap-2">
             <CreditCard className="h-4 w-4" />
             <span className="hidden sm:inline">Payment</span>
+          </TabsTrigger>
+          <TabsTrigger value="policies" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" />
+            <span className="hidden sm:inline">Policies</span>
           </TabsTrigger>
         </TabsList>
 
@@ -152,6 +157,23 @@ const ClassScheduling = () => {
             </CardHeader>
             <CardContent>
               <PaymentProcessingTab />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="policies" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Policies & Agreements
+              </CardTitle>
+              <CardDescription>
+                Upload and manage policy documents, waivers, and agreements for your gym
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PoliciesTab />
             </CardContent>
           </Card>
         </TabsContent>
