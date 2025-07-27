@@ -19,10 +19,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { GraduationCap, FileChartLine, ArrowUp, ArrowDown, Loader2 } from "lucide-react";
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
+import { GraduationCap, FileChartLine } from "lucide-react";
 
 // Mock data for performance reports
 const STUDENT_PROGRESS_DATA = [
@@ -52,113 +49,18 @@ const SKILL_METRICS = [
 ];
 
 export function PerformanceReport() {
-  const { user } = useAuth();
-  const gymId = user?.user_metadata?.gym_id;
-
-  const { data: satisfactionData, isLoading: satisfactionLoading, error: satisfactionError } = useQuery({
-    queryKey: ['averageSatisfaction', gymId],
-    queryFn: async () => {
-      const now = new Date();
-      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 7); // e.g., '2025-06'
-
-      const { data: currentData, error: currentError } = await supabase
-        .from('ratings')
-        .select('satisfaction_rating')
-        .eq('gym_id', gymId)
-        .gte('created_at', `${currentMonth}-01`)
-        .lt('created_at', `${currentMonth}-32`);
-      
-      if (currentError) throw currentError;
-
-      const { data: lastData, error: lastError } = await supabase
-        .from('ratings')
-        .select('satisfaction_rating')
-        .eq('gym_id', gymId)
-        .gte('created_at', `${lastMonth}-01`)
-        .lt('created_at', `${lastMonth}-32`);
-      
-      if (lastError) throw lastError;
-
-      const currentAvg = currentData?.length > 0 ? (currentData.reduce((sum, r) => sum + r.satisfaction_rating, 0) / currentData.length) : 0;
-      const lastAvg = lastData?.length > 0 ? (lastData.reduce((sum, r) => sum + r.satisfaction_rating, 0) / lastData.length) : 0;
-      const trend = currentAvg - lastAvg;
-
-      return { currentAvg, trend };
-    },
-    enabled: !!gymId,
-  });
-
-  const renderSatisfactionCard = () => {
-    if (satisfactionLoading) {
-      return (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Average Student Satisfaction</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center space-x-2">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Loading...</span>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    if (satisfactionError) {
-      return (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Average Student Satisfaction</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">--/5.0</div>
-            <p className="text-xs text-red-600">Error loading data</p>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    const { currentAvg, trend } = satisfactionData || { currentAvg: 0, trend: 0 };
-    
-    const renderTrendIndicator = () => {
-      if (trend > 0) {
-        return (
-          <p className="text-xs text-green-600 flex items-center">
-            <ArrowUp className="h-3 w-3 mr-1" />
-            ↑ {trend.toFixed(1)} vs last month
-          </p>
-        );
-      } else if (trend < 0) {
-        return (
-          <p className="text-xs text-red-600 flex items-center">
-            <ArrowDown className="h-3 w-3 mr-1" />
-            ↓ {Math.abs(trend).toFixed(1)} vs last month
-          </p>
-        );
-      } else {
-        return <p className="text-xs text-muted-foreground">No change vs last month</p>;
-      }
-    };
-
-    return (
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium">Average Student Satisfaction</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{currentAvg > 0 ? currentAvg.toFixed(1) : '0.0'}/5.0</div>
-          {renderTrendIndicator()}
-        </CardContent>
-      </Card>
-    );
-  };
-
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {renderSatisfactionCard()}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Average Student Satisfaction</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">4.7/5.0</div>
+            <p className="text-xs text-green-600">↑ 0.2 vs last month</p>
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Instructor Rating</CardTitle>
