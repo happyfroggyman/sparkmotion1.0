@@ -267,21 +267,21 @@ export default function ParentPortal() {
         </Helmet>
         
         <div className="space-y-6">
-          <div className="flex justify-between items-center">
-            <div>
+          <div className="flex justify-between items-start">
+            <div className="flex flex-col">
               {loadingGym ? (
-                <p className="text-lg text-muted-foreground mb-2">Loading gym name...</p>
+                <p className="text-sm text-muted-foreground mb-1">Loading gym...</p>
               ) : errorGym ? (
-                <p className="text-lg text-red-500 mb-2">{errorGym}</p>
+                <p className="text-sm text-red-500 mb-1">{errorGym}</p>
               ) : (
-                <h2 className="text-2xl font-bold text-primary mb-2">{gymName}</h2>
+                <h2 className="text-xl font-semibold text-primary mb-1">{gymName}</h2>
               )}
               <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
               <p className="text-muted-foreground mt-2">
                 Manage enrollments, track progress, and handle payments for your children.
               </p>
             </div>
-            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
+            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2 mt-1">
               <LogOut size={16} />
               <span>Logout</span>
             </Button>
