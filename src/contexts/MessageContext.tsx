@@ -60,7 +60,10 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     const fetchData = async () => {
-      if (!user?.id || !user.user_metadata?.gym_id) return;
+      if (!user?.id || !user.user_metadata?.gym_id) {
+        console.log('No user or gym_id found:', { userId: user?.id, gymId: user?.user_metadata?.gym_id });
+        return;
+      }
 
       setLoading(true);
       setError(null);
@@ -78,8 +81,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         } else {
           console.log('Fetched users data:', usersData);
+          console.log('Current user gym_id:', user.user_metadata.gym_id);
+          console.log('Current user id:', user.id);
+          
           const categorizedUsers = (usersData || []).reduce((acc, u) => {
             const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
+            console.log(`Processing user: ${u.first_name} ${u.last_name} (${u.role}) -> ${category}`);
             if (!acc[category]) acc[category] = [];
             acc[category].push({
               id: u.id,
