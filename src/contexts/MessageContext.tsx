@@ -64,49 +64,78 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     const fetchData = async () => {
+      console.log('fetchData called with user:', { 
+        id: user?.id, 
+        gymId: user?.user_metadata?.gym_id,
+        userExists: !!user 
+      });
+
       if (!user?.id || !user.user_metadata?.gym_id) {
-        console.log('No user or gym_id found:', { userId: user?.id, gymId: user?.user_metadata?.gym_id });
+        console.log('User or gym_id not available, stopping fetch');
         setLoadingUsers(false);
         return;
       }
 
+      console.log('Starting user fetch process...');
       setLoadingUsers(true);
       setErrorUsers(null);
       setLoading(true);
       setError(null);
 
       try {
-        // Fetch available users from the public users table (not auth.users)
-        console.log('Fetching users for gym_id:', user.user_metadata.gym_id);
+        // Fetch available users from the public users table
+        console.log('Querying users table for gym_id:', user.user_metadata.gym_id);
+        console.log('Excluding current user_id:', user.id);
+        
         const { data: usersData, error: usersError } = await supabase
           .from('users')
-          .select('id, first_name, last_name, role')
+          .select('id, first_name, last_name, role, gym_id')
           .eq('gym_id', user.user_metadata.gym_id)
           .neq('id', user.id);
 
+        console.log('Query response - data:', usersData, 'error:', usersError);
+        
         if (usersError) {
           console.error('Error fetching users:', usersError);
+          console.error('Error details:', usersError.message, usersError.code, usersError.details);
           setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
           setErrorUsers(`Failed to load users: ${usersError.message}`);
         } else {
-          console.log('Fetched users data:', usersData);
+          console.log('Success! Fetched users data:', usersData);
+          console.log('Number of users found:', usersData?.length || 0);
           console.log('Current user gym_id:', user.user_metadata.gym_id);
           console.log('Current user id:', user.id);
           
-          const categorizedUsers = (usersData || []).reduce((acc, u) => {
-            const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
-            console.log(`Processing user: ${u.first_name} ${u.last_name} (${u.role}) -> ${category}`);
-            if (!acc[category]) acc[category] = [];
-            acc[category].push({
-              id: u.id,
-              name: `${u.first_name} ${u.last_name}`,
-              role: u.role,
-            });
-            return acc;
-          }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
-          
-          console.log('Categorized users:', categorizedUsers);
-          setAvailableUsers(categorizedUsers);
+          if (!usersData || usersData.length === 0) {
+            console.log('No users found for this gym - setting empty arrays');
+            setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
+          } else {
+            const categorizedUsers = (usersData || []).reduce((acc, u) => {
+              const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
+              console.log(`Processing user: ${u.first_name} ${u.last_name} (${u.role}) -> ${category}, gym_id: ${u.gym_id}`);
+              
+              // Double check gym_id matches
+              if (u.gym_id === user.user_metadata.gym_id) {
+                if (!acc[category]) acc[category] = [];
+                acc[category].push({
+                  id: u.id,
+                  name: `${u.first_name} ${u.last_name}`,
+                  role: u.role,
+                });
+                console.log(`Added ${u.first_name} ${u.last_name} to ${category} category`);
+              } else {
+                console.log(`Skipping user ${u.first_name} ${u.last_name} - gym_id mismatch: ${u.gym_id} vs ${user.user_metadata.gym_id}`);
+              }
+              
+              return acc;
+            }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
+            
+            console.log('Final categorized users:', categorizedUsers);
+            console.log('Staff count:', categorizedUsers.Staff.length);
+            console.log('Parent count:', categorizedUsers.Parent.length);
+            console.log('Admin count:', categorizedUsers.Admin.length);
+            setAvailableUsers(categorizedUsers);
+          }
         }
         setLoadingUsers(false);
 
