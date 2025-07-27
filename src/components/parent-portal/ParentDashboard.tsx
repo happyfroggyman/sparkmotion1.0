@@ -5,6 +5,16 @@ import { Button } from "@/components/ui/button";
 import { GraduationCap, CreditCard, TrendingUp, User, Calendar, Users } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { formatDistanceToNow } from 'date-fns';
+
+interface RecentActivity {
+  id: string;
+  type: 'payment' | 'enrollment' | 'skill_update';
+  description: string;
+  timestamp: string;
+  color: string;
+  date: Date;
+}
 
 interface ParentDashboardProps {
   onNavigateToTab?: (tabValue: string) => void;
@@ -15,6 +25,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
   const [activeEnrollments, setActiveEnrollments] = useState<number>(0);
   const [studentsCount, setStudentsCount] = useState<number>(0);
   const [upcomingClasses, setUpcomingClasses] = useState<number>(0);
+  const [recentActivities, setRecentActivities] = useState<RecentActivity[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -112,9 +123,97 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
           }
 
           setUpcomingClasses(weeklyClassCount);
+
+          // Fetch recent activities
+          const activities: RecentActivity[] = [];
+
+          // Fetch recent payments
+          const { data: recentPayments, error: paymentsError } = await supabase
+            .from('payments')
+            .select('id, amount, payment_date, created_at')
+            .eq('gym_id', profile.gym_id)
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+          if (!paymentsError && recentPayments) {
+            recentPayments.forEach(payment => {
+              activities.push({
+                id: `payment-${payment.id}`,
+                type: 'payment',
+                description: `Payment of $${payment.amount} processed successfully`,
+                timestamp: formatDistanceToNow(new Date(payment.created_at), { addSuffix: true }),
+                color: 'bg-blue-500',
+                date: new Date(payment.created_at)
+              });
+            });
+          }
+
+          // Fetch recent enrollments
+          const { data: recentEnrollments, error: enrollmentsError } = await supabase
+            .from('enrollments')
+            .select(`
+              id, 
+              created_at,
+              students!inner(first_name, last_name),
+              classes!inner(name)
+            `)
+            .in('student_id', studentIds)
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+          if (!enrollmentsError && recentEnrollments) {
+            recentEnrollments.forEach(enrollment => {
+              const student = enrollment.students as any;
+              const classInfo = enrollment.classes as any;
+              activities.push({
+                id: `enrollment-${enrollment.id}`,
+                type: 'enrollment',
+                description: `${student.first_name} enrolled in ${classInfo.name}`,
+                timestamp: formatDistanceToNow(new Date(enrollment.created_at), { addSuffix: true }),
+                color: 'bg-green-500',
+                date: new Date(enrollment.created_at)
+              });
+            });
+          }
+
+          // Fetch recent skill updates
+          const { data: recentSkillUpdates, error: skillsError } = await supabase
+            .from('student_skills')
+            .select(`
+              id,
+              updated_at,
+              students!inner(first_name, last_name),
+              skills!inner(name)
+            `)
+            .in('student_id', studentIds)
+            .order('updated_at', { ascending: false })
+            .limit(5);
+
+          if (!skillsError && recentSkillUpdates) {
+            recentSkillUpdates.forEach(skillUpdate => {
+              const student = skillUpdate.students as any;
+              const skill = skillUpdate.skills as any;
+              activities.push({
+                id: `skill-${skillUpdate.id}`,
+                type: 'skill_update',
+                description: `${student.first_name} made progress on ${skill.name}`,
+                timestamp: formatDistanceToNow(new Date(skillUpdate.updated_at), { addSuffix: true }),
+                color: 'bg-purple-500',
+                date: new Date(skillUpdate.updated_at)
+              });
+            });
+          }
+
+          // Sort all activities by date and take the 3 most recent
+          const sortedActivities = activities
+            .sort((a, b) => b.date.getTime() - a.date.getTime())
+            .slice(0, 3);
+
+          setRecentActivities(sortedActivities);
         } else {
           setActiveEnrollments(0);
           setUpcomingClasses(0);
+          setRecentActivities([]);
         }
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
@@ -122,6 +221,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
         setActiveEnrollments(0);
         setStudentsCount(0);
         setUpcomingClasses(0);
+        setRecentActivities([]);
       } finally {
         setLoading(false);
       }
@@ -282,29 +382,25 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center space-x-4">
-              <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-              <div className="flex-1">
-                <p className="text-sm font-medium">Payment processed successfully</p>
-                <p className="text-xs text-muted-foreground">2 hours ago</p>
-              </div>
+          {loading ? (
+            <div className="text-sm text-muted-foreground">Loading recent activity...</div>
+          ) : error ? (
+            <div className="text-sm text-destructive">Error loading recent activity</div>
+          ) : recentActivities.length === 0 ? (
+            <div className="text-sm text-muted-foreground">No recent activity</div>
+          ) : (
+            <div className="space-y-4">
+              {recentActivities.map((activity) => (
+                <div key={activity.id} className="flex items-center space-x-4">
+                  <div className={`w-2 h-2 ${activity.color} rounded-full`}></div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">{activity.description}</p>
+                    <p className="text-xs text-muted-foreground">{activity.timestamp}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="flex items-center space-x-4">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-              <div className="flex-1">
-                <p className="text-sm font-medium">Emma enrolled in Advanced Gymnastics</p>
-                <p className="text-xs text-muted-foreground">1 day ago</p>
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
-              <div className="flex-1">
-                <p className="text-sm font-medium">New skill progress update available</p>
-                <p className="text-xs text-muted-foreground">3 days ago</p>
-              </div>
-            </div>
-          </div>
+          )}
         </CardContent>
       </Card>
     </div>
