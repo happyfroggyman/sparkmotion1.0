@@ -38,6 +38,9 @@ export default function ParentPortal() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
+  const [gymName, setGymName] = useState<string | null>(null);
+  const [loadingGym, setLoadingGym] = useState<boolean>(true);
+  const [errorGym, setErrorGym] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -79,6 +82,35 @@ export default function ParentPortal() {
       window.history.replaceState({}, document.title);
     }
   }, [toast, navigate]);
+
+  // Fetch gym name based on user's gym_id
+  useEffect(() => {
+    const fetchGymName = async () => {
+      if (!user?.user_metadata?.gym_id) {
+        setLoadingGym(false);
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('gyms')
+          .select('name')
+          .eq('id', user.user_metadata.gym_id)
+          .single();
+
+        if (error) throw error;
+        setGymName(data.name);
+      } catch (err) {
+        console.error('Error fetching gym name:', err);
+        setErrorGym('Failed to load gym name');
+        setGymName('Unknown Gym');
+      } finally {
+        setLoadingGym(false);
+      }
+    };
+
+    fetchGymName();
+  }, [user?.user_metadata?.gym_id]);
 
   // Fetch enrollments for the parent's students
   useEffect(() => {
@@ -237,6 +269,13 @@ export default function ParentPortal() {
         <div className="space-y-6">
           <div className="flex justify-between items-center">
             <div>
+              {loadingGym ? (
+                <p className="text-lg text-muted-foreground mb-2">Loading gym name...</p>
+              ) : errorGym ? (
+                <p className="text-lg text-red-500 mb-2">{errorGym}</p>
+              ) : (
+                <h2 className="text-2xl font-bold text-primary mb-2">{gymName}</h2>
+              )}
               <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
               <p className="text-muted-foreground mt-2">
                 Manage enrollments, track progress, and handle payments for your children.
