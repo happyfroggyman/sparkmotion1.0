@@ -46,6 +46,8 @@ export function MessageMenu() {
     availableUsers, 
     searchTerm,
     setSearchTerm,
+    loadingUsers,
+    errorUsers,
     markAsRead, 
     markAllAsRead, 
     sendMessage,
@@ -160,6 +162,7 @@ export function MessageMenu() {
             className="cursor-pointer"
             onClick={() => {
               console.log('Opening new message dialog, availableUsers:', availableUsers);
+              console.log('loadingUsers:', loadingUsers, 'errorUsers:', errorUsers);
               setSelectedUserId(null);
               setSelectedThreadId(null);
               setChatDialogOpen(true);
@@ -173,14 +176,14 @@ export function MessageMenu() {
           <DropdownMenuSeparator />
           
           <ScrollArea className="max-h-[300px]">
-            {loading ? (
+            {loading || loadingUsers ? (
               <div className="py-6 text-center text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin mx-auto mb-2" />
-                Loading messages...
+                Loading...
               </div>
-            ) : error ? (
+            ) : error || errorUsers ? (
               <div className="py-6 text-center text-red-500 text-sm">
-                {error}
+                {error || errorUsers}
               </div>
             ) : threadEntries.length === 0 ? (
               <div className="py-6 text-center text-muted-foreground text-sm">
@@ -254,6 +257,24 @@ export function MessageMenu() {
                 <SelectContent>
                   {(() => {
                     console.log('Rendering SelectContent, availableUsers:', availableUsers);
+                    console.log('loadingUsers:', loadingUsers, 'errorUsers:', errorUsers);
+                    
+                    if (loadingUsers) {
+                      return (
+                        <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                          Loading users...
+                        </div>
+                      );
+                    }
+                    
+                    if (errorUsers) {
+                      return (
+                        <div className="px-2 py-4 text-sm text-red-500 text-center">
+                          {errorUsers}
+                        </div>
+                      );
+                    }
+                    
                     const hasUsers = Object.values(availableUsers).some(users => users.length > 0);
                     
                     if (!hasUsers) {

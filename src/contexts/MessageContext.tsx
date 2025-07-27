@@ -39,6 +39,8 @@ interface MessageContextType {
   availableUsers: CategorizedUsers;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
+  loadingUsers: boolean;
+  errorUsers: string | null;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
   sendMessage: (recipientId: string, content: string, threadId?: string) => Promise<void>;
@@ -57,19 +59,25 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [availableUsers, setAvailableUsers] = useState<CategorizedUsers>({ Staff: [], Parent: [], Admin: [] });
   const [searchTerm, setSearchTerm] = useState('');
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [errorUsers, setErrorUsers] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       if (!user?.id || !user.user_metadata?.gym_id) {
         console.log('No user or gym_id found:', { userId: user?.id, gymId: user?.user_metadata?.gym_id });
+        setLoadingUsers(false);
         return;
       }
 
+      setLoadingUsers(true);
+      setErrorUsers(null);
       setLoading(true);
       setError(null);
 
       try {
-        // Fetch available users in the same gym (excluding current user)
+        // Fetch available users from the public users table (not auth.users)
+        console.log('Fetching users for gym_id:', user.user_metadata.gym_id);
         const { data: usersData, error: usersError } = await supabase
           .from('users')
           .select('id, first_name, last_name, role')
@@ -79,6 +87,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (usersError) {
           console.error('Error fetching users:', usersError);
           setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
+          setErrorUsers(`Failed to load users: ${usersError.message}`);
         } else {
           console.log('Fetched users data:', usersData);
           console.log('Current user gym_id:', user.user_metadata.gym_id);
@@ -99,6 +108,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           console.log('Categorized users:', categorizedUsers);
           setAvailableUsers(categorizedUsers);
         }
+        setLoadingUsers(false);
 
         // Fetch messages where user is either sender or recipient
         const { data: messagesData, error: messagesError } = await supabase
@@ -307,6 +317,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       availableUsers: filteredUsers,
       searchTerm,
       setSearchTerm,
+      loadingUsers,
+      errorUsers,
       markAsRead, 
       markAllAsRead, 
       sendMessage,
