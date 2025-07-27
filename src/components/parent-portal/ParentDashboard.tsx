@@ -13,25 +13,36 @@ interface ParentDashboardProps {
 export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
   const { user, profile } = useAuth();
   const [activeEnrollments, setActiveEnrollments] = useState<number>(0);
+  const [studentsCount, setStudentsCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchActiveEnrollments = async () => {
+    const fetchDashboardData = async () => {
       if (!user?.id || !profile?.gym_id) {
         setLoading(false);
         return;
       }
 
       try {
-        // First get students for this parent
-        const { data: studentData, error: studentError } = await supabase
+        // Fetch students count for this parent
+        const { count: studentCount, error: studentError } = await supabase
+          .from('students')
+          .select('*', { count: 'exact', head: true })
+          .eq('parent_id', user.id)
+          .eq('gym_id', profile.gym_id);
+        
+        if (studentError) throw studentError;
+        setStudentsCount(studentCount || 0);
+
+        // Fetch students data for enrollment counting
+        const { data: studentData, error: studentDataError } = await supabase
           .from('students')
           .select('id')
           .eq('parent_id', user.id)
           .eq('gym_id', profile.gym_id);
         
-        if (studentError) throw studentError;
+        if (studentDataError) throw studentDataError;
 
         if (studentData && studentData.length > 0) {
           const studentIds = studentData.map(s => s.id);
@@ -51,15 +62,16 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
           setActiveEnrollments(0);
         }
       } catch (err) {
-        console.error('Error fetching active enrollments:', err);
-        setError('Failed to load enrollment data');
+        console.error('Error fetching dashboard data:', err);
+        setError('Failed to load dashboard data');
         setActiveEnrollments(0);
+        setStudentsCount(0);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchActiveEnrollments();
+    fetchDashboardData();
   }, [user, profile]);
 
   const quickActions = [
@@ -170,9 +182,15 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">2</div>
+            {loading ? (
+              <div className="text-2xl font-bold">...</div>
+            ) : error ? (
+              <div className="text-2xl font-bold text-destructive">--</div>
+            ) : (
+              <div className="text-2xl font-bold">{studentsCount}</div>
+            )}
             <p className="text-xs text-muted-foreground">
-              Children registered
+              {error ? 'Error loading data' : 'Children registered'}
             </p>
           </CardContent>
         </Card>
