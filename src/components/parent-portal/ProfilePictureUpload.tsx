@@ -177,42 +177,42 @@ export function ProfilePictureUpload() {
     },
   });
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
 
-    console.log('File selected:', file.name, 'Type:', file.type, 'Size:', file.size);
+      console.log('File selected:', file.name, 'Type:', file.type, 'Size:', file.size);
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      toast({
-        title: "Invalid file type",
-        description: "Please select an image file",
-        variant: "destructive",
-      });
-      return;
-    }
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        toast({
+          title: "Invalid file type",
+          description: "Please select an image file",
+          variant: "destructive",
+        });
+        return;
+      }
 
-    // Validate file size (5MB limit)
-    if (file.size > 5 * 1024 * 1024) {
-      toast({
-        title: "File too large",
-        description: "Please select an image smaller than 5MB",
-        variant: "destructive",
-      });
-      return;
-    }
+      // Validate file size (5MB limit)
+      if (file.size > 5 * 1024 * 1024) {
+        toast({
+          title: "File too large",
+          description: "Please select an image smaller than 5MB",
+          variant: "destructive",
+        });
+        return;
+      }
 
-    // Create object URL and log it
-    const objectUrl = URL.createObjectURL(file);
-    console.log('Created preview URL:', objectUrl);
-    
-    setSelectedFile(file);
-    setPreviewUrl(objectUrl);
-    setCropModalOpen(true);
-    setImageLoaded(false);
-    setLoadError(null);
-  };
+      // Create object URL and log it
+      const newPreviewUrl = URL.createObjectURL(file);
+      console.log('Generated preview URL:', newPreviewUrl);
+      
+      setSelectedFile(file);
+      setPreviewUrl(newPreviewUrl);
+      setCropModalOpen(true);
+      setImageLoaded(false);
+      setLoadError(null);
+    };
 
   const handleUpload = () => {
     if (selectedFile && completedCrop && imageLoaded && !loadError) {
@@ -237,6 +237,10 @@ export function ProfilePictureUpload() {
   };
 
   const handleCancel = () => {
+    // Clean up object URL to prevent memory leaks
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
     setSelectedFile(null);
     setPreviewUrl(null);
     setCrop(undefined);
