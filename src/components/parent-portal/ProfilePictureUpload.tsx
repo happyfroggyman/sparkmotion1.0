@@ -25,6 +25,7 @@ export function ProfilePictureUpload() {
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Get current avatar URL
   const getCurrentAvatarUrl = () => {
@@ -210,11 +211,24 @@ export function ProfilePictureUpload() {
     setPreviewUrl(objectUrl);
     setCropModalOpen(true);
     setImageLoaded(false);
+    setLoadError(null);
   };
 
   const handleUpload = () => {
-    if (selectedFile && completedCrop && imageLoaded) {
+    if (selectedFile && completedCrop && imageLoaded && !loadError) {
       uploadImageMutation.mutate();
+    } else if (loadError) {
+      toast({
+        title: "Error",
+        description: loadError,
+        variant: "destructive",
+      });
+    } else if (!completedCrop) {
+      toast({
+        title: "Error",
+        description: "Please adjust the crop area",
+        variant: "destructive",
+      });
     }
   };
 
@@ -229,6 +243,7 @@ export function ProfilePictureUpload() {
     setCompletedCrop(undefined);
     setCropModalOpen(false);
     setImageLoaded(false);
+    setLoadError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -236,7 +251,14 @@ export function ProfilePictureUpload() {
 
   const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
-    console.log('Image loaded successfully - naturalWidth:', width, 'naturalHeight:', height);
+    console.log('Image loaded successfully - naturalWidth:', width, 'naturalHeight:', height, 'src:', e.currentTarget.src);
+    
+    if (width === 0 || height === 0) {
+      setLoadError('Image dimensions are invalid');
+      console.error('Invalid image dimensions:', width, height);
+      return;
+    }
+    
     const newCrop = centerCrop(
       makeAspectCrop(
         {
@@ -253,7 +275,19 @@ export function ProfilePictureUpload() {
     console.log('Setting crop:', newCrop);
     setCrop(newCrop);
     setImageLoaded(true);
+    setLoadError(null);
   }, []);
+
+  const onImageError = useCallback(() => {
+    console.error('Image load failed for URL:', previewUrl);
+    setLoadError('Failed to load image');
+    setImageLoaded(false);
+    toast({
+      title: "Error",
+      description: "Failed to load image for cropping",
+      variant: "destructive",
+    });
+  }, [previewUrl, toast]);
 
   const getInitials = () => {
     if (profile?.first_name && profile?.last_name) {
@@ -330,31 +364,36 @@ export function ProfilePictureUpload() {
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              {previewUrl && (
-                <div className="flex justify-center">
-                  <ReactCrop
-                    crop={crop}
-                    onChange={(newCrop) => setCrop(newCrop)}
-                    onComplete={(c) => setCompletedCrop(c)}
-                    aspect={1}
-                    circularCrop
-                  >
-                    <img
-                      ref={imgRef}
-                      src={previewUrl}
-                      alt="Crop preview"
-                      style={{ maxWidth: '100%', maxHeight: '400px' }}
-                      onLoad={onImageLoad}
-                      onError={(e) => {
-                        console.error('Image failed to load:', previewUrl, e);
-                        toast({
-                          title: "Error",
-                          description: "Failed to load image for cropping",
-                          variant: "destructive",
-                        });
-                      }}
-                    />
-                  </ReactCrop>
+              {loadError ? (
+                <div className="text-center p-4 text-destructive">
+                  <p>Error: {loadError}</p>
+                  <p className="text-sm text-muted-foreground mt-2">Please select a valid image and try again.</p>
+                </div>
+              ) : previewUrl ? (
+                <>
+                  <p className="text-sm text-muted-foreground text-center">Adjust the crop area below:</p>
+                  <div className="flex justify-center">
+                    <ReactCrop
+                      crop={crop}
+                      onChange={(newCrop) => setCrop(newCrop)}
+                      onComplete={(c) => setCompletedCrop(c)}
+                      aspect={1}
+                      circularCrop
+                    >
+                      <img
+                        ref={imgRef}
+                        src={previewUrl}
+                        alt="Crop preview"
+                        style={{ maxWidth: '100%', maxHeight: '400px', objectFit: 'contain' }}
+                        onLoad={onImageLoad}
+                        onError={onImageError}
+                      />
+                    </ReactCrop>
+                  </div>
+                </>
+              ) : (
+                <div className="text-center p-4 text-muted-foreground">
+                  <p>No image selected for cropping.</p>
                 </div>
               )}
               {selectedFile && (
@@ -369,7 +408,7 @@ export function ProfilePictureUpload() {
               </Button>
               <Button
                 onClick={handleUpload}
-                disabled={uploadImageMutation.isPending || !completedCrop || !imageLoaded}
+                disabled={uploadImageMutation.isPending || !completedCrop || !imageLoaded || !!loadError}
               >
                 {uploadImageMutation.isPending ? 'Saving...' : 'Save Cropped Image'}
               </Button>
