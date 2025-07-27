@@ -1,47 +1,109 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Upload, X, Camera } from "lucide-react";
+import { Upload, X, Camera, Crop } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import ReactCrop, { centerCrop, makeAspectCrop, Crop as CropType, PixelCrop } from 'react-image-crop';
+import 'react-image-crop/dist/ReactCrop.css';
 
 export function ProfilePictureUpload() {
   const { user, profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [crop, setCrop] = useState<CropType>();
+  const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
+  const [showCropper, setShowCropper] = useState(false);
 
   // Get current avatar URL
   const getCurrentAvatarUrl = () => {
     if (profile?.avatar_url) {
-      return `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/Student Avatars/${profile.avatar_url}`;
+      return `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/avatars/${profile.avatar_url}`;
     }
     return null;
   };
 
+  // Create cropped image blob
+  const getCroppedImg = useCallback((): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      if (!imgRef.current || !completedCrop) {
+        reject(new Error('Image or crop data not available'));
+        return;
+      }
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Could not get canvas context'));
+        return;
+      }
+
+      const scaleX = imgRef.current.naturalWidth / imgRef.current.width;
+      const scaleY = imgRef.current.naturalHeight / imgRef.current.height;
+
+      canvas.width = completedCrop.width * scaleX;
+      canvas.height = completedCrop.height * scaleY;
+
+      ctx.drawImage(
+        imgRef.current,
+        completedCrop.x * scaleX,
+        completedCrop.y * scaleY,
+        completedCrop.width * scaleX,
+        completedCrop.height * scaleY,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('Failed to create blob'));
+        }
+      }, 'image/jpeg', 0.8);
+    });
+  }, [completedCrop]);
+
   // Upload image mutation
   const uploadImageMutation = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async () => {
       if (!user?.id) throw new Error("User not authenticated");
 
-      // Create a unique filename
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}-${Date.now()}.${fileExt}`;
-      const filePath = fileName;
+      let fileToUpload: File;
 
-      // Upload to Supabase storage
+      if (completedCrop && showCropper) {
+        // Use cropped image
+        const croppedBlob = await getCroppedImg();
+        fileToUpload = new File([croppedBlob], `${user.id}-avatar.jpg`, {
+          type: 'image/jpeg'
+        });
+      } else if (selectedFile) {
+        // Use original file
+        fileToUpload = selectedFile;
+      } else {
+        throw new Error("No file selected");
+      }
+
+      // Create a unique filename
+      const fileName = `${user.id}/${Date.now()}.jpg`;
+
+      // Upload to Supabase storage using the correct bucket name
       const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('Student Avatars')
-        .upload(filePath, file, {
+        .from('avatars')
+        .upload(fileName, fileToUpload, {
           upsert: true,
-          contentType: file.type
+          contentType: 'image/jpeg'
         });
 
       if (uploadError) throw uploadError;
@@ -66,6 +128,9 @@ export function ProfilePictureUpload() {
       // Clear the selected file and preview
       setSelectedFile(null);
       setPreviewUrl(null);
+      setShowCropper(false);
+      setCrop(undefined);
+      setCompletedCrop(undefined);
       
       // Reset file input
       if (fileInputRef.current) {
@@ -91,7 +156,7 @@ export function ProfilePictureUpload() {
 
       // Remove from storage
       const { error: deleteError } = await supabase.storage
-        .from('Student Avatars')
+        .from('avatars')
         .remove([profile.avatar_url]);
 
       if (deleteError) console.warn("Could not delete old file:", deleteError);
@@ -149,11 +214,12 @@ export function ProfilePictureUpload() {
 
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
+    setShowCropper(true);
   };
 
   const handleUpload = () => {
     if (selectedFile) {
-      uploadImageMutation.mutate(selectedFile);
+      uploadImageMutation.mutate();
     }
   };
 
@@ -164,10 +230,31 @@ export function ProfilePictureUpload() {
   const handleCancel = () => {
     setSelectedFile(null);
     setPreviewUrl(null);
+    setShowCropper(false);
+    setCrop(undefined);
+    setCompletedCrop(undefined);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
+
+  const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
+    const crop = centerCrop(
+      makeAspectCrop(
+        {
+          unit: '%',
+          width: 90,
+        },
+        1,
+        width,
+        height
+      ),
+      width,
+      height
+    );
+    setCrop(crop);
+  }, []);
 
   const getInitials = () => {
     if (profile?.first_name && profile?.last_name) {
@@ -240,7 +327,7 @@ export function ProfilePictureUpload() {
                   <Button
                     size="sm"
                     onClick={handleUpload}
-                    disabled={uploadImageMutation.isPending}
+                    disabled={uploadImageMutation.isPending || (showCropper && !completedCrop)}
                   >
                     {uploadImageMutation.isPending ? "Uploading..." : "Save Picture"}
                   </Button>
@@ -257,6 +344,33 @@ export function ProfilePictureUpload() {
             )}
           </div>
         </div>
+
+        {/* Image Cropper */}
+        {showCropper && previewUrl && (
+          <div className="mt-4">
+            <Label className="text-sm font-medium mb-2 block">
+              <Crop className="h-4 w-4 inline mr-2" />
+              Crop your image
+            </Label>
+            <div className="border rounded-lg p-4 bg-muted/50">
+              <ReactCrop
+                crop={crop}
+                onChange={(newCrop) => setCrop(newCrop)}
+                onComplete={(c) => setCompletedCrop(c)}
+                aspect={1}
+                circularCrop
+              >
+                <img
+                  ref={imgRef}
+                  src={previewUrl}
+                  alt="Crop preview"
+                  style={{ maxWidth: '100%', maxHeight: '400px' }}
+                  onLoad={onImageLoad}
+                />
+              </ReactCrop>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
