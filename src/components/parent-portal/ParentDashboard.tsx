@@ -26,6 +26,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
   const [studentsCount, setStudentsCount] = useState<number>(0);
   const [upcomingClasses, setUpcomingClasses] = useState<number>(0);
   const [recentActivities, setRecentActivities] = useState<RecentActivity[]>([]);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -215,6 +216,25 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
           setUpcomingClasses(0);
           setRecentActivities([]);
         }
+
+        // Fetch announcements for the parent's gym
+        const { data: announcementData, error: announcementError } = await supabase
+          .from('announcements')
+          .select('id, title, content, created_at')
+          .eq('gym_id', profile.gym_id)
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .limit(3);
+
+        if (!announcementError && announcementData) {
+          const formattedAnnouncements = announcementData.map(announcement => ({
+            ...announcement,
+            timestamp: formatDistanceToNow(new Date(announcement.created_at), { addSuffix: true }),
+          }));
+          setAnnouncements(formattedAnnouncements);
+        } else {
+          setAnnouncements([]);
+        }
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
         setError('Failed to load dashboard data');
@@ -397,6 +417,35 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
                     <p className="text-sm font-medium">{activity.description}</p>
                     <p className="text-xs text-muted-foreground">{activity.timestamp}</p>
                   </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Announcements */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Announcements</CardTitle>
+          <CardDescription>
+            Latest updates from your gym
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="text-sm text-muted-foreground">Loading announcements...</div>
+          ) : error ? (
+            <div className="text-sm text-destructive">Error loading announcements</div>
+          ) : announcements.length === 0 ? (
+            <div className="text-sm text-muted-foreground">No announcements available</div>
+          ) : (
+            <div className="space-y-4">
+              {announcements.map((announcement) => (
+                <div key={announcement.id} className="border-l-4 border-primary pl-4">
+                  <h4 className="text-sm font-semibold">{announcement.title}</h4>
+                  <p className="text-sm text-muted-foreground mt-1">{announcement.content}</p>
+                  <p className="text-xs text-muted-foreground mt-2">{announcement.timestamp}</p>
                 </div>
               ))}
             </div>
