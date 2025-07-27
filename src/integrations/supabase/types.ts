@@ -652,30 +652,53 @@ export type Database = {
           amount: number
           class_id: string | null
           created_at: string
+          description: string | null
+          due_date: string | null
           event_id: string | null
           gym_id: string
           id: string
+          paid: boolean | null
           payment_date: string
+          recurring: boolean | null
+          student_id: string | null
         }
         Insert: {
           amount: number
           class_id?: string | null
           created_at?: string
+          description?: string | null
+          due_date?: string | null
           event_id?: string | null
           gym_id: string
           id?: string
+          paid?: boolean | null
           payment_date?: string
+          recurring?: boolean | null
+          student_id?: string | null
         }
         Update: {
           amount?: number
           class_id?: string | null
           created_at?: string
+          description?: string | null
+          due_date?: string | null
           event_id?: string | null
           gym_id?: string
           id?: string
+          paid?: boolean | null
           payment_date?: string
+          recurring?: boolean | null
+          student_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "payments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payroll: {
         Row: {

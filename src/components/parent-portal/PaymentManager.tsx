@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,6 +11,9 @@ import { Separator } from "@/components/ui/separator";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 
 type Transaction = {
   id: number;
@@ -21,7 +24,13 @@ type Transaction = {
 };
 
 export function PaymentManager() {
+  const { user, profile } = useAuth();
+  const { toast } = useToast();
   const [view, setView] = useState("dashboard");
+  const [upcomingPayments, setUpcomingPayments] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   
   // Mock payment methods
   const paymentMethods = [
@@ -90,34 +99,94 @@ export function PaymentManager() {
     }
   ];
   
-  // Mock upcoming payments
-  const upcomingPayments = [
-    {
-      id: 1,
-      dueDate: new Date(2023, 6, 15),
-      description: "Monthly Tuition - July",
-      amount: 95.00,
-      recurring: true
-    },
-    {
-      id: 2,
-      dueDate: new Date(2023, 6, 10),
-      description: "Summer Camp - Week 1",
-      amount: 299.00,
-      recurring: false
-    }
-  ];
-  
   // States for the payment dialog
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("0.00");
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("1");
+
+  // Fetch upcoming payments from Supabase
+  useEffect(() => {
+    const fetchUpcomingPayments = async () => {
+      if (!user?.id || !profile?.gym_id) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        // Fetch students for this parent
+        const { data: studentData, error: studentDataError } = await supabase
+          .from('students')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('gym_id', profile.gym_id);
+        
+        if (studentDataError) throw studentDataError;
+
+        if (studentData && studentData.length > 0) {
+          const studentIds = studentData.map(s => s.id);
+          const today = new Date();
+          const thirtyDaysFromNow = new Date(today);
+          thirtyDaysFromNow.setDate(today.getDate() + 30);
+
+          // Fetch upcoming payments for these students
+          const { data: paymentsData, error: paymentsError } = await supabase
+            .from('payments')
+            .select('*')
+            .in('student_id', studentIds)
+            .eq('gym_id', profile.gym_id)
+            .gte('due_date', today.toISOString())
+            .lte('due_date', thirtyDaysFromNow.toISOString())
+            .eq('paid', false)
+            .order('due_date', { ascending: true })
+            .limit(5);
+
+          if (paymentsError) throw paymentsError;
+
+          setUpcomingPayments(paymentsData || []);
+        } else {
+          setUpcomingPayments([]);
+        }
+      } catch (err) {
+        console.error('Error fetching upcoming payments:', err);
+        setError('Failed to load upcoming payments data');
+        setUpcomingPayments([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUpcomingPayments();
+  }, [user, profile]);
   
   // Function to make a payment
-  const makePayment = () => {
-    // Add the payment logic here
-    // For now, just close the dialog
-    setIsPaymentDialogOpen(false);
+  const makePayment = async () => {
+    if (!selectedPaymentId) return;
+    
+    try {
+      const { error } = await supabase
+        .from('payments')
+        .update({ paid: true })
+        .eq('id', selectedPaymentId);
+
+      if (error) throw error;
+
+      toast({ 
+        title: "Success", 
+        description: "Payment processed successfully"
+      });
+      
+      // Remove the paid payment from the list
+      setUpcomingPayments(upcomingPayments.filter(p => p.id !== selectedPaymentId));
+      setIsPaymentDialogOpen(false);
+      setSelectedPaymentId(null);
+    } catch (err) {
+      console.error('Error processing payment:', err);
+      toast({ 
+        title: "Error", 
+        description: "Failed to process payment", 
+        variant: "destructive" 
+      });
+    }
   };
 
   return (
@@ -139,21 +208,26 @@ export function PaymentManager() {
               <CardDescription>Payments due in the next 30 days</CardDescription>
             </CardHeader>
             <CardContent>
-              {upcomingPayments.length > 0 ? (
+              {loading ? (
+                <div className="text-center py-4 text-muted-foreground">Loading upcoming payments...</div>
+              ) : error ? (
+                <div className="text-center py-4 text-destructive">{error}</div>
+              ) : upcomingPayments.length > 0 ? (
                 <ul className="space-y-4">
                   {upcomingPayments.map((payment) => (
                     <li key={payment.id} className="flex justify-between items-center border-b pb-3 last:border-0">
                       <div>
-                        <p className="font-medium">{payment.description}</p>
+                        <p className="font-medium">{payment.description || 'Payment'}</p>
                         <p className="text-sm text-muted-foreground">
-                          Due {format(payment.dueDate, "EEE, MMM d")}
+                          Due {format(new Date(payment.due_date), "EEE, MMM d")}
                           {payment.recurring && " • Recurring"}
                         </p>
                       </div>
                       <div className="flex items-center gap-4">
-                        <p className="font-semibold">${payment.amount.toFixed(2)}</p>
+                        <p className="font-semibold">${Number(payment.amount).toFixed(2)}</p>
                         <Button onClick={() => {
-                          setPaymentAmount(payment.amount.toFixed(2));
+                          setPaymentAmount(Number(payment.amount).toFixed(2));
+                          setSelectedPaymentId(payment.id);
                           setIsPaymentDialogOpen(true);
                         }}>
                           Pay Now
