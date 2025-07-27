@@ -23,6 +23,12 @@ export interface User {
   role: string;
 }
 
+interface CategorizedUsers {
+  Staff: User[];
+  Parent: User[];
+  Admin: User[];
+}
+
 interface MessageContextType {
   messages: Message[];
   unreadCount: number;
@@ -30,7 +36,9 @@ interface MessageContextType {
   error: string | null;
   selectedThreadId: string | null;
   setSelectedThreadId: (threadId: string | null) => void;
-  availableUsers: User[];
+  availableUsers: CategorizedUsers;
+  searchTerm: string;
+  setSearchTerm: (term: string) => void;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
   sendMessage: (recipientId: string, content: string, threadId?: string) => Promise<void>;
@@ -47,7 +55,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
-  const [availableUsers, setAvailableUsers] = useState<User[]>([]);
+  const [availableUsers, setAvailableUsers] = useState<CategorizedUsers>({ Staff: [], Parent: [], Admin: [] });
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -67,11 +76,17 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (usersError) {
           console.error('Error fetching users:', usersError);
         } else {
-          setAvailableUsers(usersData?.map(u => ({
-            id: u.id,
-            name: `${u.first_name} ${u.last_name}`,
-            role: u.role,
-          })) || []);
+          const categorizedUsers = (usersData || []).reduce((acc, u) => {
+            const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
+            if (!acc[category]) acc[category] = [];
+            acc[category].push({
+              id: u.id,
+              name: `${u.first_name} ${u.last_name}`,
+              role: u.role,
+            });
+            return acc;
+          }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
+          setAvailableUsers(categorizedUsers);
         }
 
         // Fetch messages where user is either sender or recipient
@@ -224,10 +239,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (error) throw error;
 
       // Add sender info to the new message
+      const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
       const newMessage = {
         ...data,
         sender_name: `${user.user_metadata?.first_name || ''} ${user.user_metadata?.last_name || ''}`.trim(),
-        recipient_name: availableUsers.find(u => u.id === recipientId)?.name || 'Unknown User',
+        recipient_name: allUsers.find(u => u.id === recipientId)?.name || 'Unknown User',
       };
 
       setMessages(prev => [newMessage, ...prev]);
@@ -262,6 +278,13 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return threads;
   };
 
+  // Filter users based on search term
+  const filteredUsers: CategorizedUsers = {
+    Staff: availableUsers.Staff.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Parent: availableUsers.Parent.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Admin: availableUsers.Admin.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+  };
+
   return (
     <MessageContext.Provider value={{ 
       messages, 
@@ -270,7 +293,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       error,
       selectedThreadId,
       setSelectedThreadId,
-      availableUsers,
+      availableUsers: filteredUsers,
+      searchTerm,
+      setSearchTerm,
       markAsRead, 
       markAllAsRead, 
       sendMessage,

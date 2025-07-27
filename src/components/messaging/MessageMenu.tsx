@@ -44,6 +44,8 @@ export function MessageMenu() {
     loading, 
     error, 
     availableUsers, 
+    searchTerm,
+    setSearchTerm,
     markAsRead, 
     markAllAsRead, 
     sendMessage,
@@ -227,25 +229,47 @@ export function MessageMenu() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {selectedUserId && availableUsers.find(u => u.id === selectedUserId) 
-                ? `Chat with ${availableUsers.find(u => u.id === selectedUserId)?.name}`
-                : 'New Message'
-              }
+              {selectedUserId ? (() => {
+                const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
+                const selectedUser = allUsers.find(u => u.id === selectedUserId);
+                return selectedUser ? `Chat with ${selectedUser.name}` : 'New Message';
+              })() : 'New Message'}
             </DialogTitle>
           </DialogHeader>
           
           {!selectedUserId ? (
             <div className="space-y-4">
+              <Input
+                type="text"
+                placeholder="Search users..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="mb-2"
+              />
               <Select value={selectedUserId || undefined} onValueChange={setSelectedUserId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a user to message" />
                 </SelectTrigger>
                 <SelectContent>
-                  {availableUsers.map((availableUser) => (
-                    <SelectItem key={availableUser.id} value={availableUser.id}>
-                      {availableUser.name} ({availableUser.role})
-                    </SelectItem>
+                  {Object.entries(availableUsers).map(([role, users]) => (
+                    users.length > 0 && (
+                      <React.Fragment key={role}>
+                        <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
+                          {role}
+                        </div>
+                        {users.map((availableUser) => (
+                          <SelectItem key={availableUser.id} value={availableUser.id}>
+                            {availableUser.name} ({availableUser.role})
+                          </SelectItem>
+                        ))}
+                      </React.Fragment>
+                    )
                   ))}
+                  {Object.values(availableUsers).every(users => users.length === 0) && (
+                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                      No users found
+                    </div>
+                  )}
                 </SelectContent>
               </Select>
             </div>
