@@ -90,7 +90,6 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const { data: usersData, error: usersError } = await supabase
           .from('users')
           .select('id, first_name, last_name, role, gym_id')
-          .eq('gym_id', user.user_metadata.gym_id)
           .neq('id', user.id);
 
         console.log('Query response - data:', usersData, 'error:', usersError);
