@@ -14,6 +14,10 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { loadStripe } from '@stripe/stripe-js';
+
+// Initialize Stripe (using test key for development - replace with your actual publishable key)
+const stripePromise = loadStripe('pk_test_51234567890abcdef'); // TODO: Replace with actual Stripe publishable key
 
 type Transaction = {
   id: number;
@@ -29,30 +33,14 @@ export function PaymentManager() {
   const [view, setView] = useState("dashboard");
   const [upcomingPayments, setUpcomingPayments] = useState<any[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
-  
-  // Mock payment methods
-  const paymentMethods = [
-    {
-      id: 1,
-      type: "Credit Card",
-      last4: "4242",
-      brand: "Visa",
-      expiryMonth: 12,
-      expiryYear: 2024,
-      isDefault: true
-    },
-    {
-      id: 2,
-      type: "Bank Account",
-      last4: "1234",
-      bankName: "Chase",
-      accountType: "Checking",
-      isDefault: false
-    }
-  ];
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState("0.00");
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>("");
+  const [paymentProcessing, setPaymentProcessing] = useState(false);
   
   // Mock ledger transactions
   const transactions: Transaction[] = [
@@ -99,11 +87,6 @@ export function PaymentManager() {
       type: 'payment'
     }
   ];
-  
-  // States for the payment dialog
-  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
-  const [paymentAmount, setPaymentAmount] = useState("0.00");
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("1");
 
   // Fetch upcoming payments and recent transactions from Supabase
   useEffect(() => {
@@ -155,15 +138,30 @@ export function PaymentManager() {
 
           if (transactionsError) throw transactionsError;
           setRecentTransactions(transactionsData || []);
+
+          // Fetch payment methods from Stripe
+          const { data: paymentMethodsData, error: methodsError } = await supabase.functions.invoke('get-payment-methods');
+          if (methodsError) {
+            console.error('Error fetching payment methods:', methodsError);
+            setPaymentMethods([]);
+          } else {
+            setPaymentMethods(paymentMethodsData?.payment_methods || []);
+            // Set first method as default if available
+            if (paymentMethodsData?.payment_methods && paymentMethodsData.payment_methods.length > 0) {
+              setSelectedPaymentMethod(paymentMethodsData.payment_methods[0].id);
+            }
+          }
         } else {
           setUpcomingPayments([]);
           setRecentTransactions([]);
+          setPaymentMethods([]);
         }
       } catch (err) {
         console.error('Error fetching payment data:', err);
         setError('Failed to load payment data');
         setUpcomingPayments([]);
         setRecentTransactions([]);
+        setPaymentMethods([]);
       } finally {
         setLoading(false);
       }
@@ -172,35 +170,127 @@ export function PaymentManager() {
     fetchPaymentData();
   }, [user, profile]);
   
-  // Function to make a payment
+  // Function to make a payment with Stripe
   const makePayment = async () => {
-    if (!selectedPaymentId) return;
+    if (!selectedPaymentMethod || !paymentAmount || parseFloat(paymentAmount) <= 0) {
+      toast({
+        title: "Error",
+        description: "Please select a payment method and enter a valid amount",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setPaymentProcessing(true);
     
     try {
-      const { error } = await supabase
-        .from('payments')
-        .update({ paid: true })
-        .eq('id', selectedPaymentId);
+      const stripe = await stripePromise;
+      if (!stripe) {
+        throw new Error("Stripe failed to load");
+      }
 
-      if (error) throw error;
-
-      toast({ 
-        title: "Success", 
-        description: "Payment processed successfully"
+      // Create payment intent
+      const { data: paymentIntentData, error: intentError } = await supabase.functions.invoke('create-payment-intent', {
+        body: {
+          amount: Math.round(parseFloat(paymentAmount) * 100), // Convert to cents
+          payment_method_id: selectedPaymentMethod,
+          description: `One-time payment of $${paymentAmount}`,
+        }
       });
-      
-      // Remove the paid payment from the list
-      setUpcomingPayments(upcomingPayments.filter(p => p.id !== selectedPaymentId));
+
+      if (intentError) {
+        throw new Error(intentError.message || 'Failed to create payment intent');
+      }
+
+      // If this is for an existing payment (from upcoming payments)
+      if (selectedPaymentId) {
+        // Update the payment record with Stripe payment intent ID
+        const { error: updateError } = await supabase
+          .from('payments')
+          .update({ 
+            paid: true, 
+            stripe_payment_intent_id: paymentIntentData.payment_intent_id,
+            stripe_customer_id: paymentIntentData.customer_id
+          })
+          .eq('id', selectedPaymentId);
+
+        if (updateError) throw updateError;
+
+        // Remove from upcoming payments list
+        setUpcomingPayments(upcomingPayments.filter(p => p.id !== selectedPaymentId));
+      } else {
+        // Create a new transaction record for one-time payment
+        const { error: insertError } = await supabase
+          .from('transactions')
+          .insert({
+            student_id: null, // One-time payments might not be tied to specific students
+            gym_id: profile?.gym_id,
+            amount: -parseFloat(paymentAmount), // Negative for payment
+            date: new Date().toISOString(),
+            type: 'payment',
+            description: `One-time payment - $${paymentAmount}`
+          });
+
+        if (insertError) {
+          console.error('Failed to create transaction record:', insertError);
+          // Don't throw here, payment was successful
+        }
+      }
+
+      toast({
+        title: "Success",
+        description: "Payment processed successfully!",
+      });
+
       setIsPaymentDialogOpen(false);
       setSelectedPaymentId(null);
-    } catch (err) {
+      setPaymentAmount("0.00");
+
+      // Refresh payment data
+      const fetchPaymentData = async () => {
+        // Refetch recent transactions to show the new payment
+        if (user?.id && profile?.gym_id) {
+          const { data: studentData } = await supabase
+            .from('students')
+            .select('id')
+            .eq('parent_id', user.id)
+            .eq('gym_id', profile.gym_id);
+
+          if (studentData && studentData.length > 0) {
+            const studentIds = studentData.map(s => s.id);
+            const { data: transactionsData } = await supabase
+              .from('transactions')
+              .select('*')
+              .in('student_id', studentIds)
+              .eq('gym_id', profile.gym_id)
+              .order('date', { ascending: false })
+              .limit(6);
+
+            if (transactionsData) {
+              setRecentTransactions(transactionsData);
+            }
+          }
+        }
+      };
+      
+      fetchPaymentData();
+
+    } catch (err: any) {
       console.error('Error processing payment:', err);
-      toast({ 
-        title: "Error", 
-        description: "Failed to process payment", 
-        variant: "destructive" 
+      toast({
+        title: "Payment Failed",
+        description: err.message || "Failed to process payment. Please try again.",
+        variant: "destructive"
       });
+    } finally {
+      setPaymentProcessing(false);
     }
+  };
+
+  // Validate payment amount
+  const validateAmount = (value: string) => {
+    const num = parseFloat(value);
+    return !isNaN(num) && num >= 0 ? value : "0.00";
   };
 
   return (
@@ -308,44 +398,75 @@ export function PaymentManager() {
               <CardDescription>Pay any custom amount with your saved payment method</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="payment-amount">Payment Amount</Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                    <Input
-                      id="payment-amount"
-                      placeholder="0.00"
-                      className="pl-8"
-                      value={paymentAmount}
-                      onChange={(e) => setPaymentAmount(e.target.value)}
-                    />
+              {loading ? (
+                <div className="text-center py-4 text-muted-foreground">Loading payment methods...</div>
+              ) : error ? (
+                <div className="text-center py-4 text-destructive">{error}</div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="payment-amount">Payment Amount</Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                      <Input
+                        id="payment-amount"
+                        placeholder="0.00"
+                        className="pl-8"
+                        value={paymentAmount}
+                        onChange={(e) => setPaymentAmount(validateAmount(e.target.value))}
+                      />
+                    </div>
                   </div>
+                  
+                  <div className="grid gap-2">
+                    <Label htmlFor="payment-method">Payment Method</Label>
+                    <Select 
+                      value={selectedPaymentMethod || undefined} 
+                      onValueChange={setSelectedPaymentMethod}
+                      disabled={!paymentMethods.length}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={paymentMethods.length ? "Select a payment method" : "No payment methods available"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {paymentMethods.map((method) => (
+                          <SelectItem key={method.id} value={method.id}>
+                            {method.card 
+                              ? `${method.card.brand?.toUpperCase()} ****${method.card.last4}` 
+                              : `Card ****${method.card?.last4 || '****'}`}
+                            {method.is_default && " (Default)"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  {paymentMethods.length === 0 && !loading && (
+                    <div className="text-sm text-muted-foreground p-3 bg-muted/50 rounded">
+                      No payment methods found. You'll need to add a payment method before making payments.
+                    </div>
+                  )}
                 </div>
-                
-                <div className="grid gap-2">
-                  <Label htmlFor="payment-method">Payment Method</Label>
-                  <Select defaultValue="1" onValueChange={setSelectedPaymentMethod}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {paymentMethods.map((method) => (
-                        <SelectItem key={method.id} value={method.id.toString()}>
-                          {method.type === "Credit Card" 
-                            ? `${method.brand} ****${method.last4}` 
-                            : `${method.bankName} ****${method.last4}`}
-                          {method.isDefault && " (Default)"}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+              )}
             </CardContent>
             <CardFooter>
-              <Button className="w-full" onClick={() => setIsPaymentDialogOpen(true)}>
-                Make Payment
+              <Button 
+                className="w-full" 
+                onClick={() => {
+                  if (!selectedPaymentMethod && paymentMethods.length === 0) {
+                    toast({
+                      title: "No Payment Method",
+                      description: "Please add a payment method first",
+                      variant: "destructive"
+                    });
+                    return;
+                  }
+                  setSelectedPaymentId(null); // Clear this for one-time payments
+                  setIsPaymentDialogOpen(true);
+                }}
+                disabled={loading || !paymentAmount || parseFloat(paymentAmount) <= 0 || !selectedPaymentMethod || paymentProcessing}
+              >
+                {paymentProcessing ? "Processing..." : "Make Payment"}
               </Button>
             </CardFooter>
           </Card>
@@ -494,9 +615,13 @@ export function PaymentManager() {
             <div className="space-y-2">
               <h4 className="font-medium text-sm">Payment Method</h4>
               <p>
-                {paymentMethods.find(m => m.id.toString() === selectedPaymentMethod)?.type === "Credit Card" 
-                  ? `${paymentMethods.find(m => m.id.toString() === selectedPaymentMethod)?.brand} ****${paymentMethods.find(m => m.id.toString() === selectedPaymentMethod)?.last4}` 
-                  : `${paymentMethods.find(m => m.id.toString() === selectedPaymentMethod)?.bankName} ****${paymentMethods.find(m => m.id.toString() === selectedPaymentMethod)?.last4}`}
+                {(() => {
+                  const method = paymentMethods.find(m => m.id === selectedPaymentMethod);
+                  if (!method) return "No payment method selected";
+                  return method.card 
+                    ? `${method.card.brand?.toUpperCase()} ****${method.card.last4}` 
+                    : `Card ****${method.card?.last4 || '****'}`;
+                })()}
               </p>
             </div>
           </div>

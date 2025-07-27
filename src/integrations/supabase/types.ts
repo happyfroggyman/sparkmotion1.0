@@ -230,6 +230,48 @@ export type Database = {
           },
         ]
       }
+      customer_payment_methods: {
+        Row: {
+          card_brand: string | null
+          card_exp_month: number | null
+          card_exp_year: number | null
+          card_last4: string | null
+          created_at: string | null
+          id: string
+          is_default: boolean | null
+          stripe_customer_id: string
+          stripe_payment_method_id: string
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          card_brand?: string | null
+          card_exp_month?: number | null
+          card_exp_year?: number | null
+          card_last4?: string | null
+          created_at?: string | null
+          id?: string
+          is_default?: boolean | null
+          stripe_customer_id: string
+          stripe_payment_method_id: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          card_brand?: string | null
+          card_exp_month?: number | null
+          card_exp_year?: number | null
+          card_last4?: string | null
+          created_at?: string | null
+          id?: string
+          is_default?: boolean | null
+          stripe_customer_id?: string
+          stripe_payment_method_id?: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       dashboard_config: {
         Row: {
           config: Json
@@ -660,6 +702,8 @@ export type Database = {
           paid: boolean | null
           payment_date: string
           recurring: boolean | null
+          stripe_customer_id: string | null
+          stripe_payment_intent_id: string | null
           student_id: string | null
         }
         Insert: {
@@ -674,6 +718,8 @@ export type Database = {
           paid?: boolean | null
           payment_date?: string
           recurring?: boolean | null
+          stripe_customer_id?: string | null
+          stripe_payment_intent_id?: string | null
           student_id?: string | null
         }
         Update: {
@@ -688,6 +734,8 @@ export type Database = {
           paid?: boolean | null
           payment_date?: string
           recurring?: boolean | null
+          stripe_customer_id?: string | null
+          stripe_payment_intent_id?: string | null
           student_id?: string | null
         }
         Relationships: [
