@@ -2,6 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Upload, X, Camera, Crop } from "lucide-react";
@@ -22,7 +23,8 @@ export function ProfilePictureUpload() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [crop, setCrop] = useState<CropType>();
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
-  const [showCropper, setShowCropper] = useState(false);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
 
   // Get current avatar URL
   const getCurrentAvatarUrl = () => {
@@ -33,10 +35,10 @@ export function ProfilePictureUpload() {
   };
 
   // Create cropped image blob
-  const getCroppedImg = useCallback((): Promise<Blob> => {
+  const getCroppedImg = useCallback(async (): Promise<Blob> => {
     return new Promise((resolve, reject) => {
-      if (!imgRef.current || !completedCrop) {
-        reject(new Error('Image or crop data not available'));
+      if (!imgRef.current || !completedCrop || !imageLoaded) {
+        reject(new Error('Image not fully loaded or crop data unavailable'));
         return;
       }
 
@@ -69,36 +71,23 @@ export function ProfilePictureUpload() {
         if (blob) {
           resolve(blob);
         } else {
-          reject(new Error('Failed to create blob'));
+          reject(new Error('Failed to create blob from cropped image'));
         }
       }, 'image/jpeg', 0.8);
     });
-  }, [completedCrop]);
+  }, [completedCrop, imageLoaded]);
 
   // Upload image mutation
   const uploadImageMutation = useMutation({
     mutationFn: async () => {
       if (!user?.id) throw new Error("User not authenticated");
 
-      let fileToUpload: File;
+      const croppedBlob = await getCroppedImg();
+      const fileToUpload = new File([croppedBlob], `${user.id}-avatar.jpg`, {
+        type: 'image/jpeg'
+      });
 
-      if (completedCrop && showCropper) {
-        // Use cropped image
-        const croppedBlob = await getCroppedImg();
-        fileToUpload = new File([croppedBlob], `${user.id}-avatar.jpg`, {
-          type: 'image/jpeg'
-        });
-      } else if (selectedFile) {
-        // Use original file
-        fileToUpload = selectedFile;
-      } else {
-        throw new Error("No file selected");
-      }
-
-      // Create a unique filename
       const fileName = `${user.id}/${Date.now()}.jpg`;
-
-      // Upload to Supabase storage using the correct bucket name
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('avatars')
         .upload(fileName, fileToUpload, {
@@ -108,7 +97,6 @@ export function ProfilePictureUpload() {
 
       if (uploadError) throw uploadError;
 
-      // Update user's avatar_url in the users table
       const { error: updateError } = await supabase
         .from('users')
         .update({ avatar_url: uploadData.path } as any)
@@ -128,9 +116,10 @@ export function ProfilePictureUpload() {
       // Clear the selected file and preview
       setSelectedFile(null);
       setPreviewUrl(null);
-      setShowCropper(false);
       setCrop(undefined);
       setCompletedCrop(undefined);
+      setCropModalOpen(false);
+      setImageLoaded(false);
       
       // Reset file input
       if (fileInputRef.current) {
@@ -161,13 +150,12 @@ export function ProfilePictureUpload() {
 
       if (deleteError) console.warn("Could not delete old file:", deleteError);
 
-      // Update user's avatar_url to null
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({ avatar_url: null } as any)
-        .eq('id', user.id);
+        const { error: updateError } = await supabase
+          .from('users')
+          .update({ avatar_url: null } as any)
+          .eq('id', user.id);
 
-      if (updateError) throw updateError;
+        if (updateError) throw updateError;
     },
     onSuccess: () => {
       toast({
@@ -214,11 +202,12 @@ export function ProfilePictureUpload() {
 
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
-    setShowCropper(true);
+    setCropModalOpen(true);
+    setImageLoaded(false);
   };
 
   const handleUpload = () => {
-    if (selectedFile) {
+    if (selectedFile && completedCrop && imageLoaded) {
       uploadImageMutation.mutate();
     }
   };
@@ -230,9 +219,10 @@ export function ProfilePictureUpload() {
   const handleCancel = () => {
     setSelectedFile(null);
     setPreviewUrl(null);
-    setShowCropper(false);
     setCrop(undefined);
     setCompletedCrop(undefined);
+    setCropModalOpen(false);
+    setImageLoaded(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -240,7 +230,7 @@ export function ProfilePictureUpload() {
 
   const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
-    const crop = centerCrop(
+    const newCrop = centerCrop(
       makeAspectCrop(
         {
           unit: '%',
@@ -253,7 +243,8 @@ export function ProfilePictureUpload() {
       width,
       height
     );
-    setCrop(crop);
+    setCrop(newCrop);
+    setImageLoaded(true);
   }, []);
 
   const getInitials = () => {
@@ -263,7 +254,7 @@ export function ProfilePictureUpload() {
     return "?";
   };
 
-  const displayUrl = previewUrl || getCurrentAvatarUrl();
+  const displayUrl = getCurrentAvatarUrl();
 
   return (
     <Card>
@@ -318,59 +309,57 @@ export function ProfilePictureUpload() {
               className="hidden"
             />
             
-            {selectedFile && (
-              <div className="space-y-2">
-                <Label className="text-sm text-muted-foreground">
-                  Selected: {selectedFile.name}
-                </Label>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    onClick={handleUpload}
-                    disabled={uploadImageMutation.isPending || (showCropper && !completedCrop)}
-                  >
-                    {uploadImageMutation.isPending ? "Uploading..." : "Save Picture"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCancel}
-                    disabled={uploadImageMutation.isPending}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Image Cropper */}
-        {showCropper && previewUrl && (
-          <div className="mt-4">
-            <Label className="text-sm font-medium mb-2 block">
-              <Crop className="h-4 w-4 inline mr-2" />
-              Crop your image
-            </Label>
-            <div className="border rounded-lg p-4 bg-muted/50">
-              <ReactCrop
-                crop={crop}
-                onChange={(newCrop) => setCrop(newCrop)}
-                onComplete={(c) => setCompletedCrop(c)}
-                aspect={1}
-                circularCrop
-              >
-                <img
-                  ref={imgRef}
-                  src={previewUrl}
-                  alt="Crop preview"
-                  style={{ maxWidth: '100%', maxHeight: '400px' }}
-                  onLoad={onImageLoad}
-                />
-              </ReactCrop>
+        {/* Crop Modal Dialog */}
+        <Dialog open={cropModalOpen} onOpenChange={setCropModalOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Crop className="h-5 w-5" />
+                Crop Your Profile Picture
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {previewUrl && (
+                <div className="flex justify-center">
+                  <ReactCrop
+                    crop={crop}
+                    onChange={(newCrop) => setCrop(newCrop)}
+                    onComplete={(c) => setCompletedCrop(c)}
+                    aspect={1}
+                    circularCrop
+                  >
+                    <img
+                      ref={imgRef}
+                      src={previewUrl}
+                      alt="Crop preview"
+                      style={{ maxWidth: '100%', maxHeight: '400px' }}
+                      onLoad={onImageLoad}
+                    />
+                  </ReactCrop>
+                </div>
+              )}
+              {selectedFile && (
+                <Label className="text-sm text-muted-foreground block text-center">
+                  Selected: {selectedFile.name}
+                </Label>
+              )}
             </div>
-          </div>
-        )}
+            <DialogFooter>
+              <Button variant="outline" onClick={handleCancel}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleUpload}
+                disabled={uploadImageMutation.isPending || !completedCrop || !imageLoaded}
+              >
+                {uploadImageMutation.isPending ? 'Saving...' : 'Save Cropped Image'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );
