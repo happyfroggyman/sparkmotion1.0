@@ -75,7 +75,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         if (usersError) {
           console.error('Error fetching users:', usersError);
+          setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         } else {
+          console.log('Fetched users data:', usersData);
           const categorizedUsers = (usersData || []).reduce((acc, u) => {
             const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
             if (!acc[category]) acc[category] = [];
@@ -86,6 +88,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
             });
             return acc;
           }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
+          
+          console.log('Categorized users:', categorizedUsers);
           setAvailableUsers(categorizedUsers);
         }
 

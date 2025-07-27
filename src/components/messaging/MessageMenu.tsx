@@ -159,6 +159,7 @@ export function MessageMenu() {
           <DropdownMenuItem 
             className="cursor-pointer"
             onClick={() => {
+              console.log('Opening new message dialog, availableUsers:', availableUsers);
               setSelectedUserId(null);
               setSelectedThreadId(null);
               setChatDialogOpen(true);
@@ -251,25 +252,33 @@ export function MessageMenu() {
                   <SelectValue placeholder="Select a user to message" />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(availableUsers).map(([role, users]) => (
-                    users.length > 0 && (
-                      <React.Fragment key={role}>
-                        <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
-                          {role}
+                  {(() => {
+                    console.log('Rendering SelectContent, availableUsers:', availableUsers);
+                    const hasUsers = Object.values(availableUsers).some(users => users.length > 0);
+                    
+                    if (!hasUsers) {
+                      return (
+                        <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                          No users found in your gym
                         </div>
-                        {users.map((availableUser) => (
-                          <SelectItem key={availableUser.id} value={availableUser.id}>
-                            {availableUser.name} ({availableUser.role})
-                          </SelectItem>
-                        ))}
-                      </React.Fragment>
-                    )
-                  ))}
-                  {Object.values(availableUsers).every(users => users.length === 0) && (
-                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                      No users found
-                    </div>
-                  )}
+                      );
+                    }
+                    
+                    return Object.entries(availableUsers).map(([role, users]) => (
+                      users.length > 0 && (
+                        <React.Fragment key={role}>
+                          <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
+                            {role}
+                          </div>
+                          {users.map((availableUser) => (
+                            <SelectItem key={availableUser.id} value={availableUser.id}>
+                              {availableUser.name} ({availableUser.role})
+                            </SelectItem>
+                          ))}
+                        </React.Fragment>
+                      )
+                    ));
+                  })()}
                 </SelectContent>
               </Select>
             </div>
