@@ -83,7 +83,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             .from('enrollments')
             .select(`
               id,
-              classes!inner(
+              classes(
                 id,
                 name,
                 day_of_week,
