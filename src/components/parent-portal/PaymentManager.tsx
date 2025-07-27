@@ -28,6 +28,7 @@ export function PaymentManager() {
   const { toast } = useToast();
   const [view, setView] = useState("dashboard");
   const [upcomingPayments, setUpcomingPayments] = useState<any[]>([]);
+  const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
@@ -104,9 +105,9 @@ export function PaymentManager() {
   const [paymentAmount, setPaymentAmount] = useState("0.00");
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("1");
 
-  // Fetch upcoming payments from Supabase
+  // Fetch upcoming payments and recent transactions from Supabase
   useEffect(() => {
-    const fetchUpcomingPayments = async () => {
+    const fetchPaymentData = async () => {
       if (!user?.id || !profile?.gym_id) {
         setLoading(false);
         return;
@@ -141,21 +142,34 @@ export function PaymentManager() {
             .limit(5);
 
           if (paymentsError) throw paymentsError;
-
           setUpcomingPayments(paymentsData || []);
+
+          // Fetch recent transactions for these students
+          const { data: transactionsData, error: transactionsError } = await supabase
+            .from('transactions')
+            .select('*')
+            .in('student_id', studentIds)
+            .eq('gym_id', profile.gym_id)
+            .order('date', { ascending: false })
+            .limit(6);
+
+          if (transactionsError) throw transactionsError;
+          setRecentTransactions(transactionsData || []);
         } else {
           setUpcomingPayments([]);
+          setRecentTransactions([]);
         }
       } catch (err) {
-        console.error('Error fetching upcoming payments:', err);
-        setError('Failed to load upcoming payments data');
+        console.error('Error fetching payment data:', err);
+        setError('Failed to load payment data');
         setUpcomingPayments([]);
+        setRecentTransactions([]);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchUpcomingPayments();
+    fetchPaymentData();
   }, [user, profile]);
   
   // Function to make a payment
@@ -251,24 +265,38 @@ export function PaymentManager() {
               <CardDescription>Your recent payment activity</CardDescription>
             </CardHeader>
             <CardContent>
-              <ul className="space-y-3">
-                {transactions.slice(0, 4).map((transaction) => (
-                  <li key={transaction.id} className="flex justify-between items-center pb-2 border-b last:border-0">
-                    <div>
-                      <p className="font-medium">{transaction.description}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {format(transaction.date, "MMM d, yyyy")}
+              {loading ? (
+                <div className="text-center py-4 text-muted-foreground">Loading recent transactions...</div>
+              ) : error ? (
+                <div className="text-center py-4 text-destructive">{error}</div>
+              ) : recentTransactions.length > 0 ? (
+                <ul className="space-y-3">
+                  {recentTransactions.slice(0, 4).map((transaction) => (
+                    <li key={transaction.id} className="flex justify-between items-center pb-2 border-b last:border-0">
+                      <div>
+                        <p className="font-medium">{transaction.description || 'Transaction'}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {format(new Date(transaction.date), "MMM d, yyyy")}
+                        </p>
+                      </div>
+                      <p className={`font-semibold ${Number(transaction.amount) < 0 ? 'text-green-600' : 'text-foreground'}`}>
+                        {Number(transaction.amount) < 0 ? '-' : ''}${Math.abs(Number(transaction.amount)).toFixed(2)}
                       </p>
-                    </div>
-                    <p className={`font-semibold ${transaction.type === 'payment' || transaction.type === 'refund' ? 'text-green-600' : 'text-foreground'}`}>
-                      {transaction.type === 'payment' || transaction.type === 'refund' ? '-' : ''}${Math.abs(transaction.amount).toFixed(2)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-center py-4 text-muted-foreground">No recent transactions</p>
+              )}
             </CardContent>
             <CardFooter>
-              <Button variant="outline" className="w-full" onClick={() => document.getElementById('ledger-tab')?.click()}>
+              <Button variant="outline" className="w-full" onClick={() => {
+                const ledgerTab = document.getElementById('ledger-tab');
+                if (ledgerTab) {
+                  const ledgerTrigger = document.querySelector('[value="ledger"]') as HTMLElement;
+                  ledgerTrigger?.click();
+                }
+              }}>
                 View Full Ledger
               </Button>
             </CardFooter>
@@ -420,15 +448,23 @@ export function PaymentManager() {
                     <div className="text-right">Amount</div>
                   </div>
                   <div className="divide-y">
-                    {transactions.map((transaction) => (
-                      <div key={transaction.id} className="grid grid-cols-3 p-3 text-sm">
-                        <div>{format(transaction.date, "MMM d, yyyy")}</div>
-                        <div>{transaction.description}</div>
-                        <div className={`text-right font-medium ${transaction.type === 'payment' || transaction.type === 'refund' ? 'text-green-600' : ''}`}>
-                          {transaction.type === 'payment' || transaction.type === 'refund' ? '-' : ''}${Math.abs(transaction.amount).toFixed(2)}
+                    {loading ? (
+                      <div className="p-3 text-center text-muted-foreground">Loading transactions...</div>
+                    ) : error ? (
+                      <div className="p-3 text-center text-destructive">{error}</div>
+                    ) : recentTransactions.length > 0 ? (
+                      recentTransactions.map((transaction) => (
+                        <div key={transaction.id} className="grid grid-cols-3 p-3 text-sm">
+                          <div>{format(new Date(transaction.date), "MMM d, yyyy")}</div>
+                          <div>{transaction.description || 'Transaction'}</div>
+                          <div className={`text-right font-medium ${Number(transaction.amount) < 0 ? 'text-green-600' : ''}`}>
+                            {Number(transaction.amount) < 0 ? '-' : ''}${Math.abs(Number(transaction.amount)).toFixed(2)}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))
+                    ) : (
+                      <div className="p-3 text-center text-muted-foreground">No transactions found</div>
+                    )}
                   </div>
                 </div>
               </div>
