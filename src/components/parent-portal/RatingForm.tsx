@@ -3,6 +3,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -19,11 +20,20 @@ interface Class {
   name: string;
 }
 
+interface Instructor {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
 export function RatingForm() {
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
+  const [instructors, setInstructors] = useState<Instructor[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<string>('');
   const [selectedClass, setSelectedClass] = useState<string>('');
+  const [selectedInstructor, setSelectedInstructor] = useState<string>('');
+  const [feedback, setFeedback] = useState<string>('');
   const [satisfactionRating, setSatisfactionRating] = useState<number>(3);
   const [instructorRating, setInstructorRating] = useState<number>(3);
   const [isLoading, setIsLoading] = useState(false);
@@ -55,8 +65,18 @@ export function RatingForm() {
           
         if (classesError) throw classesError;
         
+        // Fetch gym's instructors (staff)
+        const { data: instructorsData, error: instructorsError } = await supabase
+          .from('users')
+          .select('id, first_name, last_name')
+          .eq('gym_id', profile.gym_id)
+          .eq('role', 'staff');
+          
+        if (instructorsError) throw instructorsError;
+        
         setStudents(studentsData || []);
         setClasses(classesData || []);
+        setInstructors(instructorsData || []);
       } catch (error: any) {
         console.error('Error fetching data:', error);
         toast({
@@ -93,6 +113,8 @@ export function RatingForm() {
           gym_id: profile?.gym_id,
           satisfaction_rating: satisfactionRating,
           instructor_rating: instructorRating,
+          feedback: feedback.trim() || null,
+          instructor_id: selectedInstructor || null,
         });
 
       if (error) {
@@ -115,6 +137,8 @@ export function RatingForm() {
         // Reset form
         setSelectedStudent('');
         setSelectedClass('');
+        setSelectedInstructor('');
+        setFeedback('');
         setSatisfactionRating(3);
         setInstructorRating(3);
       }
@@ -223,15 +247,59 @@ export function RatingForm() {
             <p className="text-xs text-muted-foreground">How would you rate the instruction quality?</p>
             {renderStarRating(instructorRating, setInstructorRating)}
           </div>
+          
+          <div className="space-y-3">
+            <label className="text-sm font-medium">Additional Feedback (Optional)</label>
+            <p className="text-xs text-muted-foreground">Share any additional comments or feedback</p>
+            <Textarea
+              value={feedback}
+              onChange={(e) => {
+                if (e.target.value.length <= 2000) {
+                  setFeedback(e.target.value);
+                }
+              }}
+              placeholder="Add your comments here..."
+              className="min-h-[100px] resize-none"
+              maxLength={2000}
+            />
+            <div className="flex justify-between items-center">
+              <p className="text-xs text-muted-foreground">
+                {feedback.length}/2000 characters
+              </p>
+            </div>
+          </div>
+          
+          <div className="space-y-3">
+            <label className="text-sm font-medium">Select Instructor (Optional)</label>
+            <p className="text-xs text-muted-foreground">Choose a specific instructor for this feedback</p>
+            <Select value={selectedInstructor} onValueChange={setSelectedInstructor}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose an instructor (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                {instructors.map((instructor) => (
+                  <SelectItem key={instructor.id} value={instructor.id}>
+                    {instructor.first_name} {instructor.last_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        <Button 
-          onClick={handleSubmitRatings} 
-          disabled={isSubmitting || !selectedStudent}
-          className="w-full md:w-auto"
-        >
-          {isSubmitting ? 'Submitting...' : 'Submit Ratings'}
-        </Button>
+        <div className="space-y-4">
+          <Button 
+            onClick={handleSubmitRatings} 
+            disabled={isSubmitting || !selectedStudent}
+            className="w-full md:w-auto"
+          >
+            {isSubmitting ? 'Submitting...' : 'Submit Ratings'}
+          </Button>
+          
+          <p className="text-xs text-muted-foreground">
+            *Note: Reviews are anonymous to instructors. They will not see your review or message.
+          </p>
+        </div>
       </CardContent>
     </Card>
   );

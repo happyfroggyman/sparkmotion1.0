@@ -828,8 +828,10 @@ export type Database = {
         Row: {
           class_id: string | null
           created_at: string
+          feedback: string | null
           gym_id: string
           id: string
+          instructor_id: string | null
           instructor_rating: number
           parent_id: string
           satisfaction_rating: number
@@ -838,8 +840,10 @@ export type Database = {
         Insert: {
           class_id?: string | null
           created_at?: string
+          feedback?: string | null
           gym_id: string
           id?: string
+          instructor_id?: string | null
           instructor_rating: number
           parent_id: string
           satisfaction_rating: number
@@ -848,8 +852,10 @@ export type Database = {
         Update: {
           class_id?: string | null
           created_at?: string
+          feedback?: string | null
           gym_id?: string
           id?: string
+          instructor_id?: string | null
           instructor_rating?: number
           parent_id?: string
           satisfaction_rating?: number
