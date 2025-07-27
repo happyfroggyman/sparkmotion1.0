@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { 
   DropdownMenu, 
@@ -21,6 +21,7 @@ export function UserMenu() {
   const [open, setOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
 
   if (!user) return null;
@@ -39,6 +40,32 @@ export function UserMenu() {
       return `${profile.first_name} ${profile.last_name}`;
     }
     return user.email || 'User';
+  };
+
+  // Handle navigation to profile tab
+  const handleProfileClick = () => {
+    const isParentPortal = location.pathname === '/parent-portal';
+    if (isParentPortal) {
+      // If already on parent portal, update URL with tab parameter
+      navigate('/parent-portal?tab=profile');
+    } else {
+      // Navigate to parent portal with profile tab
+      navigate('/parent-portal?tab=profile');
+    }
+    setOpen(false);
+  };
+
+  // Handle navigation to settings tab
+  const handleSettingsClick = () => {
+    const isParentPortal = location.pathname === '/parent-portal';
+    if (isParentPortal) {
+      // If already on parent portal, update URL with tab parameter
+      navigate('/parent-portal?tab=settings');
+    } else {
+      // Navigate to parent portal with settings tab
+      navigate('/parent-portal?tab=settings');
+    }
+    setOpen(false);
   };
 
   const handleSignOut = async () => {
@@ -111,11 +138,11 @@ export function UserMenu() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={handleProfileClick}>
           <User className="mr-2 h-4 w-4" />
           <span>Profile</span>
         </DropdownMenuItem>
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={handleSettingsClick}>
           <Settings className="mr-2 h-4 w-4" />
           <span>Settings</span>
         </DropdownMenuItem>

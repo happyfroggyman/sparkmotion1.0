@@ -50,6 +50,14 @@ export default function ParentPortal() {
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
+  // Handle tab navigation from URL parameters
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['dashboard', 'enrollment', 'classes', 'students', 'payments', 'progress', 'profile', 'settings'].includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
   // Check if returning from checkout with success message
   useEffect(() => {
     // Check for success parameter from Stripe redirect
