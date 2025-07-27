@@ -58,11 +58,18 @@ export function PerformanceReport() {
   const { data: satisfactionData, isLoading: satisfactionLoading, error: satisfactionError } = useQuery({
     queryKey: ['averageSatisfaction', gymId],
     queryFn: async () => {
-      if (!gymId) throw new Error('No gym ID available');
+      if (!gymId) {
+        console.error('No gym ID available for satisfaction query');
+        throw new Error('No gym ID available');
+      }
 
+      console.log('Querying satisfaction ratings for gym:', gymId);
+      
       const now = new Date();
       const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
       const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1).toISOString().slice(0, 7); // e.g., '2025-06'
+
+      console.log('Date ranges - Current month:', currentMonth, 'Last month:', lastMonth);
 
       // Get current month ratings
       const { data: currentData, error: currentError } = await supabase
@@ -72,7 +79,12 @@ export function PerformanceReport() {
         .gte('created_at', `${currentMonth}-01`)
         .lt('created_at', `${currentMonth}-32`);
       
-      if (currentError) throw currentError;
+      if (currentError) {
+        console.error('Current month query error:', currentError);
+        throw new Error(`Failed to fetch current month ratings: ${currentError.message}`);
+      }
+
+      console.log('Current month ratings data:', currentData);
 
       // Get previous month ratings
       const { data: lastData, error: lastError } = await supabase
@@ -82,7 +94,12 @@ export function PerformanceReport() {
         .gte('created_at', `${lastMonth}-01`)
         .lt('created_at', `${lastMonth}-32`);
       
-      if (lastError) throw lastError;
+      if (lastError) {
+        console.error('Last month query error:', lastError);
+        throw new Error(`Failed to fetch last month ratings: ${lastError.message}`);
+      }
+
+      console.log('Last month ratings data:', lastData);
 
       const currentAvg = currentData.length > 0 
         ? currentData.reduce((sum, r) => sum + r.satisfaction_rating, 0) / currentData.length 
@@ -94,9 +111,18 @@ export function PerformanceReport() {
       
       const trend = currentAvg - lastAvg;
 
+      console.log('Calculated satisfaction metrics:', {
+        currentAvg,
+        lastAvg,
+        trend,
+        currentCount: currentData.length,
+        lastCount: lastData.length
+      });
+
       return { currentAvg, trend, currentCount: currentData.length, lastCount: lastData.length };
     },
     enabled: !!gymId,
+    retry: 1,
   });
 
   const renderSatisfactionCard = () => {
