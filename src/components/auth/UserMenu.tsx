@@ -47,8 +47,9 @@ export function UserMenu() {
     console.log('Navigating from:', location.pathname);
     if (location.pathname.startsWith('/parent')) {
       navigate('/parent-portal?tab=profile');
-    } else if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/dashboard')) {
-      navigate('/admin/profile');
+    } else if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/settings')) {
+      console.log('Navigating to admin settings with profile tab');
+      navigate('/settings', { state: { activeTab: 'profile' } });
     } else {
       // Default fallback to parent portal
       navigate('/parent-portal?tab=profile');
@@ -61,8 +62,9 @@ export function UserMenu() {
     console.log('Navigating from:', location.pathname);
     if (location.pathname.startsWith('/parent')) {
       navigate('/parent-portal?tab=settings');
-    } else if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/dashboard')) {
-      navigate('/admin/settings');
+    } else if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/settings')) {
+      console.log('Navigating to admin settings');
+      navigate('/settings');
     } else {
       // Default fallback to parent portal
       navigate('/parent-portal?tab=settings');

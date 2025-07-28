@@ -8,10 +8,23 @@ import { SubscriptionSettings } from "./SubscriptionSettings";
 import { AnnouncementManager } from "../admin/AnnouncementManager";
 import { ImportDatabaseSettings } from "./ImportDatabaseSettings";
 import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard, Database } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
 
 export function SettingsTabs() {
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState("profile");
+
+  useEffect(() => {
+    const state = location.state as { activeTab?: string };
+    if (state?.activeTab) {
+      console.log('Setting active tab from navigation state:', state.activeTab);
+      setActiveTab(state.activeTab);
+    }
+  }, [location.state]);
+
   return (
-    <Tabs defaultValue="profile" className="w-full">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
       <TabsList className="flex w-full border-b rounded-none h-auto p-0 bg-transparent space-x-4 px-6 pt-4">
         <TabsTrigger 
           value="profile" 

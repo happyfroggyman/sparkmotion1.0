@@ -21,8 +21,6 @@ import AdminSignup from '@/components/admin/AdminSignup';
 import AdminSubscribe from '@/components/admin/AdminSubscribe';
 import SubscriptionSuccess from '@/pages/admin/SubscriptionSuccess';
 import SubscriptionCancel from '@/pages/admin/SubscriptionCancel';
-import AdminProfile from '@/pages/admin/AdminProfile';
-import AdminSettings from '@/pages/admin/AdminSettings';
 import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
@@ -78,8 +76,6 @@ function App() {
               <Route path="/settings/*" element={<Settings />} />
               <Route path="/support" element={<Support />} />
               <Route path="/staff-portal" element={<StaffPortal />} />
-              <Route path="/admin/profile" element={<AdminProfile />} />
-              <Route path="/admin/settings" element={<AdminSettings />} />
             </Route>
             
             {/* Parent portal routes with allowed roles */}
