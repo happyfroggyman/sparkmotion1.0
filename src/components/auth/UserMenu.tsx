@@ -44,12 +44,13 @@ export function UserMenu() {
 
   // Handle navigation to profile tab
   const handleProfileClick = () => {
-    const isParentPortal = location.pathname === '/parent-portal';
-    if (isParentPortal) {
-      // If already on parent portal, update URL with tab parameter
+    console.log('Navigating from:', location.pathname);
+    if (location.pathname.startsWith('/parent')) {
       navigate('/parent-portal?tab=profile');
+    } else if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/dashboard')) {
+      navigate('/admin/profile');
     } else {
-      // Navigate to parent portal with profile tab
+      // Default fallback to parent portal
       navigate('/parent-portal?tab=profile');
     }
     setOpen(false);
@@ -57,12 +58,13 @@ export function UserMenu() {
 
   // Handle navigation to settings tab
   const handleSettingsClick = () => {
-    const isParentPortal = location.pathname === '/parent-portal';
-    if (isParentPortal) {
-      // If already on parent portal, update URL with tab parameter
+    console.log('Navigating from:', location.pathname);
+    if (location.pathname.startsWith('/parent')) {
       navigate('/parent-portal?tab=settings');
+    } else if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/dashboard')) {
+      navigate('/admin/settings');
     } else {
-      // Navigate to parent portal with settings tab
+      // Default fallback to parent portal
       navigate('/parent-portal?tab=settings');
     }
     setOpen(false);
