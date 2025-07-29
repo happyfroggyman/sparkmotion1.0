@@ -181,6 +181,15 @@ export function PaymentManager() {
       return;
     }
 
+    if (!profile?.gym_id) {
+      toast({
+        title: "Error",
+        description: "Gym information not found",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setPaymentProcessing(true);
     
     try {
@@ -189,12 +198,29 @@ export function PaymentManager() {
         throw new Error("Stripe failed to load");
       }
 
-      // Create payment intent
-      const { data: paymentIntentData, error: intentError } = await supabase.functions.invoke('create-payment-intent', {
+      // Check if gym has connected Stripe account
+      const { data: gymStripeAccount, error: gymAccountError } = await supabase
+        .from('gym_stripe_accounts')
+        .select('stripe_account_id, onboarding_completed')
+        .eq('gym_id', profile.gym_id)
+        .single();
+
+      if (gymAccountError || !gymStripeAccount?.stripe_account_id) {
+        throw new Error("This gym hasn't set up payment processing yet. Please contact the gym to enable payments.");
+      }
+
+      if (!gymStripeAccount.onboarding_completed) {
+        throw new Error("Gym payment setup is not complete. Please contact the gym to finish their Stripe onboarding.");
+      }
+
+      // Create payment intent using the new gym payment function
+      const { data: paymentIntentData, error: intentError } = await supabase.functions.invoke('create-gym-payment-intent', {
         body: {
-          amount: Math.round(parseFloat(paymentAmount) * 100), // Convert to cents
+          amount: parseFloat(paymentAmount), // Send as dollars, function will convert to cents
+          gymId: profile.gym_id,
+          description: `Tuition/Fee payment - $${paymentAmount}`,
+          platformFeePercent: 2.9, // SparkMotion platform fee
           payment_method_id: selectedPaymentMethod,
-          description: `One-time payment of $${paymentAmount}`,
         }
       });
 

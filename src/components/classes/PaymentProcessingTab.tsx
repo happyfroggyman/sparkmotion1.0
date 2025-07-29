@@ -42,14 +42,19 @@ export function PaymentProcessingTab() {
     try {
       if (!profile?.gym_id) return;
       
+      // Check gym_stripe_accounts table instead of gyms table
       const { data, error } = await supabase
-        .from('gyms')
-        .select('stripe_account_id')
-        .eq('id', profile.gym_id)
+        .from('gym_stripe_accounts')
+        .select('stripe_account_id, onboarding_completed, payouts_enabled, account_status')
+        .eq('gym_id', profile.gym_id)
         .single();
       
-      if (error) throw error;
-      setStripeConnected(!!data.stripe_account_id);
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+      
+      // Consider connected if account exists and onboarding is completed
+      setStripeConnected(!!(data?.stripe_account_id && data?.onboarding_completed));
     } catch (error: any) {
       console.error("Error checking Stripe connection:", error.message);
     }
@@ -83,16 +88,19 @@ export function PaymentProcessingTab() {
         throw new Error('Not authenticated');
       }
 
-      // Call the Supabase function directly
-      const { data, error } = await supabase.functions.invoke('connect-stripe', {
-        body: JSON.stringify({ gymId: profile?.gym_id }),
+      // Call the new onboard-gym-stripe function
+      const { data, error } = await supabase.functions.invoke('onboard-gym-stripe', {
+        body: JSON.stringify({ 
+          gymId: profile?.gym_id,
+          type: "custom" // Use custom accounts for more control
+        }),
         headers: {
           Authorization: `Bearer ${sessionToken}`
         }
       });
       
       if (error) {
-        throw new Error(error.message || 'Failed to connect to Stripe');
+        throw new Error(error.message || 'Failed to onboard gym to Stripe');
       }
       
       // Redirect to Stripe
@@ -102,7 +110,7 @@ export function PaymentProcessingTab() {
         throw new Error('Invalid response from server');
       }
     } catch (error: any) {
-      console.error("Stripe connection error:", error);
+      console.error("Stripe onboarding error:", error);
       toast({
         title: "Error",
         description: error.message || "Failed to connect to Stripe",

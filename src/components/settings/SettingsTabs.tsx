@@ -7,6 +7,7 @@ import { CustomizationSettings } from "./CustomizationSettings";
 import { SubscriptionSettings } from "./SubscriptionSettings";
 import { AnnouncementManager } from "../admin/AnnouncementManager";
 import { ImportDatabaseSettings } from "./ImportDatabaseSettings";
+import { SubscriptionManager } from "../admin/SubscriptionManager";
 import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard, Database } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
@@ -96,7 +97,7 @@ export function SettingsTabs() {
       </TabsContent>
       
       <TabsContent value="subscription" className="p-6">
-        <SubscriptionSettings />
+        <SubscriptionManager />
       </TabsContent>
       
       <TabsContent value="notifications" className="p-6">

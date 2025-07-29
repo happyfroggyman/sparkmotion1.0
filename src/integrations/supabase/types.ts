@@ -511,6 +511,47 @@ export type Database = {
         }
         Relationships: []
       }
+      gym_stripe_accounts: {
+        Row: {
+          account_status: string | null
+          created_at: string
+          gym_id: string
+          id: string
+          onboarding_completed: boolean | null
+          payouts_enabled: boolean | null
+          stripe_account_id: string
+          updated_at: string
+        }
+        Insert: {
+          account_status?: string | null
+          created_at?: string
+          gym_id: string
+          id?: string
+          onboarding_completed?: boolean | null
+          payouts_enabled?: boolean | null
+          stripe_account_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_status?: string | null
+          created_at?: string
+          gym_id?: string
+          id?: string
+          onboarding_completed?: boolean | null
+          payouts_enabled?: boolean | null
+          stripe_account_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gym_stripe_accounts_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gyms: {
         Row: {
           code: string | null
@@ -712,6 +753,7 @@ export type Database = {
           gym_id: string | null
           id: string
           status: string | null
+          stripe_payment_intent_id: string | null
           stripe_session_id: string | null
           user_id: string | null
         }
@@ -721,6 +763,7 @@ export type Database = {
           gym_id?: string | null
           id?: string
           status?: string | null
+          stripe_payment_intent_id?: string | null
           stripe_session_id?: string | null
           user_id?: string | null
         }
@@ -730,6 +773,7 @@ export type Database = {
           gym_id?: string | null
           id?: string
           status?: string | null
+          stripe_payment_intent_id?: string | null
           stripe_session_id?: string | null
           user_id?: string | null
         }
