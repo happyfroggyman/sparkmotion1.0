@@ -139,7 +139,7 @@ const AdminSubscribe = () => {
       }
 
       const requestBody = {
-        priceId: 'price_1QLaJrF0X1xKRe46wdxKXO67', // Price ID for product prod_Sm8g3ckr8fdeqQ - UPDATE THIS WITH VALID PRICE ID
+        priceId: 'price_1RqaPYFv0oDpW4DdI0ZzalBr', // Price ID for product prod_Sm8g3ckr8fdeqQ
         gymId: gymId,
       };
       
