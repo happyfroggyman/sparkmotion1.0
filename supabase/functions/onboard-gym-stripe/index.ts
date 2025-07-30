@@ -92,52 +92,76 @@ serve(async (req) => {
     }
 
     // Check if gym already has a Stripe account
-    const { data: existingAccount } = await supabaseAdmin
+    const { data: existingAccount, error: existingAccountError } = await supabaseAdmin
       .from("gym_stripe_accounts")
       .select("stripe_account_id")
       .eq("gym_id", gymId)
-      .single();
+      .maybeSingle();
+
+    if (existingAccountError) {
+      logStep("Error checking existing account", { error: existingAccountError });
+      throw new Error(`Failed to check existing Stripe account: ${existingAccountError.message}`);
+    }
 
     if (existingAccount?.stripe_account_id) {
       logStep("Existing account found", { accountId: existingAccount.stripe_account_id });
       
-      // Create account link for existing account
-      const accountLink = await stripe.accountLinks.create({
-        account: existingAccount.stripe_account_id,
-        refresh_url: `${req.headers.get("origin")}/classes?tab=payment`,
-        return_url: `${req.headers.get("origin")}/classes?tab=payment&stripe_success=true`,
-        type: "account_onboarding",
-      });
+      try {
+        // Create account link for existing account
+        const accountLink = await stripe.accountLinks.create({
+          account: existingAccount.stripe_account_id,
+          refresh_url: `${req.headers.get("origin")}/classes?tab=payment`,
+          return_url: `${req.headers.get("origin")}/classes?tab=payment&stripe_success=true`,
+          type: "account_onboarding",
+        });
+        logStep("Account link created for existing account", { url: accountLink.url });
 
-      return new Response(
-        JSON.stringify({ 
-          accountId: existingAccount.stripe_account_id,
-          url: accountLink.url,
-          existing: true 
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
-      );
+        return new Response(
+          JSON.stringify({ 
+            accountId: existingAccount.stripe_account_id,
+            url: accountLink.url,
+            existing: true 
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
+        );
+      } catch (stripeError: any) {
+        logStep("Failed to create account link for existing account", { 
+          error: stripeError.message,
+          accountId: existingAccount.stripe_account_id 
+        });
+        throw new Error(`Failed to create Stripe account link: ${stripeError.message}`);
+      }
     }
 
     // Create new Stripe Connect account
-    const account = await stripe.accounts.create({
-      type: type === "express" ? "express" : "custom",
-      email: user.email,
-      business_type: "company",
-      company: {
-        name: gymData.name,
-      },
-      capabilities: {
-        card_payments: { requested: true },
-        transfers: { requested: true },
-      },
-      metadata: {
-        gym_id: gymId,
-        created_by: user.id,
-      },
-    });
-
-    logStep("Stripe account created", { accountId: account.id, type: account.type });
+    logStep("Creating new Stripe account", { email: user.email, gymName: gymData.name, type });
+    let account;
+    try {
+      account = await stripe.accounts.create({
+        type: type === "express" ? "express" : "custom",
+        email: user.email,
+        business_type: "company",
+        company: {
+          name: gymData.name,
+        },
+        capabilities: {
+          card_payments: { requested: true },
+          transfers: { requested: true },
+        },
+        metadata: {
+          gym_id: gymId,
+          created_by: user.id,
+        },
+      });
+      logStep("Stripe account created", { accountId: account.id, type: account.type });
+    } catch (stripeError: any) {
+      logStep("Failed to create Stripe account", { 
+        error: stripeError.message,
+        code: stripeError.code,
+        type: stripeError.type 
+      });
+      throw new Error(`Failed to create Stripe account: ${stripeError.message}`);
+    }
 
     // Store account in gym_stripe_accounts table
     const { error: insertError } = await supabaseAdmin
@@ -155,14 +179,22 @@ serve(async (req) => {
     }
 
     // Create account link for onboarding
-    const accountLink = await stripe.accountLinks.create({
-      account: account.id,
-      refresh_url: `${req.headers.get("origin")}/classes?tab=payment`,
-      return_url: `${req.headers.get("origin")}/classes?tab=payment&stripe_success=true`,
-      type: "account_onboarding",
-    });
-
-    logStep("Account link created", { url: accountLink.url });
+    let accountLink;
+    try {
+      accountLink = await stripe.accountLinks.create({
+        account: account.id,
+        refresh_url: `${req.headers.get("origin")}/classes?tab=payment`,
+        return_url: `${req.headers.get("origin")}/classes?tab=payment&stripe_success=true`,
+        type: "account_onboarding",
+      });
+      logStep("Account link created", { url: accountLink.url });
+    } catch (stripeError: any) {
+      logStep("Failed to create account link", { 
+        error: stripeError.message,
+        accountId: account.id 
+      });
+      throw new Error(`Failed to create Stripe account link: ${stripeError.message}`);
+    }
 
     return new Response(
       JSON.stringify({

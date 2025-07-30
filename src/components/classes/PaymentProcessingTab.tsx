@@ -95,50 +95,87 @@ export function PaymentProcessingTab() {
     }
   }, []);
 
-  const handleConnectStripe = async () => {
-    setIsLoading(true);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const sessionToken = sessionData.session?.access_token;
+    const handleConnectStripe = async () => {
+      setIsLoading(true);
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const sessionToken = sessionData.session?.access_token;
 
-      if (!sessionToken) {
-        throw new Error('Not authenticated');
-      }
-
-      console.log('Connecting Stripe for gym:', profile?.gym_id);
-
-      const { data, error } = await supabase.functions.invoke('onboard-gym-stripe', {
-        body: JSON.stringify({ 
-          gymId: profile?.gym_id,
-          type: "custom"
-        }),
-        headers: {
-          Authorization: `Bearer ${sessionToken}`
+        if (!sessionToken) {
+          throw new Error('Not authenticated');
         }
-      });
-      
-      if (error) {
-        console.error('Edge function error:', error);
-        throw new Error(error.message || 'Failed to onboard gym to Stripe');
+
+        if (!profile?.gym_id) {
+          throw new Error('No gym ID found in profile');
+        }
+
+        console.log('PaymentProcessingTab - Connecting Stripe for gym:', profile.gym_id);
+
+        const { data, error } = await supabase.functions.invoke('onboard-gym-stripe', {
+          body: JSON.stringify({ 
+            gymId: profile.gym_id,
+            type: "custom"
+          }),
+          headers: {
+            Authorization: `Bearer ${sessionToken}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        console.log('PaymentProcessingTab - Edge function response:', { data, error });
+        
+        if (error) {
+          console.error('PaymentProcessingTab - Edge function error:', error);
+          
+          // Handle specific error types
+          let errorMessage = 'Failed to connect to Stripe';
+          if (error.message) {
+            errorMessage = error.message;
+          } else if (typeof error === 'string') {
+            errorMessage = error;
+          }
+          
+          throw new Error(errorMessage);
+        }
+        
+        if (data?.error) {
+          console.error('PaymentProcessingTab - Server error:', data.error);
+          throw new Error(`Server error: ${data.error}`);
+        }
+        
+        if (data && data.url) {
+          console.log('PaymentProcessingTab - Redirecting to Stripe onboarding:', data.url);
+          window.location.href = data.url;
+        } else {
+          console.error('PaymentProcessingTab - Invalid response:', data);
+          throw new Error('Invalid response from server - no URL provided');
+        }
+      } catch (error: any) {
+        console.error("PaymentProcessingTab - Stripe onboarding error:", error);
+        
+        let displayMessage = "Failed to connect to Stripe.";
+        if (error.message) {
+          displayMessage = error.message;
+        }
+        
+        // Add more specific error messages
+        if (error.message?.includes('STRIPE_SECRET_KEY')) {
+          displayMessage = "Stripe is not configured. Please contact support.";
+        } else if (error.message?.includes('No user found')) {
+          displayMessage = "User not found for this gym. Please contact support.";
+        } else if (error.message?.includes('permission')) {
+          displayMessage = "You don't have permission to connect Stripe for this gym.";
+        }
+        
+        toast({
+          title: "Connection Error",
+          description: displayMessage,
+          variant: "destructive"
+        });
+      } finally {
+        setIsLoading(false);
       }
-      
-      if (data && data.url) {
-        console.log('Redirecting to Stripe onboarding:', data.url);
-        window.location.href = data.url;
-      } else {
-        throw new Error('Invalid response from server');
-      }
-    } catch (error: any) {
-      console.error("Stripe onboarding error:", error);
-      toast({
-        title: "Error",
-        description: error.message || "Failed to connect to Stripe. Please check console logs or try again later.",
-        variant: "destructive"
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
