@@ -13,7 +13,6 @@ const AdminSubscribe = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loadingTrial, setLoadingTrial] = useState(false);
-  const [loadingMonthly, setLoadingMonthly] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -127,70 +126,6 @@ const AdminSubscribe = () => {
     }
   };
 
-  const handleSubscribeMonthly = async () => {
-    if (!user) return;
-    
-    setLoadingMonthly(true);
-    try {
-      const gymId = user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
-      
-      if (!gymId) {
-        throw new Error('Gym ID is missing. Please contact support or try signing up again.');
-      }
-
-      const requestBody = {
-        priceId: 'price_1RqaPYFv0oDpW4DdI0ZzalBr', // Price ID for product prod_Sm8g3ckr8fdeqQ
-        gymId: gymId,
-      };
-      
-      console.log('Sending SparkMotion subscription request:', requestBody);
-
-      const { data, error } = await supabase.functions.invoke('create-sparkmotion-subscription', {
-        body: requestBody,
-        headers: {
-          Authorization: `Bearer ${session?.access_token}`,
-        },
-      });
-
-      if (error) {
-        console.error('Edge function error:', error);
-        throw new Error(`Failed to create subscription: ${error.message}`);
-      }
-
-      console.log('Edge function response:', data);
-
-      if (data?.error) {
-        throw new Error(data.error);
-      }
-
-      if (data?.existing) {
-        toast({
-          title: 'Subscription Already Active',
-          description: 'You already have an active subscription.',
-          variant: 'default',
-        });
-        navigate('/dashboard');
-        return;
-      }
-
-      // Redirect to Stripe Checkout
-      if (data?.checkout_url) {
-        console.log('Redirecting to Stripe Checkout:', data.checkout_url);
-        window.location.href = data.checkout_url;
-      } else {
-        throw new Error('No checkout URL returned from server');
-      }
-    } catch (error: any) {
-      console.error('Error creating monthly subscription:', error);
-      toast({
-        title: 'Error',
-        description: error.message || 'Failed to start monthly subscription.',
-        variant: 'destructive',
-      });
-      setLoadingMonthly(false);
-    }
-    // Note: We don't reset loading state on success because we're redirecting to Stripe
-  };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 flex flex-col">
@@ -260,47 +195,20 @@ const AdminSubscribe = () => {
               </CardContent>
             </Card>
 
-            {/* Monthly Plan */}
+            {/* Stripe Pricing Table */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-2xl">Monthly Plan</CardTitle>
-                <div className="text-3xl font-bold">
-                  $250<span className="text-base font-normal text-muted-foreground">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Everything in Free Trial</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Unlimited students & classes</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Advanced reporting & analytics</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Priority customer support</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>API access & integrations</span>
-                  </div>
-                </div>
-                <Button 
-                  onClick={handleSubscribeMonthly} 
-                  disabled={loadingMonthly}
-                  className="w-full"
-                >
-                  {loadingMonthly ? 'Processing...' : 'Subscribe Monthly'}
-                </Button>
-                <p className="text-sm text-muted-foreground text-center">
-                  Billed monthly
+                <p className="text-muted-foreground">
+                  Choose from our flexible pricing options
                 </p>
+              </CardHeader>
+              <CardContent>
+                <stripe-pricing-table
+                  pricing-table-id="prctbl_1RqbOAFv0oDpW4DdN12ea1cn"
+                  publishable-key="pk_test_51RRNaiFv0oDpW4DdqIRzfOYWNFnQRvAhpihO1PQkdmitds2mBxnpSYsgCp5u0yk8sXaxqiW59gaBtSWzIzVELUO300ijUVg9wS"
+                  client-reference-id={user?.id}
+                />
               </CardContent>
             </Card>
           </div>

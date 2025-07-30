@@ -69,4 +69,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.handle-subscription-success]
-verify_jwt = true
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false
