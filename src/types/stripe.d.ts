@@ -6,6 +6,9 @@ declare global {
         'pricing-table-id': string;
         'publishable-key': string;
         'client-reference-id'?: string;
+        'customer-email'?: string;
+        onload?: () => void;
+        onerror?: (event: any) => void;
       };
     }
   }
