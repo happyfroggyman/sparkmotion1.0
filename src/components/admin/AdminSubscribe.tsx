@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { ArrowLeft, CheckCircle, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, CheckCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 const AdminSubscribe = () => {
@@ -13,74 +13,13 @@ const AdminSubscribe = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loadingTrial, setLoadingTrial] = useState(false);
-  const [stripeError, setStripeError] = useState<string | null>(null);
-  const [stripeLoaded, setStripeLoaded] = useState(false);
+  const [loadingMonthly, setLoadingMonthly] = useState(false);
 
   useEffect(() => {
     if (!user) {
       navigate('/admin/login');
-      return;
     }
-
-    // Log debugging information
-    console.log('AdminSubscribe loaded for user:', {
-      userId: user.id,
-      email: user.email,
-      userAgent: navigator.userAgent,
-      domain: window.location.hostname,
-      pricingTableId: 'prctbl_1RqbOAFv0oDpW4DdN12ea1cn',
-      publishableKey: 'pk_test_51RRNaiFv0oDpW4DdqIRzfOYWNFnQRvAhpihO1PQkdmitds2mBxnpSYsgCp5u0yk8sXaxqiW59gaBtSWzIzVELUO300ijUVg9wS'
-    });
-
-    // Check if Stripe script is loaded
-    const checkStripeScript = () => {
-      if (window.customElements && window.customElements.get('stripe-pricing-table')) {
-        console.log('Stripe pricing table custom element is available');
-        setStripeLoaded(true);
-      } else {
-        console.warn('Stripe pricing table custom element not found');
-        // Try again after a short delay
-        setTimeout(checkStripeScript, 1000);
-      }
-    };
-
-    checkStripeScript();
-
-    // Add error listeners for Stripe pricing table
-    const handleStripeError = (event: any) => {
-      console.error('Stripe pricing table error:', event);
-      setStripeError('Failed to load payment options. Please try refreshing the page.');
-      toast({
-        title: 'Payment Error',
-        description: 'Unable to load payment options. Please refresh the page or contact support.',
-        variant: 'destructive',
-      });
-    };
-
-    // Listen for global errors that might be from Stripe
-    const handleGlobalError = (event: ErrorEvent) => {
-      console.error('Global error event:', event);
-      if (event.error && event.error.message && event.error.message.includes('stripe')) {
-        handleStripeError(event);
-      }
-    };
-
-    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-      console.error('Unhandled promise rejection:', event);
-      if (event.reason && event.reason.message && 
-          (event.reason.message.includes('stripe') || event.reason.message.includes('DOMException'))) {
-        handleStripeError(event);
-      }
-    };
-
-    window.addEventListener('error', handleGlobalError);
-    window.addEventListener('unhandledrejection', handleUnhandledRejection);
-
-    return () => {
-      window.removeEventListener('error', handleGlobalError);
-      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
-    };
-  }, [user, navigate, toast]);
+  }, [user, navigate]);
 
   const handleSubscribeTrial = async () => {
     if (!user) return;
@@ -188,6 +127,70 @@ const AdminSubscribe = () => {
     }
   };
 
+  const handleSubscribeMonthly = async () => {
+    if (!user) return;
+    
+    setLoadingMonthly(true);
+    try {
+      const gymId = user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
+      
+      if (!gymId) {
+        throw new Error('Gym ID is missing. Please contact support or try signing up again.');
+      }
+
+      const requestBody = {
+        priceId: 'price_1RqaPYFv0oDpW4DdI0ZzalBr', // Price ID for product prod_Sm8g3ckr8fdeqQ
+        gymId: gymId,
+      };
+      
+      console.log('Sending SparkMotion subscription request:', requestBody);
+
+      const { data, error } = await supabase.functions.invoke('create-sparkmotion-subscription', {
+        body: requestBody,
+        headers: {
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+      });
+
+      if (error) {
+        console.error('Edge function error:', error);
+        throw new Error(`Failed to create subscription: ${error.message}`);
+      }
+
+      console.log('Edge function response:', data);
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      if (data?.existing) {
+        toast({
+          title: 'Subscription Already Active',
+          description: 'You already have an active subscription.',
+          variant: 'default',
+        });
+        navigate('/dashboard');
+        return;
+      }
+
+      // Redirect to Stripe Checkout
+      if (data?.checkout_url) {
+        console.log('Redirecting to Stripe Checkout:', data.checkout_url);
+        window.location.href = data.checkout_url;
+      } else {
+        throw new Error('No checkout URL returned from server');
+      }
+    } catch (error: any) {
+      console.error('Error creating monthly subscription:', error);
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to start monthly subscription.',
+        variant: 'destructive',
+      });
+      setLoadingMonthly(false);
+    }
+    // Note: We don't reset loading state on success because we're redirecting to Stripe
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 flex flex-col">
@@ -257,57 +260,47 @@ const AdminSubscribe = () => {
               </CardContent>
             </Card>
 
-            {/* Stripe Pricing Table */}
+            {/* Monthly Plan */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-2xl">Monthly Plan</CardTitle>
-                <p className="text-muted-foreground">
-                  Choose from our flexible pricing options
-                </p>
+                <div className="text-3xl font-bold">
+                  $250<span className="text-base font-normal text-muted-foreground">/month</span>
+                </div>
               </CardHeader>
-              <CardContent>
-                {stripeError ? (
-                  <div className="text-center py-8 space-y-4">
-                    <AlertTriangle className="h-12 w-12 text-destructive mx-auto" />
-                    <p className="text-destructive">{stripeError}</p>
-                    <Button 
-                      onClick={() => {
-                        setStripeError(null);
-                        setStripeLoaded(false);
-                        window.location.reload();
-                      }} 
-                      variant="outline"
-                    >
-                      Refresh Page
-                    </Button>
+              <CardContent className="space-y-4">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-blue-500" />
+                    <span>Everything in Free Trial</span>
                   </div>
-                ) : (
-                  <div className="min-h-[300px] relative">
-                    <stripe-pricing-table
-                      pricing-table-id="prctbl_1RqbOAFv0oDpW4DdN12ea1cn"
-                      publishable-key="pk_test_51RRNaiFv0oDpW4DdqIRzfOYWNFnQRvAhpihO1PQkdmitds2mBxnpSYsgCp5u0yk8sXaxqiW59gaBtSWzIzVELUO300ijUVg9wS"
-                      client-reference-id={user?.id}
-                      customer-email={user?.email}
-                      onload={() => {
-                        console.log('✅ Stripe pricing table loaded successfully for user:', user?.id);
-                        setStripeLoaded(true);
-                        setStripeError(null);
-                      }}
-                      onerror={(event) => {
-                        console.error('❌ Stripe pricing table error:', event);
-                        setStripeError('Failed to load pricing table. Please check your connection and try again.');
-                      }}
-                    />
-                    {!stripeLoaded && !stripeError && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-background/50">
-                        <div className="text-center">
-                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-2"></div>
-                          <p className="text-muted-foreground">Loading payment options...</p>
-                        </div>
-                      </div>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-blue-500" />
+                    <span>Unlimited students & classes</span>
                   </div>
-                )}
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-blue-500" />
+                    <span>Advanced reporting & analytics</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-blue-500" />
+                    <span>Priority customer support</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-blue-500" />
+                    <span>API access & integrations</span>
+                  </div>
+                </div>
+                <Button 
+                  onClick={handleSubscribeMonthly} 
+                  disabled={loadingMonthly}
+                  className="w-full"
+                >
+                  {loadingMonthly ? 'Processing...' : 'Subscribe Monthly'}
+                </Button>
+                <p className="text-sm text-muted-foreground text-center">
+                  Billed monthly
+                </p>
               </CardContent>
             </Card>
           </div>
