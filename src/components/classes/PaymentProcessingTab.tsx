@@ -18,24 +18,51 @@ export function PaymentProcessingTab() {
   const { toast } = useToast();
   const { user, profile } = useAuth();
 
-  const { data: stripeData, refetch: refetchStripe, error: stripeError } = useQuery({
+  // Debug logging for auth context
+  useEffect(() => {
+    console.log('PaymentProcessingTab - Auth context:', { user, profile });
+    console.log('PaymentProcessingTab - profile.gym_id:', profile?.gym_id);
+  }, [user, profile]);
+
+  const { data: stripeData, refetch: refetchStripe, error: stripeError, isLoading: stripeLoading } = useQuery({
     queryKey: ['stripeConnection', profile?.gym_id],
     queryFn: async () => {
-      if (!profile?.gym_id) return null;
+      console.log('PaymentProcessingTab - Starting Stripe query for gym_id:', profile?.gym_id);
+      if (!profile?.gym_id) {
+        console.warn('PaymentProcessingTab - No gym_id available, returning null');
+        return null;
+      }
+      
+      console.log('PaymentProcessingTab - Executing Supabase query...');
       const { data, error } = await supabase
         .from('gym_stripe_accounts')
         .select('stripe_account_id, onboarding_completed, payouts_enabled, account_status')
         .eq('gym_id', profile.gym_id)
         .maybeSingle();
+      
       if (error) {
-        console.error('Stripe connection query error:', error);
+        console.error('PaymentProcessingTab - Stripe connection query error:', error);
         throw error;
       }
+      
+      console.log('PaymentProcessingTab - Stripe query successful, data:', data);
       return data;
     },
     enabled: !!profile?.gym_id,
-    retry: 1,
+    retry: 2,
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
+
+  // Debug logging for query states
+  useEffect(() => {
+    console.log('PaymentProcessingTab - Query states:', {
+      stripeLoading,
+      stripeError,
+      stripeData,
+      profileGymId: profile?.gym_id,
+      queryEnabled: !!profile?.gym_id
+    });
+  }, [stripeLoading, stripeError, stripeData, profile?.gym_id]);
 
   const { data: payments, refetch: refetchPayments, error: paymentsError } = useQuery({
     queryKey: ['payments', profile?.gym_id],
@@ -181,7 +208,7 @@ export function PaymentProcessingTab() {
                     {stripeError.message || 'Failed to load payment overview. Please try again or contact support.'}
                   </AlertDescription>
                 </Alert>
-              ) : !stripeData ? (
+              ) : stripeLoading ? (
                 <div className="text-center py-4 text-muted-foreground">
                   Loading payment overview...
                 </div>
@@ -324,7 +351,7 @@ export function PaymentProcessingTab() {
                     {stripeError.message || 'Failed to load payment settings. Please try again or contact support.'}
                   </AlertDescription>
                 </Alert>
-              ) : !stripeData ? (
+              ) : stripeLoading ? (
                 <div className="text-center py-4 text-muted-foreground">
                   Loading payment settings...
                 </div>
