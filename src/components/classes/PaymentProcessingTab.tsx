@@ -53,6 +53,18 @@ export function PaymentProcessingTab() {
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
+  // Handle stripe error separately
+  useEffect(() => {
+    if (stripeError) {
+      console.error('Stripe data query failed:', stripeError);
+      toast({
+        title: "Error",
+        description: "Failed to load Stripe connection data. Please refresh the page.",
+        variant: "destructive"
+      });
+    }
+  }, [stripeError, toast]);
+
   // Debug logging for query states
   useEffect(() => {
     console.log('PaymentProcessingTab - Query states:', {
@@ -79,6 +91,18 @@ export function PaymentProcessingTab() {
     enabled: !!profile?.gym_id,
   });
 
+  // Handle payments error separately
+  useEffect(() => {
+    if (paymentsError) {
+      console.error('Payments data query failed:', paymentsError);
+      toast({
+        title: "Error", 
+        description: "Failed to load payment history. Please refresh the page.",
+        variant: "destructive"
+      });
+    }
+  }, [paymentsError, toast]);
+
   useEffect(() => {
     // Check for stripe_success parameter in URL
     const urlParams = new URLSearchParams(window.location.search);
@@ -102,20 +126,26 @@ export function PaymentProcessingTab() {
         const sessionToken = sessionData.session?.access_token;
 
         if (!sessionToken) {
-          throw new Error('Not authenticated');
+          console.error('PaymentProcessingTab - No session token available');
+          throw new Error('Not authenticated - please log in again');
         }
 
         if (!profile?.gym_id) {
-          throw new Error('No gym ID found in profile');
+          console.error('PaymentProcessingTab - No gym_id in profile:', profile);
+          throw new Error('No gym ID found in profile - please refresh and try again');
         }
 
-        console.log('PaymentProcessingTab - Connecting Stripe for gym:', profile.gym_id);
+        console.log('PaymentProcessingTab - Starting Stripe connection for gym:', profile.gym_id);
+        console.log('PaymentProcessingTab - User info:', { userId: user?.id, email: user?.email });
+
+        const requestBody = { 
+          gymId: profile.gym_id,
+          type: "custom"
+        };
+        console.log('PaymentProcessingTab - Request body:', requestBody);
 
         const { data, error } = await supabase.functions.invoke('onboard-gym-stripe', {
-          body: JSON.stringify({ 
-            gymId: profile.gym_id,
-            type: "custom"
-          }),
+          body: JSON.stringify(requestBody),
           headers: {
             Authorization: `Bearer ${sessionToken}`,
             'Content-Type': 'application/json'
@@ -125,12 +155,21 @@ export function PaymentProcessingTab() {
         console.log('PaymentProcessingTab - Edge function response:', { data, error });
         
         if (error) {
-          console.error('PaymentProcessingTab - Edge function error:', error);
+          console.error('PaymentProcessingTab - Edge function error details:', {
+            message: error.message,
+            name: error.name,
+            stack: error.stack,
+            context: error.context
+          });
           
           // Handle specific error types
           let errorMessage = 'Failed to connect to Stripe';
           if (error.message) {
-            errorMessage = error.message;
+            if (error.message.includes('FunctionsHttpError')) {
+              errorMessage = 'Server error occurred. Please check the logs or try again later.';
+            } else {
+              errorMessage = error.message;
+            }
           } else if (typeof error === 'string') {
             errorMessage = error;
           }
@@ -139,32 +178,44 @@ export function PaymentProcessingTab() {
         }
         
         if (data?.error) {
-          console.error('PaymentProcessingTab - Server error:', data.error);
+          console.error('PaymentProcessingTab - Server returned error:', data.error);
           throw new Error(`Server error: ${data.error}`);
         }
         
         if (data && data.url) {
-          console.log('PaymentProcessingTab - Redirecting to Stripe onboarding:', data.url);
+          console.log('PaymentProcessingTab - Success! Redirecting to Stripe onboarding:', data.url);
+          // Open in same window to maintain session
           window.location.href = data.url;
         } else {
-          console.error('PaymentProcessingTab - Invalid response:', data);
-          throw new Error('Invalid response from server - no URL provided');
+          console.error('PaymentProcessingTab - Invalid response structure:', data);
+          throw new Error('Invalid response from server - no onboarding URL provided');
         }
       } catch (error: any) {
-        console.error("PaymentProcessingTab - Stripe onboarding error:", error);
+        console.error("PaymentProcessingTab - Comprehensive error details:", {
+          message: error.message,
+          name: error.name,
+          stack: error.stack,
+          cause: error.cause,
+          gymId: profile?.gym_id,
+          userId: user?.id
+        });
         
         let displayMessage = "Failed to connect to Stripe.";
         if (error.message) {
           displayMessage = error.message;
         }
         
-        // Add more specific error messages
+        // Add more specific error messages based on common issues
         if (error.message?.includes('STRIPE_SECRET_KEY')) {
           displayMessage = "Stripe is not configured. Please contact support.";
         } else if (error.message?.includes('No user found')) {
           displayMessage = "User not found for this gym. Please contact support.";
         } else if (error.message?.includes('permission')) {
           displayMessage = "You don't have permission to connect Stripe for this gym.";
+        } else if (error.message?.includes('Authentication error')) {
+          displayMessage = "Authentication failed. Please log out and log back in.";
+        } else if (error.message?.includes('Server error')) {
+          displayMessage = "Server error occurred. Please check the edge function logs.";
         }
         
         toast({
