@@ -26,11 +26,15 @@ export function PaymentProcessingTab() {
         .from('gym_stripe_accounts')
         .select('stripe_account_id, onboarding_completed, payouts_enabled, account_status')
         .eq('gym_id', profile.gym_id)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
+        .maybeSingle();
+      if (error) {
+        console.error('Stripe connection query error:', error);
+        throw error;
+      }
       return data;
     },
     enabled: !!profile?.gym_id,
+    retry: 1,
   });
 
   const { data: payments, refetch: refetchPayments, error: paymentsError } = useQuery({
@@ -172,8 +176,10 @@ export function PaymentProcessingTab() {
             <CardContent className="space-y-6">
               {stripeError ? (
                 <Alert variant="destructive">
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>Failed to load payment overview. Please try again or contact support.</AlertDescription>
+                  <AlertTitle>Error Loading Payment Data</AlertTitle>
+                  <AlertDescription>
+                    {stripeError.message || 'Failed to load payment overview. Please try again or contact support.'}
+                  </AlertDescription>
                 </Alert>
               ) : !stripeData ? (
                 <div className="text-center py-4 text-muted-foreground">
@@ -256,8 +262,10 @@ export function PaymentProcessingTab() {
             <CardContent>
               {paymentsError ? (
                 <Alert variant="destructive">
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>Failed to load payment history. Please try again or contact support.</AlertDescription>
+                  <AlertTitle>Error Loading Payment History</AlertTitle>
+                  <AlertDescription>
+                    {paymentsError.message || 'Failed to load payment history. Please try again or contact support.'}
+                  </AlertDescription>
                 </Alert>
               ) : !payments ? (
                 <div className="text-center py-4 text-muted-foreground">
@@ -311,8 +319,10 @@ export function PaymentProcessingTab() {
             <CardContent className="space-y-6">
               {stripeError ? (
                 <Alert variant="destructive">
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>Failed to load payment settings. Please try again or contact support.</AlertDescription>
+                  <AlertTitle>Error Loading Payment Settings</AlertTitle>
+                  <AlertDescription>
+                    {stripeError.message || 'Failed to load payment settings. Please try again or contact support.'}
+                  </AlertDescription>
                 </Alert>
               ) : !stripeData ? (
                 <div className="text-center py-4 text-muted-foreground">

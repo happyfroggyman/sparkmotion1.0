@@ -546,7 +546,7 @@ export type Database = {
           {
             foreignKeyName: "gym_stripe_accounts_gym_id_fkey"
             columns: ["gym_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
