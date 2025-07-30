@@ -160,8 +160,8 @@ serve(async (req) => {
         quantity: 1,
       }],
       mode: 'subscription',
-      success_url: `${req.headers.get('origin') || 'http://localhost:3000'}/admin/subscription-success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${req.headers.get('origin') || 'http://localhost:3000'}/admin/subscribe`,
+      success_url: `${req.headers.get('origin') || 'http://localhost:3000'}/admin?subscription_success=true&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${req.headers.get('origin') || 'http://localhost:3000'}/admin/subscribe?cancelled=true`,
       metadata: {
         supabase_user_id: user.id,
         gym_id: gymId,
