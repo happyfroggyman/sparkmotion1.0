@@ -10,19 +10,45 @@ import { Wallet, CreditCard, DollarSign, Receipt } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useQuery } from '@tanstack/react-query';
 
 export function PaymentProcessingTab() {
   const [isLoading, setIsLoading] = useState(false);
-  const [stripeConnected, setStripeConnected] = useState(false);
-  const [payments, setPayments] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState("overview");
   const { toast } = useToast();
   const { user, profile } = useAuth();
 
+  const { data: stripeData, refetch: refetchStripe, error: stripeError } = useQuery({
+    queryKey: ['stripeConnection', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return null;
+      const { data, error } = await supabase
+        .from('gym_stripe_accounts')
+        .select('stripe_account_id, onboarding_completed, payouts_enabled, account_status')
+        .eq('gym_id', profile.gym_id)
+        .single();
+      if (error && error.code !== 'PGRST116') throw error;
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  const { data: payments, refetch: refetchPayments, error: paymentsError } = useQuery({
+    queryKey: ['payments', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return [];
+      const { data, error } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('gym_id', profile.gym_id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!profile?.gym_id,
+  });
+
   useEffect(() => {
-    checkStripeConnection();
-    fetchPayments();
-    
     // Check for stripe_success parameter in URL
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('stripe_success') === 'true') {
@@ -31,56 +57,16 @@ export function PaymentProcessingTab() {
         description: "Your Stripe account has been connected successfully.",
         variant: "default"
       });
-      // Remove the parameter from URL to prevent showing the message on page refresh
+      // Remove the parameter from URL
       const newUrl = window.location.pathname + '?tab=payment';
       window.history.replaceState({}, document.title, newUrl);
-      checkStripeConnection(); // Refresh the connection status
+      refetchStripe(); // Refresh connection status
     }
   }, []);
-
-  const checkStripeConnection = async () => {
-    try {
-      if (!profile?.gym_id) return;
-      
-      // Check gym_stripe_accounts table instead of gyms table
-      const { data, error } = await supabase
-        .from('gym_stripe_accounts')
-        .select('stripe_account_id, onboarding_completed, payouts_enabled, account_status')
-        .eq('gym_id', profile.gym_id)
-        .single();
-      
-      if (error && error.code !== 'PGRST116') {
-        throw error;
-      }
-      
-      // Consider connected if account exists and onboarding is completed
-      setStripeConnected(!!(data?.stripe_account_id && data?.onboarding_completed));
-    } catch (error: any) {
-      console.error("Error checking Stripe connection:", error.message);
-    }
-  };
-
-  const fetchPayments = async () => {
-    try {
-      if (!profile?.gym_id) return;
-      
-      const { data, error } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('gym_id', profile.gym_id)
-        .order('created_at', { ascending: false });
-      
-      if (error) throw error;
-      setPayments(data || []);
-    } catch (error: any) {
-      console.error("Error fetching payments:", error.message);
-    }
-  };
 
   const handleConnectStripe = async () => {
     setIsLoading(true);
     try {
-      // Get session token
       const { data: sessionData } = await supabase.auth.getSession();
       const sessionToken = sessionData.session?.access_token;
 
@@ -88,11 +74,12 @@ export function PaymentProcessingTab() {
         throw new Error('Not authenticated');
       }
 
-      // Call the new onboard-gym-stripe function
+      console.log('Connecting Stripe for gym:', profile?.gym_id);
+
       const { data, error } = await supabase.functions.invoke('onboard-gym-stripe', {
         body: JSON.stringify({ 
           gymId: profile?.gym_id,
-          type: "custom" // Use custom accounts for more control
+          type: "custom"
         }),
         headers: {
           Authorization: `Bearer ${sessionToken}`
@@ -100,11 +87,12 @@ export function PaymentProcessingTab() {
       });
       
       if (error) {
+        console.error('Edge function error:', error);
         throw new Error(error.message || 'Failed to onboard gym to Stripe');
       }
       
-      // Redirect to Stripe
       if (data && data.url) {
+        console.log('Redirecting to Stripe onboarding:', data.url);
         window.location.href = data.url;
       } else {
         throw new Error('Invalid response from server');
@@ -113,7 +101,7 @@ export function PaymentProcessingTab() {
       console.error("Stripe onboarding error:", error);
       toast({
         title: "Error",
-        description: error.message || "Failed to connect to Stripe",
+        description: error.message || "Failed to connect to Stripe. Please check console logs or try again later.",
         variant: "destructive"
       });
     } finally {
@@ -125,7 +113,7 @@ export function PaymentProcessingTab() {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD'
-    }).format(amount / 100);
+    }).format(amount / 100 || 0);
   };
 
   const formatDate = (dateString: string) => {
@@ -182,7 +170,16 @@ export function PaymentProcessingTab() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {stripeConnected ? (
+              {stripeError ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Error</AlertTitle>
+                  <AlertDescription>Failed to load payment overview. Please try again or contact support.</AlertDescription>
+                </Alert>
+              ) : !stripeData ? (
+                <div className="text-center py-4 text-muted-foreground">
+                  Loading payment overview...
+                </div>
+              ) : stripeData?.stripe_account_id && stripeData?.onboarding_completed ? (
                 <div className="space-y-6">
                   <Alert className="bg-green-50 border-green-200">
                     <AlertTitle className="text-green-800">Your Stripe account is connected</AlertTitle>
@@ -197,8 +194,8 @@ export function PaymentProcessingTab() {
                         <CardTitle className="text-lg">Total Revenue</CardTitle>
                       </CardHeader>
                       <CardContent>
-                        <p className="text-2xl font-bold">{formatCurrency(payments.reduce((sum, payment) => 
-                          payment.status === 'paid' ? sum + payment.amount_total : sum, 0))}</p>
+                        <p className="text-2xl font-bold">{formatCurrency(payments?.reduce((sum, payment) => 
+                          payment.status === 'paid' ? sum + (payment.amount_total || 0) : sum, 0) || 0)}</p>
                       </CardContent>
                     </Card>
                     
@@ -207,7 +204,7 @@ export function PaymentProcessingTab() {
                         <CardTitle className="text-lg">Transactions</CardTitle>
                       </CardHeader>
                       <CardContent>
-                        <p className="text-2xl font-bold">{payments.length}</p>
+                        <p className="text-2xl font-bold">{payments?.length || 0}</p>
                       </CardContent>
                     </Card>
                     
@@ -216,7 +213,7 @@ export function PaymentProcessingTab() {
                         <CardTitle className="text-lg">Pending</CardTitle>
                       </CardHeader>
                       <CardContent>
-                        <p className="text-2xl font-bold">{payments.filter(p => p.status === 'pending').length}</p>
+                        <p className="text-2xl font-bold">{payments?.filter(p => p.status === 'pending').length || 0}</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -257,7 +254,16 @@ export function PaymentProcessingTab() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {payments.length > 0 ? (
+              {paymentsError ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Error</AlertTitle>
+                  <AlertDescription>Failed to load payment history. Please try again or contact support.</AlertDescription>
+                </Alert>
+              ) : !payments ? (
+                <div className="text-center py-4 text-muted-foreground">
+                  Loading payment history...
+                </div>
+              ) : payments.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -271,13 +277,13 @@ export function PaymentProcessingTab() {
                     {payments.map((payment) => (
                       <TableRow key={payment.id}>
                         <TableCell>{formatDate(payment.created_at)}</TableCell>
-                        <TableCell>{formatCurrency(payment.amount_total)}</TableCell>
+                        <TableCell>{formatCurrency(payment.amount_total || 0)}</TableCell>
                         <TableCell>
-                          <Badge className={getStatusBadgeColor(payment.status)}>
-                            {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
+                          <Badge className={getStatusBadgeColor(payment.status || 'unknown')}>
+                            {(payment.status || 'unknown').charAt(0).toUpperCase() + (payment.status || 'unknown').slice(1)}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{payment.stripe_session_id}</TableCell>
+                        <TableCell className="font-mono text-xs">{payment.stripe_session_id || 'N/A'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -303,7 +309,16 @@ export function PaymentProcessingTab() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {stripeConnected ? (
+              {stripeError ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Error</AlertTitle>
+                  <AlertDescription>Failed to load payment settings. Please try again or contact support.</AlertDescription>
+                </Alert>
+              ) : !stripeData ? (
+                <div className="text-center py-4 text-muted-foreground">
+                  Loading payment settings...
+                </div>
+              ) : stripeData?.stripe_account_id && stripeData?.onboarding_completed ? (
                 <div className="space-y-4">
                   <div className="bg-gray-50 p-4 rounded-md">
                     <h3 className="font-medium mb-1">Stripe Account Status</h3>

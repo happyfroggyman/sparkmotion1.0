@@ -127,6 +127,10 @@ serve(async (req) => {
       company: {
         name: gymData.name,
       },
+      capabilities: {
+        card_payments: { requested: true },
+        transfers: { requested: true },
+      },
       metadata: {
         gym_id: gymId,
         created_by: user.id,
