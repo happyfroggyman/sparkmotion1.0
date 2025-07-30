@@ -19,6 +19,7 @@ import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
 import AdminLogin from '@/components/admin/AdminLogin';
 import AdminSignup from '@/components/admin/AdminSignup';
 import AdminSubscribe from '@/components/admin/AdminSubscribe';
+import ConfirmCheckout from '@/components/admin/ConfirmCheckout';
 import SubscriptionSuccess from '@/pages/admin/SubscriptionSuccess';
 import SubscriptionCancel from '@/pages/admin/SubscriptionCancel';
 import ParentAuth from '@/pages/ParentAuth';
@@ -51,6 +52,7 @@ function App() {
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin/signup" element={<AdminSignup />} />
             <Route path="/admin/subscribe" element={<AdminSubscribe />} />
+            <Route path="/admin/confirm" element={<ConfirmCheckout />} />
             <Route path="/admin/success" element={<SubscriptionSuccess />} />
             <Route path="/admin/cancel" element={<SubscriptionCancel />} />
             <Route path="/parent/auth" element={<ParentAuth />} />  

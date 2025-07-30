@@ -68,5 +68,11 @@ verify_jwt = true
 [functions.create-sparkmotion-subscription]
 verify_jwt = true
 
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.fetch-stripe-session]
+verify_jwt = false
+
 [functions.handle-subscription-success]
-verify_jwt = true
+verify_jwt = false

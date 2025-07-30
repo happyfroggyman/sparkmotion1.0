@@ -173,10 +173,10 @@ const AdminSubscribe = () => {
         return;
       }
 
-      // Redirect to Stripe Checkout
+      // Redirect to confirmation page first, then to Stripe Checkout
       if (data?.checkout_url) {
-        console.log('Redirecting to Stripe Checkout:', data.checkout_url);
-        window.location.href = data.checkout_url;
+        console.log('Redirecting to confirmation page with checkout URL:', data.checkout_url);
+        navigate(`/admin/confirm?checkout_url=${encodeURIComponent(data.checkout_url)}`);
       } else {
         throw new Error('No checkout URL returned from server');
       }
