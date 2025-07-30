@@ -55,6 +55,15 @@ serve(async (req) => {
       throw new Error("Gym ID is required");
     }
 
+    // Verify the price exists in Stripe first
+    try {
+      const price = await stripe.prices.retrieve(priceId);
+      logStep("Price retrieved successfully", { priceId, amount: price.unit_amount, currency: price.currency });
+    } catch (priceError) {
+      logStep("ERROR retrieving price", { priceId, error: priceError.message });
+      throw new Error(`Invalid price ID: ${priceId}. Please check if the price exists in your Stripe dashboard.`);
+    }
+
     // Get authenticated user
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
