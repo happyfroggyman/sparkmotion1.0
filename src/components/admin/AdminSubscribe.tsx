@@ -173,10 +173,15 @@ const AdminSubscribe = () => {
         return;
       }
 
-      // Redirect to confirmation page first, then to Stripe Checkout
+      // Open Stripe Checkout in a new window to bypass iframe restrictions
       if (data?.checkout_url) {
-        console.log('Redirecting to confirmation page with checkout URL:', data.checkout_url);
-        navigate(`/admin/confirm?checkout_url=${encodeURIComponent(data.checkout_url)}`);
+        console.log('Opening Checkout in new window:', data.checkout_url);
+        window.open(data.checkout_url, '_blank', 'noopener,noreferrer');
+        toast({
+          title: 'Checkout Opened',
+          description: 'Please complete your payment in the new window.',
+        });
+        setLoadingMonthly(false);
       } else {
         throw new Error('No checkout URL returned from server');
       }
