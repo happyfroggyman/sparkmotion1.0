@@ -173,20 +173,12 @@ const AdminSubscribe = () => {
         return;
       }
 
-      if (data?.client_secret) {
-        // If there's a client secret, we need to handle payment confirmation
-        // For now, just redirect to dashboard as payment is handled by Stripe
-        toast({
-          title: 'Subscription Created',
-          description: 'Your subscription has been created successfully.',
-        });
-        navigate('/dashboard');
+      // Redirect to Stripe Checkout
+      if (data?.checkout_url) {
+        console.log('Redirecting to Stripe Checkout:', data.checkout_url);
+        window.location.href = data.checkout_url;
       } else {
-        toast({
-          title: 'Subscription Created',
-          description: 'Your subscription has been created successfully.',
-        });
-        navigate('/dashboard');
+        throw new Error('No checkout URL returned from server');
       }
     } catch (error: any) {
       console.error('Error creating monthly subscription:', error);
@@ -195,9 +187,9 @@ const AdminSubscribe = () => {
         description: error.message || 'Failed to start monthly subscription.',
         variant: 'destructive',
       });
-    } finally {
       setLoadingMonthly(false);
     }
+    // Note: We don't reset loading state on success because we're redirecting to Stripe
   };
 
   return (

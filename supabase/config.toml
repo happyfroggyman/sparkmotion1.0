@@ -67,3 +67,6 @@ verify_jwt = true
 
 [functions.create-sparkmotion-subscription]
 verify_jwt = true
+
+[functions.handle-subscription-success]
+verify_jwt = true

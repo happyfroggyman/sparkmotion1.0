@@ -42,11 +42,10 @@ serve(async (req) => {
     // Get request body
     const { 
       priceId, 
-      gymId,
-      payment_method_id 
+      gymId
     } = await req.json();
 
-    logStep("Request body parsed", { priceId, gymId, payment_method_id });
+    logStep("Request body parsed", { priceId, gymId });
 
     if (!priceId) {
       throw new Error("Price ID is required");
@@ -89,6 +88,36 @@ serve(async (req) => {
       throw new Error("User does not have permission to manage subscriptions for this gym");
     }
 
+    // Check for existing active subscription
+    const { data: existingSubscription } = await supabaseAdmin
+      .from("subscriptions")
+      .select("stripe_subscription_id, status")
+      .eq("user_id", user.id)
+      .eq("gym_id", gymId)
+      .in("status", ["active", "trialing"])
+      .maybeSingle();
+
+    if (existingSubscription?.stripe_subscription_id) {
+      // Return existing subscription
+      const stripeSubscription = await stripe.subscriptions.retrieve(
+        existingSubscription.stripe_subscription_id
+      );
+      
+      return new Response(
+        JSON.stringify({
+          subscription_id: stripeSubscription.id,
+          status: stripeSubscription.status,
+          existing: true,
+          current_period_end: stripeSubscription.current_period_end,
+          cancel_at_period_end: stripeSubscription.cancel_at_period_end,
+        }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        }
+      );
+    }
+
     // Check if Stripe customer exists for the user
     let customerId: string;
     const customers = await stripe.customers.list({
@@ -113,97 +142,33 @@ serve(async (req) => {
       logStep("New customer created", { customerId });
     }
 
-    // Check for existing active subscription
-    const { data: existingSubscription } = await supabaseAdmin
-      .from("subscriptions")
-      .select("stripe_subscription_id, status")
-      .eq("user_id", user.id)
-      .eq("gym_id", gymId)
-      .in("status", ["active", "trialing"])
-      .single();
-
-    if (existingSubscription?.stripe_subscription_id) {
-      // Return existing subscription
-      const stripeSubscription = await stripe.subscriptions.retrieve(
-        existingSubscription.stripe_subscription_id
-      );
-      
-      return new Response(
-        JSON.stringify({
-          subscription_id: stripeSubscription.id,
-          status: stripeSubscription.status,
-          existing: true,
-          current_period_end: stripeSubscription.current_period_end,
-          cancel_at_period_end: stripeSubscription.cancel_at_period_end,
-        }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 200,
-        }
-      );
-    }
-
-    // Create subscription parameters
-    const subscriptionParams: Stripe.SubscriptionCreateParams = {
+    // Create Stripe Checkout Session instead of direct subscription
+    const checkoutSession = await stripe.checkout.sessions.create({
       customer: customerId,
-      items: [{ price: priceId }],
-      payment_behavior: "default_incomplete",
-      payment_settings: { save_default_payment_method: "on_subscription" },
-      expand: ["latest_invoice.payment_intent"],
+      payment_method_types: ['card'],
+      line_items: [{
+        price: priceId,
+        quantity: 1,
+      }],
+      mode: 'subscription',
+      success_url: `${req.headers.get('origin') || 'http://localhost:3000'}/admin/subscription-success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${req.headers.get('origin') || 'http://localhost:3000'}/admin/subscribe`,
       metadata: {
         supabase_user_id: user.id,
         gym_id: gymId,
       },
-    };
-
-    // If payment method is provided, attach it
-    if (payment_method_id) {
-      subscriptionParams.default_payment_method = payment_method_id;
-    }
-
-    // Create subscription
-    const subscription = await stripe.subscriptions.create(subscriptionParams);
-
-    logStep("Subscription created", { 
-      subscriptionId: subscription.id, 
-      status: subscription.status,
-      currentPeriodEnd: subscription.current_period_end
     });
 
-    // Store subscription in database
-    const { error: subscriptionError } = await supabaseAdmin
-      .from("subscriptions")
-      .upsert({
-        user_id: user.id,
-        gym_id: gymId,
-        stripe_subscription_id: subscription.id,
-        status: subscription.status,
-        plan: "SparkMotion Pro", // You can make this dynamic based on priceId
-      });
+    logStep("Checkout session created", { 
+      sessionId: checkoutSession.id, 
+      url: checkoutSession.url
+    });
 
-    if (subscriptionError) {
-      logStep("Warning: Failed to store subscription", { error: subscriptionError.message });
-    }
-
-    // Extract payment intent details if available
-    let clientSecret: string | undefined;
-    if (subscription.latest_invoice && typeof subscription.latest_invoice === "object") {
-      const invoice = subscription.latest_invoice as Stripe.Invoice;
-      if (invoice.payment_intent && typeof invoice.payment_intent === "object") {
-        const paymentIntent = invoice.payment_intent as Stripe.PaymentIntent;
-        clientSecret = paymentIntent.client_secret || undefined;
-      }
-    }
-
-    // Return subscription details
+    // Return checkout URL for redirection
     return new Response(
       JSON.stringify({
-        subscription_id: subscription.id,
-        status: subscription.status,
-        client_secret: clientSecret,
-        current_period_end: subscription.current_period_end,
-        cancel_at_period_end: subscription.cancel_at_period_end,
-        existing: false,
+        checkout_url: checkoutSession.url,
+        session_id: checkoutSession.id,
       }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
