@@ -302,23 +302,27 @@ export function PaymentProcessingTab() {
                 </div>
               ) : stripeData?.stripe_account_id && stripeData?.onboarding_completed ? (
                 <div className="space-y-6">
-                  <Alert className="bg-green-50 border-green-200">
-                    <AlertTitle className="text-green-800">Your Stripe account is connected</AlertTitle>
-                    <AlertDescription className="text-green-700">
-                      You're ready to accept payments from parents and customers.
-                    </AlertDescription>
-                  </Alert>
+                    <Alert className="bg-green-50 border-green-200">
+                      <AlertTitle className="text-green-800">Your Stripe account is connected</AlertTitle>
+                      <AlertDescription className="text-green-700">
+                        You're ready to accept payments from parents and customers.
+                        SparkMotion takes a 5% platform fee from each transaction.
+                      </AlertDescription>
+                    </Alert>
                   
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <Card>
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-lg">Total Revenue</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-2xl font-bold">{formatCurrency(payments?.reduce((sum, payment) => 
-                          payment.status === 'paid' ? sum + (payment.amount_total || 0) : sum, 0) || 0)}</p>
-                      </CardContent>
-                    </Card>
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-lg">Total Revenue</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold">{formatCurrency(payments?.reduce((sum, payment) => 
+                            payment.status === 'paid' ? sum + (payment.amount_total || 0) : sum, 0) || 0)}</p>
+                          <p className="text-sm text-muted-foreground">
+                            After platform fees
+                          </p>
+                        </CardContent>
+                      </Card>
                     
                     <Card>
                       <CardHeader className="pb-2">
@@ -345,7 +349,8 @@ export function PaymentProcessingTab() {
                     <AlertTitle>Connect your Stripe account</AlertTitle>
                     <AlertDescription>
                       To start accepting payments, you need to connect your Stripe account. 
-                      This will allow you to process payments from parents and customers.
+                      This will allow you to process tuition payments, event fees, and other gym-related payments.
+                      SparkMotion will take a 5% platform fee from each transaction.
                     </AlertDescription>
                   </Alert>
                   

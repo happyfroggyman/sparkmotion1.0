@@ -13,7 +13,6 @@ const logStep = (step: string, details?: any) => {
 };
 
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -21,42 +20,24 @@ serve(async (req) => {
   try {
     logStep("Function started");
 
-    // Get Stripe secret key
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) {
       throw new Error("STRIPE_SECRET_KEY is not set");
     }
 
-    // Initialize Stripe
     const stripe = new Stripe(stripeKey, {
       apiVersion: "2023-10-16",
     });
 
-    // Create Supabase admin client
-    const supabaseAdmin = createClient(
+    const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
       { auth: { persistSession: false } }
     );
 
     // Get request body
-    const { 
-      amount, 
-      currency = "usd", 
-      gymId, 
-      description = "Gym payment",
-      platformFeePercent = 0,
-      payment_method_id 
-    } = await req.json();
-
-    logStep("Request body parsed", { 
-      amount, 
-      currency, 
-      gymId, 
-      description, 
-      platformFeePercent,
-      payment_method_id 
-    });
+    const { amount, currency = "usd", gymId, description = "Gym payment", items } = await req.json();
+    logStep("Request body parsed", { amount, currency, gymId, description });
 
     if (!amount || amount <= 0) {
       throw new Error("Invalid amount provided");
@@ -73,7 +54,7 @@ serve(async (req) => {
     }
 
     const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(token);
+    const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError) {
       throw new Error(`Authentication error: ${userError.message}`);
     }
@@ -85,21 +66,21 @@ serve(async (req) => {
     logStep("User authenticated", { userId: user.id, email: user.email });
 
     // Get gym's Stripe account
-    const { data: gymStripeAccount, error: gymAccountError } = await supabaseAdmin
+    const { data: gymStripeAccount, error: gymAccountError } = await supabaseClient
       .from("gym_stripe_accounts")
-      .select("stripe_account_id, onboarding_completed, payouts_enabled")
+      .select("stripe_account_id, onboarding_completed")
       .eq("gym_id", gymId)
       .single();
 
     if (gymAccountError || !gymStripeAccount) {
-      throw new Error("Gym Stripe account not found. Please complete onboarding first.");
+      throw new Error("Gym Stripe account not found. Please connect Stripe first.");
     }
 
     if (!gymStripeAccount.onboarding_completed) {
-      throw new Error("Gym Stripe account onboarding not completed");
+      throw new Error("Gym Stripe account onboarding not completed.");
     }
 
-    // Check if Stripe customer exists for the user
+    // Check if Stripe customer exists
     let customerId: string;
     const customers = await stripe.customers.list({
       email: user.email,
@@ -122,76 +103,63 @@ serve(async (req) => {
       logStep("New customer created", { customerId });
     }
 
-    // Calculate platform fee
-    const platformFeeAmount = Math.round((amount * platformFeePercent) / 100);
-    const amountInCents = Math.round(amount * 100); // Convert to cents
+    // Calculate platform fee (5% for SparkMotion)
+    const platformFeePercent = 0.05;
+    const totalAmountCents = Math.round(amount * 100);
+    const platformFeeCents = Math.round(totalAmountCents * platformFeePercent);
 
-    // Create payment intent with destination charges (goes to gym's account)
-    const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-      amount: amountInCents,
+    // Create payment intent with transfer to gym account
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: totalAmountCents,
       currency,
       customer: customerId,
       description,
       metadata: {
         supabase_user_id: user.id,
         gym_id: gymId,
-        platform_fee_amount: platformFeeAmount.toString(),
       },
+      transfer_data: {
+        destination: gymStripeAccount.stripe_account_id,
+        amount: totalAmountCents - platformFeeCents, // Amount that goes to gym
+      },
+      application_fee_amount: platformFeeCents, // SparkMotion's fee
       automatic_payment_methods: {
         enabled: true,
       },
-      // Route payment to gym's connected account
-      transfer_data: {
-        destination: gymStripeAccount.stripe_account_id,
-      },
-    };
-
-    // Add platform fee if specified
-    if (platformFeeAmount > 0) {
-      paymentIntentParams.application_fee_amount = platformFeeAmount;
-    }
-
-    // If payment method is provided, attach it and confirm
-    if (payment_method_id) {
-      paymentIntentParams.payment_method = payment_method_id;
-      paymentIntentParams.confirm = true;
-      paymentIntentParams.return_url = `${req.headers.get("origin")}/parent-portal?payment=success`;
-    }
-
-    const paymentIntent = await stripe.paymentIntents.create(paymentIntentParams);
+    });
 
     logStep("Payment intent created", { 
       paymentIntentId: paymentIntent.id, 
-      status: paymentIntent.status,
-      amount: paymentIntent.amount,
-      platformFee: platformFeeAmount
+      amount: totalAmountCents,
+      platformFee: platformFeeCents,
+      gymAmount: totalAmountCents - platformFeeCents
     });
 
-    // Store payment record in orders table
-    const { error: orderError } = await supabaseAdmin
+    // Store payment information in orders table
+    const { error: orderError } = await supabaseClient
       .from("orders")
       .insert({
         gym_id: gymId,
         user_id: user.id,
-        stripe_session_id: paymentIntent.id, // Using payment intent ID as session ID
-        stripe_payment_intent_id: paymentIntent.id,
-        amount_total: amount,
+        items: items || [],
+        amount_total: totalAmountCents,
         status: "pending",
+        stripe_payment_intent_id: paymentIntent.id,
       });
 
     if (orderError) {
-      logStep("Warning: Failed to create order record", { error: orderError.message });
+      logStep("Warning: Failed to store order", { error: orderError.message });
+      // Don't fail the payment intent creation if order storage fails
     }
 
-    // Return payment intent details
     return new Response(
       JSON.stringify({
         payment_intent_id: paymentIntent.id,
         client_secret: paymentIntent.client_secret,
         status: paymentIntent.status,
         customer_id: customerId,
-        platform_fee: platformFeeAmount,
-        gym_amount: amountInCents - platformFeeAmount,
+        platform_fee: platformFeeCents,
+        gym_amount: totalAmountCents - platformFeeCents,
       }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -206,7 +174,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         error: errorMessage,
-        details: error instanceof Error ? error.stack : undefined 
+        timestamp: new Date().toISOString()
       }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
