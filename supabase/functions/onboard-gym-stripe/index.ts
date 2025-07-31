@@ -54,20 +54,13 @@ serve(async (req) => {
     // Parse request body with error handling
     let gymId, type;
     try {
-      const bodyText = await req.text();
-      logStep("Raw request body received", { bodyText, contentType: req.headers.get("content-type") });
-      
-      if (!bodyText || bodyText.trim() === '') {
-        throw new Error("Empty request body");
-      }
-      
-      const body = JSON.parse(bodyText);
+      const body = await req.json();
       gymId = body.gymId;
       type = body.type || "custom";
       logStep("Request body parsed", { gymId, type });
     } catch (parseError) {
       logStep("ERROR: Failed to parse request body", { error: parseError.message });
-      throw new Error(`Invalid JSON in request body: ${parseError.message}`);
+      throw new Error("Invalid JSON in request body");
     }
 
     if (!gymId || !type) {
@@ -92,15 +85,11 @@ serve(async (req) => {
     }
 
     const user = userData.user;
-    let userEmail = user?.email;
-    
-    // Fallback email if user email is not available
-    if (!userEmail) {
-      logStep("WARNING: No user email found, using fallback", { user: user ? "exists" : "null" });
-      userEmail = "admin@sparkmotion.com"; // Fallback email
+    if (!user?.email) {
+      logStep("ERROR: User not authenticated or email not available", { user: user ? "exists" : "null" });
+      throw new Error("User not authenticated or email not available");
     }
-    
-    logStep("User authenticated", { userId: user?.id, email: userEmail });
+    logStep("User authenticated", { userId: user.id, email: user.email });
 
     // Verify user has permission to onboard this gym
     logStep("Checking user permissions");
@@ -198,13 +187,13 @@ serve(async (req) => {
     }
 
     // Create new Stripe Connect account
-    logStep("Creating new Stripe account", { email: userEmail, gymName: gymData.name, type });
+    logStep("Creating new Stripe account", { email: user.email, gymName: gymData.name, type });
     let account;
     try {
       const accountData = {
         type: type === "express" ? "express" : "custom",
         country: "US",
-        email: userEmail,
+        email: user.email,
         capabilities: {
           card_payments: { requested: true },
           transfers: { requested: true },
