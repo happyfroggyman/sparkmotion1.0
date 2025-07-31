@@ -222,56 +222,58 @@ const TotalStudentsWidget = () => {
 // Classes This Week Widget
 const ClassesThisWeekWidget = () => {
   const { profile } = useAuth();
-  const [classCount, setClassCount] = React.useState(0);
-  const [loading, setLoading] = React.useState(true);
+  const { toast } = useToast();
+  const gymId = profile?.gym_id;
+
+  const { data: classData, isLoading, error } = useQuery({
+    queryKey: ['classesThisWeekWithTrend', gymId],
+    queryFn: async () => {
+      if (!gymId) throw new Error('No gym ID available');
+      
+      const { getClassesThisWeekWithTrend } = await import('@/utils/classUtils');
+      return getClassesThisWeekWithTrend(gymId);
+    },
+    enabled: !!gymId,
+    retry: 1,
+    staleTime: 1000 * 60 * 60, // Cache for 1 hour
+  });
 
   React.useEffect(() => {
-    const fetchClassesThisWeek = async () => {
-      if (!profile?.id) return;
-      
-      try {
-        // Get user's gym_id
-        const { data: userData } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
+    if (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to load classes this week data. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  }, [error, toast]);
 
-        if (!userData?.gym_id) return;
+  if (isLoading) {
+    return (
+      <StatCard
+        title="Classes This Week"
+        value="Loading..."
+        icon="📅"
+      />
+    );
+  }
 
-        // Get current week start and end dates
-        const now = new Date();
-        const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
-        const endOfWeek = new Date(now.setDate(now.getDate() - now.getDay() + 6));
-
-        // Count classes in the current week
-        const { count, error } = await supabase
-          .from('classes')
-          .select('*', { count: 'exact', head: true })
-          .eq('gym_id', userData.gym_id)
-          .gte('date', startOfWeek.toISOString().split('T')[0])
-          .lte('date', endOfWeek.toISOString().split('T')[0]);
-
-        if (error) {
-          console.error('Error fetching classes this week:', error);
-        } else {
-          setClassCount(count || 0);
-        }
-      } catch (error) {
-        console.error('Error in fetchClassesThisWeek:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchClassesThisWeek();
-  }, [profile?.id]);
+  if (error || !classData) {
+    return (
+      <StatCard
+        title="Classes This Week"
+        value="Error"
+        trend={{ value: "Unable to load", isPositive: false }}
+        icon="📅"
+      />
+    );
+  }
 
   return (
     <StatCard
       title="Classes This Week"
-      value={loading ? "..." : classCount.toString()}
-      trend={{ value: "+3", isPositive: true }}
+      value={classData.value.toString()}
+      trend={classData.trend}
       icon="📅"
     />
   );
