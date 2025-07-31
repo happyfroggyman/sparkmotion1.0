@@ -145,10 +145,9 @@ export function PaymentProcessingTab() {
         console.log('PaymentProcessingTab - Request body:', requestBody);
 
         const { data, error } = await supabase.functions.invoke('onboard-gym-stripe', {
-          body: JSON.stringify(requestBody),
+          body: requestBody,
           headers: {
-            Authorization: `Bearer ${sessionToken}`,
-            'Content-Type': 'application/json'
+            Authorization: `Bearer ${sessionToken}`
           }
         });
         
