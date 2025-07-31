@@ -6,28 +6,28 @@ export const getMonthlyRevenue = async (supabase: any, gymId: string) => {
 
   // Current month revenue
   const { data: currentData, error: currentError } = await supabase
-    .from('orders')
-    .select('amount_total')
+    .from('payments')
+    .select('amount')
     .eq('gym_id', gymId)
     .gte('created_at', currentMonthStart.toISOString())
-    .eq('status', 'paid');
+    .eq('paid', true);
   
   if (currentError) throw currentError;
   
-  const currentRevenue = currentData.reduce((sum: number, order: any) => sum + (order.amount_total || 0), 0);
+  const currentRevenue = currentData.reduce((sum: number, payment: any) => sum + (payment.amount || 0), 0);
 
   // Previous month revenue
   const { data: lastData, error: lastError } = await supabase
-    .from('orders')
-    .select('amount_total')
+    .from('payments')
+    .select('amount')
     .eq('gym_id', gymId)
     .gte('created_at', lastMonthStart.toISOString())
     .lte('created_at', lastMonthEnd.toISOString())
-    .eq('status', 'paid');
+    .eq('paid', true);
   
   if (lastError) throw lastError;
   
-  const lastRevenue = lastData.reduce((sum: number, order: any) => sum + (order.amount_total || 0), 0);
+  const lastRevenue = lastData.reduce((sum: number, payment: any) => sum + (payment.amount || 0), 0);
 
   // Calculate trend
   const trendValue = lastRevenue > 0 ? ((currentRevenue - lastRevenue) / lastRevenue * 100).toFixed(1) : '0';
