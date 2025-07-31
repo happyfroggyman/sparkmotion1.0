@@ -1,4 +1,5 @@
 import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { QuickActions } from './QuickActions';
 import { StatCard } from './StatCard';
 import { ParentSignupLinkWidget } from './ParentSignupLinkWidget';
@@ -269,11 +270,95 @@ const ClassesThisWeekWidget = () => {
 
 // Monthly Revenue Widget
 const MonthlyRevenueWidget = () => {
+  const { toast } = useToast();
+  const { profile } = useAuth();
+  const gymId = profile?.gym_id;
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['monthlyRevenue', gymId],
+    queryFn: async () => {
+      if (!gymId) throw new Error('No gym ID available');
+      
+      const now = new Date();
+      const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+
+      // Current month revenue
+      const { data: currentData, error: currentError } = await supabase
+        .from('orders')
+        .select('amount_total')
+        .eq('gym_id', gymId)
+        .gte('created_at', currentMonthStart.toISOString())
+        .eq('status', 'paid');
+      
+      if (currentError) throw currentError;
+      
+      const currentRevenue = currentData.reduce((sum: number, order: any) => sum + (order.amount_total || 0), 0);
+
+      // Previous month revenue
+      const { data: lastData, error: lastError } = await supabase
+        .from('orders')
+        .select('amount_total')
+        .eq('gym_id', gymId)
+        .gte('created_at', lastMonthStart.toISOString())
+        .lte('created_at', lastMonthEnd.toISOString())
+        .eq('status', 'paid');
+      
+      if (lastError) throw lastError;
+      
+      const lastRevenue = lastData.reduce((sum: number, order: any) => sum + (order.amount_total || 0), 0);
+
+      // Calculate trend
+      const trendValue = lastRevenue > 0 ? ((currentRevenue - lastRevenue) / lastRevenue * 100).toFixed(1) : '0';
+      const isPositive = parseFloat(trendValue) >= 0;
+
+      return {
+        value: currentRevenue / 100, // Convert from cents to dollars
+        trend: { value: `${isPositive ? '+' : ''}${trendValue}%`, isPositive },
+      };
+    },
+    enabled: !!gymId,
+    retry: 1,
+    staleTime: 1000 * 60 * 60, // Cache for 1 hour
+  });
+
+  React.useEffect(() => {
+    if (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to load monthly revenue data. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  }, [error, toast]);
+
+  if (isLoading) {
+    return (
+      <StatCard
+        title="Monthly Revenue"
+        value="Loading..."
+        icon="💰"
+      />
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <StatCard
+        title="Monthly Revenue"
+        value="Error"
+        trend={{ value: "Unable to load", isPositive: false }}
+        icon="💰"
+      />
+    );
+  }
+
   return (
     <StatCard
       title="Monthly Revenue"
-      value="$2,840"
-      trend={{ value: "+15%", isPositive: true }}
+      value={`$${data.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+      trend={data.trend}
       icon="💰"
     />
   );
