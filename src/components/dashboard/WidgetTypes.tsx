@@ -162,49 +162,58 @@ const StaffInvitationCodeWidget = () => {
 // Total Students Widget
 const TotalStudentsWidget = () => {
   const { profile } = useAuth();
-  const [totalStudents, setTotalStudents] = React.useState(0);
-  const [loading, setLoading] = React.useState(true);
+  const { toast } = useToast();
+  const gymId = profile?.gym_id;
+
+  const { data: studentData, isLoading, error } = useQuery({
+    queryKey: ['totalStudentsWithTrend', gymId],
+    queryFn: async () => {
+      if (!gymId) throw new Error('No gym ID available');
+      
+      const { getTotalStudentsWithTrend } = await import('@/utils/studentUtils');
+      return getTotalStudentsWithTrend(gymId);
+    },
+    enabled: !!gymId,
+    retry: 1,
+    staleTime: 1000 * 60 * 60, // Cache for 1 hour
+  });
 
   React.useEffect(() => {
-    const fetchTotalStudents = async () => {
-      if (!profile?.id) return;
-      
-      try {
-        // Get user's gym_id
-        const { data: userData } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
+    if (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to load student data. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  }, [error, toast]);
 
-        if (!userData?.gym_id) return;
+  if (isLoading) {
+    return (
+      <StatCard
+        title="Total Students"
+        value="Loading..."
+        icon="👥"
+      />
+    );
+  }
 
-        // Count students in the gym
-        const { count, error } = await supabase
-          .from('students')
-          .select('*', { count: 'exact', head: true })
-          .eq('gym_id', userData.gym_id);
-
-        if (error) {
-          console.error('Error fetching student count:', error);
-        } else {
-          setTotalStudents(count || 0);
-        }
-      } catch (error) {
-        console.error('Error in fetchTotalStudents:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchTotalStudents();
-  }, [profile?.id]);
+  if (error || !studentData) {
+    return (
+      <StatCard
+        title="Total Students"
+        value="Error"
+        trend={{ value: "Unable to load", isPositive: false }}
+        icon="👥"
+      />
+    );
+  }
 
   return (
     <StatCard
       title="Total Students"
-      value={loading ? "..." : totalStudents.toString()}
-      trend={{ value: "+12%", isPositive: true }}
+      value={studentData.value.toString()}
+      trend={studentData.trend}
       icon="👥"
     />
   );
