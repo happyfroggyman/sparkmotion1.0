@@ -378,53 +378,44 @@ const MonthlyRevenueWidget = () => {
 // New Enrollments Widget
 const NewEnrollmentsWidget = () => {
   const { profile } = useAuth();
-  const [newEnrollments, setNewEnrollments] = React.useState(0);
-  const [loading, setLoading] = React.useState(true);
+  const { toast } = useToast();
+  const gymId = profile?.gym_id;
 
-  React.useEffect(() => {
-    const fetchNewEnrollments = async () => {
-      if (!profile?.id) return;
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['newEnrollments', gymId],
+    queryFn: async () => {
+      if (!gymId) throw new Error('No gym ID available');
       
-      try {
-        // Get user's gym_id
-        const { data: userData } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
+      const { getNewEnrollmentsWithTrend } = await import('@/utils/enrollmentUtils');
+      return getNewEnrollmentsWithTrend(gymId);
+    },
+    enabled: !!gymId,
+    retry: 1,
+    staleTime: 1000 * 60 * 60, // Cache for 1 hour
+  });
 
-        if (!userData?.gym_id) return;
+  if (error) {
+    toast({
+      title: 'Error',
+      description: 'Failed to load new enrollments data. Please try again.',
+      variant: 'destructive',
+    });
+    return <StatCard title="New Enrollments" value="Error" icon="🎯" />;
+  }
 
-        // Get enrollments from the last 30 days
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  if (isLoading) {
+    return <StatCard title="New Enrollments" value="Loading..." icon="🎯" />;
+  }
 
-        const { count, error } = await supabase
-          .from('enrollments')
-          .select('*', { count: 'exact', head: true })
-          .eq('gym_id', userData.gym_id)
-          .gte('created_at', thirtyDaysAgo.toISOString());
-
-        if (error) {
-          console.error('Error fetching new enrollments:', error);
-        } else {
-          setNewEnrollments(count || 0);
-        }
-      } catch (error) {
-        console.error('Error in fetchNewEnrollments:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchNewEnrollments();
-  }, [profile?.id]);
+  if (!data) {
+    return <StatCard title="New Enrollments" value="0" icon="🎯" />;
+  }
 
   return (
     <StatCard
       title="New Enrollments"
-      value={loading ? "..." : newEnrollments.toString()}
-      trend={{ value: "+8", isPositive: true }}
+      value={data.value.toString()}
+      trend={data.trend}
       icon="🎯"
     />
   );
