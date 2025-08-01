@@ -30,12 +30,18 @@ export function StaffAttendance() {
   const { data: classes } = useQuery({
     queryKey: ['staff-classes', staff?.id],
     queryFn: async () => {
-      if (!staff?.id) return [];
+      if (!staff?.id) {
+        console.log('No staff ID available');
+        return [];
+      }
 
+      console.log('Fetching classes for staff ID:', staff.id);
       const { data: result, error } = await supabase
         .from('classes')
         .select('*')
         .eq('instructor', staff.id);
+
+      console.log('Classes query result:', { result, error });
 
       if (error) {
         console.error('Error fetching classes:', error);

@@ -1,6 +1,8 @@
 import { getMonthRange, formatYearMonth } from './dateUtils';
 
 export const getEnrolledStudents = async (supabase: any, classId: string) => {
+  console.log('Fetching enrolled students for classId:', classId);
+  
   const { data, error } = await supabase
     .from('enrollments')
     .select(`
@@ -10,12 +12,32 @@ export const getEnrolledStudents = async (supabase: any, classId: string) => {
     .eq('class_id', classId)
     .eq('active', true);
     
-  if (error) throw error;
+  console.log('Enrollments query result:', { data, error });
+    
+  if (error) {
+    console.error('Error fetching enrolled students:', error);
+    throw error;
+  }
+
+  if (!data || data.length === 0) {
+    console.log('No enrollments found for class:', classId);
+    return [];
+  }
   
-  return data.map((e: any) => ({
-    id: e.student_id,
-    name: `${e.students.first_name} ${e.students.last_name}`,
-  }));
+  const students = data.map((e: any) => {
+    console.log('Processing enrollment:', e);
+    if (!e.students) {
+      console.warn('No student data found for enrollment:', e);
+      return null;
+    }
+    return {
+      id: e.student_id,
+      name: `${e.students.first_name} ${e.students.last_name}`,
+    };
+  }).filter(Boolean);
+  
+  console.log('Final students list:', students);
+  return students;
 };
 
 /**
