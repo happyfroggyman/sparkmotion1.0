@@ -96,12 +96,12 @@ const Index = () => {
       >
         {/* Enhanced Animated Flame Background with Full Coverage */}
         <div className="absolute inset-0 z-0 w-full h-full overflow-hidden">
-          {[...Array(20)].map((_, index) => {
+          {[...Array(12)].map((_, index) => {
             const left = `${Math.random() * 100}%`;
-            const bottom = `${Math.random() * 90}%`; // Up to 90% from bottom for better top coverage
-            const size = 15 + Math.random() * 90; // 15px to 105px height for more variety
-            const delay = `${index * 0.2}s`; // Reduced delay for more dynamic start
-            const duration = 2 + Math.random() * 2; // 2s to 4s for faster movement
+            const bottom = `${Math.random() * 80}%`; // Up to 80% from bottom for top coverage
+            const size = 20 + Math.random() * 80; // 20px to 100px height
+            const delay = `${index * 0.3}s`;
+            const duration = 2.5 + Math.random() * 1.5; // 2.5s to 4s
 
             return (
               <div
@@ -115,37 +115,7 @@ const Index = () => {
                   background: `linear-gradient(0deg, hsla(247, 84%, 67%, 0.4) 0%, hsla(263, 84%, 70%, 0.5) 50%, hsla(217, 91%, 60%, 0.3) 100%)`,
                   borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
                   filter: 'blur(15px)',
-                  opacity: 0.08 + Math.random() * 0.25, // 8-33% opacity for more subtle variety
-                  animationDelay: delay,
-                  animationDuration: `${duration}s`,
-                }}
-              />
-            );
-          })}
-          {/* Additional edge flames for complete coverage */}
-          {[...Array(8)].map((_, index) => {
-            const isLeft = index < 4;
-            const position = isLeft ? '0%' : '100%';
-            const transform = isLeft ? 'translateX(-50%)' : 'translateX(-50%)';
-            const bottom = `${10 + index * 20}%`;
-            const size = 25 + Math.random() * 50;
-            const delay = `${(index + 20) * 0.15}s`;
-            const duration = 2.5 + Math.random() * 1.5;
-
-            return (
-              <div
-                key={`edge-${index}`}
-                className="absolute animate-flameFlicker"
-                style={{
-                  left: position,
-                  bottom,
-                  transform,
-                  width: `${size}px`,
-                  height: `${size}px`,
-                  background: `linear-gradient(0deg, hsla(247, 84%, 67%, 0.3) 0%, hsla(263, 84%, 70%, 0.4) 50%, hsla(217, 91%, 60%, 0.2) 100%)`,
-                  borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
-                  filter: 'blur(18px)',
-                  opacity: 0.06 + Math.random() * 0.2,
+                  opacity: 0.1 + Math.random() * 0.3, // 10-40% opacity
                   animationDelay: delay,
                   animationDuration: `${duration}s`,
                 }}
