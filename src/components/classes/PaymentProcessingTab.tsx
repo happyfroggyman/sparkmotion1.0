@@ -349,7 +349,6 @@ export function PaymentProcessingTab() {
                     <AlertDescription>
                       To start accepting payments, you need to connect your Stripe account. 
                       This will allow you to process tuition payments, event fees, and other gym-related payments.
-                      SparkMotion will take a 5% platform fee from each transaction.
                     </AlertDescription>
                   </Alert>
                   
