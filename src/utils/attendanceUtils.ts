@@ -1,5 +1,23 @@
 import { getMonthRange, formatYearMonth } from './dateUtils';
 
+export const getEnrolledStudents = async (supabase: any, classId: string) => {
+  const { data, error } = await supabase
+    .from('enrollments')
+    .select(`
+      student_id,
+      students ( id, first_name, last_name )
+    `)
+    .eq('class_id', classId)
+    .eq('active', true);
+    
+  if (error) throw error;
+  
+  return data.map((e: any) => ({
+    id: e.student_id,
+    name: `${e.students.first_name} ${e.students.last_name}`,
+  }));
+};
+
 /**
  * Get attendance trends data for the last 6 months
  */

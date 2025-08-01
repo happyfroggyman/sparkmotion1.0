@@ -15,6 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { toast } from '@/hooks/use-toast';
 import { formatClassDisplay } from '@/utils/classUtils';
+import { getEnrolledStudents } from '@/utils/attendanceUtils';
 
 import { Class } from '@/types/Class';
 import { AttendanceRecord } from '@/types/Attendance';
@@ -44,6 +45,32 @@ export function StaffAttendance() {
       return result as Class[];
     },
   });
+
+  const { data: enrolledStudents, isLoading: enrolledLoading, error: enrolledError } = useQuery({
+    queryKey: ['enrolledStudents', selectedClass?.id],
+    queryFn: () => getEnrolledStudents(supabase, selectedClass?.id || ''),
+    enabled: !!selectedClass?.id,
+  });
+
+  // Show error toast if enrolled students fetch fails
+  useEffect(() => {
+    if (enrolledError) {
+      toast({
+        title: "Error",
+        description: "Failed to fetch enrolled students",
+        variant: "destructive"
+      });
+    }
+  }, [enrolledError]);
+
+  const isPresent = (studentId: string) => {
+    if (!date || !selectedClass?.id) return false;
+    const formattedDate = format(date, 'yyyy-MM-dd');
+    const record = attendanceRecords.find(
+      r => r.student_id === studentId && r.class_id === selectedClass.id && r.date === formattedDate
+    );
+    return record ? record.status === 'present' : false;
+  };
 
   useEffect(() => {
     const fetchAttendance = async () => {
@@ -244,35 +271,29 @@ export function StaffAttendance() {
             <Separator />
             <ScrollArea className="h-[200px] w-full rounded-md border">
               <div className="p-4">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between space-x-2">
-                    <Label htmlFor="student1">Student 1</Label>
-                    <Input
-                      type="checkbox"
-                      id="student1"
-                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.student_id === 'student1' && record.status === 'present')}
-                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student1', e.target.checked ? 'present' : 'absent')}
-                    />
+                {enrolledLoading ? (
+                  <div className="text-center py-4 text-muted-foreground">
+                    Loading enrolled students...
                   </div>
-                  <div className="flex items-center justify-between space-x-2">
-                    <Label htmlFor="student2">Student 2</Label>
-                    <Input
-                      type="checkbox"
-                      id="student2"
-                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.student_id === 'student2' && record.status === 'present')}
-                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student2', e.target.checked ? 'present' : 'absent')}
-                    />
+                ) : enrolledStudents && enrolledStudents.length > 0 ? (
+                  <div className="space-y-4">
+                    {enrolledStudents.map((student) => (
+                      <div key={student.id} className="flex items-center justify-between space-x-2">
+                        <Label htmlFor={student.id}>{student.name}</Label>
+                        <Input
+                          type="checkbox"
+                          id={student.id}
+                          checked={isPresent(student.id)}
+                          onChange={(e) => handleAttendanceChange(selectedClass.id, student.id, e.target.checked ? 'present' : 'absent')}
+                        />
+                      </div>
+                    ))}
                   </div>
-                  <div className="flex items-center justify-between space-x-2">
-                    <Label htmlFor="student3">Student 3</Label>
-                    <Input
-                      type="checkbox"
-                      id="student3"
-                      defaultChecked={attendanceRecords.some(record => record.class_id === selectedClass.id && record.student_id === 'student3' && record.status === 'present')}
-                      onChange={(e) => handleAttendanceChange(selectedClass.id, 'student3', e.target.checked ? 'present' : 'absent')}
-                    />
+                ) : (
+                  <div className="text-center py-4 text-muted-foreground">
+                    No students enrolled in this class
                   </div>
-                </div>
+                )}
               </div>
             </ScrollArea>
           </div>
