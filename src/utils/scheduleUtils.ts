@@ -13,15 +13,46 @@ export interface StaffClass {
   created_at: string;
   is_recurring: boolean;
   class_type_id?: string;
+  enrolled_students: number;
 }
 
 export const getStaffSchedule = async (staffId: string): Promise<StaffClass[]> => {
   const { data, error } = await supabase
     .from('classes')
-    .select('*')
+    .select(`
+      id,
+      name,
+      gym_id,
+      max_students,
+      start_time,
+      end_time,
+      day_of_week,
+      date,
+      instructor,
+      created_at,
+      is_recurring,
+      class_type_id
+    `)
     .eq('instructor', staffId)
     .order('start_time', { ascending: true });
     
   if (error) throw error;
-  return data || [];
+  
+  // For each class, get the enrollment count
+  const classesWithEnrollment = await Promise.all(
+    (data || []).map(async (classItem) => {
+      const { count } = await supabase
+        .from('enrollments')
+        .select('*', { count: 'exact', head: true })
+        .eq('class_id', classItem.id)
+        .eq('gym_id', classItem.gym_id);
+      
+      return {
+        ...classItem,
+        enrolled_students: count || 0
+      };
+    })
+  );
+  
+  return classesWithEnrollment;
 };

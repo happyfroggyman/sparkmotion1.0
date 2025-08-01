@@ -60,6 +60,7 @@ export function StaffTimeClock() {
   const [activeTab, setActiveTab] = useState('today');
   const [clockInDialogOpen, setClockInDialogOpen] = useState(false);
   const [clockOutDialogOpen, setClockOutDialogOpen] = useState(false);
+  const [selectedClass, setSelectedClass] = useState<StaffClass | null>(null);
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isFetchingLocation, setIsFetchingLocation] = useState(false);
@@ -593,19 +594,23 @@ export function StaffTimeClock() {
                   <TableHead>Day</TableHead>
                   <TableHead>Time</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead>Max Students</TableHead>
+                  <TableHead>Enrolled / Max Students</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {staffSchedule.map((classItem) => (
-                  <TableRow key={classItem.id}>
+                  <TableRow 
+                    key={classItem.id} 
+                    onClick={() => setSelectedClass(classItem)}
+                    className="cursor-pointer hover:bg-muted"
+                  >
                     <TableCell className="font-medium">{classItem.name}</TableCell>
                     <TableCell>{classItem.day_of_week}</TableCell>
                     <TableCell>
                       {format(new Date(`2000-01-01T${classItem.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${classItem.end_time}`), 'h:mm a')}
                     </TableCell>
                     <TableCell>{format(new Date(classItem.date), 'MMM d, yyyy')}</TableCell>
-                    <TableCell>{classItem.max_students}</TableCell>
+                    <TableCell>{classItem.enrolled_students} / {classItem.max_students}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -619,6 +624,75 @@ export function StaffTimeClock() {
           )}
         </CardContent>
       </Card>
+
+      {/* Class Details Dialog */}
+      <Dialog open={!!selectedClass} onOpenChange={() => setSelectedClass(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Class Details</DialogTitle>
+            <DialogDescription>
+              View complete information about this class
+            </DialogDescription>
+          </DialogHeader>
+          {selectedClass && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Class Name</Label>
+                  <p className="font-medium">{selectedClass.name}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Day of Week</Label>
+                  <p>{selectedClass.day_of_week}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Time</Label>
+                  <p>
+                    {format(new Date(`2000-01-01T${selectedClass.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${selectedClass.end_time}`), 'h:mm a')}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Date</Label>
+                  <p>{format(new Date(selectedClass.date), 'EEEE, MMMM d, yyyy')}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Enrollment</Label>
+                  <p>{selectedClass.enrolled_students} / {selectedClass.max_students} students</p>
+                </div>
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Instructor</Label>
+                  <p>{selectedClass.instructor}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Class ID</Label>
+                  <p className="text-sm font-mono">{selectedClass.id}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Recurring Class</Label>
+                  <p>{selectedClass.is_recurring ? 'Yes' : 'No'}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Created</Label>
+                  <p>{format(new Date(selectedClass.created_at), 'MMM d, yyyy h:mm a')}</p>
+                </div>
+                {selectedClass.class_type_id && (
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">Class Type</Label>
+                    <p className="text-sm font-mono">{selectedClass.class_type_id}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedClass(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       
       <Dialog open={clockInDialogOpen} onOpenChange={setClockInDialogOpen}>
         <DialogContent>
