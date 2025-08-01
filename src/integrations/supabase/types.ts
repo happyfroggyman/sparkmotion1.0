@@ -300,6 +300,8 @@ export type Database = {
         Row: {
           class_id: string
           created_at: string
+          drop_date: string | null
+          drop_reason: string | null
           end_date: string | null
           gym_id: string
           id: string
@@ -309,6 +311,8 @@ export type Database = {
         Insert: {
           class_id: string
           created_at?: string
+          drop_date?: string | null
+          drop_reason?: string | null
           end_date?: string | null
           gym_id: string
           id?: string
@@ -318,6 +322,8 @@ export type Database = {
         Update: {
           class_id?: string
           created_at?: string
+          drop_date?: string | null
+          drop_reason?: string | null
           end_date?: string | null
           gym_id?: string
           id?: string
