@@ -112,7 +112,7 @@ const Index = () => {
                   bottom,
                   width: `${size}px`,
                   height: `${size}px`,
-                  background: `linear-gradient(0deg, rgba(255, 69, 0, 0.3) 0%, rgba(255, 165, 0, 0.5) 50%, rgba(255, 255, 0, 0.3) 100%)`,
+                  background: `linear-gradient(0deg, hsla(247, 84%, 67%, 0.4) 0%, hsla(263, 84%, 70%, 0.5) 50%, hsla(217, 91%, 60%, 0.3) 100%)`,
                   borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
                   filter: 'blur(15px)',
                   opacity: 0.1 + Math.random() * 0.3, // 10-40% opacity
