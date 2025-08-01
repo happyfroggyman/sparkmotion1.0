@@ -251,10 +251,19 @@ export function StaffList() {
             <form onSubmit={(e) => {
               e.preventDefault();
               const formData = new FormData(e.target as HTMLFormElement);
-              const hourlyRate = parseFloat(formData.get('hourly_rate') as string);
-              if (hourlyRate >= 0) {
-                handleSaveWage(hourlyRate);
+              const hourlyRate = parseFloat(formData.get('hourly_rate') as string) || 0;
+              
+              // Validation for positive numbers
+              if (hourlyRate < 0) {
+                toast({
+                  title: 'Error',
+                  description: 'Wage must be positive.',
+                  variant: 'destructive',
+                });
+                return;
               }
+              
+              handleSaveWage(hourlyRate);
             }}>
               <div className="space-y-4">
                 <div>
