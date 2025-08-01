@@ -379,15 +379,7 @@ export function ProgressReports() {
     });
   };
 
-  // Calculate attendance data
-  const ATTENDANCE_DATA = [
-    { month: 'Jan', attendance: 75 },
-    { month: 'Feb', attendance: 80 },
-    { month: 'Mar', attendance: 85 },
-    { month: 'Apr', attendance: 90 },
-    { month: 'May', attendance: 88 },
-    { month: 'Jun', attendance: 92 },
-  ];
+  // Calculate attendance data - now handled by AttendanceTrendsCard
 
   const getStudentName = (studentId: string) => {
     const student = students.find(s => s.id === studentId);
