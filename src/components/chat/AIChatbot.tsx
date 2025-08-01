@@ -49,15 +49,6 @@ export function AIChatbot() {
             description: "Could not load your previous messages. Starting a new conversation.",
             variant: "destructive",
           });
-          
-          // Add welcome message if no history could be loaded
-          setMessages([{
-            id: '1',
-            role: 'assistant',
-            content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
-            timestamp: new Date(),
-          }]);
-          return;
         }
 
         if (data && data.length > 0) {
@@ -70,22 +61,19 @@ export function AIChatbot() {
           }));
           setMessages(chatHistory);
         } else {
-          // Add welcome message if no history exists
-          setMessages([{
-            id: '1',
-            role: 'assistant',
+          // Add welcome message if no history exists (only once)
+          const welcomeMessage = {
+            id: 'welcome-1',
+            role: 'assistant' as const,
             content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
             timestamp: new Date(),
-          }]);
+          };
           
-          // Save welcome message to chat logs
-          if (user) {
-            await saveChatMessage({
-              id: '1',
-              role: 'assistant',
-              content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
-              timestamp: new Date(),
-            });
+          setMessages([welcomeMessage]);
+          
+          // Save welcome message to chat logs only if user exists and no error occurred
+          if (user && !error) {
+            await saveChatMessage(welcomeMessage);
           }
         }
       } catch (err) {
