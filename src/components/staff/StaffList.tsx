@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -13,10 +13,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types/supabase';
-import { checkRLSPolicy } from './StaffListUtils';
+import { checkRLSPolicy, formatWage } from './StaffListUtils';
 
 // Define the User type based on what we need from the users table
 type User = {
@@ -27,12 +30,14 @@ type User = {
   role: UserRole;
   gym_id: string | null;
   created_at: string;
+  hourly_rate: number;
 };
 
 export function StaffList() {
   const { toast } = useToast();
   const { profile } = useAuth();
   const [debugMode, setDebugMode] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<User | null>(null);
   
   console.log("Current profile in StaffList:", profile);
   
@@ -50,7 +55,7 @@ export function StaffList() {
       if (debugMode) {
         const { data: allUsers, error: allUsersError } = await supabase
           .from('users')
-          .select('id, first_name, last_name, email, role, gym_id, created_at');
+          .select('*');
         
         if (allUsersError) {
           console.error("Error fetching all users:", allUsersError);
@@ -62,7 +67,7 @@ export function StaffList() {
       // Now fetch only staff members with the correct gym_id
       const { data, error } = await supabase
         .from('users')
-        .select('id, first_name, last_name, email, role, gym_id, created_at')
+        .select('*')
         .eq('role', 'staff')  // Filter by staff role
         .eq('gym_id', profile.gym_id)  // Filter by the admin's gym_id
         .order('last_name');
@@ -78,11 +83,48 @@ export function StaffList() {
       }
       
       console.log("Fetched staff data:", data);
-      return data as User[];
+      return (data || []).map(item => ({
+        id: item.id,
+        first_name: item.first_name,
+        last_name: item.last_name,
+        email: item.email,
+        role: item.role,
+        gym_id: item.gym_id,
+        created_at: item.created_at,
+        hourly_rate: (item as any).hourly_rate || 0
+      })) as User[];
     },
     enabled: !!profile?.gym_id,
   });
   
+  // Mutation to update staff wage
+  const updateWageMutation = useMutation({
+    mutationFn: async (updatedStaff: User) => {
+      const { error } = await supabase
+        .from('users')
+        .update({ hourly_rate: updatedStaff.hourly_rate } as any)
+        .eq('id', updatedStaff.id)
+        .eq('gym_id', profile?.gym_id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      refetch();
+      setEditingStaff(null);
+      toast({
+        title: 'Success',
+        description: 'Staff wage updated successfully.',
+      });
+    },
+    onError: (error) => {
+      console.error('Error updating wage:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update staff wage.',
+        variant: 'destructive',
+      });
+    },
+  });
+
   // Function to check RLS policies on the users table
   const handleCheckRLS = async () => {
     if (profile?.gym_id) {
@@ -91,6 +133,16 @@ export function StaffList() {
         title: 'RLS Check Complete',
         description: 'Check the console for RLS policy test results.',
       });
+    }
+  };
+
+  const handleEditWage = (member: User) => {
+    setEditingStaff(member);
+  };
+
+  const handleSaveWage = (updatedWage: number) => {
+    if (editingStaff) {
+      updateWageMutation.mutate({ ...editingStaff, hourly_rate: updatedWage });
     }
   };
   
@@ -150,37 +202,94 @@ export function StaffList() {
       </div>
 
       <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Created At</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {staffMembers && staffMembers.length > 0 ? (
-              staffMembers.map(member => (
-                <TableRow key={member.id}>
-                  <TableCell className="font-medium">
-                    {member.first_name} {member.last_name}
-                  </TableCell>
-                  <TableCell>{member.email}</TableCell>
-                  <TableCell>{member.role}</TableCell>
-                  <TableCell>{format(new Date(member.created_at), 'MMM d, yyyy')}</TableCell>
-                </TableRow>
-              ))
-            ) : (
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={4} className="text-center py-4">
-                  No staff members found. Add staff members through the admin interface or contact your administrator.
-                </TableCell>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Wage</TableHead>
+                <TableHead>Created At</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
-            )}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {staffMembers && staffMembers.length > 0 ? (
+                staffMembers.map(member => (
+                  <TableRow key={member.id}>
+                    <TableCell className="font-medium">
+                      {member.first_name} {member.last_name}
+                    </TableCell>
+                    <TableCell>{member.email}</TableCell>
+                    <TableCell>{member.role}</TableCell>
+                    <TableCell>{formatWage(member.hourly_rate)}</TableCell>
+                    <TableCell>{format(new Date(member.created_at), 'MMM d, yyyy')}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="sm" onClick={() => handleEditWage(member)}>
+                        Edit Wage
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-4">
+                    No staff members found. Add staff members through the admin interface or contact your administrator.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
       </div>
+
+      <Dialog open={!!editingStaff} onOpenChange={() => setEditingStaff(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Wage</DialogTitle>
+          </DialogHeader>
+          {editingStaff && (
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target as HTMLFormElement);
+              const hourlyRate = parseFloat(formData.get('hourly_rate') as string);
+              if (hourlyRate >= 0) {
+                handleSaveWage(hourlyRate);
+              }
+            }}>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="staff_name">Staff Member</Label>
+                  <Input
+                    id="staff_name"
+                    value={`${editingStaff.first_name} ${editingStaff.last_name}`}
+                    disabled
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="hourly_rate">Hourly Rate ($)</Label>
+                  <Input
+                    id="hourly_rate"
+                    name="hourly_rate"
+                    type="number"
+                    defaultValue={editingStaff.hourly_rate}
+                    min="0"
+                    step="0.01"
+                    required
+                  />
+                </div>
+              </div>
+              <DialogFooter className="mt-4">
+                <Button type="submit" disabled={updateWageMutation.isPending}>
+                  {updateWageMutation.isPending ? 'Saving...' : 'Save'}
+                </Button>
+                <Button variant="outline" onClick={() => setEditingStaff(null)}>
+                  Cancel
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

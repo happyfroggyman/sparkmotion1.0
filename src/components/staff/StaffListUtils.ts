@@ -36,6 +36,13 @@ export const formatPhoneNumber = (phone: string): string => {
 };
 
 /**
+ * Formats wage as currency with /hr suffix
+ */
+export const formatWage = (rate: number): string => {
+  return formatCurrency(rate) + '/hr';
+};
+
+/**
  * Debugging utility to check RLS policies
  */
 export const checkRLSPolicy = async (supabaseClient: any, tableName: string): Promise<void> => {
