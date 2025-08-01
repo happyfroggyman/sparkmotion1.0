@@ -96,6 +96,50 @@ export type Database = {
           },
         ]
       }
+      camps: {
+        Row: {
+          capacity: number
+          created_at: string | null
+          description: string | null
+          end_date: string
+          enrolled: number | null
+          gym_id: string
+          id: string
+          name: string
+          start_date: string
+        }
+        Insert: {
+          capacity?: number
+          created_at?: string | null
+          description?: string | null
+          end_date: string
+          enrolled?: number | null
+          gym_id: string
+          id?: string
+          name: string
+          start_date: string
+        }
+        Update: {
+          capacity?: number
+          created_at?: string | null
+          description?: string | null
+          end_date?: string
+          enrolled?: number | null
+          gym_id?: string
+          id?: string
+          name?: string
+          start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "camps_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_logs: {
         Row: {
           created_at: string
@@ -304,6 +348,7 @@ export type Database = {
       }
       enrollments: {
         Row: {
+          active: boolean | null
           class_id: string
           created_at: string
           drop_date: string | null
@@ -315,6 +360,7 @@ export type Database = {
           student_id: string
         }
         Insert: {
+          active?: boolean | null
           class_id: string
           created_at?: string
           drop_date?: string | null
@@ -326,6 +372,7 @@ export type Database = {
           student_id: string
         }
         Update: {
+          active?: boolean | null
           class_id?: string
           created_at?: string
           drop_date?: string | null
@@ -863,6 +910,7 @@ export type Database = {
           created_at: string
           deductions: number
           gross_amount: number
+          gym_id: string | null
           hours_worked: number
           id: string
           net_amount: number
@@ -876,6 +924,7 @@ export type Database = {
           created_at?: string
           deductions?: number
           gross_amount?: number
+          gym_id?: string | null
           hours_worked?: number
           id?: string
           net_amount?: number
@@ -889,6 +938,7 @@ export type Database = {
           created_at?: string
           deductions?: number
           gross_amount?: number
+          gym_id?: string | null
           hours_worked?: number
           id?: string
           net_amount?: number
@@ -1113,33 +1163,81 @@ export type Database = {
         }
         Relationships: []
       }
-      skills: {
+      skill_ratings: {
         Row: {
-          created_at: string | null
-          description: string | null
-          gym_id: string | null
+          created_at: string
           id: string
-          name: string
-          program_id: string | null
-          updated_at: string | null
+          notes: string | null
+          rating: number
+          skill_id: string | null
+          student_id: string | null
+          updated_at: string
         }
         Insert: {
-          created_at?: string | null
-          description?: string | null
-          gym_id?: string | null
+          created_at?: string
           id?: string
-          name: string
-          program_id?: string | null
-          updated_at?: string | null
+          notes?: string | null
+          rating: number
+          skill_id?: string | null
+          student_id?: string | null
+          updated_at?: string
         }
         Update: {
-          created_at?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          rating?: number
+          skill_id?: string | null
+          student_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "skill_ratings_skill_id_fkey"
+            columns: ["skill_id"]
+            isOneToOne: false
+            referencedRelation: "skills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "skill_ratings_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      skills: {
+        Row: {
+          created_at: string
+          description: string | null
+          gym_id: string | null
+          has_image: boolean | null
+          has_video: boolean | null
+          id: string
+          level: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
           description?: string | null
           gym_id?: string | null
+          has_image?: boolean | null
+          has_video?: boolean | null
           id?: string
+          level: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          gym_id?: string | null
+          has_image?: boolean | null
+          has_video?: boolean | null
+          id?: string
+          level?: string
           name?: string
-          program_id?: string | null
-          updated_at?: string | null
         }
         Relationships: [
           {
@@ -1149,13 +1247,6 @@ export type Database = {
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "skills_program_id_fkey"
-            columns: ["program_id"]
-            isOneToOne: false
-            referencedRelation: "programs"
-            referencedColumns: ["id"]
-          },
         ]
       }
       staff: {
@@ -1163,6 +1254,7 @@ export type Database = {
           created_at: string
           email: string
           first_name: string
+          gym_id: string | null
           hourly_rate: number
           id: string
           last_name: string
@@ -1174,6 +1266,7 @@ export type Database = {
           created_at?: string
           email: string
           first_name: string
+          gym_id?: string | null
           hourly_rate?: number
           id?: string
           last_name: string
@@ -1185,6 +1278,7 @@ export type Database = {
           created_at?: string
           email?: string
           first_name?: string
+          gym_id?: string | null
           hourly_rate?: number
           id?: string
           last_name?: string
@@ -1253,13 +1347,6 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: [
-          {
-            foreignKeyName: "student_skills_skill_id_fkey"
-            columns: ["skill_id"]
-            isOneToOne: false
-            referencedRelation: "skills"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "student_skills_student_id_fkey"
             columns: ["student_id"]
@@ -1491,6 +1578,7 @@ export type Database = {
           email: string
           first_name: string
           gym_id: string | null
+          hourly_rate: number | null
           id: string
           last_name: string
           notification_preferences: Json | null
@@ -1502,6 +1590,7 @@ export type Database = {
           email: string
           first_name: string
           gym_id?: string | null
+          hourly_rate?: number | null
           id: string
           last_name: string
           notification_preferences?: Json | null
@@ -1513,6 +1602,7 @@ export type Database = {
           email?: string
           first_name?: string
           gym_id?: string | null
+          hourly_rate?: number | null
           id?: string
           last_name?: string
           notification_preferences?: Json | null
