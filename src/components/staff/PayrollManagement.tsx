@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import {
   Table,
@@ -20,12 +19,24 @@ import {
 } from "@/components/ui/select";
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DollarSign, Calendar, Download, Edit, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
+
+// Simplified type for editing payroll to avoid TypeScript recursion
+type EditPayroll = {
+  id?: string;
+  staff_id: string;
+  hours_worked: number;
+  gross_amount: number;
+  deductions: number;
+  net_amount: number;
+  status: string;
+};
 
 type Staff = {
   id: string;
@@ -34,16 +45,11 @@ type Staff = {
   role: string;
   hourly_rate: number;
   weekly_hours: number;
-  gym_id?: string;
-  email?: string;
-  phone?: string;
-  created_at?: string;
 };
 
 type Payroll = {
   id: string;
   staff_id: string;
-  gym_id?: string;
   pay_period_start: string;
   pay_period_end: string;
   hours_worked: number;
@@ -52,23 +58,39 @@ type Payroll = {
   net_amount: number;
   status: string;
   payment_date: string | null;
-  created_at?: string;
 };
 
 export function PayrollManagement() {
   const [selectedPeriod, setSelectedPeriod] = useState('current');
-  const [editingPayroll, setEditingPayroll] = useState<Partial<Payroll> | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
   const { toast } = useToast();
   const { profile } = useAuth();
-  const queryClient = useQueryClient();
   const gymId = profile?.gym_id;
-  
-  // Calculate pay period dates based on selection
+  const [editingPayroll, setEditingPayroll] = useState<EditPayroll | null>(null);
+
+  const staffQuery = useQuery({
+    queryKey: ['staff', gymId],
+    queryFn: async () => {
+      if (!gymId) return [];
+      const { data, error } = await (supabase as any)
+        .from('staff')
+        .select('id, first_name, last_name, role, hourly_rate, weekly_hours')
+        .eq('gym_id', gymId)
+        .order('last_name');
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!gymId,
+  });
+
+  const staff = (staffQuery.data || []) as Staff[];
+  const staffLoading = staffQuery.isLoading;
+
   const getPeriodDates = () => {
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth();
-    
+
     switch (selectedPeriod) {
       case 'current':
         return {
@@ -92,90 +114,75 @@ export function PayrollManagement() {
         };
     }
   };
-  
+
   const periodDates = getPeriodDates();
   const startDateStr = format(periodDates.start, 'yyyy-MM-dd');
   const endDateStr = format(periodDates.end, 'yyyy-MM-dd');
-  
-  // Staff query - filtered by gym_id
-  const staffQuery = useQuery({
-    queryKey: ['staff', gymId],
-    queryFn: async (): Promise<any[]> => {
-      if (!gymId) return [];
-      const { data, error } = await (supabase as any)
-        .from('staff')
-        .select('*')
-        .eq('gym_id', gymId)
-        .order('last_name');
-      
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!gymId,
-  });
-  
-  // Payroll query - filtered by gym_id and period
+
   const payrollQuery = useQuery({
     queryKey: ['payroll', gymId, startDateStr, endDateStr],
-    queryFn: async (): Promise<any[]> => {
+    queryFn: async () => {
       if (!gymId) return [];
       const { data, error } = await (supabase as any)
         .from('payroll')
-        .select('*')
+        .select('id, staff_id, pay_period_start, pay_period_end, hours_worked, gross_amount, deductions, net_amount, status, payment_date')
         .eq('gym_id', gymId)
         .eq('pay_period_start', startDateStr)
         .eq('pay_period_end', endDateStr);
-      
       if (error) throw error;
       return data || [];
     },
     enabled: !!gymId,
   });
 
-  const staff = (staffQuery.data as any) || [];
-  const payroll = (payrollQuery.data as any) || [];
-  const staffLoading = staffQuery.isLoading;
+  const payroll = (payrollQuery.data || []) as Payroll[];
   const payrollLoading = payrollQuery.isLoading;
-  
-  // Get payroll record for a staff member
+  const refetchPayroll = payrollQuery.refetch;
+
   const getPayrollForStaff = (staffId: string) => {
     if (!payroll) return null;
     return payroll.find(p => p.staff_id === staffId);
   };
 
-  // Generate payroll mutation
   const generatePayrollMutation = useMutation({
     mutationFn: async () => {
       if (!staff || !gymId) return;
       
       // Delete existing payroll for the period
-      await supabase
+      await (supabase as any)
         .from('payroll')
         .delete()
         .eq('gym_id', gymId)
         .eq('pay_period_start', startDateStr)
         .eq('pay_period_end', endDateStr);
-      
-      // Generate new payroll records - use any type to bypass TypeScript issues
-      const newPayroll = staff.map(member => ({
-        gym_id: gymId,
-        staff_id: member.id,
-        pay_period_start: startDateStr,
-        pay_period_end: endDateStr,
-        hours_worked: member.weekly_hours * 4,
-        gross_amount: member.hourly_rate * member.weekly_hours * 4,
-        deductions: member.hourly_rate * member.weekly_hours * 4 * 0.2,
-        net_amount: member.hourly_rate * member.weekly_hours * 4 * 0.8,
-        status: 'pending',
-        payment_date: null
-      }));
-      
+
+      // Generate new payroll records
+      const newPayroll = staff.map(member => {
+        const hoursWorked = member.weekly_hours * 4;
+        const grossAmount = hoursWorked * member.hourly_rate;
+        const deductions = grossAmount * 0.2;
+        const netAmount = grossAmount - deductions;
+
+        return {
+          gym_id: gymId,
+          staff_id: member.id,
+          pay_period_start: startDateStr,
+          pay_period_end: endDateStr,
+          hours_worked: hoursWorked,
+          gross_amount: grossAmount,
+          deductions: deductions,
+          net_amount: netAmount,
+          status: 'pending',
+          payment_date: null
+        };
+      });
+
       if (newPayroll.length > 0) {
-        await supabase.from('payroll').insert(newPayroll as any);
+        await (supabase as any).from('payroll').insert(newPayroll);
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payroll', gymId] });
+      refetchPayroll();
       toast({
         title: "Success",
         description: "Payroll generated successfully.",
@@ -191,7 +198,6 @@ export function PayrollManagement() {
     },
   });
 
-  // Approve payroll mutation
   const approvePayrollMutation = useMutation({
     mutationFn: async () => {
       if (!payroll || !gymId) return;
@@ -207,7 +213,7 @@ export function PayrollManagement() {
         return;
       }
 
-      await supabase
+      await (supabase as any)
         .from('payroll')
         .update({
           status: 'approved',
@@ -217,7 +223,7 @@ export function PayrollManagement() {
         .in('id', pendingIds);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payroll', gymId] });
+      refetchPayroll();
       toast({
         title: "Success",
         description: "Payroll approved successfully.",
@@ -233,19 +239,27 @@ export function PayrollManagement() {
     },
   });
 
-  // Update payroll mutation
   const updatePayrollMutation = useMutation({
-    mutationFn: async (updatedPayroll: Partial<Payroll>) => {
-      if (!updatedPayroll.id || !gymId) return;
-      const { gym_id, id, created_at, ...updateData } = updatedPayroll;
-      await supabase
+    mutationFn: async (updatedPayroll: EditPayroll) => {
+      if (!updatedPayroll.id) throw new Error('No payroll ID provided');
+      
+      const updateData = {
+        staff_id: updatedPayroll.staff_id,
+        hours_worked: updatedPayroll.hours_worked,
+        gross_amount: updatedPayroll.gross_amount,
+        deductions: updatedPayroll.deductions,
+        net_amount: updatedPayroll.net_amount,
+        status: updatedPayroll.status
+      };
+      
+      await (supabase as any)
         .from('payroll')
-        .update(updateData as any)
+        .update(updateData)
         .eq('id', updatedPayroll.id)
         .eq('gym_id', gymId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payroll', gymId] });
+      refetchPayroll();
       setEditingPayroll(null);
       toast({
         title: "Success",
@@ -262,21 +276,27 @@ export function PayrollManagement() {
     },
   });
 
-  // Add payroll mutation
   const addPayrollMutation = useMutation({
-    mutationFn: async (newPayroll: Partial<Payroll>) => {
-      const { id, created_at, ...insertData } = newPayroll;
-      await supabase
+    mutationFn: async (newPayroll: EditPayroll) => {
+      const insertData = {
+        gym_id: gymId,
+        staff_id: newPayroll.staff_id,
+        pay_period_start: startDateStr,
+        pay_period_end: endDateStr,
+        hours_worked: newPayroll.hours_worked,
+        gross_amount: newPayroll.gross_amount,
+        deductions: newPayroll.deductions,
+        net_amount: newPayroll.net_amount,
+        status: newPayroll.status,
+        payment_date: null
+      };
+      
+      await (supabase as any)
         .from('payroll')
-        .insert({ 
-          ...insertData, 
-          gym_id: gymId,
-          pay_period_start: startDateStr,
-          pay_period_end: endDateStr 
-        } as any);
+        .insert(insertData);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payroll', gymId] });
+      refetchPayroll();
       setEditingPayroll(null);
       toast({
         title: "Success",
@@ -294,7 +314,15 @@ export function PayrollManagement() {
   });
 
   const handleEdit = (payrollRecord: Payroll) => {
-    setEditingPayroll(payrollRecord);
+    setEditingPayroll({
+      id: payrollRecord.id,
+      staff_id: payrollRecord.staff_id,
+      hours_worked: payrollRecord.hours_worked,
+      gross_amount: payrollRecord.gross_amount,
+      deductions: payrollRecord.deductions,
+      net_amount: payrollRecord.net_amount,
+      status: payrollRecord.status,
+    });
   };
 
   const handleAdd = () => {
@@ -308,60 +336,22 @@ export function PayrollManagement() {
     });
   };
 
-  const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const updatedPayroll = {
-      ...editingPayroll,
-      staff_id: formData.get('staff_id') as string,
-      hours_worked: parseFloat(formData.get('hours_worked') as string),
-      gross_amount: parseFloat(formData.get('gross_amount') as string),
-      deductions: parseFloat(formData.get('deductions') as string),
-      net_amount: parseFloat(formData.get('net_amount') as string),
-      status: formData.get('status') as string,
-    };
-
-    if (editingPayroll?.id) {
+  const handleSave = (updatedPayroll: EditPayroll) => {
+    if (updatedPayroll.id) {
       updatePayrollMutation.mutate(updatedPayroll);
     } else {
       addPayrollMutation.mutate(updatedPayroll);
     }
   };
 
-  const loading = staffLoading || payrollLoading;
-  const isProcessing = generatePayrollMutation.isPending || approvePayrollMutation.isPending || 
-                     updatePayrollMutation.isPending || addPayrollMutation.isPending;
-  
-  // If data is loading, show skeletons
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="flex justify-between mb-6">
-          <Skeleton className="h-10 w-32" />
-          <div className="flex gap-2">
-            <Skeleton className="h-10 w-40" />
-            <Skeleton className="h-10 w-40" />
-            <Skeleton className="h-10 w-40" />
-          </div>
-        </div>
-        
-        <Skeleton className="h-10 w-full" />
-        {Array(5).fill(0).map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full" />
-        ))}
-      </div>
-    );
-  }
+  const loading = staffLoading || payrollLoading || generatePayrollMutation.isPending || approvePayrollMutation.isPending;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row justify-between gap-4 mb-6">
         <div className="flex items-center">
           <Calendar className="h-5 w-5 mr-2" />
-          <Select
-            value={selectedPeriod}
-            onValueChange={setSelectedPeriod}
-          >
+          <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
             <SelectTrigger className="w-[200px]">
               <SelectValue placeholder="Select pay period" />
             </SelectTrigger>
@@ -372,41 +362,37 @@ export function PayrollManagement() {
             </SelectContent>
           </Select>
         </div>
-        
+
         <div className="flex gap-2">
           <Button
             onClick={handleAdd}
-            disabled={isProcessing}
+            disabled={loading}
             variant="secondary"
             className="flex gap-2 items-center"
           >
             <Plus className="h-4 w-4" />
             Add Payroll
           </Button>
-          
           <Button
             onClick={() => generatePayrollMutation.mutate()}
-            disabled={isProcessing}
+            disabled={loading}
             className="flex gap-2 items-center"
           >
             <DollarSign className="h-4 w-4" />
-            {isProcessing ? "Processing..." : "Generate Payroll"}
+            {loading ? "Processing..." : "Generate Payroll"}
           </Button>
-          
           <Button
-            variant="outline"
             onClick={() => approvePayrollMutation.mutate()}
-            disabled={isProcessing || !payroll || payroll.length === 0}
+            disabled={loading || !payroll || payroll.length === 0}
           >
             Approve All
           </Button>
-          
           <Button variant="secondary" size="icon">
             <Download className="h-4 w-4" />
           </Button>
         </div>
       </div>
-      
+
       <div className="rounded-md border">
         <Table>
           <TableHeader>
@@ -423,10 +409,24 @@ export function PayrollManagement() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {staff && staff.length > 0 ? (
+            {loading ? (
+              Array(5).fill(0).map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full" /></TableCell>
+                </TableRow>
+              ))
+            ) : staff && staff.length > 0 ? (
               staff.map(member => {
                 const payrollRecord = getPayrollForStaff(member.id);
-                
+
                 return (
                   <TableRow key={member.id}>
                     <TableCell className="font-medium">
@@ -467,7 +467,7 @@ export function PayrollManagement() {
                           onClick={() => handleEdit(payrollRecord)} 
                           variant="ghost" 
                           size="sm"
-                          disabled={isProcessing}
+                          disabled={loading}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -493,13 +493,15 @@ export function PayrollManagement() {
             <DialogTitle>{editingPayroll?.id ? 'Edit Payroll' : 'Add Payroll'}</DialogTitle>
           </DialogHeader>
           {editingPayroll && (
-            <form onSubmit={handleSave}>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              handleSave(editingPayroll);
+            }}>
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="staff_id">Staff Member</Label>
+                  <Label htmlFor="staff">Staff Member</Label>
                   <Select
-                    name="staff_id"
-                    value={editingPayroll.staff_id || ''}
+                    value={editingPayroll.staff_id}
                     onValueChange={(value) => setEditingPayroll({ ...editingPayroll, staff_id: value })}
                   >
                     <SelectTrigger>
@@ -515,54 +517,65 @@ export function PayrollManagement() {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="hours_worked">Hours Worked</Label>
+                  <Label htmlFor="hours">Hours Worked</Label>
                   <Input
-                    id="hours_worked"
-                    name="hours_worked"
+                    id="hours"
                     type="number"
                     step="0.01"
-                    value={editingPayroll.hours_worked || 0}
-                    onChange={(e) => setEditingPayroll({ ...editingPayroll, hours_worked: parseFloat(e.target.value) || 0 })}
+                    min="0"
+                    value={editingPayroll.hours_worked}
+                    onChange={(e) => setEditingPayroll({ 
+                      ...editingPayroll, 
+                      hours_worked: parseFloat(e.target.value) || 0 
+                    })}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="gross_amount">Gross Amount</Label>
+                  <Label htmlFor="gross">Gross Amount</Label>
                   <Input
-                    id="gross_amount"
-                    name="gross_amount"
+                    id="gross"
                     type="number"
                     step="0.01"
-                    value={editingPayroll.gross_amount || 0}
-                    onChange={(e) => setEditingPayroll({ ...editingPayroll, gross_amount: parseFloat(e.target.value) || 0 })}
+                    min="0"
+                    value={editingPayroll.gross_amount}
+                    onChange={(e) => setEditingPayroll({ 
+                      ...editingPayroll, 
+                      gross_amount: parseFloat(e.target.value) || 0 
+                    })}
                   />
                 </div>
                 <div>
                   <Label htmlFor="deductions">Deductions</Label>
                   <Input
                     id="deductions"
-                    name="deductions"
                     type="number"
                     step="0.01"
-                    value={editingPayroll.deductions || 0}
-                    onChange={(e) => setEditingPayroll({ ...editingPayroll, deductions: parseFloat(e.target.value) || 0 })}
+                    min="0"
+                    value={editingPayroll.deductions}
+                    onChange={(e) => setEditingPayroll({ 
+                      ...editingPayroll, 
+                      deductions: parseFloat(e.target.value) || 0 
+                    })}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="net_amount">Net Amount</Label>
+                  <Label htmlFor="net">Net Amount</Label>
                   <Input
-                    id="net_amount"
-                    name="net_amount"
+                    id="net"
                     type="number"
                     step="0.01"
-                    value={editingPayroll.net_amount || 0}
-                    onChange={(e) => setEditingPayroll({ ...editingPayroll, net_amount: parseFloat(e.target.value) || 0 })}
+                    min="0"
+                    value={editingPayroll.net_amount}
+                    onChange={(e) => setEditingPayroll({ 
+                      ...editingPayroll, 
+                      net_amount: parseFloat(e.target.value) || 0 
+                    })}
                   />
                 </div>
                 <div>
                   <Label htmlFor="status">Status</Label>
                   <Select
-                    name="status"
-                    value={editingPayroll.status || 'pending'}
+                    value={editingPayroll.status}
                     onValueChange={(value) => setEditingPayroll({ ...editingPayroll, status: value })}
                   >
                     <SelectTrigger>
@@ -576,11 +589,18 @@ export function PayrollManagement() {
                 </div>
               </div>
               <DialogFooter className="mt-4">
-                <Button type="button" variant="outline" onClick={() => setEditingPayroll(null)}>
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setEditingPayroll(null)}
+                >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isProcessing}>
-                  {isProcessing ? "Saving..." : "Save"}
+                <Button 
+                  type="submit" 
+                  disabled={updatePayrollMutation.isPending || addPayrollMutation.isPending}
+                >
+                  {updatePayrollMutation.isPending || addPayrollMutation.isPending ? "Saving..." : "Save"}
                 </Button>
               </DialogFooter>
             </form>
