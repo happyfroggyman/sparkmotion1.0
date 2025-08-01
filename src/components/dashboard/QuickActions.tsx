@@ -19,10 +19,9 @@ export function QuickActions() {
   const handleNewStudent = () => navigate('/students');
   const handlePayments = () => navigate('/classes?tab=payment');
   const handleSendMessage = () => {
-    // Trigger the same messaging interface as the header
-    const messageButton = document.querySelector('[data-message-trigger]') as HTMLButtonElement;
-    if (messageButton) {
-      messageButton.click();
+    // Trigger the new message dialog directly
+    if ((window as any).openNewMessageDialog) {
+      (window as any).openNewMessageDialog();
     }
   };
   const handleViewReports = () => navigate('/reports');
