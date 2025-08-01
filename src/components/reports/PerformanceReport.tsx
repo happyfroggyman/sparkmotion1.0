@@ -23,6 +23,9 @@ import { GraduationCap, FileChartLine, ArrowUp, ArrowDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { getMonthRangeFromString, formatYearMonth } from "@/utils/dateUtils";
+import { toast } from "@/hooks/use-toast";
+import { useEffect } from "react";
 
 // Mock data for performance reports
 const STUDENT_PROGRESS_DATA = [
@@ -66,18 +69,22 @@ export function PerformanceReport() {
       console.log('Querying satisfaction ratings for gym:', gymId);
       
       const now = new Date();
-      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1).toISOString().slice(0, 7); // e.g., '2025-06'
+      const currentMonth = formatYearMonth(now);
+      const lastMonth = formatYearMonth(new Date(now.getFullYear(), now.getMonth() - 1));
 
-      console.log('Date ranges - Current month:', currentMonth, 'Last month:', lastMonth);
+      // Get month ranges with correct end dates
+      const currentRange = getMonthRangeFromString(currentMonth);
+      const lastRange = getMonthRangeFromString(lastMonth);
+
+      console.log('Date ranges - Current month:', currentRange, 'Last month:', lastRange);
 
       // Get current month ratings
       const { data: currentData, error: currentError } = await supabase
         .from('ratings')
         .select('satisfaction_rating')
         .eq('gym_id', gymId)
-        .gte('created_at', `${currentMonth}-01`)
-        .lt('created_at', `${currentMonth}-32`);
+        .gte('created_at', currentRange.start)
+        .lte('created_at', currentRange.end);
       
       if (currentError) {
         console.error('Current month query error:', currentError);
@@ -91,8 +98,8 @@ export function PerformanceReport() {
         .from('ratings')
         .select('satisfaction_rating')
         .eq('gym_id', gymId)
-        .gte('created_at', `${lastMonth}-01`)
-        .lt('created_at', `${lastMonth}-32`);
+        .gte('created_at', lastRange.start)
+        .lte('created_at', lastRange.end);
       
       if (lastError) {
         console.error('Last month query error:', lastError);
@@ -136,18 +143,22 @@ export function PerformanceReport() {
       console.log('Querying instructor ratings for gym:', gymId);
       
       const now = new Date();
-      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1).toISOString().slice(0, 7); // e.g., '2025-06'
+      const currentMonth = formatYearMonth(now);
+      const lastMonth = formatYearMonth(new Date(now.getFullYear(), now.getMonth() - 1));
 
-      console.log('Instructor rating date ranges - Current month:', currentMonth, 'Last month:', lastMonth);
+      // Get month ranges with correct end dates
+      const currentRange = getMonthRangeFromString(currentMonth);
+      const lastRange = getMonthRangeFromString(lastMonth);
+
+      console.log('Instructor rating date ranges - Current month:', currentRange, 'Last month:', lastRange);
 
       // Get current month instructor ratings
       const { data: currentData, error: currentError } = await supabase
         .from('ratings')
         .select('instructor_rating')
         .eq('gym_id', gymId)
-        .gte('created_at', `${currentMonth}-01`)
-        .lt('created_at', `${currentMonth}-32`);
+        .gte('created_at', currentRange.start)
+        .lte('created_at', currentRange.end);
       
       if (currentError) {
         console.error('Current month instructor rating query error:', currentError);
@@ -161,8 +172,8 @@ export function PerformanceReport() {
         .from('ratings')
         .select('instructor_rating')
         .eq('gym_id', gymId)
-        .gte('created_at', `${lastMonth}-01`)
-        .lt('created_at', `${lastMonth}-32`);
+        .gte('created_at', lastRange.start)
+        .lte('created_at', lastRange.end);
       
       if (lastError) {
         console.error('Last month instructor rating query error:', lastError);
@@ -206,18 +217,22 @@ export function PerformanceReport() {
       console.log('Querying class completion rate for gym:', gymId);
       
       const now = new Date();
-      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1).toISOString().slice(0, 7); // e.g., '2025-06'
+      const currentMonth = formatYearMonth(now);
+      const lastMonth = formatYearMonth(new Date(now.getFullYear(), now.getMonth() - 1));
 
-      console.log('Completion rate date ranges - Current month:', currentMonth, 'Last month:', lastMonth);
+      // Get month ranges with correct end dates
+      const currentRange = getMonthRangeFromString(currentMonth);
+      const lastRange = getMonthRangeFromString(lastMonth);
+
+      console.log('Completion rate date ranges - Current month:', currentRange, 'Last month:', lastRange);
 
       // Get current month enrollments
       const { data: currentEnrollments, error: currentEnrollError } = await supabase
         .from('enrollments')
         .select('id, class_id, start_date, end_date')
         .eq('gym_id', gymId)
-        .gte('created_at', `${currentMonth}-01`)
-        .lt('created_at', `${currentMonth}-32`);
+        .gte('created_at', currentRange.start)
+        .lte('created_at', currentRange.end);
       
       if (currentEnrollError) {
         console.error('Current month enrollments query error:', currentEnrollError);
@@ -231,8 +246,8 @@ export function PerformanceReport() {
         .from('enrollments')
         .select('id, class_id, start_date, end_date')
         .eq('gym_id', gymId)
-        .gte('created_at', `${lastMonth}-01`)
-        .lt('created_at', `${lastMonth}-32`);
+        .gte('created_at', lastRange.start)
+        .lte('created_at', lastRange.end);
       
       if (lastEnrollError) {
         console.error('Last month enrollments query error:', lastEnrollError);
@@ -301,18 +316,17 @@ export function PerformanceReport() {
       console.log('Analyzing months:', months);
 
       const progressData = await Promise.all(months.map(async (month) => {
-        const monthStart = `${month}-01`;
-        const monthEnd = `${month}-31`;
+        const monthRange = getMonthRangeFromString(month);
 
-        console.log(`Querying enrollments for ${month}: ${monthStart} to ${monthEnd}`);
+        console.log(`Querying enrollments for ${month}: ${monthRange.start} to ${monthRange.end}`);
 
         // Get enrollments for this month
         const { data: enrollments, error: enrollError } = await supabase
           .from('enrollments')
           .select('student_id')
           .eq('gym_id', gymId)
-          .gte('start_date', monthStart)
-          .lte('start_date', monthEnd);
+          .gte('start_date', monthRange.start)
+          .lte('start_date', monthRange.end);
 
         if (enrollError) {
           console.error(`Error fetching enrollments for ${month}:`, enrollError);
@@ -400,18 +414,22 @@ export function PerformanceReport() {
       console.log('Querying student skill metrics for gym:', gymId);
       
       const now = new Date();
-      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
-      const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3).toISOString().slice(0, 7); // e.g., '2025-04'
+      const currentMonth = formatYearMonth(now);
+      const threeMonthsAgo = formatYearMonth(new Date(now.getFullYear(), now.getMonth() - 3));
 
-      console.log('Skill metrics date ranges - Current month:', currentMonth, 'Three months ago:', threeMonthsAgo);
+      // Get month ranges with correct end dates
+      const currentRange = getMonthRangeFromString(currentMonth);
+      const pastRange = getMonthRangeFromString(threeMonthsAgo);
+
+      console.log('Skill metrics date ranges - Current month:', currentRange, 'Three months ago:', pastRange);
 
       // Get current month enrollments
       const { data: currentEnrollments, error: currentEnrollError } = await supabase
         .from('enrollments')
         .select('student_id')
         .eq('gym_id', gymId)
-        .gte('created_at', `${currentMonth}-01`)
-        .lt('created_at', `${currentMonth}-32`);
+        .gte('created_at', currentRange.start)
+        .lte('created_at', currentRange.end);
       
       if (currentEnrollError) {
         console.error('Current month enrollments query error:', currentEnrollError);
@@ -425,8 +443,8 @@ export function PerformanceReport() {
         .from('enrollments')
         .select('student_id')
         .eq('gym_id', gymId)
-        .gte('created_at', `${threeMonthsAgo}-01`)
-        .lt('created_at', `${threeMonthsAgo}-32`);
+        .gte('created_at', pastRange.start)
+        .lte('created_at', pastRange.end);
       
       if (pastEnrollError) {
         console.error('Past month enrollments query error:', pastEnrollError);
@@ -547,9 +565,10 @@ export function PerformanceReport() {
       console.log('Querying milestone progress for gym:', gymId);
       
       const now = new Date();
-      const currentMonth = now.toISOString().slice(0, 7); // e.g., '2025-07'
+      const currentMonth = formatYearMonth(now);
+      const currentRange = getMonthRangeFromString(currentMonth);
 
-      console.log('Milestone progress date range - Current month:', currentMonth);
+      console.log('Milestone progress date range - Current month:', currentRange);
 
       // 1. Strength Program Completion: % of Advanced students in strength classes
       const { data: allStudents, error: studentsError } = await supabase
@@ -576,8 +595,8 @@ export function PerformanceReport() {
         .from('ratings')
         .select('satisfaction_rating')
         .eq('gym_id', gymId)
-        .gte('created_at', `${currentMonth}-01`)
-        .lt('created_at', `${currentMonth}-32`);
+        .gte('created_at', currentRange.start)
+        .lte('created_at', currentRange.end);
 
       if (ratingsError) {
         console.error('Ratings query error:', ratingsError);
@@ -598,8 +617,8 @@ export function PerformanceReport() {
         .from('enrollments')
         .select('id, class_id, end_date')
         .eq('gym_id', gymId)
-        .gte('created_at', `${currentMonth}-01`)
-        .lt('created_at', `${currentMonth}-32`);
+        .gte('created_at', currentRange.start)
+        .lte('created_at', currentRange.end);
 
       if (enrollmentsError) {
         console.error('Enrollments query error:', enrollmentsError);
@@ -655,6 +674,67 @@ export function PerformanceReport() {
     enabled: !!gymId,
     retry: 1,
   });
+
+  // Show error toasts when queries fail
+  useEffect(() => {
+    if (satisfactionError) {
+      toast({
+        title: "Error Loading Satisfaction Data",
+        description: "Failed to load student satisfaction ratings. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [satisfactionError]);
+
+  useEffect(() => {
+    if (instructorError) {
+      toast({
+        title: "Error Loading Instructor Rating Data",
+        description: "Failed to load instructor ratings. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [instructorError]);
+
+  useEffect(() => {
+    if (completionError) {
+      toast({
+        title: "Error Loading Completion Rate Data",
+        description: "Failed to load class completion rate. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [completionError]);
+
+  useEffect(() => {
+    if (progressError) {
+      toast({
+        title: "Error Loading Progress Data",
+        description: "Failed to load student progress data. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [progressError]);
+
+  useEffect(() => {
+    if (skillMetricsError) {
+      toast({
+        title: "Error Loading Skill Metrics",
+        description: "Failed to load student skill metrics. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [skillMetricsError]);
+
+  useEffect(() => {
+    if (milestonesError) {
+      toast({
+        title: "Error Loading Milestone Data",
+        description: "Failed to load milestone progress data. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [milestonesError]);
 
   const renderSatisfactionCard = () => {
     if (satisfactionLoading) {
