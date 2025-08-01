@@ -57,8 +57,10 @@ export type Database = {
           class_id: string | null
           created_at: string
           date: string
+          gym_id: string
           id: string
           notes: string | null
+          present: boolean | null
           status: string
           student_id: string | null
         }
@@ -66,8 +68,10 @@ export type Database = {
           class_id?: string | null
           created_at?: string
           date: string
+          gym_id: string
           id?: string
           notes?: string | null
+          present?: boolean | null
           status: string
           student_id?: string | null
         }
@@ -75,8 +79,10 @@ export type Database = {
           class_id?: string | null
           created_at?: string
           date?: string
+          gym_id?: string
           id?: string
           notes?: string | null
+          present?: boolean | null
           status?: string
           student_id?: string | null
         }

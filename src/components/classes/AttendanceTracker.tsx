@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { 
   Calendar, 
@@ -66,7 +67,9 @@ export function AttendanceTracker() {
   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
 
   const { toast } = useToast();
+  const { profile } = useAuth();
   const queryClient = useQueryClient();
+  const gymId = profile?.gym_id;
   
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['classes'],
@@ -229,7 +232,9 @@ export function AttendanceTracker() {
             student_id: attendance.student_id,
             date: attendance.date,
             status: attendance.status,
-            notes: attendance.notes
+            notes: attendance.notes,
+            gym_id: gymId,
+            present: attendance.status === 'present'
           }]);
           
         if (error) {

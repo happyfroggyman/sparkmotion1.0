@@ -25,9 +25,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useToast } from "@/components/ui/use-toast";
+import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Json } from "@/integrations/supabase/types";
+import { useQuery } from '@tanstack/react-query';
+import { getAttendanceTrends, getAttendanceSummary } from '@/utils/attendanceUtils';
 
 interface Student {
   id: string;
@@ -89,6 +91,106 @@ const parseMilestones = (milestones: Json | null | undefined): { milestone: stri
     console.error("Error parsing milestones:", e);
     return [];
   }
+};
+
+// AttendanceTrendsCard component
+const AttendanceTrendsCard = ({ gymId }: { gymId?: string }) => {
+  const { toast } = useToast();
+  
+  const { data: trendsData, isLoading: trendsLoading, error: trendsError } = useQuery({
+    queryKey: ['attendanceTrends', gymId],
+    queryFn: () => getAttendanceTrends(supabase, gymId!),
+    enabled: !!gymId,
+    retry: 1,
+  });
+
+  const { data: summaryData, isLoading: summaryLoading, error: summaryError } = useQuery({
+    queryKey: ['attendanceSummary', gymId],
+    queryFn: () => getAttendanceSummary(supabase, gymId!),
+    enabled: !!gymId,
+    retry: 1,
+  });
+
+  if (trendsError || summaryError) {
+    toast({
+      title: 'Error',
+      description: 'Failed to load attendance data. Please try again.',
+      variant: 'destructive',
+    });
+  }
+
+  const loading = trendsLoading || summaryLoading;
+
+  return (
+    <>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg">Attendance Trends</CardTitle>
+          <CardDescription>Track monthly class attendance rates</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="h-80">
+            {loading ? (
+              <div className="flex items-center justify-center h-full">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <span className="ml-2 text-muted-foreground">Loading attendance trends...</span>
+              </div>
+            ) : trendsError ? (
+              <div className="flex items-center justify-center h-full text-destructive">
+                <AlertCircle className="h-8 w-8 mr-2" />
+                <span>Error loading attendance trends</span>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendsData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Line type="monotone" dataKey="attendance" stroke="#8884d8" activeDot={{ r: 8 }} name="Attendance Rate (%)" />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </CardContent>
+        <CardFooter className="flex justify-between text-sm text-muted-foreground">
+          <span>Data updated weekly</span>
+          <span className="flex items-center">
+            <FileText className="mr-1 h-4 w-4" />
+            Last report: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+          </span>
+        </CardFooter>
+      </Card>
+      
+      {summaryData && !summaryLoading && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg">Attendance Summary</CardTitle>
+            <CardDescription>Overall attendance statistics</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 bg-primary/10 rounded-lg">
+                <p className="text-sm font-medium text-muted-foreground">Average Attendance</p>
+                <p className="text-2xl font-bold">{summaryData.averageAttendance}</p>
+              </div>
+              
+              <div className="p-4 bg-green-500/10 rounded-lg">
+                <p className="text-sm font-medium text-muted-foreground">Most Attended Class</p>
+                <p className="text-2xl font-bold">{summaryData.mostAttended}</p>
+              </div>
+              
+              <div className="p-4 bg-yellow-500/10 rounded-lg">
+                <p className="text-sm font-medium text-muted-foreground">Perfect Attendance</p>
+                <p className="text-2xl font-bold">{summaryData.perfectAttendance} Students</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </>
+  );
 };
 
 export function ProgressReports() {
@@ -501,67 +603,7 @@ export function ProgressReports() {
         </TabsContent>
         
         <TabsContent value="attendance" className="space-y-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Attendance Trends</CardTitle>
-              <CardDescription>Track monthly class attendance rates</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={ATTENDANCE_DATA}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="month" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Line 
-                      type="monotone" 
-                      dataKey="attendance" 
-                      stroke="#8884d8" 
-                      activeDot={{ r: 8 }} 
-                      name="Attendance Rate (%)"
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-between text-sm text-muted-foreground">
-              <span>Data updated weekly</span>
-              <span className="flex items-center">
-                <FileText className="mr-1 h-4 w-4" />
-                Last report: June 15, 2023
-              </span>
-            </CardFooter>
-          </Card>
-          
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Attendance Summary</CardTitle>
-              <CardDescription>Overall attendance statistics</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 bg-primary/10 rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Average Attendance</p>
-                  <p className="text-2xl font-bold">85%</p>
-                </div>
-                
-                <div className="p-4 bg-green-500/10 rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Most Attended Class</p>
-                  <p className="text-2xl font-bold">Yoga</p>
-                </div>
-                
-                <div className="p-4 bg-yellow-500/10 rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Perfect Attendance</p>
-                  <p className="text-2xl font-bold">12 Students</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <AttendanceTrendsCard gymId={profile?.gym_id} />
         </TabsContent>
       </Tabs>
       

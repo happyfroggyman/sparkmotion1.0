@@ -116,6 +116,8 @@ export function StaffAttendance() {
               student_id: studentId,
               date: formattedDate,
               status,
+              gym_id: staff?.gym_id,
+              present: status === 'present',
             },
           ])
           .select('*');
