@@ -13,7 +13,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import GoogleCalendarIntegration from '@/components/calendar/GoogleCalendarIntegration';
 import { Switch } from '@/components/ui/switch';
 
 // Memoized ClassCalendar component to prevent unnecessary re-renders
@@ -25,7 +24,7 @@ const Calendar = () => {
   const [filterInstructor, setFilterInstructor] = useState('');
   const [showEvents, setShowEvents] = useState(true);
   const [instructors, setInstructors] = useState<string[]>([]);
-  const [calendarType, setCalendarType] = useState<'local' | 'google'>('local');
+  
   const [newClass, setNewClass] = useState({
     name: '',
     date: new Date().toISOString().split('T')[0],
@@ -117,47 +116,31 @@ const Calendar = () => {
           <p className="text-muted-foreground">Manage your classes and bookings</p>
         </div>
         <div className="flex gap-2 mt-4 md:mt-0">
-          {calendarType === 'local' && (
-            <>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => setFilterDialogOpen(true)}
-              >
-                <Filter className="h-4 w-4 mr-2" />
-                Filter
-              </Button>
-              <Button 
-                size="sm"
-                onClick={() => setAddClassDialogOpen(true)}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Class
-              </Button>
-            </>
-          )}
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => setFilterDialogOpen(true)}
+          >
+            <Filter className="h-4 w-4 mr-2" />
+            Filter
+          </Button>
+          <Button 
+            size="sm"
+            onClick={() => setAddClassDialogOpen(true)}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add Class
+          </Button>
         </div>
       </div>
       
-      {/* Calendar Type Toggle */}
-      <Tabs value={calendarType} onValueChange={(value) => setCalendarType(value as 'local' | 'google')} className="mb-4">
-        <TabsList>
-          <TabsTrigger value="local">Local Calendar</TabsTrigger>
-          <TabsTrigger value="google">Google Calendar</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      
       {/* Calendar Content */}
       <div className="rounded-lg border border-border overflow-hidden h-[calc(100vh-15rem)]">
-        {calendarType === 'local' ? (
-          <MemoizedClassCalendar 
-            filterInstructor={filterInstructor}
-            onUpdateInstructors={handleUpdateInstructors}
-            showEvents={showEvents}
-          />
-        ) : (
-          <GoogleCalendarIntegration />
-        )}
+        <MemoizedClassCalendar 
+          filterInstructor={filterInstructor}
+          onUpdateInstructors={handleUpdateInstructors}
+          showEvents={showEvents}
+        />
       </div>
       
       {/* Add Class Dialog */}
