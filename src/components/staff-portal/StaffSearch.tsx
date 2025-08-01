@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { format } from 'date-fns';
 import { 
   Card, 
   CardContent, 
@@ -26,48 +27,87 @@ import {
   Dumbbell, 
   Clock,
   FileText,
-  Edit
+  Edit,
+  MapPin,
+  Users,
+  Tent
 } from 'lucide-react';
 import { Class } from '@/types/Class';
+import { Camp, Event } from '@/types/supabase';
+import { useAuth } from '@/contexts/AuthContext';
 
 export function StaffSearch() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchType, setSearchType] = useState<'students' | 'classes'>('students');
+  const [searchType, setSearchType] = useState<'students' | 'classes' | 'camps' | 'events'>('students');
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
   const [selectedClass, setSelectedClass] = useState<any | null>(null);
+  const [selectedCamp, setSelectedCamp] = useState<Camp | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const { profile } = useAuth();
+  const gymId = profile?.gym_id;
   
   // Fetch students
   const { data: students, isLoading: studentsLoading } = useQuery({
-    queryKey: ['search-students'],
+    queryKey: ['search-students', gymId],
     queryFn: async () => {
-      if (!searchQuery.trim() && searchType === 'students') return [];
-      
       const { data, error } = await supabase
         .from('students')
         .select('*')
+        .eq('gym_id', gymId)
         .order('last_name');
         
       if (error) throw error;
       return data;
     },
-    enabled: searchType === 'students'
+    enabled: searchType === 'students' && !!gymId
   });
   
   // Fetch classes
   const { data: classes, isLoading: classesLoading } = useQuery({
-    queryKey: ['search-classes'],
+    queryKey: ['search-classes', gymId],
     queryFn: async () => {
-      if (!searchQuery.trim() && searchType === 'classes') return [];
-      
       const { data, error } = await supabase
         .from('classes')
         .select('*')
-        .order('title');
+        .eq('gym_id', gymId)
+        .order('name');
         
       if (error) throw error;
-      return data;
+      return data as Class[];
     },
-    enabled: searchType === 'classes'
+    enabled: searchType === 'classes' && !!gymId
+  });
+
+  // Fetch camps
+  const { data: camps, isLoading: campsLoading } = useQuery({
+    queryKey: ['search-camps', gymId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from('camps')
+        .select('*')
+        .eq('gym_id', gymId)
+        .order('name');
+        
+      if (error) throw error;
+      return data as Camp[];
+    },
+    enabled: searchType === 'camps' && !!gymId
+  });
+
+  // Fetch events
+  const { data: events, isLoading: eventsLoading } = useQuery({
+    queryKey: ['search-events', gymId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('events')
+        .select('*')
+        .eq('gym_id', gymId)
+        .order('name');
+        
+      if (error) throw error;
+      return data as Event[];
+    },
+    enabled: searchType === 'events' && !!gymId
   });
   
   // Filter students based on search query
@@ -82,7 +122,21 @@ export function StaffSearch() {
   const filteredClasses = classes?.filter(cls => {
     if (!searchQuery.trim()) return true;
     
-    return (cls as any).title || cls.name.toLowerCase().includes(searchQuery.toLowerCase());
+    return cls.name.toLowerCase().includes(searchQuery.toLowerCase());
+  });
+
+  // Filter camps based on search query
+  const filteredCamps = camps?.filter(camp => {
+    if (!searchQuery.trim()) return true;
+    
+    return camp.name.toLowerCase().includes(searchQuery.toLowerCase());
+  });
+
+  // Filter events based on search query
+  const filteredEvents = events?.filter(event => {
+    if (!searchQuery.trim()) return true;
+    
+    return event.name.toLowerCase().includes(searchQuery.toLowerCase());
   });
   
   return (
@@ -91,7 +145,7 @@ export function StaffSearch() {
         <CardHeader>
           <CardTitle>Search</CardTitle>
           <CardDescription>
-            Search for students, classes, or camps
+            Search for students, classes, camps, or events
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -107,10 +161,12 @@ export function StaffSearch() {
                 />
               </div>
               
-              <Tabs value={searchType} onValueChange={(v) => setSearchType(v as 'students' | 'classes')}>
+              <Tabs value={searchType} onValueChange={(v) => setSearchType(v as 'students' | 'classes' | 'camps' | 'events')}>
                 <TabsList>
                   <TabsTrigger value="students">Students</TabsTrigger>
                   <TabsTrigger value="classes">Classes</TabsTrigger>
+                  <TabsTrigger value="camps">Camps</TabsTrigger>
+                  <TabsTrigger value="events">Events</TabsTrigger>
                 </TabsList>
               </Tabs>
             </div>
@@ -140,7 +196,9 @@ export function StaffSearch() {
               
               {searchType === 'classes' && (
                 <div className="space-y-2">
-                  {filteredClasses && filteredClasses.length > 0 ? (
+                  {classesLoading ? (
+                    <div className="text-center py-10">Loading classes...</div>
+                  ) : filteredClasses && filteredClasses.length > 0 ? (
                     filteredClasses.map(cls => (
                       <SearchClassCard 
                         key={cls.id} 
@@ -154,6 +212,54 @@ export function StaffSearch() {
                       <h3 className="text-lg font-medium mb-2">No Classes Found</h3>
                       <p className="text-sm text-muted-foreground">
                         {searchQuery ? "Try adjusting your search term" : "Enter a search term to find classes"}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {searchType === 'camps' && (
+                <div className="space-y-2">
+                  {campsLoading ? (
+                    <div className="text-center py-10">Loading camps...</div>
+                  ) : filteredCamps && filteredCamps.length > 0 ? (
+                    filteredCamps.map(camp => (
+                      <SearchCampCard 
+                        key={camp.id} 
+                        camp={camp} 
+                        onClick={() => setSelectedCamp(camp)} 
+                      />
+                    ))
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-10 text-center">
+                      <Tent className="h-10 w-10 text-muted-foreground mb-4" />
+                      <h3 className="text-lg font-medium mb-2">No Camps Found</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {searchQuery ? "Try adjusting your search term" : "Enter a search term to find camps"}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {searchType === 'events' && (
+                <div className="space-y-2">
+                  {eventsLoading ? (
+                    <div className="text-center py-10">Loading events...</div>
+                  ) : filteredEvents && filteredEvents.length > 0 ? (
+                    filteredEvents.map(event => (
+                      <SearchEventCard 
+                        key={event.id} 
+                        event={event} 
+                        onClick={() => setSelectedEvent(event)} 
+                      />
+                    ))
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-10 text-center">
+                      <Calendar className="h-10 w-10 text-muted-foreground mb-4" />
+                      <h3 className="text-lg font-medium mb-2">No Events Found</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {searchQuery ? "Try adjusting your search term" : "Enter a search term to find events"}
                       </p>
                     </div>
                   )}
@@ -292,17 +398,17 @@ export function StaffSearch() {
           
           {selectedClass && (
             <div className="space-y-4">
-              <div className={`p-4 rounded-md ${selectedClass.color || 'bg-primary/10'}`}>
+              <div className={`p-4 rounded-md bg-primary/10`}>
                 <h3 className="text-lg font-medium">
-                  {selectedClass.title}
+                  {selectedClass.name}
                 </h3>
-                <p className="text-sm">{selectedClass.level} | {selectedClass.room}</p>
+                <p className="text-sm">{selectedClass.instructor} | {selectedClass.max_students} max students</p>
               </div>
               
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <p className="text-sm font-medium">Schedule</p>
-                  <p className="text-sm">Day: {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][selectedClass.day_of_week]}</p>
+                  <p className="text-sm">Day: {selectedClass.day_of_week}</p>
                   <p className="text-sm">
                     Time: {selectedClass.start_time?.substring(0, 5)} - {selectedClass.end_time?.substring(0, 5)}
                   </p>
@@ -310,7 +416,7 @@ export function StaffSearch() {
                 
                 <div className="space-y-1">
                   <p className="text-sm font-medium">Capacity</p>
-                  <p className="text-sm">{selectedClass.capacity} students</p>
+                  <p className="text-sm">{selectedClass.max_students} students</p>
                 </div>
               </div>
               
@@ -318,6 +424,112 @@ export function StaffSearch() {
                 <Button className="gap-2">
                   <Calendar className="h-4 w-4" />
                   Take Attendance
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Camp Details Dialog */}
+      <Dialog open={!!selectedCamp} onOpenChange={(open) => !open && setSelectedCamp(null)}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Camp Details</DialogTitle>
+            <DialogDescription>
+              View camp information
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedCamp && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-md bg-green-50 border-l-4 border-green-500">
+                <h3 className="text-lg font-medium text-green-800">
+                  {selectedCamp.name}
+                </h3>
+                <p className="text-sm text-green-600">{selectedCamp.description}</p>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Duration</p>
+                  <p className="text-sm">
+                    {format(new Date(selectedCamp.start_date), 'MMM d, yyyy')} - {format(new Date(selectedCamp.end_date), 'MMM d, yyyy')}
+                  </p>
+                </div>
+                
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Enrollment</p>
+                  <p className="text-sm">{selectedCamp.enrolled} / {selectedCamp.capacity} enrolled</p>
+                </div>
+              </div>
+              
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Created</p>
+                <p className="text-sm">{format(new Date(selectedCamp.created_at), 'MMM d, yyyy h:mm a')}</p>
+              </div>
+              
+              <div className="flex justify-end">
+                <Button className="gap-2">
+                  <Users className="h-4 w-4" />
+                  View Participants
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Event Details Dialog */}
+      <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Event Details</DialogTitle>
+            <DialogDescription>
+              View event information
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedEvent && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-md bg-blue-50 border-l-4 border-blue-500">
+                <h3 className="text-lg font-medium text-blue-800">
+                  {selectedEvent.name}
+                </h3>
+                <p className="text-sm text-blue-600">{selectedEvent.description}</p>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Date & Time</p>
+                  <p className="text-sm">{format(new Date(selectedEvent.date), 'MMM d, yyyy')}</p>
+                  <p className="text-sm">
+                    {format(new Date(`2000-01-01T${selectedEvent.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${selectedEvent.end_time}`), 'h:mm a')}
+                  </p>
+                </div>
+                
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Location</p>
+                  <p className="text-sm">{selectedEvent.location}</p>
+                </div>
+              </div>
+              
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Max Participants</p>
+                <p className="text-sm">{selectedEvent.max_participants} people</p>
+              </div>
+              
+              {selectedEvent.created_at && (
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Created</p>
+                  <p className="text-sm">{format(new Date(selectedEvent.created_at), 'MMM d, yyyy h:mm a')}</p>
+                </div>
+              )}
+              
+              <div className="flex justify-end">
+                <Button className="gap-2">
+                  <MapPin className="h-4 w-4" />
+                  View Location
                 </Button>
               </div>
             </div>
@@ -360,19 +572,81 @@ function SearchStudentCard({ student, onClick }: { student: any; onClick: () => 
 function SearchClassCard({ classData, onClick }: { classData: any; onClick: () => void }) {
   return (
     <Card 
-      className={`hover:bg-accent transition-colors cursor-pointer border-l-4 ${classData.color || 'border-primary'}`} 
+      className="hover:bg-accent transition-colors cursor-pointer border-l-4 border-primary" 
       onClick={onClick}
     >
       <CardContent className="p-4">
-        <h4 className="font-medium">{classData.title}</h4>
+        <h4 className="font-medium">{classData.name}</h4>
         <div className="flex items-center justify-between mt-1">
           <p className="text-xs text-muted-foreground">
-            {classData.level} | {classData.room}
+            {classData.instructor} | {classData.max_students} max
           </p>
           <p className="text-xs text-muted-foreground">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][classData.day_of_week]} {classData.start_time?.substring(0, 5)} - {classData.end_time?.substring(0, 5)}
+            {classData.day_of_week} {classData.start_time?.substring(0, 5)} - {classData.end_time?.substring(0, 5)}
           </p>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SearchCampCard({ camp, onClick }: { camp: Camp; onClick: () => void }) {
+  return (
+    <Card 
+      className="hover:bg-accent transition-colors cursor-pointer border-l-4 border-green-500" 
+      onClick={onClick}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            <h4 className="font-medium text-green-800">{camp.name}</h4>
+            <p className="text-xs text-muted-foreground mt-1">
+              {format(new Date(camp.start_date), 'MMM d')} - {format(new Date(camp.end_date), 'MMM d, yyyy')}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-green-50 text-green-700">
+              <Users className="h-3 w-3 mr-1" />
+              {camp.enrolled}/{camp.capacity}
+            </Badge>
+          </div>
+        </div>
+        {camp.description && (
+          <p className="text-xs text-muted-foreground mt-2 line-clamp-2">
+            {camp.description}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SearchEventCard({ event, onClick }: { event: Event; onClick: () => void }) {
+  return (
+    <Card 
+      className="hover:bg-accent transition-colors cursor-pointer border-l-4 border-blue-500" 
+      onClick={onClick}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            <h4 className="font-medium text-blue-800">{event.name}</h4>
+            <p className="text-xs text-muted-foreground mt-1">
+              {format(new Date(event.date), 'MMM d, yyyy')} • {format(new Date(`2000-01-01T${event.start_time}`), 'h:mm a')}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-blue-50 text-blue-700">
+              <MapPin className="h-3 w-3 mr-1" />
+              {event.location}
+            </Badge>
+          </div>
+        </div>
+        {event.description && (
+          <p className="text-xs text-muted-foreground mt-2 line-clamp-2">
+            {event.description}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

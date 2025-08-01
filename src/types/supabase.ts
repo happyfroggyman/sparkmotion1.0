@@ -70,6 +70,19 @@ export interface Enrollment {
   created_at: string;
 }
 
+// Camp interface for the camps table
+export interface Camp {
+  id: string;
+  name: string;
+  gym_id: string;
+  start_date: string;
+  end_date: string;
+  capacity: number;
+  enrolled: number;
+  description: string | null;
+  created_at: string;
+}
+
 // Define the Event interface for the events table
 export interface Event {
   id: string;
@@ -79,7 +92,7 @@ export interface Event {
   date: string;
   start_time: string;
   end_time: string;
-  description: string;
+  description: string | null;
   max_participants: number;
   location: string;
   created_at?: string;
