@@ -293,43 +293,6 @@
     animation: flameFlicker var(--duration, 3s) infinite ease-in-out;
   }
 
-  @keyframes flameDash1 {
-    0% { stroke-dashoffset: 0; }
-    100% { stroke-dashoffset: 300; }
-  }
-
-  @keyframes flameDash2 {
-    0% { stroke-dashoffset: 0; }
-    100% { stroke-dashoffset: 360; }
-  }
-
-  @keyframes flameDash3 {
-    0% { stroke-dashoffset: 0; }
-    100% { stroke-dashoffset: 500; }
-  }
-
-  @keyframes flameDash4 {
-    0% { stroke-dashoffset: 0; }
-    100% { stroke-dashoffset: 360; }
-  }
-
-  .flame-background {
-    background-color: #06021d;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    width: 100%;
-    height: 100%;
-  }
-
-  .flame-path {
-    fill: none;
-    animation-duration: 12000ms;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-
   /* React Grid Layout styles */
   .widget-container {
     transition: all 200ms ease;
