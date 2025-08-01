@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from '@/lib/utils';
 import { MetricsCard } from "./enrollment/MetricsCard";
+import { DropRatesReport } from "./DropRatesReport";
 
 // Default colors for the pie chart
 const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088fe', '#00c49f', '#ffbb28', '#ff6f61'];
@@ -543,6 +544,8 @@ export function EnrollmentReport() {
           </CardContent>
         </Card>
       </div>
+      
+      <DropRatesReport />
     </div>
   );
 }

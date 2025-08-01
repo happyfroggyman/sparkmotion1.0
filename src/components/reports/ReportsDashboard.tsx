@@ -4,9 +4,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EnrollmentReport } from "@/components/reports/EnrollmentReport";
 import { RevenueReport } from "@/components/reports/RevenueReport";
 import { PerformanceReport } from "@/components/reports/PerformanceReport";
-import { DropRatesReport } from "@/components/reports/DropRatesReport";
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, DollarSign, TrendingUp, TrendingDown } from "lucide-react";
+import { Users, DollarSign, TrendingUp } from "lucide-react";
 
 export function ReportsDashboard() {
   const [activeTab, setActiveTab] = useState("enrollment");
@@ -26,7 +26,7 @@ export function ReportsDashboard() {
           onValueChange={setActiveTab}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-4 mb-6">
+          <TabsList className="grid w-full grid-cols-3 mb-6">
             <TabsTrigger value="enrollment" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
               <span>Enrollment</span>
@@ -38,10 +38,6 @@ export function ReportsDashboard() {
             <TabsTrigger value="performance" className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
               <span>Performance</span>
-            </TabsTrigger>
-            <TabsTrigger value="droprates" className="flex items-center gap-2">
-              <TrendingDown className="h-4 w-4" />
-              <span>Drop Rates</span>
             </TabsTrigger>
           </TabsList>
           
@@ -55,10 +51,6 @@ export function ReportsDashboard() {
           
           <TabsContent value="performance" className="w-full">
             <PerformanceReport />
-          </TabsContent>
-          
-          <TabsContent value="droprates" className="w-full">
-            <DropRatesReport />
           </TabsContent>
         </Tabs>
       </CardContent>
