@@ -11,49 +11,30 @@ import {
   ShoppingBag 
 } from 'lucide-react';
 
-// Define the props for the QuickActions component
-interface QuickActionsProps {
-  onNewStudent?: () => void;
-  onScheduleClass?: () => void;
-  onRecordPayment?: () => void;
-  onSendMessage?: () => void;
-  onViewReports?: () => void;
-  onAddInventory?: () => void;
-}
-
-export function QuickActions({
-  onNewStudent,
-  onScheduleClass,
-  onRecordPayment,
-  onSendMessage,
-  onViewReports,
-  onAddInventory
-}: QuickActionsProps) {
+export function QuickActions() {
   const navigate = useNavigate();
 
-  // Handle "Schedule Class" action with navigation
-  const handleScheduleClass = () => {
-    console.log('Schedule Class button clicked - navigating to /classes');
-    navigate('/classes');
+  // Handle navigation and actions
+  const handleScheduleClass = () => navigate('/classes');
+  const handleNewStudent = () => navigate('/students');
+  const handlePayments = () => navigate('/classes?tab=payment');
+  const handleSendMessage = () => {
+    // Trigger the same messaging interface as the header
+    const messageButton = document.querySelector('[data-message-trigger]') as HTMLButtonElement;
+    if (messageButton) {
+      messageButton.click();
+    }
   };
-
-  // Map of action names to their respective handlers
-  const actionHandlers = {
-    'Schedule Class': handleScheduleClass,
-    'New Student': onNewStudent,
-    'Record Payment': onRecordPayment,
-    'Send Message': onSendMessage,
-    'View Reports': onViewReports,
-    'Add Inventory': onAddInventory
-  };
+  const handleViewReports = () => navigate('/reports');
+  const handleAddInventory = () => navigate('/inventory');
 
   const actions = [
-    { name: 'Schedule Class', icon: CalendarPlus, color: 'text-gym-purple' },
-    { name: 'New Student', icon: UserPlus, color: 'text-gym-blue' },
-    { name: 'Record Payment', icon: DollarSign, color: 'text-gym-teal' },
-    { name: 'Send Message', icon: MessageSquare, color: 'text-gym-coral' },
-    { name: 'View Reports', icon: BarChart, color: 'text-gym-purple' },
-    { name: 'Add Inventory', icon: ShoppingBag, color: 'text-gym-blue' },
+    { name: 'Schedule Class', icon: CalendarPlus, color: 'text-gym-purple', handler: handleScheduleClass },
+    { name: 'New Student', icon: UserPlus, color: 'text-gym-blue', handler: handleNewStudent },
+    { name: 'Payments', icon: DollarSign, color: 'text-gym-teal', handler: handlePayments },
+    { name: 'Send Message', icon: MessageSquare, color: 'text-gym-coral', handler: handleSendMessage },
+    { name: 'View Reports', icon: BarChart, color: 'text-gym-purple', handler: handleViewReports },
+    { name: 'Add Inventory', icon: ShoppingBag, color: 'text-gym-blue', handler: handleAddInventory },
   ];
 
   return (
@@ -68,7 +49,7 @@ export function QuickActions({
               key={action.name}
               variant="outline"
               className="h-auto py-4 flex flex-col items-center gap-2"
-              onClick={actionHandlers[action.name as keyof typeof actionHandlers]}
+              onClick={action.handler}
             >
               <action.icon className={`h-5 w-5 ${action.color}`} />
               <span className="text-xs">{action.name}</span>
