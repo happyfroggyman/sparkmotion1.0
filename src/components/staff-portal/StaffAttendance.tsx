@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { toast } from '@/hooks/use-toast';
+import { formatClassDisplay } from '@/utils/classUtils';
 
 import { Class } from '@/types/Class';
 import { AttendanceRecord } from '@/types/Attendance';
@@ -188,7 +189,7 @@ export function StaffAttendance() {
                 {selectedClass ? (
                   <>
                     <Check className="mr-2 h-4 w-4" />
-                    {selectedClass.name}
+                    {formatClassDisplay(selectedClass)}
                   </>
                 ) : (
                   "Select Class"
@@ -217,7 +218,7 @@ export function StaffAttendance() {
                             selectedClass?.id === cls.id ? "opacity-100" : "opacity-0"
                           )}
                         />
-                        {cls.name}
+                        {formatClassDisplay(cls)}
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -234,7 +235,7 @@ export function StaffAttendance() {
           <div className="grid gap-4 p-4">
             <div className="space-y-2">
               <h2 className="text-lg font-medium tracking-tight">
-                Mark Attendance for {selectedClass.name} on {format(date, 'PPP')}
+                Mark Attendance for {formatClassDisplay(selectedClass)} on {format(date, 'PPP')}
               </h2>
               <p className="text-sm text-muted-foreground">
                 Select the students who are present for the class.

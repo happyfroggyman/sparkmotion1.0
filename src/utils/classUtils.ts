@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { format } from 'date-fns';
 
 export const getClassesThisWeekWithTrend = async (gymId: string) => {
   const now = new Date();
@@ -50,4 +51,22 @@ export const getClassesThisWeekWithTrend = async (gymId: string) => {
       isPositive 
     },
   };
+};
+
+export const formatClassDisplay = (cls: any) => {
+  const day = cls.day_of_week || 'No day';
+  
+  let timeDisplay = 'No time';
+  if (cls.start_time && cls.end_time) {
+    try {
+      const start = format(new Date(`2000-01-01T${cls.start_time}`), 'h:mm a');
+      const end = format(new Date(`2000-01-01T${cls.end_time}`), 'h:mm a');
+      timeDisplay = `${start} - ${end}`;
+    } catch (error) {
+      console.warn('Error formatting time:', error);
+      timeDisplay = `${cls.start_time} - ${cls.end_time}`;
+    }
+  }
+  
+  return `${cls.name} (${day}, ${timeDisplay})`;
 };
