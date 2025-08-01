@@ -1075,7 +1075,7 @@ export function PerformanceReport() {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium">Advanced Techniques</span>
+                  <span className="text-sm font-medium">Skill Targets</span>
                   <span className="text-sm font-medium">{milestoneData?.advancedTechniques || 0}%</span>
                 </div>
                 <Progress value={milestoneData?.advancedTechniques || 0} className="h-2" indicatorClassName="bg-purple-500" />
