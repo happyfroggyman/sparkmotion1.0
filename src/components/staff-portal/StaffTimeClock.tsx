@@ -38,8 +38,9 @@ import {
   ClipboardList,
   Loader2
 } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
-import { getStaffSchedule, StaffClass } from '@/utils/scheduleUtils';
+  import { useAuth } from '@/contexts/AuthContext';
+  import { getStaffSchedule, StaffClass } from '@/utils/scheduleUtils';
+  import { getInstructorName, getClassTypeName } from '@/utils/classDetailsUtils';
 
 // Define the time clock entry type explicitly
 type TimeClockEntry = {
@@ -380,6 +381,22 @@ export function StaffTimeClock() {
     retry: 1,
   });
 
+  // Instructor Name Query - only fetch when dialog is open
+  const { data: instructorName, isLoading: instructorLoading } = useQuery({
+    queryKey: ['instructor-name', selectedClass?.instructor],
+    queryFn: () => getInstructorName(selectedClass?.instructor || ''),
+    enabled: !!selectedClass?.instructor,
+    retry: 1,
+  });
+
+  // Class Type Name Query - only fetch when dialog is open
+  const { data: classTypeName, isLoading: classTypeLoading } = useQuery({
+    queryKey: ['class-type-name', selectedClass?.class_type_id],
+    queryFn: () => getClassTypeName(selectedClass?.class_type_id || ''),
+    enabled: !!selectedClass?.class_type_id,
+    retry: 1,
+  });
+
   if (scheduleError) {
     toast({
       title: 'Error',
@@ -663,11 +680,27 @@ export function StaffTimeClock() {
               <div className="space-y-4">
                 <div>
                   <Label className="text-sm font-medium text-muted-foreground">Instructor</Label>
-                  <p>{selectedClass.instructor}</p>
+                  {instructorLoading ? (
+                    <div className="flex items-center gap-2">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <span className="text-sm">Loading...</span>
+                    </div>
+                  ) : (
+                    <p>{instructorName || 'Not assigned'}</p>
+                  )}
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Class ID</Label>
-                  <p className="text-sm font-mono">{selectedClass.id}</p>
+                  <Label className="text-sm font-medium text-muted-foreground">Class Type</Label>
+                  {classTypeLoading ? (
+                    <div className="flex items-center gap-2">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <span className="text-sm">Loading...</span>
+                    </div>
+                  ) : selectedClass.class_type_id ? (
+                    <p>{classTypeName || 'Unknown class type'}</p>
+                  ) : (
+                    <p>Not specified</p>
+                  )}
                 </div>
                 <div>
                   <Label className="text-sm font-medium text-muted-foreground">Recurring Class</Label>
@@ -677,12 +710,6 @@ export function StaffTimeClock() {
                   <Label className="text-sm font-medium text-muted-foreground">Created</Label>
                   <p>{format(new Date(selectedClass.created_at), 'MMM d, yyyy h:mm a')}</p>
                 </div>
-                {selectedClass.class_type_id && (
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Class Type</Label>
-                    <p className="text-sm font-mono">{selectedClass.class_type_id}</p>
-                  </div>
-                )}
               </div>
             </div>
           )}
