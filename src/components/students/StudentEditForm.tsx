@@ -1,0 +1,351 @@
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
+import { 
+  Card, 
+  CardContent, 
+  CardFooter 
+} from '@/components/ui/card';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { ProfilePictureUpload } from './ProfilePictureUpload';
+
+interface Student {
+  id: string;
+  first_name: string;
+  last_name: string;
+  gym_id: string;
+  parent_id?: string;
+  date_of_birth?: string;
+  address?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+  gender?: string;
+  medical_info?: string;
+  parent_name?: string;
+  relationship?: string;
+  skill_level?: string;
+  avatar_url?: string;
+}
+
+interface StudentEditFormProps {
+  student: Student;
+  onSuccess?: () => void;
+  onCancel?: () => void;
+}
+
+interface StudentData {
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | null;
+  gender: string | null;
+  skill_level: string | null;
+  medical_info: string | null;
+  avatar_url?: string | null;
+  relationship?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
+}
+
+export function StudentEditForm({ student, onSuccess, onCancel }: StudentEditFormProps) {
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(student.avatar_url || null);
+  
+  // Form state - initialize with student data
+  const [formData, setFormData] = useState({
+    first_name: student.first_name || '',
+    last_name: student.last_name || '',
+    date_of_birth: student.date_of_birth || '',
+    gender: student.gender || '',
+    skill_level: student.skill_level || '',
+    medical_info: student.medical_info || '',
+    relationship: student.relationship || '',
+    phone: student.phone || '',
+    email: student.email || '',
+    address: student.address || '',
+    city: student.city || '',
+    state: student.state || '',
+    zip: student.zip || ''
+  });
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { id, value } = e.target;
+    setFormData(prev => ({ ...prev, [id]: value }));
+  };
+
+  const handleSelectChange = (id: string, value: string) => {
+    setFormData(prev => ({ ...prev, [id]: value }));
+  };
+
+  const handleAvatarSuccess = (url: string) => {
+    setAvatarUrl(url);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    setIsSubmitting(true);
+
+    // Map form data to match the students table schema
+    const studentData: StudentData = {
+      first_name: formData.first_name,
+      last_name: formData.last_name,
+      date_of_birth: formData.date_of_birth || null,
+      gender: formData.gender || null,
+      skill_level: formData.skill_level || null,
+      medical_info: formData.medical_info || null,
+      avatar_url: avatarUrl,
+      relationship: formData.relationship || null,
+      phone: formData.phone || null,
+      email: formData.email || null,
+      address: formData.address || null,
+      city: formData.city || null,
+      state: formData.state || null,
+      zip: formData.zip || null
+    };
+
+    try {
+      // Update student in Supabase
+      const { error } = await supabase
+        .from('students')
+        .update(studentData)
+        .eq('id', student.id);
+
+      if (error) throw error;
+
+      toast({
+        title: 'Student updated successfully',
+        description: `${formData.first_name} ${formData.last_name}'s information has been updated.`,
+      });
+
+      // Call onSuccess callback if provided
+      if (onSuccess) onSuccess();
+      
+    } catch (error: any) {
+      toast({
+        title: 'Error updating student',
+        description: error.message,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <Card className="border-0 shadow-none">
+        <CardContent className="space-y-6 pt-0">
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium">Edit Student Information</h3>
+            
+            {/* Profile Picture Upload */}
+            <div className="flex flex-col items-center mb-6">
+              <ProfilePictureUpload 
+                studentId={student.id} 
+                currentAvatarUrl={avatarUrl} 
+                studentName={`${formData.first_name || student.first_name} ${formData.last_name || student.last_name}`} 
+                onSuccess={handleAvatarSuccess} 
+              />
+              <p className="text-xs text-muted-foreground mt-2">Click to update profile picture</p>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="first_name">First Name*</Label>
+                <Input 
+                  id="first_name" 
+                  placeholder="Enter first name" 
+                  value={formData.first_name}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="last_name">Last Name*</Label>
+                <Input 
+                  id="last_name" 
+                  placeholder="Enter last name" 
+                  value={formData.last_name}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="date_of_birth">Date of Birth</Label>
+                <Input 
+                  id="date_of_birth" 
+                  type="date" 
+                  value={formData.date_of_birth}
+                  onChange={handleChange}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="gender">Gender</Label>
+                <Select value={formData.gender} onValueChange={(value) => handleSelectChange('gender', value)}>
+                  <SelectTrigger id="gender">
+                    <SelectValue placeholder="Select gender" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="skill_level">Skill Level</Label>
+                <Select value={formData.skill_level} onValueChange={(value) => handleSelectChange('skill_level', value)}>
+                  <SelectTrigger id="skill_level">
+                    <SelectValue placeholder="Select level" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="beginner">Beginner</SelectItem>
+                    <SelectItem value="intermediate">Intermediate</SelectItem>
+                    <SelectItem value="advanced">Advanced</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            {/* Relationship Field */}
+            <div className="space-y-2">
+              <Label htmlFor="relationship">Relationship to Student</Label>
+              <Select value={formData.relationship} onValueChange={(value) => handleSelectChange('relationship', value)}>
+                <SelectTrigger id="relationship">
+                  <SelectValue placeholder="Select relationship" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mother">Mother</SelectItem>
+                  <SelectItem value="father">Father</SelectItem>
+                  <SelectItem value="guardian">Guardian</SelectItem>
+                  <SelectItem value="grandparent">Grandparent</SelectItem>
+                  <SelectItem value="other_family">Other Family Member</SelectItem>
+                  <SelectItem value="caregiver">Caregiver</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {/* Contact Information */}
+            <div className="border-t pt-4 mt-4">
+              <h3 className="text-lg font-medium mb-4">Contact Information</h3>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone</Label>
+                  <Input 
+                    id="phone" 
+                    placeholder="Phone number" 
+                    value={formData.phone}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input 
+                    id="email" 
+                    type="email"
+                    placeholder="Email address" 
+                    value={formData.email}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="address">Address</Label>
+                <Input 
+                  id="address" 
+                  placeholder="Street address" 
+                  value={formData.address}
+                  onChange={handleChange}
+                />
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="city">City</Label>
+                  <Input 
+                    id="city" 
+                    placeholder="City" 
+                    value={formData.city}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="state">State</Label>
+                  <Input 
+                    id="state" 
+                    placeholder="State" 
+                    value={formData.state}
+                    onChange={handleChange}
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="zip">ZIP Code</Label>
+                  <Input 
+                    id="zip" 
+                    placeholder="ZIP Code" 
+                    value={formData.zip}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="medical_info">Medical Information</Label>
+              <Textarea 
+                id="medical_info" 
+                placeholder="Enter any relevant medical information, allergies, or special needs" 
+                className="min-h-[80px]"
+                value={formData.medical_info}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter className="flex justify-between">
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Updating...' : 'Update Student'}
+          </Button>
+        </CardFooter>
+      </Card>
+    </form>
+  );
+}

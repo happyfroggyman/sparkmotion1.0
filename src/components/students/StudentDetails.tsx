@@ -12,11 +12,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Pencil } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { getInitials, getFullName, formatEventType, formatTimeTo12Hour, formatDateWithDayOfWeek } from '@/lib/utils';
+import { StudentEditForm } from './StudentEditForm';
 
 // Define types for Student
 interface Student {
@@ -89,6 +91,7 @@ const StudentDetails: React.FC = () => {
   const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
   const [events, setEvents] = useState<EventRegistration[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
   
@@ -311,6 +314,24 @@ const StudentDetails: React.FC = () => {
     navigate(`/events/${eventId}`);
   };
 
+  // Handle edit button click
+  const handleEditClick = () => {
+    setIsEditDialogOpen(true);
+  };
+
+  // Handle successful edit
+  const handleEditSuccess = () => {
+    setIsEditDialogOpen(false);
+    if (studentId) {
+      fetchStudentDetails(studentId); // Refresh student data
+    }
+  };
+
+  // Handle edit cancel
+  const handleEditCancel = () => {
+    setIsEditDialogOpen(false);
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -357,7 +378,7 @@ const StudentDetails: React.FC = () => {
               <CardTitle>Personal Information</CardTitle>
               <CardDescription>Basic details about the student</CardDescription>
             </div>
-            <Button size="sm" variant="ghost">
+            <Button size="sm" variant="ghost" onClick={handleEditClick}>
               <Pencil className="h-4 w-4 mr-1" />
               Edit
             </Button>
@@ -558,6 +579,23 @@ const StudentDetails: React.FC = () => {
             <p>{student.medical_notes || student.medical_info || 'No medical information provided.'}</p>
           </CardContent>
         </Card>
+
+        {/* Edit Student Dialog */}
+        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+          <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Edit Student Information</DialogTitle>
+              <DialogDescription>
+                Update {student.first_name} {student.last_name}'s information
+              </DialogDescription>
+            </DialogHeader>
+            <StudentEditForm 
+              student={student} 
+              onSuccess={handleEditSuccess} 
+              onCancel={handleEditCancel} 
+            />
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
