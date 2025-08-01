@@ -35,6 +35,7 @@ import {
 import { Class } from '@/types/Class';
 import { Camp, Event } from '@/types/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { getInstructorName } from '@/utils/classDetailsUtils';
 
 export function StaffSearch() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -402,7 +403,7 @@ export function StaffSearch() {
                 <h3 className="text-lg font-medium">
                   {selectedClass.name}
                 </h3>
-                <p className="text-sm">{selectedClass.instructor} | {selectedClass.max_students} max students</p>
+                <InstructorDisplayInline instructorId={selectedClass.instructor} /> | {selectedClass.max_students} max students
               </div>
               
               <div className="grid grid-cols-2 gap-4">
@@ -570,6 +571,20 @@ function SearchStudentCard({ student, onClick }: { student: any; onClick: () => 
 }
 
 function SearchClassCard({ classData, onClick }: { classData: any; onClick: () => void }) {
+  const { data: instructorName, isLoading: instructorLoading } = useQuery({
+    queryKey: ['instructor-name', classData.instructor],
+    queryFn: async () => {
+      if (!classData.instructor) return 'Not assigned';
+      try {
+        return await getInstructorName(classData.instructor);
+      } catch (error) {
+        console.error('Error fetching instructor name:', error);
+        return 'Unknown instructor';
+      }
+    },
+    enabled: !!classData.instructor
+  });
+
   return (
     <Card 
       className="hover:bg-accent transition-colors cursor-pointer border-l-4 border-primary" 
@@ -579,7 +594,7 @@ function SearchClassCard({ classData, onClick }: { classData: any; onClick: () =
         <h4 className="font-medium">{classData.name}</h4>
         <div className="flex items-center justify-between mt-1">
           <p className="text-xs text-muted-foreground">
-            {classData.instructor} | {classData.max_students} max
+            {instructorLoading ? 'Loading...' : instructorName || 'Not assigned'} | {classData.max_students} max
           </p>
           <p className="text-xs text-muted-foreground">
             {classData.day_of_week} {classData.start_time?.substring(0, 5)} - {classData.end_time?.substring(0, 5)}
@@ -649,5 +664,27 @@ function SearchEventCard({ event, onClick }: { event: Event; onClick: () => void
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function InstructorDisplayInline({ instructorId }: { instructorId: string }) {
+  const { data: instructorName, isLoading } = useQuery({
+    queryKey: ['instructor-name', instructorId],
+    queryFn: async () => {
+      if (!instructorId) return 'Not assigned';
+      try {
+        return await getInstructorName(instructorId);
+      } catch (error) {
+        console.error('Error fetching instructor name:', error);
+        return 'Unknown instructor';
+      }
+    },
+    enabled: !!instructorId
+  });
+
+  return (
+    <span className="text-sm">
+      {isLoading ? 'Loading...' : instructorName || 'Not assigned'}
+    </span>
   );
 }
