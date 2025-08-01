@@ -39,6 +39,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { getStaffSchedule, StaffClass } from '@/utils/scheduleUtils';
 
 // Define the time clock entry type explicitly
 type TimeClockEntry = {
@@ -369,6 +370,22 @@ export function StaffTimeClock() {
     const minutes = totalMinutes % 60;
     return `${hours}h ${minutes}m`;
   };
+
+  // Staff Schedule Query
+  const { data: staffSchedule, isLoading: scheduleLoading, error: scheduleError } = useQuery({
+    queryKey: ['staff-schedule', user?.id],
+    queryFn: () => getStaffSchedule(user?.id || ''),
+    enabled: !!user?.id,
+    retry: 1,
+  });
+
+  if (scheduleError) {
+    toast({
+      title: 'Error',
+      description: 'Failed to load schedule. Please try again.',
+      variant: 'destructive',
+    });
+  }
   
   return (
     <div className="space-y-6">
@@ -550,6 +567,58 @@ export function StaffTimeClock() {
           </CardFooter>
         </Card>
       </div>
+      
+      {/* Staff Schedule Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-primary" />
+            My Schedule
+          </CardTitle>
+          <CardDescription>
+            View your assigned classes
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {scheduleLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin mr-2" />
+              <span>Loading schedule...</span>
+            </div>
+          ) : staffSchedule && staffSchedule.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Class Name</TableHead>
+                  <TableHead>Day</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Max Students</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {staffSchedule.map((classItem) => (
+                  <TableRow key={classItem.id}>
+                    <TableCell className="font-medium">{classItem.name}</TableCell>
+                    <TableCell>{classItem.day_of_week}</TableCell>
+                    <TableCell>
+                      {format(new Date(`2000-01-01T${classItem.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${classItem.end_time}`), 'h:mm a')}
+                    </TableCell>
+                    <TableCell>{format(new Date(classItem.date), 'MMM d, yyyy')}</TableCell>
+                    <TableCell>{classItem.max_students}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              <Calendar className="h-12 w-12 mx-auto mb-2 opacity-50" />
+              <p>No scheduled classes found.</p>
+              <p className="text-sm">Contact your administrator to get classes assigned.</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
       
       <Dialog open={clockInDialogOpen} onOpenChange={setClockInDialogOpen}>
         <DialogContent>
