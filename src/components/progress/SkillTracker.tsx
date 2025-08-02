@@ -1,406 +1,364 @@
-
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Check, Plus, Search, Target, Award, ListChecks, Loader2, AlertCircle, Filter, Users } from "lucide-react";
-import { StudentSkillCard } from "./StudentSkillCard";
-import { AddSkillDialog } from "./AddSkillDialog";
-import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-
-interface Student {
-  id: string;
-  first_name: string;
-  last_name: string;
-  avatar?: string;
-  skills?: Skill[];
-  is_active: boolean;
-}
-
-interface Skill {
-  id: string;
-  name: string;
-  level: number;
-  milestone: string;
-  notes?: string;
-}
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle, 
+  CardDescription,
+  CardFooter
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { 
+  Search, 
+  Star, 
+  ListFilter,
+  Video,
+  Image,
+  Info,
+  Award,
+  Users,
+  Target
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 
 export function SkillTracker() {
-  const [searchQuery, setSearchQuery] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
-  const [isAddSkillOpen, setIsAddSkillOpen] = useState(false);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [skills, setSkills] = useState<any[]>([]);
-  const [studentSkills, setStudentSkills] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');
+  const [selectedSkillSet, setSelectedSkillSet] = useState('beginner');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [ratings, setRatings] = useState<{ [skillId: string]: number }>({});
   const { toast } = useToast();
   const { profile } = useAuth();
+  const queryClient = useQueryClient();
+  const gymId = profile?.gym_id;
 
-  // Fetch students and skills from Supabase
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!profile?.gym_id) {
-        setError("Unable to fetch data. No gym associated with your account.");
-        setLoading(false);
-        return;
-      }
-
-      try {
-        setLoading(true);
-
-        // Fetch students with active status
-        const { data: studentsData, error: studentsError } = await supabase
-          .from('students')
-          .select('id, first_name, last_name')
-          .eq('gym_id', profile.gym_id);
-
-        if (studentsError) throw studentsError;
-
-        // Fetch enrollments to determine active status
-        const currentDate = new Date().toISOString().split('T')[0];
-        const { data: enrollmentsData, error: enrollmentsError } = await supabase
-          .from('enrollments')
-          .select('student_id, class_id');
-
-        if (enrollmentsError) throw enrollmentsError;
-
-        // Determine active/inactive status for each student
-        const studentMap = new Map();
-        studentsData?.forEach(student => {
-          // A student is active if they have at least one enrollment
-          const isActive = enrollmentsData?.some(enrollment => enrollment.student_id === student.id) || false;
-          studentMap.set(student.id, {
-            ...student,
-            is_active: isActive,
-            avatar: "/placeholder.svg"
-          });
-        });
-
-        // Fetch skills
-        const { data: skillsData, error: skillsError } = await supabase
-          .from('skills')
-          .select('id, name, description')
-          .eq('gym_id', profile.gym_id);
-
-        if (skillsError) throw skillsError;
-
-        // Fetch student skills
-        const { data: studentSkillsData, error: studentSkillsError } = await supabase
-          .from('student_skills')
-          .select('id, student_id, skill_id, level, notes, updated_at');
-
-        if (studentSkillsError) throw studentSkillsError;
-
-        // Process data to create a structured format
-        const processedStudents = studentsData?.map(student => {
-          const studentSkillsFiltered = studentSkillsData?.filter(
-            skill => skill.student_id === student.id
-          ) || [];
-
-          const processedSkills = studentSkillsFiltered.map(studentSkill => {
-            const skillInfo = skillsData?.find(s => s.id === studentSkill.skill_id);
-            
-            return {
-              id: studentSkill.skill_id,
-              name: skillInfo?.name || 'Unknown Skill',
-              level: studentSkill.level,
-              milestone: getMilestoneFromLevel(studentSkill.level),
-              notes: studentSkill.notes
-            };
-          });
-
-          return {
-            ...student,
-            avatar: "/placeholder.svg",
-            skills: processedSkills,
-            is_active: studentMap.get(student.id)?.is_active || false
-          };
-        });
-
-        setStudents(processedStudents || []);
-        setSkills(skillsData || []);
-        setStudentSkills(studentSkillsData || []);
-      } catch (err) {
-        console.error('Error fetching data:', err);
-        setError('Failed to load data. Please try again.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [profile?.gym_id]);
-
-  // Filter students based on search query and active status
-  const filteredStudents = students.filter(student => {
-    const matchesSearch = (
-      student.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      student.last_name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    
-    if (filterStatus === 'all') return matchesSearch;
-    return matchesSearch && (filterStatus === 'active' ? student.is_active : !student.is_active);
+  // Fetch students for the gym
+  const { data: students, isLoading: studentsLoading } = useQuery({
+    queryKey: ['skill-students', gymId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('students')
+        .select('*')
+        .eq('gym_id', gymId)
+        .order('last_name');
+      
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!gymId,
   });
 
-  const getMilestoneFromLevel = (level: number): string => {
-    if (level >= 8) return "Advanced";
-    if (level >= 5) return "Intermediate";
-    return "Beginner";
-  };
-
-  const handleAddSkill = async (newSkill: { name: string; level: number; milestone: string; description?: string }) => {
-    if (!profile?.gym_id) {
-      toast({
-        title: "Error",
-        description: "No gym associated with your account",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    try {
-      // First check if skill exists
-      const { data: existingSkills, error: checkError } = await supabase
+  // Fetch skills for the selected level and gym
+  const { data: skills, isLoading: skillsLoading, error: skillsError } = useQuery({
+    queryKey: ['skills', selectedSkillSet, gymId],
+    queryFn: async () => {
+      const { data, error } = await supabase
         .from('skills')
-        .select('id')
-        .eq('name', newSkill.name)
-        .eq('gym_id', profile.gym_id);
-
-      if (checkError) throw checkError;
-
-      let skillId;
-
-      // If skill doesn't exist, create it
-      if (!existingSkills || existingSkills.length === 0) {
-        const { data: skillData, error: skillError } = await supabase
-          .from('skills')
-          .insert({
-            name: newSkill.name,
-            level: newSkill.milestone.toLowerCase(), // Convert milestone to level string
-            description: newSkill.description || `${newSkill.name} skill`,
-            gym_id: profile.gym_id
-          })
-          .select();
-
-        if (skillError) throw skillError;
-        skillId = skillData?.[0]?.id;
-      } else {
-        skillId = existingSkills[0].id;
-      }
-
-      // For demo purposes, we'll add the skill to the selected student
-      // or the first student if none is selected
-      const targetStudentId = selectedStudent || students[0]?.id;
+        .select('*')
+        .eq('level', selectedSkillSet)
+        .eq('gym_id', gymId)
+        .order('name');
       
-      if (!targetStudentId) {
-        toast({
-          title: "No student selected",
-          description: "Please select a student first",
-          variant: "destructive"
-        });
-        return;
-      }
-
-      // Check if student already has this skill
-      const existingStudentSkill = studentSkills.find(
-        skill => skill.student_id === targetStudentId && skill.skill_id === skillId
-      );
-
-      if (existingStudentSkill) {
-        toast({
-          title: "Skill already exists",
-          description: `${newSkill.name} is already tracked for this student`,
-          variant: "destructive"
-        });
-        return;
-      }
-
-      // Add skill to student
-      const { data: studentSkillData, error: studentSkillError } = await supabase
-        .from('student_skills')
-        .insert({
-          student_id: targetStudentId,
-          skill_id: skillId,
-          level: newSkill.level,
-          notes: ""
-        })
-        .select();
-
-      if (studentSkillError) throw studentSkillError;
-
-      // Update local state
-      const studentIndex = students.findIndex(s => s.id === targetStudentId);
-      if (studentIndex !== -1) {
-        const updatedStudents = [...students];
-        const student = updatedStudents[studentIndex];
-        
-        student.skills = [
-          ...(student.skills || []),
-          {
-            id: skillId,
-            name: newSkill.name,
-            level: newSkill.level,
-            milestone: newSkill.milestone
-          }
-        ];
-        
-        setStudents(updatedStudents);
-        setStudentSkills([...studentSkills, studentSkillData?.[0]]);
-      }
-
-      toast({
-        title: "Skill added successfully",
-        description: `${newSkill.name} has been added to the student's skill list`
-      });
-    } catch (err) {
-      console.error('Error adding skill:', err);
-      toast({
-        title: "Error adding skill",
-        description: "An error occurred while adding the skill",
-        variant: "destructive"
-      });
-    }
-  };
-
-  const updateSkillLevel = async (studentId: string, skillId: string, newLevel: number) => {
-    try {
-      const { error } = await supabase
-        .from('student_skills')
-        .update({ 
-          level: newLevel,
-          updated_at: new Date().toISOString()
-        })
-        .match({ student_id: studentId, skill_id: skillId });
-
       if (error) throw error;
+      return data as any[];
+    },
+    enabled: !!selectedSkillSet && !!gymId,
+  });
 
-      // Update local state
-      const updatedStudents = students.map(student => {
-        if (student.id === studentId) {
-          const updatedSkills = student.skills?.map(skill => {
-            if (skill.id === skillId) {
-              return {
-                ...skill,
-                level: newLevel,
-                milestone: getMilestoneFromLevel(newLevel)
-              };
-            }
-            return skill;
-          });
-          return { ...student, skills: updatedSkills };
-        }
-        return student;
-      });
+  // Fetch existing ratings for the selected student
+  const { data: studentRatings, isLoading: ratingsLoading } = useQuery({
+    queryKey: ['studentRatings', selectedStudent],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('skill_ratings')
+        .select('skill_id, rating')
+        .eq('student_id', selectedStudent || '');
+      
+      if (error) throw error;
+      return data as any[];
+    },
+    enabled: !!selectedStudent,
+  });
 
-      setStudents(updatedStudents);
+  // Save ratings mutation
+  const saveRatingsMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedStudent) throw new Error('No student selected');
+      
+      const updates = Object.entries(ratings).map(([skillId, rating]) => ({
+        student_id: selectedStudent,
+        skill_id: skillId,
+        rating,
+      }));
 
+      const { error } = await supabase
+        .from('skill_ratings')
+        .upsert(updates, { onConflict: 'student_id, skill_id' });
+        
+      if (error) throw error;
+    },
+    onSuccess: () => {
       toast({
-        title: "Skill updated",
-        description: "Skill level has been updated successfully"
+        title: 'Success',
+        description: 'Skill evaluations saved successfully.',
       });
-    } catch (err) {
-      console.error('Error updating skill level:', err);
+      queryClient.invalidateQueries({ queryKey: ['studentRatings', selectedStudent] });
+    },
+    onError: (error) => {
+      console.error('Error saving ratings:', error);
       toast({
-        title: "Error updating skill",
-        description: "Failed to update skill level",
-        variant: "destructive"
+        title: 'Error',
+        description: 'Failed to save evaluations. Please try again.',
+        variant: 'destructive',
       });
+    },
+  });
+
+  // Skill sets
+  const skillSets = [
+    { id: 'beginner', name: 'Beginner Level' },
+    { id: 'intermediate', name: 'Intermediate Level' },
+    { id: 'advanced', name: 'Advanced Level' }
+  ];
+
+  // Update ratings when student ratings change
+  useEffect(() => {
+    if (studentRatings) {
+      const ratingsMap = studentRatings.reduce((acc, r) => {
+        acc[r.skill_id] = r.rating;
+        return acc;
+      }, {} as { [skillId: string]: number });
+      setRatings(ratingsMap);
+    } else {
+      setRatings({});
     }
+  }, [studentRatings]);
+
+  const filteredStudents = students?.filter(student => 
+    `${student.first_name} ${student.last_name}`.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+  
+  const handleRateSkill = (skillId: string, rating: number) => {
+    setRatings(prev => ({ ...prev, [skillId]: rating }));
   };
   
-  if (loading) {
+  if (studentsLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64 text-destructive space-y-2">
-        <AlertCircle className="h-10 w-10" />
-        <p>{error}</p>
-      </div>
-    );
-  }
-
-  // Check if we need to show empty state
-  const isEmpty = skills.length === 0;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <div className="flex flex-col md:flex-row gap-3 w-full">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search students..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-          
-          <Select 
-            value={filterStatus} 
-            onValueChange={(value) => setFilterStatus(value as 'all' | 'active' | 'inactive')}
-          >
-            <SelectTrigger className="w-full sm:w-40">
-              <Filter className="h-4 w-4 mr-2" />
-              <SelectValue placeholder="Filter students" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Students</SelectItem>
-              <SelectItem value="active">Active Students</SelectItem>
-              <SelectItem value="inactive">Inactive Students</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        
-        <Button 
-          className="w-full sm:w-auto" 
-          onClick={() => setIsAddSkillOpen(true)}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add New Skill
-        </Button>
-      </div>
-      
-      {isEmpty ? (
-        <Card className="p-8 text-center">
-          <CardContent className="pt-4 flex flex-col items-center">
-            <ListChecks className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">No Skills Found</h3>
-            <p className="text-muted-foreground mb-4">
-              Get started by adding skills for your students to track progress
-            </p>
-            <Button onClick={() => setIsAddSkillOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add First Skill
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredStudents.map(student => (
-            <StudentSkillCard 
-              key={student.id} 
-              student={student} 
-              isSelected={selectedStudent === student.id}
-              onSelect={() => setSelectedStudent(student.id === selectedStudent ? null : student.id)}
-              onUpdateSkill={updateSkillLevel}
-            />
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-full" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map(i => (
+            <Skeleton key={i} className="h-32" />
           ))}
         </div>
-      )}
+      </div>
+    );
+  }
+  
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="md:col-span-1">
+          <CardHeader>
+            <CardTitle>Students</CardTitle>
+            <CardDescription>Select a student to rate skills</CardDescription>
+            <div className="mt-2">
+              <div className="relative">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search students..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ScrollArea className="h-[400px]">
+              <div className="space-y-1">
+                {filteredStudents && filteredStudents.length > 0 ? (
+                  filteredStudents.map(student => (
+                    <div
+                      key={student.id}
+                      className={`p-2 rounded-md cursor-pointer transition-colors ${
+                        selectedStudent === student.id ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'
+                      }`}
+                      onClick={() => setSelectedStudent(student.id)}
+                    >
+                      <div className="font-medium">{student.first_name} {student.last_name}</div>
+                      {student.skill_level && (
+                        <div className={`text-xs ${selectedStudent === student.id ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>
+                          Level: {student.skill_level}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-4 text-muted-foreground">
+                    No students found
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
+        
+        <Card className="md:col-span-2">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>Skill Evaluation</CardTitle>
+              <div className="flex gap-2">
+                <Select value={selectedSkillSet} onValueChange={setSelectedSkillSet}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Select skill level" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {skillSets.map(set => (
+                      <SelectItem key={set.id} value={set.id}>{set.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as 'list' | 'grid')}>
+                  <TabsList className="h-9">
+                    <TabsTrigger value="list" className="px-3">List</TabsTrigger>
+                    <TabsTrigger value="grid" className="px-3">Grid</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+            </div>
+            
+            {selectedStudent ? (
+              <CardDescription>
+                Rating skills for {filteredStudents?.find(s => s.id === selectedStudent)?.first_name} {filteredStudents?.find(s => s.id === selectedStudent)?.last_name}
+              </CardDescription>
+            ) : (
+              <CardDescription>
+                Select a student to begin skill evaluation
+              </CardDescription>
+            )}
+          </CardHeader>
+          <CardContent>
+            {!selectedStudent ? (
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <ListFilter className="h-10 w-10 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Student Selected</h3>
+                <p className="text-sm text-muted-foreground">
+                  Please select a student from the list to begin skill evaluation
+                </p>
+              </div>
+            ) : skillsLoading || ratingsLoading ? (
+              <div className="text-center py-10">Loading skills...</div>
+            ) : viewMode === 'list' ? (
+              <ScrollArea className="h-[400px]">
+                <div className="space-y-4">
+                  {skills?.map(skill => (
+                    <Card key={skill.id} className="overflow-hidden">
+                      <div className="flex flex-col sm:flex-row">
+                        <CardContent className="p-4 flex-1">
+                          <div className="flex items-center justify-between mb-2">
+                            <h4 className="font-medium">{skill.name}</h4>
+                            <div className="flex gap-1">
+                              {skill.has_video && (
+                                <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                                  <Video className="h-3 w-3 mr-1" /> Video
+                                </Badge>
+                              )}
+                              {skill.has_image && (
+                                <Badge variant="outline" className="bg-purple-50 text-purple-700">
+                                  <Image className="h-3 w-3 mr-1" /> Image
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-sm text-muted-foreground mb-4">{skill.description}</p>
+                            <div className="flex gap-1 mt-2">
+                              {[1, 2, 3].map(rating => (
+                              <Button
+                                key={rating}
+                                variant="outline"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={() => handleRateSkill(skill.id, rating)}
+                              >
+                                <Star className={`h-4 w-4 ${rating <= (ratings[skill.id] || 0) ? 'fill-primary text-primary' : ''}`} />
+                              </Button>
+                            ))}
+                          </div>
+                        </CardContent>
+                        <div className="w-full sm:w-32 bg-accent flex items-center justify-center p-4">
+                          <Button variant="outline" size="sm">
+                            <Info className="h-4 w-4 mr-1" /> Details
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </ScrollArea>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {skills?.map(skill => (
+                  <Card key={skill.id} className="overflow-hidden">
+                    <CardHeader className="p-3">
+                      <CardTitle className="text-base">{skill.name}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-3 pt-0">
+                        <div className="flex gap-1 mb-2">
+                          {[1, 2, 3].map(rating => (
+                          <Button
+                            key={rating}
+                            variant="outline"
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={() => handleRateSkill(skill.id, rating)}
+                          >
+                            <Star className={`h-3 w-3 ${rating <= (ratings[skill.id] || 0) ? 'fill-primary text-primary' : ''}`} />
+                          </Button>
+                        ))}
+                      </div>
+                      <div className="flex gap-1 mt-1">
+                        {skill.has_video && (
+                          <Badge variant="outline" className="text-xs px-1 py-0">
+                            <Video className="h-2 w-2 mr-1" /> Video
+                          </Badge>
+                        )}
+                        {skill.has_image && (
+                          <Badge variant="outline" className="text-xs px-1 py-0">
+                            <Image className="h-2 w-2 mr-1" /> Image
+                          </Badge>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+          <CardFooter className="flex justify-between border-t pt-4">
+            <p className="text-sm text-muted-foreground">
+              {skills?.length || 0} skills available in {skillSets.find(s => s.id === selectedSkillSet)?.name}
+            </p>
+            
+            <Button 
+              disabled={!selectedStudent || saveRatingsMutation.isPending} 
+              onClick={() => saveRatingsMutation.mutate()}
+            >
+              {saveRatingsMutation.isPending ? 'Saving...' : 'Save Evaluations'}
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
       
       <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-l-4 border-l-green-500">
@@ -410,7 +368,7 @@ export function SkillTracker() {
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">Total Skills</p>
-              <p className="text-2xl font-bold">{skills.length}</p>
+              <p className="text-2xl font-bold">{skills?.length || 0}</p>
             </div>
           </CardContent>
         </Card>
@@ -422,17 +380,7 @@ export function SkillTracker() {
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">Students</p>
-              <div className="flex items-baseline gap-2">
-                <p className="text-2xl font-bold">{students.length}</p>
-                <div className="flex gap-1 text-xs">
-                  <Badge variant="outline" className="bg-green-50 text-green-700">
-                    {students.filter(s => s.is_active).length} Active
-                  </Badge>
-                  <Badge variant="outline" className="bg-gray-50 text-gray-700">
-                    {students.filter(s => !s.is_active).length} Inactive
-                  </Badge>
-                </div>
-              </div>
+              <p className="text-2xl font-bold">{students?.length || 0}</p>
             </div>
           </CardContent>
         </Card>
@@ -440,22 +388,15 @@ export function SkillTracker() {
         <Card className="border-l-4 border-l-purple-500">
           <CardContent className="p-4 flex items-center gap-4">
             <div className="bg-purple-100 text-purple-700 p-3 rounded-full">
-              <ListChecks className="h-6 w-6" />
+              <Target className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Assessments Completed</p>
-              <p className="text-2xl font-bold">{studentSkills.length}</p>
+              <p className="text-sm font-medium text-muted-foreground">Evaluations Completed</p>
+              <p className="text-2xl font-bold">{studentRatings?.length || 0}</p>
             </div>
           </CardContent>
         </Card>
       </div>
-      
-      {/* Add Skill Dialog */}
-      <AddSkillDialog 
-        open={isAddSkillOpen}
-        onOpenChange={setIsAddSkillOpen}
-        onAddSkill={handleAddSkill}
-      />
     </div>
   );
 }

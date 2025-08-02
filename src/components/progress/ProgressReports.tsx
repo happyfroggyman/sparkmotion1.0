@@ -286,30 +286,30 @@ export function ProgressReports() {
     try {
       setLoading(true);
 
-      // Fetch the latest skill progress for the student
-      const { data: studentSkills, error: skillsError } = await supabase
-        .from('student_skills')
-        .select('skill_id, level, notes')
+      // Fetch the latest skill ratings for the student
+      const { data: studentRatings, error: ratingsError } = await supabase
+        .from('skill_ratings')
+        .select('skill_id, rating, notes')
         .eq('student_id', selectedStudent);
 
-      if (skillsError) throw skillsError;
+      if (ratingsError) throw ratingsError;
 
-      // If no skills found, show error
-      if (!studentSkills || studentSkills.length === 0) {
+      // If no ratings found, show error
+      if (!studentRatings || studentRatings.length === 0) {
         toast({
-          title: "No skills found",
-          description: "This student doesn't have any tracked skills yet",
+          title: "No skill ratings found",
+          description: "This student doesn't have any skill evaluations yet",
           variant: "destructive"
         });
         setLoading(false);
         return;
       }
 
-      // Transform skills data into the format for progress_reports
-      const skillProgress = studentSkills.reduce((acc, skill) => {
-        acc[skill.skill_id] = { 
-          level: skill.level,
-          notes: skill.notes 
+      // Transform ratings data into the format for progress_reports
+      const skillProgress = studentRatings.reduce((acc, rating) => {
+        acc[rating.skill_id] = { 
+          level: rating.rating, // Use rating (1-3) as level
+          notes: rating.notes || ''
         };
         return acc;
       }, {} as { [key: string]: { level: number; notes?: string } });
@@ -488,7 +488,7 @@ export function ProgressReports() {
                       >
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="date" />
-                        <YAxis domain={[0, 10]} />
+                        <YAxis domain={[0, 3]} />
                         <Tooltip />
                         <Legend />
                         {skills.map((skill, index) => {
