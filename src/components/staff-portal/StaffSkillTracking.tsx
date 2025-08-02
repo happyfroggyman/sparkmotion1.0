@@ -278,8 +278,8 @@ export function StaffSkillTracking() {
                             </div>
                           </div>
                           <p className="text-sm text-muted-foreground mb-4">{skill.description}</p>
-                          <div className="flex gap-1 mt-2">
-                            {[1, 2, 3, 4, 5].map(rating => (
+                            <div className="flex gap-1 mt-2">
+                              {[1, 2, 3].map(rating => (
                               <Button
                                 key={rating}
                                 variant="outline"
@@ -310,8 +310,8 @@ export function StaffSkillTracking() {
                       <CardTitle className="text-base">{skill.name}</CardTitle>
                     </CardHeader>
                     <CardContent className="p-3 pt-0">
-                      <div className="flex gap-1 mb-2">
-                        {[1, 2, 3, 4, 5].map(rating => (
+                        <div className="flex gap-1 mb-2">
+                          {[1, 2, 3].map(rating => (
                           <Button
                             key={rating}
                             variant="outline"
