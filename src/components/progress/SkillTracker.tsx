@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Check, Plus, Search, Target, Award, ListChecks, Loader2, AlertCircle, Filter, Users } from "lucide-react";
 import { StudentSkillCard } from "./StudentSkillCard";
 import { AddSkillDialog } from "./AddSkillDialog";
-import { useToast } from "@/components/ui/use-toast";
+import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -183,6 +183,7 @@ export function SkillTracker() {
           .from('skills')
           .insert({
             name: newSkill.name,
+            level: newSkill.milestone.toLowerCase(), // Convert milestone to level string
             description: newSkill.description || `${newSkill.name} skill`,
             gym_id: profile.gym_id
           })
