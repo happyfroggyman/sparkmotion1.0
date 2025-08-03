@@ -1,20 +1,21 @@
 
-import { useState, useCallback, memo } from 'react';
+import { useState, useCallback, memo, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ClassCalendar } from '@/components/calendar/ClassCalendar';
 import { Button } from '@/components/ui/button';
-import { Plus, Filter, DollarSign, Calendar as CalendarIcon } from 'lucide-react';
+import { Plus, Filter, DollarSign, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
+import { format } from 'date-fns';
 
 // Memoized ClassCalendar component to prevent unnecessary re-renders
 const MemoizedClassCalendar = memo(ClassCalendar);
@@ -28,13 +29,16 @@ const Calendar = () => {
   const [instructors, setInstructors] = useState<string[]>([]);
   const [isRecurring, setIsRecurring] = useState(false);
   
-  const [newClass, setNewClass] = useState({
+  const [classForm, setClassForm] = useState({
+    gym_id: '',
     name: '',
-    date: new Date().toISOString().split('T')[0],
+    date: format(new Date(), 'yyyy-MM-dd'),
     start_time: '09:00',
     end_time: '10:00',
     instructor: '',
-    max_students: 10,
+    max_students: '10',
+    class_type_id: '',
+    is_recurring: false,
   });
   
   const [newEvent, setNewEvent] = useState({
@@ -52,6 +56,71 @@ const Calendar = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { profile } = useAuth();
+
+  // Query for class types
+  const { data: classTypes, isLoading: classTypesLoading } = useQuery({
+    queryKey: ['class-types', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      const { data, error } = await supabase
+        .from('class_types')
+        .select('*')
+        .eq('gym_id', profile.gym_id);
+
+      if (error) {
+        console.error('Error fetching class types:', error);
+        throw error;
+      }
+
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Query for staff users
+  const { data: staffUsers, isLoading: staffLoading } = useQuery({
+    queryKey: ['staff-users', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, first_name, last_name')
+        .eq('gym_id', profile.gym_id)
+        .eq('role', 'staff')
+        .order('last_name');
+
+      if (error) {
+        console.error('Error fetching staff users:', error);
+        throw error;
+      }
+
+      return (data || []).map(user => ({
+        id: user.id,
+        fullName: `${user.first_name} ${user.last_name}`
+      }));
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Update gym_id when profile changes
+  useEffect(() => {
+    if (profile?.gym_id) {
+      setClassForm(prev => ({ ...prev, gym_id: profile.gym_id }));
+    }
+  }, [profile]);
+
+  // Set default class type when available
+  useEffect(() => {
+    if (classTypes && classTypes.length > 0 && !classForm.class_type_id) {
+      setClassForm(prev => ({ ...prev, class_type_id: classTypes[0].id }));
+    }
+  }, [classTypes, classForm.class_type_id]);
   
   const addClassMutation = useMutation({
     mutationFn: async () => {
@@ -59,20 +128,29 @@ const Calendar = () => {
         throw new Error('Gym ID not found');
       }
       
+      let dayOfWeek = null;
+      if (classForm.is_recurring) {
+        const date = new Date(classForm.date);
+        const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        dayOfWeek = days[date.getDay()];
+      }
+
       const classData = {
         gym_id: profile.gym_id,
-        name: newClass.name,
-        date: newClass.date,
-        start_time: newClass.start_time,
-        end_time: newClass.end_time,
-        instructor: newClass.instructor,
-        max_students: parseInt(String(newClass.max_students)),
-        schedule: 'default', // Adding the required schedule field for compatibility
+        name: classForm.name,
+        date: classForm.date,
+        start_time: classForm.start_time,
+        end_time: classForm.end_time,
+        instructor: classForm.instructor,
+        max_students: parseInt(String(classForm.max_students)),
+        class_type_id: classForm.class_type_id,
+        is_recurring: classForm.is_recurring,
+        day_of_week: dayOfWeek,
       };
       
       const { data, error } = await supabase
         .from('classes')
-        .insert(classData)
+        .insert(classData as any)
         .select()
         .single();
         
@@ -86,11 +164,12 @@ const Calendar = () => {
     onSuccess: () => {
       toast({
         title: "Class Added",
-        description: `Class "${newClass.name}" has been added successfully.`,
+        description: `Class "${classForm.name}" has been added successfully.`,
       });
       setAddClassDialogOpen(false);
-      resetNewClassForm();
+      resetClassForm();
       queryClient.invalidateQueries({ queryKey: ['classes'] });
+      queryClient.invalidateQueries({ queryKey: ['calendar-classes'] });
     },
     onError: (error: any) => {
       toast({
@@ -152,14 +231,17 @@ const Calendar = () => {
     },
   });
   
-  const resetNewClassForm = () => {
-    setNewClass({
+  const resetClassForm = () => {
+    setClassForm({
+      gym_id: profile?.gym_id || '',
       name: '',
-      date: new Date().toISOString().split('T')[0],
+      date: format(new Date(), 'yyyy-MM-dd'),
       start_time: '09:00',
       end_time: '10:00',
       instructor: '',
-      max_students: 10,
+      max_students: '10',
+      class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
+      is_recurring: false,
     });
   };
 
@@ -178,8 +260,17 @@ const Calendar = () => {
     setIsRecurring(false);
   };
   
-  const handleAddClass = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddClass = () => {
+    // Validation
+    if (!classForm.name || !classForm.class_type_id || !classForm.date || !classForm.start_time || !classForm.end_time || !classForm.instructor) {
+      toast({
+        title: "Error",
+        description: "Please fill all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     addClassMutation.mutate();
   };
 
@@ -266,95 +357,138 @@ const Calendar = () => {
       
       {/* Add Class Dialog */}
       <Dialog open={addClassDialogOpen} onOpenChange={setAddClassDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Add New Class</DialogTitle>
             <DialogDescription>
-              Create a new class for your gym's schedule.
+              Schedule a new class for your gym.
             </DialogDescription>
           </DialogHeader>
-          
-          <form onSubmit={handleAddClass}>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label htmlFor="name">Class Name</Label>
-                <Input
-                  id="name"
-                  value={newClass.name}
-                  onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
-                  placeholder="e.g., Beginner Gymnastics"
-                  required
-                />
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="date">Date</Label>
-                <Input
-                  id="date"
-                  type="date"
-                  value={newClass.date}
-                  onChange={(e) => setNewClass({ ...newClass, date: e.target.value })}
-                  required
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="start_time">Start Time</Label>
-                  <Input
-                    id="start_time"
-                    type="time"
-                    value={newClass.start_time}
-                    onChange={(e) => setNewClass({ ...newClass, start_time: e.target.value })}
-                    required
-                  />
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="class_type_id">Class Type</Label>
+              {classTypesLoading ? (
+                <div>Loading class types...</div>
+              ) : classTypes && classTypes.length > 0 ? (
+                <Select 
+                  value={classForm.class_type_id} 
+                  onValueChange={(value) => setClassForm({ ...classForm, class_type_id: value })}
+                >
+                  <SelectTrigger id="class_type_id">
+                    <SelectValue placeholder="Select a class type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="text-amber-500">
+                  No class types available. Please create a class type first.
                 </div>
-                
-                <div className="grid gap-2">
-                  <Label htmlFor="end_time">End Time</Label>
-                  <Input
-                    id="end_time"
-                    type="time"
-                    value={newClass.end_time}
-                    onChange={(e) => setNewClass({ ...newClass, end_time: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="instructor">Instructor</Label>
-                <Input
-                  id="instructor"
-                  value={newClass.instructor}
-                  onChange={(e) => setNewClass({ ...newClass, instructor: e.target.value })}
-                  placeholder="e.g., Coach Emma"
-                  required
-                />
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="max_students">Maximum Students</Label>
-                <Input
-                  id="max_students"
-                  type="number"
-                  value={newClass.max_students}
-                  onChange={(e) => setNewClass({ ...newClass, max_students: parseInt(e.target.value) })}
-                  min={1}
-                  required
-                />
-              </div>
+              )}
             </div>
             
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddClassDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={addClassMutation.isPending}>
-                {addClassMutation.isPending ? "Adding..." : "Add Class"}
-              </Button>
-            </DialogFooter>
-          </form>
+            <div className="space-y-2">
+              <Label htmlFor="name">Class Name</Label>
+              <Input
+                id="name"
+                value={classForm.name}
+                onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
+                placeholder="e.g., Beginner Gymnastics"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="date">Date</Label>
+              <Input
+                id="date"
+                type="date"
+                value={classForm.date}
+                onChange={(e) => setClassForm({ ...classForm, date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="start_time">Start Time</Label>
+              <Input
+                id="start_time"
+                type="time"
+                value={classForm.start_time}
+                onChange={(e) => setClassForm({ ...classForm, start_time: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="end_time">End Time</Label>
+              <Input
+                id="end_time"
+                type="time"
+                value={classForm.end_time}
+                onChange={(e) => setClassForm({ ...classForm, end_time: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instructor">Instructor</Label>
+              {staffLoading ? (
+                <div className="flex items-center space-x-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-sm">Loading instructors...</span>
+                </div>
+              ) : staffUsers && staffUsers.length > 0 ? (
+                <Select 
+                  value={classForm.instructor} 
+                  onValueChange={(value) => setClassForm({ ...classForm, instructor: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select an instructor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {staffUsers.map((staff) => (
+                      <SelectItem 
+                        key={staff.id} 
+                        value={staff.id}
+                      >
+                        {staff.fullName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="text-sm text-amber-500">
+                  No staff users available. Please add staff members first.
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="max_students">Max Students</Label>
+              <Input
+                id="max_students"
+                type="number"
+                value={classForm.max_students}
+                onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="is_recurring"
+                checked={classForm.is_recurring}
+                onCheckedChange={(checked) => 
+                  setClassForm({ ...classForm, is_recurring: checked as boolean })
+                }
+              />
+              <Label htmlFor="is_recurring">Recurring weekly class</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setAddClassDialogOpen(false);
+              resetClassForm();
+            }}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddClass}>
+              Add Class
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       
