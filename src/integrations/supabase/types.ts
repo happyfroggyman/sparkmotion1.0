@@ -96,6 +96,33 @@ export type Database = {
           },
         ]
       }
+      calendar_settings: {
+        Row: {
+          color: string
+          created_at: string | null
+          gym_id: string
+          id: string
+          type_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          color: string
+          created_at?: string | null
+          gym_id: string
+          id?: string
+          type_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          color?: string
+          created_at?: string | null
+          gym_id?: string
+          id?: string
+          type_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       camps: {
         Row: {
           capacity: number
