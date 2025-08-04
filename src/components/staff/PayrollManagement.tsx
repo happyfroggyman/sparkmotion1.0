@@ -72,18 +72,26 @@ export function PayrollManagement() {
     queryKey: ['staff', gymId],
     queryFn: async () => {
       if (!gymId) return [];
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('staff')
         .select('id, first_name, last_name, role, hourly_rate, weekly_hours')
         .eq('gym_id', gymId)
         .order('last_name');
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching staff:', error);
+        toast({
+          title: 'Error',
+          description: 'Failed to load staff members. Please try again.',
+          variant: 'destructive',
+        });
+        throw error;
+      }
       return data || [];
     },
     enabled: !!gymId,
   });
 
-  const staff = (staffQuery.data || []) as Staff[];
+  const staff = staffQuery.data as Staff[] || [];
   const staffLoading = staffQuery.isLoading;
 
   const getPeriodDates = () => {
@@ -123,19 +131,27 @@ export function PayrollManagement() {
     queryKey: ['payroll', gymId, startDateStr, endDateStr],
     queryFn: async () => {
       if (!gymId) return [];
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('payroll')
         .select('id, staff_id, pay_period_start, pay_period_end, hours_worked, gross_amount, deductions, net_amount, status, payment_date')
         .eq('gym_id', gymId)
         .eq('pay_period_start', startDateStr)
         .eq('pay_period_end', endDateStr);
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching payroll:', error);
+        toast({
+          title: 'Error',
+          description: 'Failed to load payroll data. Please try again.',
+          variant: 'destructive',
+        });
+        throw error;
+      }
       return data || [];
     },
     enabled: !!gymId,
   });
 
-  const payroll = (payrollQuery.data || []) as Payroll[];
+  const payroll = payrollQuery.data as Payroll[] || [];
   const payrollLoading = payrollQuery.isLoading;
   const refetchPayroll = payrollQuery.refetch;
 
@@ -149,7 +165,7 @@ export function PayrollManagement() {
       if (!staff || !gymId) return;
       
       // Delete existing payroll for the period
-      await (supabase as any)
+      await supabase
         .from('payroll')
         .delete()
         .eq('gym_id', gymId)
@@ -178,7 +194,7 @@ export function PayrollManagement() {
       });
 
       if (newPayroll.length > 0) {
-        await (supabase as any).from('payroll').insert(newPayroll);
+        await supabase.from('payroll').insert(newPayroll);
       }
     },
     onSuccess: () => {
@@ -213,7 +229,7 @@ export function PayrollManagement() {
         return;
       }
 
-      await (supabase as any)
+      await supabase
         .from('payroll')
         .update({
           status: 'approved',
@@ -252,7 +268,7 @@ export function PayrollManagement() {
         status: updatedPayroll.status
       };
       
-      await (supabase as any)
+      await supabase
         .from('payroll')
         .update(updateData)
         .eq('id', updatedPayroll.id)
@@ -291,7 +307,7 @@ export function PayrollManagement() {
         payment_date: null
       };
       
-      await (supabase as any)
+      await supabase
         .from('payroll')
         .insert(insertData);
     },
@@ -344,7 +360,7 @@ export function PayrollManagement() {
     }
   };
 
-  const loading = staffLoading || payrollLoading || generatePayrollMutation.isPending || approvePayrollMutation.isPending;
+  const loading = staffLoading || payrollLoading || generatePayrollMutation.isPending || approvePayrollMutation.isPending || updatePayrollMutation.isPending || addPayrollMutation.isPending;
 
   return (
     <div className="space-y-4">
