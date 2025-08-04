@@ -65,7 +65,7 @@ const CalendarColorSettings = () => {
     mutationFn: async ({ typeId, color }: { typeId: string | null; color: string }) => {
       if (!gymId) throw new Error('Gym ID not found');
       
-      const existingSetting = settings?.find(s => s.type_id === typeId);
+      const existingSetting = Array.isArray(settings) ? settings.find(s => s.type_id === typeId) : null;
       
       if (existingSetting) {
         // Update existing setting
@@ -112,7 +112,10 @@ const CalendarColorSettings = () => {
   };
 
   const getColorForType = (typeId: string | null) => {
-    const setting = settings?.find(s => s.type_id === typeId);
+    if (!settings || !Array.isArray(settings)) {
+      return '#3b82f6'; // Default blue color
+    }
+    const setting = settings.find(s => s.type_id === typeId);
     return setting?.color || '#3b82f6'; // Default blue color
   };
 
