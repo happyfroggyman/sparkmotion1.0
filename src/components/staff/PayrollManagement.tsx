@@ -20,7 +20,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DollarSign, Calendar, Download, Edit, Plus } from 'lucide-react';
@@ -349,7 +349,7 @@ export function PayrollManagement() {
 
   const handleAdd = () => {
     setEditingPayroll({
-      staff_id: '',
+      staff_id: staff.length > 0 ? staff[0].id : '',
       hours_worked: 0,
       gross_amount: 0,
       deductions: 0,
@@ -523,6 +523,9 @@ export function PayrollManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingPayroll?.id ? 'Edit Payroll' : 'Add Payroll'}</DialogTitle>
+            <DialogDescription>
+              Manage payroll details for a staff member.
+            </DialogDescription>
           </DialogHeader>
           {editingPayroll && (
             <form onSubmit={(e) => {
@@ -540,9 +543,6 @@ export function PayrollManagement() {
                       <SelectValue placeholder="Select staff member" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="" disabled>
-                        Select staff member
-                      </SelectItem>
                       {staff?.map(member => (
                         <SelectItem key={member.id} value={member.id}>
                           {member.first_name} {member.last_name} ({member.role})
