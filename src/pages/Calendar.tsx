@@ -355,7 +355,7 @@ const Calendar = () => {
             onClick={() => setFilterDialogOpen(true)}
           >
             <Filter className="h-4 w-4 mr-2" />
-            Filter
+            Color Filters
           </Button>
           <Button 
             size="sm"
@@ -532,49 +532,7 @@ const Calendar = () => {
             </DialogDescription>
           </DialogHeader>
           
-          <Tabs defaultValue="colors" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="colors">Colors</TabsTrigger>
-              <TabsTrigger value="filters">Filters</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="colors" className="space-y-4">
-              <CalendarColorSettings />
-            </TabsContent>
-            
-            <TabsContent value="filters" className="space-y-4">
-              <div className="grid gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="filter-instructor">Filter by Instructor</Label>
-                  <Select
-                    value={filterInstructor}
-                    onValueChange={setFilterInstructor}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="All Instructors" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">All Instructors</SelectItem>
-                      {instructors.map((instructor) => (
-                        <SelectItem key={instructor} value={instructor}>
-                          {instructor}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="show-events"
-                    checked={showEvents}
-                    onCheckedChange={setShowEvents}
-                  />
-                  <Label htmlFor="show-events">Show Events</Label>
-                </div>
-              </div>
-            </TabsContent>
-          </Tabs>
+          <CalendarColorSettings />
           
           <DialogFooter>
             <Button variant="outline" onClick={() => setFilterDialogOpen(false)}>
