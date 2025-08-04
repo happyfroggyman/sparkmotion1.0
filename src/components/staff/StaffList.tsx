@@ -121,7 +121,6 @@ export function StaffList() {
       console.log('Mutation success, invalidating cache and refetching...');
       // Invalidate and refetch the staff members query
       queryClient.invalidateQueries({ queryKey: ['staff_members', profile?.gym_id] });
-      refetch();
       setEditingStaff(null);
       toast({
         title: 'Success',
