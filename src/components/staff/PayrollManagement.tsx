@@ -357,13 +357,23 @@ export function PayrollManagement() {
     });
   };
 
-  const handleSave = (updatedPayroll: EditPayroll) => {
-    if (updatedPayroll.id) {
-      updatePayrollMutation.mutate(updatedPayroll);
-    } else {
-      addPayrollMutation.mutate(updatedPayroll);
-    }
-  };
+    const handleSave = (updatedPayroll: EditPayroll) => {
+      // Validate staff selection
+      if (!updatedPayroll.staff_id || updatedPayroll.staff_id === '') {
+        toast({
+          title: "Validation Error",
+          description: "Please select a staff member.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (updatedPayroll.id) {
+        updatePayrollMutation.mutate(updatedPayroll);
+      } else {
+        addPayrollMutation.mutate(updatedPayroll);
+      }
+    };
 
   const loading = staffLoading || payrollLoading || generatePayrollMutation.isPending || approvePayrollMutation.isPending || updatePayrollMutation.isPending || addPayrollMutation.isPending;
 
@@ -529,16 +539,16 @@ export function PayrollManagement() {
                       <SelectValue placeholder="Select staff member" />
                     </SelectTrigger>
                     <SelectContent>
-                      {(() => {
-                        console.log('Staff in dropdown:', staff);
-                        return staff?.map(member => (
-                          <SelectItem key={member.id} value={member.id}>
-                            {member.first_name} {member.last_name} ({member.role})
-                          </SelectItem>
-                        ));
-                      })()}
+                      <SelectItem value="" disabled>
+                        Select staff member
+                      </SelectItem>
+                      {staff?.map(member => (
+                        <SelectItem key={member.id} value={member.id}>
+                          {member.first_name} {member.last_name} ({member.role})
+                        </SelectItem>
+                      ))}
                       {(!staff || staff.length === 0) && (
-                        <SelectItem value="" disabled>
+                        <SelectItem value="no-staff" disabled>
                           No staff members found
                         </SelectItem>
                       )}
@@ -627,7 +637,7 @@ export function PayrollManagement() {
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={updatePayrollMutation.isPending || addPayrollMutation.isPending}
+                  disabled={updatePayrollMutation.isPending || addPayrollMutation.isPending || !editingPayroll.staff_id}
                 >
                   {updatePayrollMutation.isPending || addPayrollMutation.isPending ? "Saving..." : "Save"}
                 </Button>
