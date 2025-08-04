@@ -555,6 +555,9 @@ export function PayrollManagement() {
                       )}
                     </SelectContent>
                   </Select>
+                  {staff.length === 0 && (
+                    <p className="text-sm text-red-500 mt-1">No staff members available. Add staff first.</p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="hours">Hours Worked</Label>
