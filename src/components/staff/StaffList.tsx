@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -36,6 +36,7 @@ type User = {
 export function StaffList() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const queryClient = useQueryClient();
   const [debugMode, setDebugMode] = useState(false);
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
   
@@ -117,7 +118,9 @@ export function StaffList() {
       return data;
     },
     onSuccess: (data) => {
-      console.log('Mutation success, refetching data...');
+      console.log('Mutation success, invalidating cache and refetching...');
+      // Invalidate and refetch the staff members query
+      queryClient.invalidateQueries({ queryKey: ['staff_members', profile?.gym_id] });
       refetch();
       setEditingStaff(null);
       toast({
