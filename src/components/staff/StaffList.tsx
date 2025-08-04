@@ -99,15 +99,25 @@ export function StaffList() {
   
   // Mutation to update staff wage
   const updateWageMutation = useMutation({
-    mutationFn: async (updatedStaff: User) => {
-      const { error } = await supabase
+    mutationFn: async ({ staffId, newWage }: { staffId: string; newWage: number }) => {
+      console.log('Updating wage for staff ID:', staffId, 'New wage:', newWage);
+      
+      const { data, error } = await supabase
         .from('users')
-        .update({ hourly_rate: updatedStaff.hourly_rate } as any)
-        .eq('id', updatedStaff.id)
-        .eq('gym_id', profile?.gym_id);
-      if (error) throw error;
+        .update({ hourly_rate: newWage })
+        .eq('id', staffId)
+        .select();
+      
+      if (error) {
+        console.error('Supabase update error:', error);
+        throw error;
+      }
+      
+      console.log('Update successful, returned data:', data);
+      return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log('Mutation success, refetching data...');
       refetch();
       setEditingStaff(null);
       toast({
@@ -119,7 +129,7 @@ export function StaffList() {
       console.error('Error updating wage:', error);
       toast({
         title: 'Error',
-        description: 'Failed to update staff wage.',
+        description: `Failed to update staff wage: ${error.message}`,
         variant: 'destructive',
       });
     },
@@ -142,7 +152,7 @@ export function StaffList() {
 
   const handleSaveWage = (updatedWage: number) => {
     if (editingStaff) {
-      updateWageMutation.mutate({ ...editingStaff, hourly_rate: updatedWage });
+      updateWageMutation.mutate({ staffId: editingStaff.id, newWage: updatedWage });
     }
   };
   
