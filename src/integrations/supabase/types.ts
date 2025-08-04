@@ -1611,6 +1611,7 @@ export type Database = {
           notification_preferences: Json | null
           phone_number: string | null
           role: Database["public"]["Enums"]["user_role"]
+          weekly_hours: number | null
         }
         Insert: {
           created_at?: string
@@ -1623,6 +1624,7 @@ export type Database = {
           notification_preferences?: Json | null
           phone_number?: string | null
           role: Database["public"]["Enums"]["user_role"]
+          weekly_hours?: number | null
         }
         Update: {
           created_at?: string
@@ -1635,6 +1637,7 @@ export type Database = {
           notification_preferences?: Json | null
           phone_number?: string | null
           role?: Database["public"]["Enums"]["user_role"]
+          weekly_hours?: number | null
         }
         Relationships: [
           {

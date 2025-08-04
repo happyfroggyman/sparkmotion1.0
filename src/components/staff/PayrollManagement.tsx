@@ -77,9 +77,10 @@ export function PayrollManagement() {
       }
       console.log('Fetching staff for gym:', gymId);
       const { data, error } = await supabase
-        .from('staff')
+        .from('users')
         .select('id, first_name, last_name, role, hourly_rate, weekly_hours')
         .eq('gym_id', gymId)
+        .eq('role', 'staff')
         .order('last_name');
       if (error) {
         console.error('Error fetching staff:', error);
