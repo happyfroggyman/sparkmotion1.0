@@ -94,6 +94,9 @@ const CalendarColorSettings = () => {
         description: "Calendar color has been updated successfully.",
       });
       queryClient.invalidateQueries({ queryKey: ['calendar-settings', gymId] });
+      // Also invalidate calendar classes to trigger re-render with new colors
+      queryClient.invalidateQueries({ queryKey: ['classes'] });
+      queryClient.invalidateQueries({ queryKey: ['calendar-classes'] });
     },
     onError: (error: any) => {
       toast({

@@ -51,9 +51,10 @@ interface ClassCalendarProps {
   filterInstructor?: string;
   onUpdateInstructors?: (instructors: string[]) => void;
   showEvents?: boolean;
+  colorSettings?: { [key: string]: string };
 }
 
-export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvents = true }: ClassCalendarProps) {
+export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvents = true, colorSettings = {} }: ClassCalendarProps) {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [classes, setClasses] = useState<Class[]>([]);
@@ -449,10 +450,22 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
 
   // Custom event component with styling
   const EventComponent = ({ event }: { event: ClassEvent }) => {
-    const bgColor = event.eventType === 'event' ? 'bg-amber-500' : 'bg-blue-500';
+    let backgroundColor = '#3b82f6'; // Default blue
+    
+    if (event.eventType === 'event') {
+      // Use color for events (stored with null type_id)
+      backgroundColor = colorSettings['events'] || '#f59e0b'; // Default amber for events
+    } else if (event.eventType === 'class' && event.resource) {
+      // Use color for class based on class_type_id
+      const classResource = event.resource as Class;
+      backgroundColor = colorSettings[classResource.class_type_id] || '#3b82f6'; // Default blue for classes
+    }
     
     return (
-      <div className={`p-1 text-xs overflow-hidden text-ellipsis whitespace-nowrap text-white rounded ${bgColor}`}>
+      <div 
+        className="p-1 text-xs overflow-hidden text-ellipsis whitespace-nowrap text-white rounded"
+        style={{ backgroundColor }}
+      >
         {event.title}
       </div>
     );

@@ -102,9 +102,37 @@ const Calendar = () => {
       }
 
       return (data || []).map(user => ({
-        id: user.id,
+        ...user,
         fullName: `${user.first_name} ${user.last_name}`
       }));
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Query for calendar color settings
+  const { data: colorSettings } = useQuery({
+    queryKey: ['calendar-settings', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return {};
+      
+      const { data, error } = await supabase
+        .from('calendar_settings')
+        .select('*')
+        .eq('gym_id', profile.gym_id);
+      
+      if (error) {
+        console.error('Error fetching calendar settings:', error);
+        return {};
+      }
+      
+      // Convert to color map for easy lookup
+      const colorMap: { [key: string]: string } = {};
+      data.forEach(setting => {
+        const key = setting.type_id || 'events';
+        colorMap[key] = setting.color;
+      });
+      
+      return colorMap;
     },
     enabled: !!profile?.gym_id,
   });
@@ -353,6 +381,7 @@ const Calendar = () => {
           filterInstructor={filterInstructor}
           onUpdateInstructors={handleUpdateInstructors}
           showEvents={showEvents}
+          colorSettings={colorSettings || {}}
         />
       </div>
       
