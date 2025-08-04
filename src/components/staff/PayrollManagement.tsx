@@ -71,7 +71,11 @@ export function PayrollManagement() {
   const staffQuery = useQuery({
     queryKey: ['staff', gymId],
     queryFn: async () => {
-      if (!gymId) return [];
+      if (!gymId) {
+        console.log('No gymId available for staff query');
+        return [];
+      }
+      console.log('Fetching staff for gym:', gymId);
       const { data, error } = await supabase
         .from('staff')
         .select('id, first_name, last_name, role, hourly_rate, weekly_hours')
@@ -86,6 +90,7 @@ export function PayrollManagement() {
         });
         throw error;
       }
+      console.log('Staff data fetched:', data);
       return data || [];
     },
     enabled: !!gymId,
@@ -524,11 +529,19 @@ export function PayrollManagement() {
                       <SelectValue placeholder="Select staff member" />
                     </SelectTrigger>
                     <SelectContent>
-                      {staff?.map(member => (
-                        <SelectItem key={member.id} value={member.id}>
-                          {member.first_name} {member.last_name} ({member.role})
+                      {(() => {
+                        console.log('Staff in dropdown:', staff);
+                        return staff?.map(member => (
+                          <SelectItem key={member.id} value={member.id}>
+                            {member.first_name} {member.last_name} ({member.role})
+                          </SelectItem>
+                        ));
+                      })()}
+                      {(!staff || staff.length === 0) && (
+                        <SelectItem value="" disabled>
+                          No staff members found
                         </SelectItem>
-                      ))}
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
