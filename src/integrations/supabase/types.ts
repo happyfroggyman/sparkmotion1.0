@@ -1190,6 +1190,55 @@ export type Database = {
         }
         Relationships: []
       }
+      registrations: {
+        Row: {
+          event_id: string
+          gym_id: string
+          id: string
+          registration_date: string | null
+          status: string | null
+          student_id: string
+        }
+        Insert: {
+          event_id: string
+          gym_id: string
+          id?: string
+          registration_date?: string | null
+          status?: string | null
+          student_id: string
+        }
+        Update: {
+          event_id?: string
+          gym_id?: string
+          id?: string
+          registration_date?: string | null
+          status?: string | null
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registrations_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       skill_ratings: {
         Row: {
           created_at: string

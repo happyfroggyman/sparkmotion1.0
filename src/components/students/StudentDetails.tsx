@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -12,13 +13,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Pencil } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Label } from "@/components/ui/label"
+import { Pencil, Plus } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { getInitials, getFullName, formatEventType, formatTimeTo12Hour, formatDateWithDayOfWeek } from '@/lib/utils';
 import { StudentEditForm } from './StudentEditForm';
+import { getAvailableClasses, enrollStudentInClass, getAvailableEvents, registerStudentForEvent } from '@/utils/enrollmentUtils';
 
 // Define types for Student
 interface Student {
@@ -92,8 +97,15 @@ const StudentDetails: React.FC = () => {
   const [events, setEvents] = useState<EventRegistration[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [enrollDialogOpen, setEnrollDialogOpen] = useState(false);
+  const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedEvent, setSelectedEvent] = useState('');
+  const { profile } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const gymId = profile?.gym_id;
   
   useEffect(() => {
     if (studentId) {
@@ -332,6 +344,110 @@ const StudentDetails: React.FC = () => {
     setIsEditDialogOpen(false);
   };
 
+  // React Query hooks for fetching available classes and events
+  const { data: availableClasses, isLoading: classesLoading } = useQuery({
+    queryKey: ['available-classes', gymId],
+    queryFn: () => getAvailableClasses(gymId!),
+    enabled: enrollDialogOpen && !!gymId,
+  });
+
+  const { data: availableEvents, isLoading: eventsLoading } = useQuery({
+    queryKey: ['available-events', gymId],
+    queryFn: () => getAvailableEvents(gymId!),
+    enabled: registerDialogOpen && !!gymId,
+  });
+
+  // Mutation for enrolling student in class
+  const enrollMutation = useMutation({
+    mutationFn: () => enrollStudentInClass({
+      student_id: studentId!,
+      class_id: selectedClass,
+      gym_id: gymId!,
+      start_date: new Date().toISOString().split('T')[0],
+      end_date: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString().split('T')[0],
+      active: true,
+    }),
+    onSuccess: () => {
+      toast({
+        title: 'Success',
+        description: 'Student enrolled in class successfully.',
+      });
+      setEnrollDialogOpen(false);
+      setSelectedClass('');
+      queryClient.invalidateQueries({ queryKey: ['student-enrollments', studentId] });
+      // Refresh the classes data
+      if (studentId) {
+        fetchStudentClasses(studentId);
+      }
+    },
+    onError: (error) => {
+      console.error('Enrollment error:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to enroll student. Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Mutation for registering student for event
+  const registerMutation = useMutation({
+    mutationFn: () => registerStudentForEvent({
+      student_id: studentId!,
+      event_id: selectedEvent,
+      gym_id: gymId!,
+      registration_date: new Date().toISOString(),
+      status: 'registered',
+    }),
+    onSuccess: () => {
+      toast({
+        title: 'Success',
+        description: 'Student registered for event successfully.',
+      });
+      setRegisterDialogOpen(false);
+      setSelectedEvent('');
+      queryClient.invalidateQueries({ queryKey: ['student-registrations', studentId] });
+      // Refresh the events data
+      if (studentId) {
+        fetchStudentEvents(studentId);
+      }
+    },
+    onError: (error) => {
+      console.error('Registration error:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to register student. Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Handle enrollment dialog
+  const handleEnroll = () => {
+    if (!selectedClass) {
+      toast({
+        title: 'Error',
+        description: 'Please select a class.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    enrollMutation.mutate();
+  };
+
+  // Handle registration dialog
+  const handleRegister = () => {
+    if (!selectedEvent) {
+      toast({
+        title: 'Error',
+        description: 'Please select an event.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    registerMutation.mutate();
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -475,9 +591,15 @@ const StudentDetails: React.FC = () => {
         
         {/* Class Enrollments Card */}
         <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Class Enrollments</CardTitle>
-            <CardDescription>Classes the student is registered for</CardDescription>
+          <CardHeader className="flex flex-row justify-between items-start">
+            <div>
+              <CardTitle>Class Enrollments</CardTitle>
+              <CardDescription>Classes the student is registered for</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => setEnrollDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Enroll in Class
+            </Button>
           </CardHeader>
           <CardContent>
             {classes && classes.length > 0 ? (
@@ -519,9 +641,15 @@ const StudentDetails: React.FC = () => {
 
         {/* Event Registrations Card */}
         <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Event Registrations</CardTitle>
-            <CardDescription>Events the student is registered for</CardDescription>
+          <CardHeader className="flex flex-row justify-between items-start">
+            <div>
+              <CardTitle>Event Registrations</CardTitle>
+              <CardDescription>Events the student is registered for</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => setRegisterDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Register for Event
+            </Button>
           </CardHeader>
           <CardContent>
             {events && events.length > 0 ? (
@@ -594,6 +722,94 @@ const StudentDetails: React.FC = () => {
               onSuccess={handleEditSuccess} 
               onCancel={handleEditCancel} 
             />
+          </DialogContent>
+        </Dialog>
+
+        {/* Enroll in Class Dialog */}
+        <Dialog open={enrollDialogOpen} onOpenChange={setEnrollDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Enroll in Class</DialogTitle>
+              <DialogDescription>
+                Select a class to enroll {student.first_name} {student.last_name}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="class-select">Class</Label>
+                {classesLoading ? (
+                  <div className="text-sm text-muted-foreground">Loading classes...</div>
+                ) : (
+                  <Select value={selectedClass} onValueChange={setSelectedClass}>
+                    <SelectTrigger id="class-select">
+                      <SelectValue placeholder="Select a class" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableClasses?.map(cls => (
+                        <SelectItem key={cls.id} value={cls.id}>
+                          {cls.name} - {formatTimeTo12Hour(cls.start_time)} to {formatTimeTo12Hour(cls.end_time)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEnrollDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleEnroll} 
+                disabled={enrollMutation.isPending || !selectedClass}
+              >
+                {enrollMutation.isPending ? 'Enrolling...' : 'Enroll'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Register for Event Dialog */}
+        <Dialog open={registerDialogOpen} onOpenChange={setRegisterDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Register for Event</DialogTitle>
+              <DialogDescription>
+                Select an event to register {student.first_name} {student.last_name}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="event-select">Event</Label>
+                {eventsLoading ? (
+                  <div className="text-sm text-muted-foreground">Loading events...</div>
+                ) : (
+                  <Select value={selectedEvent} onValueChange={setSelectedEvent}>
+                    <SelectTrigger id="event-select">
+                      <SelectValue placeholder="Select an event" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableEvents?.map(evt => (
+                        <SelectItem key={evt.id} value={evt.id}>
+                          {evt.name} - {formatDate(evt.date)} at {formatTimeTo12Hour(evt.start_time)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setRegisterDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleRegister} 
+                disabled={registerMutation.isPending || !selectedEvent}
+              >
+                {registerMutation.isPending ? 'Registering...' : 'Register'}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

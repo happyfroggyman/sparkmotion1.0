@@ -47,3 +47,55 @@ export const getNewEnrollmentsWithTrend = async (gymId: string) => {
     },
   };
 };
+
+// New functions for student enrollment and registration
+export const getAvailableClasses = async (gymId: string) => {
+  const { data, error } = await supabase
+    .from('classes')
+    .select('*')
+    .eq('gym_id', gymId)
+    .order('name');
+  if (error) throw error;
+  return data;
+};
+
+export const enrollStudentInClass = async (enrollmentData: {
+  student_id: string;
+  class_id: string;
+  gym_id: string;
+  start_date: string;
+  end_date?: string;
+  active: boolean;
+}) => {
+  const { data, error } = await supabase
+    .from('enrollments')
+    .insert(enrollmentData)
+    .select();
+  if (error) throw error;
+  return data;
+};
+
+export const getAvailableEvents = async (gymId: string) => {
+  const { data, error } = await supabase
+    .from('events')
+    .select('*')
+    .eq('gym_id', gymId)
+    .order('name');
+  if (error) throw error;
+  return data;
+};
+
+export const registerStudentForEvent = async (registrationData: {
+  student_id: string;
+  event_id: string;
+  gym_id: string;
+  registration_date: string;
+  status: string;
+}) => {
+  const { data, error } = await supabase
+    .from('registrations')
+    .insert(registrationData)
+    .select();
+  if (error) throw error;
+  return data;
+};
