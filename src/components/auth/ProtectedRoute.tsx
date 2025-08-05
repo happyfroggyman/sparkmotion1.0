@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
@@ -11,6 +12,7 @@ interface ProtectedRouteProps {
 export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const { user, session, profile, loading } = useAuth();
   const location = useLocation();
+  const { toast } = useToast();
   const [sessionChecked, setSessionChecked] = useState(false);
   const [sessionConfirmed, setSessionConfirmed] = useState(false);
   const [subscriptionChecked, setSubscriptionChecked] = useState(false);
@@ -69,7 +71,12 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
           if (error) {
             console.error('ProtectedRoute: Subscription check error:', error);
-            setHasActiveSubscription(false);
+            toast({
+              title: 'Error',
+              description: 'Failed to check subscription status. Please try again.',
+              variant: 'destructive',
+            });
+            setHasActiveSubscription(false); // Default to no subscription on error
             setSubscriptionInfo(null);
           } else {
             // Check if any row has a valid status (active or trialing)
@@ -90,6 +97,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
           }
         } catch (error) {
           console.error('ProtectedRoute: Error checking subscription:', error);
+          toast({
+            title: 'Error',
+            description: 'Failed to check subscription status. Please try again.',
+            variant: 'destructive',
+          });
           setHasActiveSubscription(false);
           setSubscriptionInfo(null);
         }
