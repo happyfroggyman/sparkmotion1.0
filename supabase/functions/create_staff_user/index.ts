@@ -47,12 +47,12 @@ serve(async (req) => {
       );
     }
     
-    // Validate gym_code exists
-    console.log(`Looking up gym with code: ${gym_code}`);
+    // Validate gym_code exists - check signup_code column for staff invitations
+    console.log(`Looking up gym with signup code: ${gym_code}`);
     const { data: gymData, error: gymError } = await supabase
       .from("gyms")
       .select("id, name")
-      .eq("code", gym_code)
+      .eq("signup_code", gym_code)
       .single();
       
     if (gymError || !gymData) {
