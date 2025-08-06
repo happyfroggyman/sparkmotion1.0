@@ -295,6 +295,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchGroups = async () => {
     try {
+      console.log('Fetching groups for gym:', user?.user_metadata?.gym_id);
       const { data: groupsData, error: groupsError } = await supabase
         .from('groups')
         .select(`
@@ -306,7 +307,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         `)
         .eq('gym_id', user?.user_metadata?.gym_id);
 
-      if (groupsError) throw groupsError;
+      if (groupsError) {
+        console.error('Groups fetch error:', groupsError);
+        throw groupsError;
+      }
+
+      console.log('Groups fetched:', groupsData);
 
       const groupsWithMembers = groupsData?.map(group => ({
         ...group,
@@ -316,6 +322,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         })) || []
       })) || [];
 
+      console.log('Groups with members:', groupsWithMembers);
       setGroups(groupsWithMembers);
     } catch (err) {
       console.error('Error fetching groups:', err);

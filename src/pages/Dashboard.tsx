@@ -11,6 +11,7 @@ import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
 import { TrialBanner } from '@/components/dashboard/TrialBanner';
 import { useSubscriptionInfo } from '@/hooks/useSubscriptionInfo';
+import { GroupMessagingTest } from '@/components/messaging/GroupMessagingTest';
 import 'react-grid-layout/css/styles.css';
 
 // Create a responsive grid layout with width provider
@@ -527,6 +528,9 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+      
+      {/* Debug component - remove after testing */}
+      <GroupMessagingTest />
       
       {/* Trial Banner */}
       {!subscriptionLoading && subscriptionInfo.status === 'trialing' && subscriptionInfo.daysLeft !== undefined && (
