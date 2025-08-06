@@ -570,6 +570,59 @@ export type Database = {
           },
         ]
       }
+      group_members: {
+        Row: {
+          group_id: string
+          id: string
+          joined_at: string | null
+          user_id: string
+        }
+        Insert: {
+          group_id: string
+          id?: string
+          joined_at?: string | null
+          user_id: string
+        }
+        Update: {
+          group_id?: string
+          id?: string
+          joined_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      groups: {
+        Row: {
+          created_at: string | null
+          creator_id: string
+          gym_id: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string | null
+          creator_id: string
+          gym_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string | null
+          creator_id?: string
+          gym_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       gym_settings: {
         Row: {
           class_types: Json
@@ -785,6 +838,7 @@ export type Database = {
         Row: {
           content: string
           created_at: string
+          group_id: string | null
           gym_id: string | null
           id: string
           parent_id: string | null
@@ -796,6 +850,7 @@ export type Database = {
         Insert: {
           content: string
           created_at?: string
+          group_id?: string | null
           gym_id?: string | null
           id?: string
           parent_id?: string | null
@@ -807,6 +862,7 @@ export type Database = {
         Update: {
           content?: string
           created_at?: string
+          group_id?: string | null
           gym_id?: string | null
           id?: string
           parent_id?: string | null
@@ -816,6 +872,13 @@ export type Database = {
           thread_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "messages_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "messages_gym_id_fkey"
             columns: ["gym_id"]

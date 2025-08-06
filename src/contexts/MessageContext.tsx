@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -7,20 +6,35 @@ import { v4 as uuidv4 } from 'uuid';
 export interface Message {
   id: string;
   sender_id: string;
-  recipient_id: string;
+  recipient_id?: string;
+  group_id?: string;
   content: string;
   read: boolean;
   created_at: string;
   thread_id: string;
   parent_id: string | null;
+  gym_id: string;
   sender_name?: string;
   recipient_name?: string;
 }
 
 export interface User {
   id: string;
+  first_name: string;
+  last_name: string;
   name: string;
   role: string;
+  email: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  creator_id: string;
+  gym_id: string;
+  created_at: string;
+  members?: User[];
+  unread_count?: number;
 }
 
 interface CategorizedUsers {
@@ -31,21 +45,33 @@ interface CategorizedUsers {
 
 interface MessageContextType {
   messages: Message[];
+  groups: Group[];
   unreadCount: number;
   loading: boolean;
   error: string | null;
   selectedThreadId: string | null;
+  selectedGroupId: string | null;
   setSelectedThreadId: (threadId: string | null) => void;
+  setSelectedGroupId: (groupId: string | null) => void;
   availableUsers: CategorizedUsers;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   loadingUsers: boolean;
   errorUsers: string | null;
+  currentUser: User | null;
+  isAdmin: boolean;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
   sendMessage: (recipientId: string, content: string, threadId?: string) => Promise<void>;
+  sendGroupMessage: (groupId: string, content: string) => Promise<void>;
   getThreadMessages: (threadId: string) => Message[];
+  getGroupMessages: (groupId: string) => Message[];
   getUserThreads: () => { [threadId: string]: Message[] };
+  getGroupThreads: () => { [groupId: string]: Message[] };
+  createGroup: (name: string, memberIds: string[]) => Promise<void>;
+  addGroupMember: (groupId: string, userId: string) => Promise<void>;
+  removeGroupMember: (groupId: string, userId: string) => Promise<void>;
+  refreshGroups: () => Promise<void>;
 }
 
 const MessageContext = createContext<MessageContextType | undefined>(undefined);
@@ -53,149 +79,51 @@ const MessageContext = createContext<MessageContextType | undefined>(undefined);
 export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [availableUsers, setAvailableUsers] = useState<CategorizedUsers>({ Staff: [], Parent: [], Admin: [] });
   const [searchTerm, setSearchTerm] = useState('');
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [errorUsers, setErrorUsers] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
-      console.log('fetchData called with user:', { 
-        id: user?.id, 
-        gymId: user?.user_metadata?.gym_id,
-        userExists: !!user 
-      });
-
       if (!user?.id || !user.user_metadata?.gym_id) {
-        console.log('User or gym_id not available, stopping fetch');
         setLoadingUsers(false);
         return;
       }
 
-      console.log('Starting user fetch process...');
       setLoadingUsers(true);
       setErrorUsers(null);
       setLoading(true);
       setError(null);
 
       try {
-        // Fetch available users from the public users table
-        console.log('Querying users table for gym_id:', user.user_metadata.gym_id);
-        console.log('Excluding current user_id:', user.id);
-        
-        const { data: usersData, error: usersError } = await supabase
-          .from('users')
-          .select('id, first_name, last_name, role, gym_id')
-          .neq('id', user.id);
-
-        console.log('Query response - data:', usersData, 'error:', usersError);
-        
-        if (usersError) {
-          console.error('Error fetching users:', usersError);
-          console.error('Error details:', usersError.message, usersError.code, usersError.details);
-          setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
-          setErrorUsers(`Failed to load users: ${usersError.message}`);
-        } else {
-          console.log('Success! Fetched users data:', usersData);
-          console.log('Number of users found:', usersData?.length || 0);
-          console.log('Current user gym_id:', user.user_metadata.gym_id);
-          console.log('Current user id:', user.id);
-          
-          if (!usersData || usersData.length === 0) {
-            console.log('No users found for this gym - setting empty arrays');
-            setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
-          } else {
-            const categorizedUsers = (usersData || []).reduce((acc, u) => {
-              const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
-              console.log(`Processing user: ${u.first_name} ${u.last_name} (${u.role}) -> ${category}, gym_id: ${u.gym_id}`);
-              
-              // Double check gym_id matches
-              if (u.gym_id === user.user_metadata.gym_id) {
-                if (!acc[category]) acc[category] = [];
-                acc[category].push({
-                  id: u.id,
-                  name: `${u.first_name} ${u.last_name}`,
-                  role: u.role,
-                });
-                console.log(`Added ${u.first_name} ${u.last_name} to ${category} category`);
-              } else {
-                console.log(`Skipping user ${u.first_name} ${u.last_name} - gym_id mismatch: ${u.gym_id} vs ${user.user_metadata.gym_id}`);
-              }
-              
-              return acc;
-            }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
-            
-            console.log('Final categorized users:', categorizedUsers);
-            console.log('Staff count:', categorizedUsers.Staff.length);
-            console.log('Parent count:', categorizedUsers.Parent.length);
-            console.log('Admin count:', categorizedUsers.Admin.length);
-            setAvailableUsers(categorizedUsers);
-          }
-        }
-        setLoadingUsers(false);
-
-        // Fetch messages where user is either sender or recipient
-        const { data: messagesData, error: messagesError } = await supabase
-          .from('messages')
-          .select(`
-            id,
-            sender_id,
-            recipient_id,
-            content,
-            read,
-            created_at,
-            thread_id,
-            parent_id
-          `)
-          .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
-          .order('created_at', { ascending: false });
-
-        if (messagesError) throw messagesError;
-
-        // Fetch sender and recipient information separately
-        const formattedMessages = [];
-        if (messagesData) {
-          for (const msg of messagesData) {
-            // Get sender info
-            const { data: senderData } = await supabase
-              .from('users')
-              .select('first_name, last_name')
-              .eq('id', msg.sender_id)
-              .single();
-
-            // Get recipient info
-            const { data: recipientData } = await supabase
-              .from('users')
-              .select('first_name, last_name')
-              .eq('id', msg.recipient_id)
-              .single();
-
-            formattedMessages.push({
-              ...msg,
-              sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
-              recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}` : 'Unknown User',
-            });
-          }
-        }
-
-        setMessages(formattedMessages);
-        setUnreadCount(formattedMessages.filter(m => !m.read && m.recipient_id === user.id).length);
+        await Promise.all([
+          fetchCurrentUser(),
+          fetchUsers(),
+          fetchMessages(),
+          fetchGroups()
+        ]);
       } catch (err) {
-        console.error('Error fetching messages:', err);
-        setError('Failed to load messages');
+        console.error('Error fetching data:', err);
+        setError('Failed to load messaging data');
       } finally {
         setLoading(false);
+        setLoadingUsers(false);
       }
     };
 
     fetchData();
 
-    // Set up real-time subscription
-    const subscription = supabase
+    // Set up real-time subscriptions
+    const messageSubscription = supabase
       .channel('message_changes')
       .on(
         'postgres_changes',
@@ -203,18 +131,196 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           event: '*', 
           schema: 'public', 
           table: 'messages',
-          filter: `or(sender_id.eq.${user?.id},recipient_id.eq.${user?.id})`
+          filter: `gym_id=eq.${user?.user_metadata?.gym_id}`
         },
         () => {
-          fetchData();
+          fetchMessages();
+        }
+      )
+      .subscribe();
+
+    const groupSubscription = supabase
+      .channel('group_changes')
+      .on(
+        'postgres_changes',
+        { 
+          event: '*', 
+          schema: 'public', 
+          table: 'groups',
+          filter: `gym_id=eq.${user?.user_metadata?.gym_id}`
+        },
+        () => {
+          fetchGroups();
+        }
+      )
+      .subscribe();
+
+    const groupMemberSubscription = supabase
+      .channel('group_member_changes')
+      .on(
+        'postgres_changes',
+        { 
+          event: '*', 
+          schema: 'public', 
+          table: 'group_members'
+        },
+        () => {
+          fetchGroups();
         }
       )
       .subscribe();
 
     return () => {
-      subscription.unsubscribe();
+      messageSubscription.unsubscribe();
+      groupSubscription.unsubscribe();
+      groupMemberSubscription.unsubscribe();
     };
   }, [user?.id, user?.user_metadata?.gym_id]);
+
+  const fetchCurrentUser = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', user?.id)
+        .single();
+
+      if (error) throw error;
+      const userData = {
+        ...data,
+        name: `${data.first_name} ${data.last_name}`
+      };
+      setCurrentUser(userData);
+      setIsAdmin(data.role === 'admin');
+    } catch (err) {
+      console.error('Error fetching current user:', err);
+    }
+  };
+
+  const fetchUsers = async () => {
+    try {
+      const { data: usersData, error: usersError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, role, gym_id, email')
+        .eq('gym_id', user?.user_metadata?.gym_id)
+        .neq('id', user?.id);
+        
+      if (usersError) {
+        console.error('Error fetching users:', usersError);
+        setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
+        setErrorUsers(`Failed to load users: ${usersError.message}`);
+      } else {
+        const categorizedUsers = (usersData || []).reduce((acc, u) => {
+          const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
+          if (!acc[category]) acc[category] = [];
+          acc[category].push({
+            ...u,
+            name: `${u.first_name} ${u.last_name}`,
+          });
+          return acc;
+        }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
+        
+        setAvailableUsers(categorizedUsers);
+      }
+    } catch (err) {
+      console.error('Error fetching users:', err);
+      setErrorUsers('Failed to load users');
+    }
+  };
+
+  const fetchMessages = async () => {
+    try {
+      const { data: messagesData, error: messagesError } = await supabase
+        .from('messages')
+        .select(`
+          id,
+          sender_id,
+          recipient_id,
+          group_id,
+          content,
+          read,
+          created_at,
+          thread_id,
+          parent_id,
+          gym_id
+        `)
+        .eq('gym_id', user?.user_metadata?.gym_id)
+        .order('created_at', { ascending: false });
+
+      if (messagesError) throw messagesError;
+
+      // Fetch sender information for all messages
+      const formattedMessages = [];
+      if (messagesData) {
+        for (const msg of messagesData) {
+          const { data: senderData } = await supabase
+            .from('users')
+            .select('first_name, last_name')
+            .eq('id', msg.sender_id)
+            .single();
+
+          let recipientData = null;
+          if (msg.recipient_id) {
+            const { data } = await supabase
+              .from('users')
+              .select('first_name, last_name')
+              .eq('id', msg.recipient_id)
+              .single();
+            recipientData = data;
+          }
+
+          formattedMessages.push({
+            ...msg,
+            sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
+            recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}` : undefined,
+          });
+        }
+      }
+
+      setMessages(formattedMessages);
+      
+      // Calculate unread count for individual and group messages
+      const unread = formattedMessages.filter(msg => 
+        !msg.read && (
+          (msg.recipient_id === user?.id) || // Individual messages to me
+          (msg.group_id && msg.sender_id !== user?.id) // Group messages not from me
+        )
+      ).length;
+      setUnreadCount(unread);
+    } catch (err) {
+      console.error('Error fetching messages:', err);
+      setError('Failed to load messages');
+    }
+  };
+
+  const fetchGroups = async () => {
+    try {
+      const { data: groupsData, error: groupsError } = await supabase
+        .from('groups')
+        .select(`
+          *,
+          group_members (
+            user_id,
+            users (id, first_name, last_name, role, email)
+          )
+        `)
+        .eq('gym_id', user?.user_metadata?.gym_id);
+
+      if (groupsError) throw groupsError;
+
+      const groupsWithMembers = groupsData?.map(group => ({
+        ...group,
+        members: group.group_members?.map((gm: any) => ({
+          ...gm.users,
+          name: `${gm.users.first_name} ${gm.users.last_name}`
+        })) || []
+      })) || [];
+
+      setGroups(groupsWithMembers);
+    } catch (err) {
+      console.error('Error fetching groups:', err);
+    }
+  };
 
   const markAsRead = async (id: string) => {
     if (!user?.id) return;
@@ -223,8 +329,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const { error } = await supabase
         .from('messages')
         .update({ read: true })
-        .eq('id', id)
-        .eq('recipient_id', user.id);
+        .eq('id', id);
 
       if (error) throw error;
 
@@ -243,22 +348,18 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const markAllAsRead = async () => {
     if (!user?.id) return;
 
-    const unreadMessages = messages.filter(m => !m.read && m.recipient_id === user.id);
-    if (unreadMessages.length === 0) return;
-
     try {
       const { error } = await supabase
         .from('messages')
         .update({ read: true })
-        .in('id', unreadMessages.map(m => m.id))
-        .eq('recipient_id', user.id);
+        .eq('gym_id', user.user_metadata?.gym_id)
+        .or(`recipient_id.eq.${user.id},and(group_id.is.not.null,sender_id.neq.${user.id})`)
+        .eq('read', false);
 
       if (error) throw error;
 
       setMessages(prev => 
-        prev.map(msg => 
-          msg.recipient_id === user.id ? { ...msg, read: true } : msg
-        )
+        prev.map(msg => ({ ...msg, read: true }))
       );
       setUnreadCount(0);
     } catch (err) {
@@ -287,11 +388,10 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       if (error) throw error;
 
-      // Add sender info to the new message
       const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
       const newMessage = {
         ...data,
-        sender_name: `${user.user_metadata?.first_name || ''} ${user.user_metadata?.last_name || ''}`.trim(),
+        sender_name: currentUser?.name || 'You',
         recipient_name: allUsers.find(u => u.id === recipientId)?.name || 'Unknown User',
       };
 
@@ -303,25 +403,152 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  const sendGroupMessage = async (groupId: string, content: string) => {
+    if (!user?.id || !content.trim()) return;
+
+    try {
+      const messageData = {
+        sender_id: user.id,
+        group_id: groupId,
+        recipient_id: null, // Explicitly set to null for group messages
+        content: content.trim(),
+        gym_id: user.user_metadata?.gym_id,
+        thread_id: groupId, // Use group ID as thread ID for group messages
+      };
+
+      const { data, error } = await supabase
+        .from('messages')
+        .insert([messageData]) // Wrap in array
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const newMessage = {
+        ...data,
+        sender_name: currentUser?.name || 'You',
+      };
+
+      setMessages(prev => [newMessage, ...prev]);
+    } catch (err) {
+      console.error('Error sending group message:', err);
+      setError('Failed to send group message');
+      throw err;
+    }
+  };
+
+  const createGroup = async (name: string, memberIds: string[]) => {
+    try {
+      const { data: groupData, error: groupError } = await supabase
+        .from('groups')
+        .insert([{
+          name,
+          creator_id: user?.id,
+          gym_id: user?.user_metadata?.gym_id
+        }])
+        .select()
+        .single();
+
+      if (groupError) throw groupError;
+
+      // Add members to the group (including creator)
+      const memberInserts = [...memberIds, user?.id].map(userId => ({
+        group_id: groupData.id,
+        user_id: userId
+      }));
+
+      const { error: membersError } = await supabase
+        .from('group_members')
+        .insert(memberInserts);
+
+      if (membersError) throw membersError;
+
+      await fetchGroups();
+    } catch (err) {
+      console.error('Error creating group:', err);
+      throw err;
+    }
+  };
+
+  const addGroupMember = async (groupId: string, userId: string) => {
+    try {
+      const { error } = await supabase
+        .from('group_members')
+        .insert([{ group_id: groupId, user_id: userId }]);
+
+      if (error) throw error;
+      await fetchGroups();
+    } catch (err) {
+      console.error('Error adding group member:', err);
+      throw err;
+    }
+  };
+
+  const removeGroupMember = async (groupId: string, userId: string) => {
+    try {
+      const { error } = await supabase
+        .from('group_members')
+        .delete()
+        .eq('group_id', groupId)
+        .eq('user_id', userId);
+
+      if (error) throw error;
+      await fetchGroups();
+    } catch (err) {
+      console.error('Error removing group member:', err);
+      throw err;
+    }
+  };
+
+  const refreshGroups = async () => {
+    await fetchGroups();
+  };
+
   const getThreadMessages = (threadId: string): Message[] => {
     return messages
-      .filter(msg => msg.thread_id === threadId)
+      .filter(msg => msg.thread_id === threadId && !msg.group_id)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  };
+
+  const getGroupMessages = (groupId: string): Message[] => {
+    return messages
+      .filter(msg => msg.group_id === groupId)
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   };
 
   const getUserThreads = (): { [threadId: string]: Message[] } => {
     const threads: { [threadId: string]: Message[] } = {};
     
-    messages.forEach(msg => {
-      if (!threads[msg.thread_id]) {
-        threads[msg.thread_id] = [];
-      }
-      threads[msg.thread_id].push(msg);
-    });
+    messages
+      .filter(msg => !msg.group_id && (msg.sender_id === user?.id || msg.recipient_id === user?.id))
+      .forEach(msg => {
+        if (!threads[msg.thread_id]) {
+          threads[msg.thread_id] = [];
+        }
+        threads[msg.thread_id].push(msg);
+      });
 
-    // Sort messages within each thread by timestamp
     Object.keys(threads).forEach(threadId => {
       threads[threadId].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    });
+
+    return threads;
+  };
+
+  const getGroupThreads = (): { [groupId: string]: Message[] } => {
+    const threads: { [groupId: string]: Message[] } = {};
+    
+    messages
+      .filter(msg => msg.group_id)
+      .forEach(msg => {
+        if (!threads[msg.group_id!]) {
+          threads[msg.group_id!] = [];
+        }
+        threads[msg.group_id!].push(msg);
+      });
+
+    Object.keys(threads).forEach(groupId => {
+      threads[groupId].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
     });
 
     return threads;
@@ -337,21 +564,33 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   return (
     <MessageContext.Provider value={{ 
       messages, 
+      groups,
       unreadCount, 
       loading,
       error,
       selectedThreadId,
+      selectedGroupId,
       setSelectedThreadId,
+      setSelectedGroupId,
       availableUsers: filteredUsers,
       searchTerm,
       setSearchTerm,
       loadingUsers,
       errorUsers,
+      currentUser,
+      isAdmin,
       markAsRead, 
       markAllAsRead, 
       sendMessage,
+      sendGroupMessage,
       getThreadMessages,
-      getUserThreads
+      getGroupMessages,
+      getUserThreads,
+      getGroupThreads,
+      createGroup,
+      addGroupMember,
+      removeGroupMember,
+      refreshGroups
     }}>
       {children}
     </MessageContext.Provider>

@@ -1,11 +1,14 @@
-
 import React, { useState, useRef, useEffect } from 'react';
 import { format, isToday } from 'date-fns';
 import { 
   MessageSquare, 
   Send,
   User,
-  Loader2
+  Users,
+  Plus,
+  Settings,
+  Loader2,
+  Trash2
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -20,7 +23,8 @@ import {
   DialogContent, 
   DialogHeader, 
   DialogTitle,
-  DialogFooter 
+  DialogFooter,
+  DialogDescription
 } from '@/components/ui/dialog';
 import { 
   Select,
@@ -33,13 +37,18 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useMessages } from '@/contexts/MessageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
 
 export function MessageMenu() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const { 
     messages, 
+    groups,
     unreadCount, 
     loading, 
     error, 
@@ -48,26 +57,42 @@ export function MessageMenu() {
     setSearchTerm,
     loadingUsers,
     errorUsers,
+    currentUser,
+    isAdmin,
     markAsRead, 
     markAllAsRead, 
     sendMessage,
+    sendGroupMessage,
     selectedThreadId,
+    selectedGroupId,
     setSelectedThreadId,
+    setSelectedGroupId,
     getUserThreads,
-    getThreadMessages
+    getGroupThreads,
+    getThreadMessages,
+    getGroupMessages,
+    createGroup,
+    addGroupMember,
+    removeGroupMember
   } = useMessages();
   
   const [open, setOpen] = useState(false);
   const [chatDialogOpen, setChatDialogOpen] = useState(false);
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false);
+  const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
+  const [currentGroup, setCurrentGroup] = useState<string | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   // Create a function to open new message dialog that can be called externally
   const openNewMessageDialog = () => {
     setSelectedUserId(null);
     setSelectedThreadId(null);
+    setSelectedGroupId(null);
     setChatDialogOpen(true);
     setOpen(false);
   };
@@ -85,17 +110,26 @@ export function MessageMenu() {
     if (scrollAreaRef.current) {
       scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
     }
-  }, [getThreadMessages(selectedThreadId || '').length]);
+  }, [getThreadMessages(selectedThreadId || '').length, getGroupMessages(selectedGroupId || '').length]);
 
   const handleSendMessage = async () => {
-    if (!selectedUserId || !messageInput.trim()) return;
+    if ((!selectedUserId && !selectedGroupId) || !messageInput.trim()) return;
 
     setSendingMessage(true);
     try {
-      await sendMessage(selectedUserId, messageInput, selectedThreadId || undefined);
+      if (selectedGroupId) {
+        await sendGroupMessage(selectedGroupId, messageInput);
+      } else if (selectedUserId) {
+        await sendMessage(selectedUserId, messageInput, selectedThreadId || undefined);
+      }
       setMessageInput('');
     } catch (err) {
       console.error('Failed to send message:', err);
+      toast({
+        title: 'Error',
+        description: 'Failed to send message. Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setSendingMessage(false);
     }
@@ -108,6 +142,52 @@ export function MessageMenu() {
     }
   };
 
+  const handleCreateGroup = async () => {
+    if (!groupName.trim() || selectedMembers.length === 0) {
+      toast({
+        title: 'Error',
+        description: 'Please enter a group name and select at least one member.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      await createGroup(groupName, selectedMembers);
+      setGroupName('');
+      setSelectedMembers([]);
+      setGroupDialogOpen(false);
+      toast({
+        title: 'Success',
+        description: 'Group created successfully!',
+      });
+    } catch (err) {
+      console.error('Failed to create group:', err);
+      toast({
+        title: 'Error',
+        description: 'Failed to create group. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleRemoveMember = async (groupId: string, userId: string) => {
+    try {
+      await removeGroupMember(groupId, userId);
+      toast({
+        title: 'Success',
+        description: 'Member removed from group.',
+      });
+    } catch (err) {
+      console.error('Failed to remove member:', err);
+      toast({
+        title: 'Error',
+        description: 'Failed to remove member. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
   const formatMessageDate = (timestamp: string) => {
     const date = new Date(timestamp);
     return isToday(date) 
@@ -116,6 +196,8 @@ export function MessageMenu() {
   };
 
   const threads = getUserThreads();
+  const groupThreads = getGroupThreads();
+  
   const threadEntries = Object.entries(threads).map(([threadId, threadMessages]) => {
     const latestMessage = threadMessages[threadMessages.length - 1];
     const otherParticipant = latestMessage.sender_id === user?.id 
@@ -126,18 +208,50 @@ export function MessageMenu() {
       threadId,
       latestMessage,
       otherParticipant,
-      unreadCount: threadMessages.filter(m => !m.read && m.recipient_id === user?.id).length
+      unreadCount: threadMessages.filter(m => !m.read && m.recipient_id === user?.id).length,
+      type: 'individual' as const
     };
-  }).sort((a, b) => new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime());
+  });
+
+  const groupEntries = Object.entries(groupThreads).map(([groupId, groupMessages]) => {
+    const group = groups.find(g => g.id === groupId);
+    const latestMessage = groupMessages[groupMessages.length - 1];
+    const unreadCount = groupMessages.filter(m => !m.read && m.sender_id !== user?.id).length;
+    
+    return {
+      threadId: groupId,
+      latestMessage,
+      groupName: group?.name || 'Unknown Group',
+      unreadCount,
+      type: 'group' as const,
+      group
+    };
+  });
+
+  const allConversations = [...threadEntries, ...groupEntries]
+    .sort((a, b) => new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime());
 
   const openChatWithUser = (userId: string, threadId?: string) => {
     setSelectedUserId(userId);
     setSelectedThreadId(threadId || null);
+    setSelectedGroupId(null);
+    setChatDialogOpen(true);
+    setOpen(false);
+  };
+
+  const openGroupChat = (groupId: string) => {
+    setSelectedGroupId(groupId);
+    setSelectedUserId(null);
+    setSelectedThreadId(null);
     setChatDialogOpen(true);
     setOpen(false);
   };
 
   const selectedThreadMessages = selectedThreadId ? getThreadMessages(selectedThreadId) : [];
+  const selectedGroupMessages = selectedGroupId ? getGroupMessages(selectedGroupId) : [];
+  const currentMessages = selectedGroupId ? selectedGroupMessages : selectedThreadMessages;
+
+  const selectedGroup = selectedGroupId ? groups.find(g => g.id === selectedGroupId) : null;
 
   return (
     <>
@@ -176,18 +290,24 @@ export function MessageMenu() {
           
           <DropdownMenuItem 
             className="cursor-pointer"
-            onClick={() => {
-              console.log('Opening new message dialog, availableUsers:', availableUsers);
-              console.log('loadingUsers:', loadingUsers, 'errorUsers:', errorUsers);
-              setSelectedUserId(null);
-              setSelectedThreadId(null);
-              setChatDialogOpen(true);
-              setOpen(false);
-            }}
+            onClick={openNewMessageDialog}
           >
             <User className="mr-2 h-4 w-4" />
             New Message
           </DropdownMenuItem>
+          
+          {isAdmin && (
+            <DropdownMenuItem 
+              className="cursor-pointer"
+              onClick={() => {
+                setGroupDialogOpen(true);
+                setOpen(false);
+              }}
+            >
+              <Users className="mr-2 h-4 w-4" />
+              Create Group
+            </DropdownMenuItem>
+          )}
           
           <DropdownMenuSeparator />
           
@@ -201,42 +321,64 @@ export function MessageMenu() {
               <div className="py-6 text-center text-red-500 text-sm">
                 {error || errorUsers}
               </div>
-            ) : threadEntries.length === 0 ? (
+            ) : allConversations.length === 0 ? (
               <div className="py-6 text-center text-muted-foreground text-sm">
                 No conversations yet
               </div>
             ) : (
-              threadEntries.map(({ threadId, latestMessage, otherParticipant, unreadCount: threadUnreadCount }) => (
+              allConversations.map((conversation) => (
                 <DropdownMenuItem 
-                  key={threadId}
+                  key={conversation.threadId}
                   className="flex flex-col items-start p-3 cursor-pointer space-y-1"
                   onClick={() => {
-                    const otherUserId = latestMessage.sender_id === user?.id 
-                      ? latestMessage.recipient_id 
-                      : latestMessage.sender_id;
-                    openChatWithUser(otherUserId, threadId);
-                    // Mark thread messages as read
-                    if (threadUnreadCount > 0) {
-                      const unreadMsgs = getThreadMessages(threadId).filter(m => !m.read && m.recipient_id === user?.id);
+                    if (conversation.type === 'group') {
+                      openGroupChat(conversation.threadId);
+                    } else {
+                      const otherUserId = conversation.latestMessage.sender_id === user?.id 
+                        ? conversation.latestMessage.recipient_id 
+                        : conversation.latestMessage.sender_id;
+                      openChatWithUser(otherUserId!, conversation.threadId);
+                    }
+                    
+                    // Mark messages as read
+                    if (conversation.unreadCount > 0) {
+                      const messages = conversation.type === 'group' 
+                        ? getGroupMessages(conversation.threadId) 
+                        : getThreadMessages(conversation.threadId);
+                      const unreadMsgs = messages.filter(m => 
+                        !m.read && (
+                          (conversation.type === 'individual' && m.recipient_id === user?.id) ||
+                          (conversation.type === 'group' && m.sender_id !== user?.id)
+                        )
+                      );
                       unreadMsgs.forEach(msg => markAsRead(msg.id));
                     }
                   }}
                 >
                   <div className="flex justify-between w-full">
-                    <span className="font-medium text-sm">{otherParticipant || 'Unknown User'}</span>
+                    <div className="flex items-center gap-2">
+                      {conversation.type === 'group' && <Users className="h-4 w-4 text-muted-foreground" />}
+                      <span className="font-medium text-sm">
+                        {conversation.type === 'group' 
+                          ? conversation.groupName 
+                          : conversation.otherParticipant || 'Unknown User'}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">
-                        {formatMessageDate(latestMessage.created_at)}
+                        {formatMessageDate(conversation.latestMessage.created_at)}
                       </span>
-                      {threadUnreadCount > 0 && (
+                      {conversation.unreadCount > 0 && (
                         <Badge variant="secondary" className="h-5 text-xs">
-                          {threadUnreadCount}
+                          {conversation.unreadCount}
                         </Badge>
                       )}
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-1 w-full">
-                    {latestMessage.sender_id === user?.id ? 'You: ' : ''}{latestMessage.content}
+                    {conversation.latestMessage.sender_id === user?.id ? 'You: ' : 
+                     (conversation.type === 'group' ? `${conversation.latestMessage.sender_name}: ` : '')
+                    }{conversation.latestMessage.content}
                   </p>
                 </DropdownMenuItem>
               ))
@@ -245,19 +387,39 @@ export function MessageMenu() {
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {/* Individual/Group Chat Dialog */}
       <Dialog open={chatDialogOpen} onOpenChange={setChatDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              {selectedUserId ? (() => {
-                const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
-                const selectedUser = allUsers.find(u => u.id === selectedUserId);
-                return selectedUser ? `Chat with ${selectedUser.name}` : 'New Message';
-              })() : 'New Message'}
+            <DialogTitle className="flex items-center justify-between">
+              <span>
+                {selectedGroupId ? (
+                  <>
+                    <Users className="inline mr-2 h-4 w-4" />
+                    {selectedGroup?.name || 'Group Chat'}
+                  </>
+                ) : selectedUserId ? (() => {
+                  const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
+                  const selectedUser = allUsers.find(u => u.id === selectedUserId);
+                  return selectedUser ? `Chat with ${selectedUser.name}` : 'New Message';
+                })() : 'New Message'}
+              </span>
+              {selectedGroupId && isAdmin && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setCurrentGroup(selectedGroupId);
+                    setGroupSettingsOpen(true);
+                  }}
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              )}
             </DialogTitle>
           </DialogHeader>
           
-          {!selectedUserId ? (
+          {!selectedUserId && !selectedGroupId ? (
             <div className="space-y-4">
               <Input
                 type="text"
@@ -271,37 +433,20 @@ export function MessageMenu() {
                   <SelectValue placeholder="Select a user to message" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(() => {
-                    console.log('Rendering SelectContent, availableUsers:', availableUsers);
-                    console.log('loadingUsers:', loadingUsers, 'errorUsers:', errorUsers);
-                    
-                    if (loadingUsers) {
-                      return (
-                        <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                          Loading users...
-                        </div>
-                      );
-                    }
-                    
-                    if (errorUsers) {
-                      return (
-                        <div className="px-2 py-4 text-sm text-red-500 text-center">
-                          {errorUsers}
-                        </div>
-                      );
-                    }
-                    
-                    const hasUsers = Object.values(availableUsers).some(users => users.length > 0);
-                    
-                    if (!hasUsers) {
-                      return (
-                        <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                          No users found in your gym
-                        </div>
-                      );
-                    }
-                    
-                    return Object.entries(availableUsers).map(([role, users]) => (
+                  {loadingUsers ? (
+                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                      Loading users...
+                    </div>
+                  ) : errorUsers ? (
+                    <div className="px-2 py-4 text-sm text-red-500 text-center">
+                      {errorUsers}
+                    </div>
+                  ) : !Object.values(availableUsers).some(users => users.length > 0) ? (
+                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                      No users found in your gym
+                    </div>
+                  ) : (
+                    Object.entries(availableUsers).map(([role, users]) => (
                       users.length > 0 && (
                         <React.Fragment key={role}>
                           <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
@@ -314,26 +459,31 @@ export function MessageMenu() {
                           ))}
                         </React.Fragment>
                       )
-                    ));
-                  })()}
+                    ))
+                  )}
                 </SelectContent>
               </Select>
             </div>
           ) : (
             <>
               <ScrollArea ref={scrollAreaRef} className="h-[300px] pr-4">
-                {selectedThreadMessages.length === 0 ? (
+                {currentMessages.length === 0 ? (
                   <div className="py-6 text-center text-muted-foreground text-sm">
                     Start a conversation...
                   </div>
                 ) : (
-                  selectedThreadMessages.map((message) => (
+                  currentMessages.map((message) => (
                     <div key={message.id} className={`flex ${message.sender_id === user?.id ? 'justify-end' : 'justify-start'} mb-3`}>
                       <div className={`max-w-[80%] p-3 rounded-lg ${
                         message.sender_id === user?.id 
                           ? 'bg-primary text-primary-foreground' 
                           : 'bg-muted'
                       }`}>
+                        {selectedGroupId && message.sender_id !== user?.id && (
+                          <p className="text-xs font-medium mb-1 opacity-70">
+                            {message.sender_name}
+                          </p>
+                        )}
                         <p className="text-sm">{message.content}</p>
                         <p className={`text-xs mt-1 ${
                           message.sender_id === user?.id 
@@ -359,7 +509,7 @@ export function MessageMenu() {
                 />
                 <Button 
                   onClick={handleSendMessage} 
-                  disabled={!messageInput.trim() || !selectedUserId || sendingMessage}
+                  disabled={!messageInput.trim() || (!selectedUserId && !selectedGroupId) || sendingMessage}
                   size="icon"
                 >
                   {sendingMessage ? (
@@ -371,6 +521,120 @@ export function MessageMenu() {
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Group Dialog */}
+      <Dialog open={groupDialogOpen} onOpenChange={setGroupDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create New Group</DialogTitle>
+            <DialogDescription>
+              Create a group chat with multiple members from your gym.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="group-name">Group Name</Label>
+              <Input
+                id="group-name"
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder="Enter group name..."
+              />
+            </div>
+            
+            <div>
+              <Label>Select Members</Label>
+              <ScrollArea className="h-[200px] border rounded-md p-2">
+                {Object.entries(availableUsers).map(([role, users]) => (
+                  users.length > 0 && (
+                    <div key={role} className="mb-3">
+                      <h4 className="text-sm font-medium text-muted-foreground mb-2">{role}</h4>
+                      {users.map((user) => (
+                        <div key={user.id} className="flex items-center space-x-2 mb-2">
+                          <Checkbox
+                            id={user.id}
+                            checked={selectedMembers.includes(user.id)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedMembers([...selectedMembers, user.id]);
+                              } else {
+                                setSelectedMembers(selectedMembers.filter(id => id !== user.id));
+                              }
+                            }}
+                          />
+                          <label htmlFor={user.id} className="text-sm">
+                            {user.name} ({user.role})
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ))}
+              </ScrollArea>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGroupDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreateGroup}>
+              Create Group
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Group Settings Dialog */}
+      <Dialog open={groupSettingsOpen} onOpenChange={setGroupSettingsOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Group Settings</DialogTitle>
+            <DialogDescription>
+              Manage group members and settings.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {currentGroup && (() => {
+            const group = groups.find(g => g.id === currentGroup);
+            return group ? (
+              <div className="space-y-4">
+                <div>
+                  <Label>Group Name</Label>
+                  <p className="font-medium">{group.name}</p>
+                </div>
+                
+                <div>
+                  <Label>Members</Label>
+                  <ScrollArea className="h-[200px] border rounded-md p-2">
+                    {group.members?.map((member) => (
+                      <div key={member.id} className="flex items-center justify-between p-2">
+                        <span className="text-sm">{member.name} ({member.role})</span>
+                        {isAdmin && member.id !== currentUser?.id && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveMember(group.id, member.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </ScrollArea>
+                </div>
+              </div>
+            ) : null;
+          })()} 
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGroupSettingsOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
