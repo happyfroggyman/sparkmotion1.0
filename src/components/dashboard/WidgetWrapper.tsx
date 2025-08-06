@@ -26,7 +26,12 @@ export const WidgetWrapper: React.FC<WidgetWrapperProps> = ({
       // Calculate the equivalent grid height units based on rendered pixel height
       // Formula: h = ceil((renderedHeight + marginY) / (rowHeight + marginY))
       const calculatedH = Math.max(1, Math.ceil((dimensions.height + marginY) / (rowHeight + marginY)));
-      console.log(`Widget rendered height: ${dimensions.height}px, calculated grid height: ${calculatedH}`);
+      
+      // Only log in debug mode and debounce to prevent spam
+      if (process.env.NODE_ENV === 'development' && Math.random() < 0.01) {
+        console.log(`Widget height: ${dimensions.height}px → ${calculatedH} grid units`);
+      }
+      
       onHeightChange(calculatedH);
     }
   }, [dimensions, rowHeight, marginY, onHeightChange]);

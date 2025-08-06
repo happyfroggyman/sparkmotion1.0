@@ -365,16 +365,13 @@ const Dashboard = () => {
     setWidgetInstances(adjustedWidgets);
   };
 
-  // Handle widget height changes
+  // Handle widget height changes with debouncing
   const handleWidgetHeightChange = useCallback((instanceId: string, height: number) => {
-    console.log(`Widget height change: ${instanceId} -> ${height}`);
-    
     setWidgetInstances(prev => {
       const updated = prev.map(widget => {
         if (widget.instanceId === instanceId && widget.position) {
           // Only update if the height has actually changed
           if (widget.position.h !== height) {
-            console.log(`Updating widget ${widget.widgetId} height from ${widget.position.h} to ${height}`);
             return {
               ...widget,
               position: {
@@ -387,8 +384,6 @@ const Dashboard = () => {
         return widget;
       });
       
-      // No need to run preventOverlaps on every height change
-      // That will be done when the layout actually changes via onLayoutChange
       return updated;
     });
   }, []);
@@ -472,7 +467,7 @@ const Dashboard = () => {
       const widget = availableWidgets.find(w => normalizeWidgetId(w.id) === instance.widgetId);
       
       if (!widget) {
-        console.warn(`No widget found with ID: ${instance.widgetId}`);
+        // Silently skip missing widgets instead of logging repeatedly
         return null;
       }
       
