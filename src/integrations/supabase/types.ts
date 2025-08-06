@@ -843,7 +843,7 @@ export type Database = {
           id: string
           parent_id: string | null
           read: boolean
-          recipient_id: string
+          recipient_id: string | null
           sender_id: string
           thread_id: string | null
         }
@@ -855,7 +855,7 @@ export type Database = {
           id?: string
           parent_id?: string | null
           read?: boolean
-          recipient_id: string
+          recipient_id?: string | null
           sender_id: string
           thread_id?: string | null
         }
@@ -867,33 +867,11 @@ export type Database = {
           id?: string
           parent_id?: string | null
           read?: boolean
-          recipient_id?: string
+          recipient_id?: string | null
           sender_id?: string
           thread_id?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "messages_group_id_fkey"
-            columns: ["group_id"]
-            isOneToOne: false
-            referencedRelation: "groups"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "messages_gym_id_fkey"
-            columns: ["gym_id"]
-            isOneToOne: false
-            referencedRelation: "gyms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "messages_parent_id_fkey"
-            columns: ["parent_id"]
-            isOneToOne: false
-            referencedRelation: "messages"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       orders: {
         Row: {
