@@ -1,6 +1,7 @@
 
 import { UserMenu } from '@/components/auth/UserMenu';
 import { MessageMenu } from '@/components/messaging/MessageMenu';
+import { MessagingDebugButton } from '@/components/messaging/MessagingDebugButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -45,6 +46,7 @@ export function Header({ sidebarExpanded }: HeaderProps) {
         <MessageMenu />
         <UserMenu />
       </div>
+      <MessagingDebugButton />
     </header>
   );
 }

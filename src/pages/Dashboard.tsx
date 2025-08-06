@@ -525,9 +525,6 @@ const Dashboard = () => {
         </div>
       </div>
       
-      {/* Debug component - remove after testing */}
-      <GroupMessagingTest />
-      
       {/* Trial Banner */}
       {!subscriptionLoading && subscriptionInfo.status === 'trialing' && subscriptionInfo.daysLeft !== undefined && (
         <TrialBanner daysLeft={subscriptionInfo.daysLeft} />

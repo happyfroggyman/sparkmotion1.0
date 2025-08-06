@@ -76,8 +76,6 @@ export function MessageMenu() {
     removeGroupMember
   } = useMessages();
 
-  // Debug logging
-  console.log('🔵 MESSAGING DEBUG - MessageMenu render - isAdmin:', isAdmin, 'groups:', groups);
   
   const [open, setOpen] = useState(false);
   const [chatDialogOpen, setChatDialogOpen] = useState(false);
