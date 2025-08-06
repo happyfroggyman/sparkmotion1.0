@@ -94,20 +94,20 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     const fetchData = async () => {
-      console.log('MessageContext user data:', user);
-      console.log('User ID:', user?.id);
-      console.log('User metadata:', user?.user_metadata);
-      console.log('Gym ID:', user?.user_metadata?.gym_id);
+      console.log('🔵 MESSAGING DEBUG - MessageContext user data:', user);
+      console.log('🔵 MESSAGING DEBUG - User ID:', user?.id);
+      console.log('🔵 MESSAGING DEBUG - User metadata:', user?.user_metadata);
+      console.log('🔵 MESSAGING DEBUG - Gym ID:', user?.user_metadata?.gym_id);
       
       if (!user?.id) {
-        console.log('No user ID found, skipping data fetch');
+        console.log('🔴 MESSAGING DEBUG - No user ID found, skipping data fetch');
         setLoadingUsers(false);
         setLoading(false);
         return;
       }
 
       if (!user.user_metadata?.gym_id) {
-        console.log('No gym ID found, skipping data fetch');
+        console.log('🔴 MESSAGING DEBUG - No gym ID found, skipping data fetch');
         setLoadingUsers(false);
         setLoading(false);
         return;
@@ -126,7 +126,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           fetchGroups()
         ]);
       } catch (err) {
-        console.error('Error fetching data:', err);
+        console.error('🔴 MESSAGING DEBUG - Error fetching data:', err);
         setError('Failed to load messaging data');
       } finally {
         setLoading(false);
@@ -193,9 +193,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchCurrentUser = async () => {
     try {
-      console.log('Fetching current user with ID:', user?.id);
+      console.log('🔵 MESSAGING DEBUG - Fetching current user with ID:', user?.id);
       if (!user?.id) {
-        console.error('No user ID available for fetchCurrentUser');
+        console.error('🔴 MESSAGING DEBUG - No user ID available for fetchCurrentUser');
         return;
       }
 
@@ -206,28 +206,28 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       if (error) {
-        console.error('Error fetching current user:', error);
+        console.error('🔴 MESSAGING DEBUG - Error fetching current user:', error);
         throw error;
       }
       
-      console.log('Current user data:', data);
+      console.log('🟢 MESSAGING DEBUG - Current user data:', data);
       const userData = {
         ...data,
         name: `${data.first_name} ${data.last_name}`
       };
       setCurrentUser(userData);
       setIsAdmin(data.role === 'admin');
-      console.log('Is admin set to:', data.role === 'admin');
+      console.log('🟢 MESSAGING DEBUG - Is admin set to:', data.role === 'admin');
     } catch (err) {
-      console.error('Error fetching current user:', err);
+      console.error('🔴 MESSAGING DEBUG - Error fetching current user:', err);
     }
   };
 
   const fetchUsers = async () => {
     try {
-      console.log('Fetching users for gym:', user?.user_metadata?.gym_id);
+      console.log('🔵 MESSAGING DEBUG - Fetching users for gym:', user?.user_metadata?.gym_id);
       if (!user?.user_metadata?.gym_id) {
-        console.error('No gym ID available for fetchUsers');
+        console.error('🔴 MESSAGING DEBUG - No gym ID available for fetchUsers');
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers('No gym ID found');
         return;
@@ -240,11 +240,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .neq('id', user.id);
         
       if (usersError) {
-        console.error('Error fetching users:', usersError);
+        console.error('🔴 MESSAGING DEBUG - Error fetching users:', usersError);
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers(`Failed to load users: ${usersError.message}`);
       } else {
-        console.log('Users fetched:', usersData);
+        console.log('🟢 MESSAGING DEBUG - Users fetched:', usersData);
         const categorizedUsers = (usersData || []).reduce((acc, u) => {
           const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
           if (!acc[category]) acc[category] = [];
@@ -255,11 +255,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           return acc;
         }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
         
-        console.log('Categorized users:', categorizedUsers);
+        console.log('🟢 MESSAGING DEBUG - Categorized users:', categorizedUsers);
         setAvailableUsers(categorizedUsers);
       }
     } catch (err) {
-      console.error('Error fetching users:', err);
+      console.error('🔴 MESSAGING DEBUG - Error fetching users:', err);
       setErrorUsers('Failed to load users');
     }
   };

@@ -467,8 +467,6 @@ const Dashboard = () => {
 
   // Render widgets with height measurement
   const renderWidgets = () => {
-    console.log('Rendering widgets:', widgetInstances.length);
-    
     return widgetInstances.map((instance) => {
       // Find the widget definition by ID - handle normalization
       const widget = availableWidgets.find(w => normalizeWidgetId(w.id) === instance.widgetId);
@@ -477,8 +475,6 @@ const Dashboard = () => {
         console.warn(`No widget found with ID: ${instance.widgetId}`);
         return null;
       }
-      
-      console.log(`Rendering widget: ${instance.widgetId}, instanceId: ${instance.instanceId}`);
       
       // Render the component as ReactNode
       const WidgetComponent = widget.component;
