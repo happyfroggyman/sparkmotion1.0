@@ -94,8 +94,22 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     const fetchData = async () => {
-      if (!user?.id || !user.user_metadata?.gym_id) {
+      console.log('MessageContext user data:', user);
+      console.log('User ID:', user?.id);
+      console.log('User metadata:', user?.user_metadata);
+      console.log('Gym ID:', user?.user_metadata?.gym_id);
+      
+      if (!user?.id) {
+        console.log('No user ID found, skipping data fetch');
         setLoadingUsers(false);
+        setLoading(false);
+        return;
+      }
+
+      if (!user.user_metadata?.gym_id) {
+        console.log('No gym ID found, skipping data fetch');
+        setLoadingUsers(false);
+        setLoading(false);
         return;
       }
 
@@ -179,19 +193,31 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchCurrentUser = async () => {
     try {
+      console.log('Fetching current user with ID:', user?.id);
+      if (!user?.id) {
+        console.error('No user ID available for fetchCurrentUser');
+        return;
+      }
+
       const { data, error } = await supabase
         .from('users')
         .select('*')
-        .eq('id', user?.id)
+        .eq('id', user.id)
         .single();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching current user:', error);
+        throw error;
+      }
+      
+      console.log('Current user data:', data);
       const userData = {
         ...data,
         name: `${data.first_name} ${data.last_name}`
       };
       setCurrentUser(userData);
       setIsAdmin(data.role === 'admin');
+      console.log('Is admin set to:', data.role === 'admin');
     } catch (err) {
       console.error('Error fetching current user:', err);
     }
@@ -199,17 +225,26 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchUsers = async () => {
     try {
+      console.log('Fetching users for gym:', user?.user_metadata?.gym_id);
+      if (!user?.user_metadata?.gym_id) {
+        console.error('No gym ID available for fetchUsers');
+        setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
+        setErrorUsers('No gym ID found');
+        return;
+      }
+
       const { data: usersData, error: usersError } = await supabase
         .from('users')
         .select('id, first_name, last_name, role, gym_id, email')
-        .eq('gym_id', user?.user_metadata?.gym_id)
-        .neq('id', user?.id);
+        .eq('gym_id', user.user_metadata.gym_id)
+        .neq('id', user.id);
         
       if (usersError) {
         console.error('Error fetching users:', usersError);
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers(`Failed to load users: ${usersError.message}`);
       } else {
+        console.log('Users fetched:', usersData);
         const categorizedUsers = (usersData || []).reduce((acc, u) => {
           const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
           if (!acc[category]) acc[category] = [];
@@ -220,6 +255,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           return acc;
         }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
         
+        console.log('Categorized users:', categorizedUsers);
         setAvailableUsers(categorizedUsers);
       }
     } catch (err) {
@@ -230,6 +266,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchMessages = async () => {
     try {
+      console.log('Fetching messages for gym:', user?.user_metadata?.gym_id);
+      if (!user?.user_metadata?.gym_id) {
+        console.error('No gym ID available for fetchMessages');
+        return;
+      }
+
       const { data: messagesData, error: messagesError } = await supabase
         .from('messages')
         .select(`
@@ -244,10 +286,13 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           parent_id,
           gym_id
         `)
-        .eq('gym_id', user?.user_metadata?.gym_id)
+        .eq('gym_id', user.user_metadata.gym_id)
         .order('created_at', { ascending: false });
 
-      if (messagesError) throw messagesError;
+      if (messagesError) {
+        console.error('Messages fetch error:', messagesError);
+        throw messagesError;
+      }
 
       // Fetch sender information for all messages
       const formattedMessages = [];
@@ -296,6 +341,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const fetchGroups = async () => {
     try {
       console.log('Fetching groups for gym:', user?.user_metadata?.gym_id);
+      if (!user?.user_metadata?.gym_id) {
+        console.error('No gym ID available for fetchGroups');
+        return;
+      }
+
       const { data: groupsData, error: groupsError } = await supabase
         .from('groups')
         .select(`
@@ -305,7 +355,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
             users (id, first_name, last_name, role, email)
           )
         `)
-        .eq('gym_id', user?.user_metadata?.gym_id);
+        .eq('gym_id', user.user_metadata.gym_id);
 
       if (groupsError) {
         console.error('Groups fetch error:', groupsError);
