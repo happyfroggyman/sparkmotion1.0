@@ -77,7 +77,7 @@ interface MessageContextType {
 const MessageContext = createContext<MessageContextType | undefined>(undefined);
 
 export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -138,7 +138,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           event: '*', 
           schema: 'public', 
           table: 'messages',
-          filter: `gym_id=eq.${user?.user_metadata?.gym_id}`
+          filter: `gym_id=eq.${profile?.gym_id || user?.user_metadata?.gym_id}`
         },
         () => {
           fetchMessages();
@@ -154,7 +154,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           event: '*', 
           schema: 'public', 
           table: 'groups',
-          filter: `gym_id=eq.${user?.user_metadata?.gym_id}`
+          filter: `gym_id=eq.${profile?.gym_id || user?.user_metadata?.gym_id}`
         },
         () => {
           fetchGroups();
@@ -222,7 +222,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const { data: usersData, error: usersError } = await supabase
         .from('users')
         .select('id, first_name, last_name, role, gym_id, email')
-        .eq('gym_id', user.user_metadata.gym_id)
+        .eq('gym_id', profile?.gym_id || user.user_metadata.gym_id)
         .neq('id', user.id);
         
       if (usersError) {
@@ -268,7 +268,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           parent_id,
           gym_id
         `)
-        .eq('gym_id', user.user_metadata.gym_id)
+        .eq('gym_id', profile?.gym_id || user.user_metadata.gym_id)
         .order('created_at', { ascending: false });
 
       if (messagesError) {
@@ -335,7 +335,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
             users (id, first_name, last_name, role, email)
           )
         `)
-        .eq('gym_id', user.user_metadata.gym_id);
+        .eq('gym_id', profile?.gym_id || user.user_metadata.gym_id);
 
       if (groupsError) {
         console.error('Groups fetch error:', groupsError);
@@ -389,7 +389,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const { error } = await supabase
         .from('messages')
         .update({ read: true })
-        .eq('gym_id', user.user_metadata?.gym_id)
+        .eq('gym_id', profile?.gym_id || user.user_metadata?.gym_id)
         .or(`recipient_id.eq.${user.id},and(group_id.is.not.null,sender_id.neq.${user.id})`)
         .eq('read', false);
 
@@ -413,7 +413,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         sender_id: user.id,
         recipient_id: recipientId,
         content: content.trim(),
-        gym_id: user.user_metadata?.gym_id,
+        gym_id: profile?.gym_id || user.user_metadata?.gym_id,
         thread_id: threadId || uuidv4(),
       };
 
@@ -449,7 +449,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         group_id: groupId,
         recipient_id: null, // Explicitly set to null for group messages
         content: content.trim(),
-        gym_id: user.user_metadata?.gym_id,
+        gym_id: profile?.gym_id || user.user_metadata?.gym_id,
         thread_id: groupId, // Use group ID as thread ID for group messages
       };
 
@@ -481,7 +481,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .insert([{
           name,
           creator_id: user?.id,
-          gym_id: user?.user_metadata?.gym_id
+          gym_id: profile?.gym_id || user?.user_metadata?.gym_id
         }])
         .select()
         .single();
