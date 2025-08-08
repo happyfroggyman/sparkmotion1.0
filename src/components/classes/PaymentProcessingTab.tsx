@@ -227,6 +227,52 @@ export function PaymentProcessingTab() {
       }
     };
 
+  const handleCompleteOnboarding = async () => {
+    setIsLoading(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionToken = sessionData.session?.access_token;
+
+      if (!sessionToken) {
+        throw new Error('Not authenticated - please log in again');
+      }
+
+      if (!profile?.gym_id) {
+        throw new Error('No gym ID found in profile - please refresh and try again');
+      }
+
+      console.log('PaymentProcessingTab - Completing onboarding for gym:', profile.gym_id);
+
+      const { data, error } = await supabase.functions.invoke('stripe-account-link', {
+        body: { gymId: profile.gym_id },
+        headers: {
+          Authorization: `Bearer ${sessionToken}`
+        }
+      });
+
+      if (error) {
+        console.error('PaymentProcessingTab - Account link error:', error);
+        throw new Error(error.message || 'Failed to generate onboarding link');
+      }
+
+      if (data?.url) {
+        console.log('PaymentProcessingTab - Redirecting to onboarding:', data.url);
+        window.location.href = data.url;
+      } else {
+        throw new Error('No onboarding URL provided');
+      }
+    } catch (error: any) {
+      console.error("PaymentProcessingTab - Complete onboarding error:", error);
+      toast({
+        title: "Onboarding Error",
+        description: error.message || "Failed to complete onboarding. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -309,6 +355,7 @@ export function PaymentProcessingTab() {
                       </AlertDescription>
                     </Alert>
                   
+                  
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <Card>
                         <CardHeader className="pb-2">
@@ -341,6 +388,25 @@ export function PaymentProcessingTab() {
                       </CardContent>
                     </Card>
                   </div>
+                </div>
+              ) : stripeData?.stripe_account_id && !stripeData?.onboarding_completed ? (
+                <div className="space-y-6 py-4">
+                  <Alert className="bg-yellow-50 border-yellow-200">
+                    <AlertTitle className="text-yellow-800">Complete Stripe Onboarding</AlertTitle>
+                    <AlertDescription className="text-yellow-700">
+                      Your Stripe account has been created but you need to complete the onboarding process
+                      to start accepting payments. This includes verifying your identity and business information.
+                    </AlertDescription>
+                  </Alert>
+                  
+                  <Button 
+                    onClick={handleCompleteOnboarding}
+                    disabled={isLoading}
+                    className="flex items-center gap-2"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    {isLoading ? "Loading..." : "Complete Onboarding"}
+                  </Button>
                 </div>
               ) : (
                 <div className="space-y-6 py-4">
@@ -487,6 +553,21 @@ export function PaymentProcessingTab() {
                       Go to Stripe Dashboard
                     </Button>
                   </div>
+                </div>
+              ) : stripeData?.stripe_account_id && !stripeData?.onboarding_completed ? (
+                <div className="text-center py-6 space-y-4">
+                  <Alert className="bg-yellow-50 border-yellow-200">
+                    <AlertTitle className="text-yellow-800">Complete Stripe Onboarding</AlertTitle>
+                    <AlertDescription className="text-yellow-700">
+                      Complete your Stripe onboarding to manage payment settings and accept payments.
+                    </AlertDescription>
+                  </Alert>
+                  <Button 
+                    onClick={handleCompleteOnboarding}
+                    disabled={isLoading}
+                  >
+                    {isLoading ? "Loading..." : "Complete Onboarding"}
+                  </Button>
                 </div>
               ) : (
                 <div className="text-center py-6 space-y-4">
