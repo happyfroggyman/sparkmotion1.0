@@ -196,7 +196,7 @@ export function AIChatbot() {
           Sparky
         </CardTitle>
         <CardDescription>
-          Your AI assistant for SparkMotion. Ask me about reports, class schedules, or anything else!
+          Your comprehensive AI assistant for SparkMotion admin dashboard. Ask me step-by-step instructions for scheduling classes, managing widgets, setting up payroll, POS system, student progress tracking, and more!
         </CardDescription>
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4">
@@ -249,7 +249,7 @@ export function AIChatbot() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask me about financial reports, class schedules, or anything about SparkMotion..."
+            placeholder="Ask me: 'How do I schedule a class?' • 'What's the Retention Rate widget?' • 'Help me with payroll setup' • And much more..."
             className="min-h-10 flex-1 resize-none"
             disabled={isLoading}
             rows={2}
