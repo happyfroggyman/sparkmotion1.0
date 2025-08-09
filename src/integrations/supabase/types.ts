@@ -1776,6 +1776,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      user_id_is_group_member: {
+        Args: { user_uuid: string; group_uuid: string }
+        Returns: boolean
+      }
       user_is_admin: {
         Args: { user_id: string }
         Returns: boolean
