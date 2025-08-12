@@ -132,7 +132,7 @@ const Index = () => {
               </span>
             </h1>
             <h2 className="text-4xl md:text-5xl font-bold text-white">
-              Transform Your Gym Management Experience Today
+              Intelligent Gym Management
             </h2>
             <div className="pt-8">
               <Button 
