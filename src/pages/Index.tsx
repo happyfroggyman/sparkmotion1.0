@@ -134,9 +134,6 @@ const Index = () => {
             <h2 className="text-4xl md:text-5xl font-bold text-white">
               Transform Your Gym Management Experience Today
             </h2>
-            <p className="text-xl text-slate-300 max-w-2xl mx-auto">
-              Powerful software to help manage your gymnastics gym
-            </p>
             <div className="pt-8">
               <Button 
                 size="lg" 
