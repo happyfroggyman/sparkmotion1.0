@@ -61,7 +61,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "deepseek-chat",
         messages: [{ role: "user", content: effectivePrompt }],
-        max_tokens: 500,
+        max_tokens: 2000, // Increased from 500 to prevent truncation
         temperature: 0.7,
       }),
     });
@@ -93,6 +93,17 @@ serve(async (req) => {
 
     const data = await response.json();
     const responseText = data.choices[0].message.content;
+    
+    // Check if response appears truncated (ends mid-sentence or incomplete)
+    const isTruncated = responseText && (
+      responseText.endsWith('...') ||
+      responseText.length >= 1800 && !responseText.endsWith('.') ||
+      responseText.includes('Here\'s how to') && !responseText.includes('1.')
+    );
+    
+    if (isTruncated) {
+      console.warn("Response appears truncated:", responseText.length, "characters");
+    }
     
     // Try to parse the response for structure (intent, entities, etc.)
     try {
@@ -134,11 +145,14 @@ serve(async (req) => {
       
       return new Response(
         JSON.stringify({
-          response,
+          response: isTruncated ? 
+            `${responseText}\n\n⚠️ This response may be incomplete. Please ask me to continue or rephrase your question for a complete answer.` : 
+            responseText,
           intent,
           entities,
           action,
-          rawResponse: responseText
+          rawResponse: responseText,
+          truncated: isTruncated
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
@@ -148,11 +162,14 @@ serve(async (req) => {
       
       return new Response(
         JSON.stringify({
-          response: responseText,
+          response: isTruncated ? 
+            `${responseText}\n\n⚠️ This response may be incomplete. Please ask me to continue or rephrase your question for a complete answer.` : 
+            responseText,
           intent: "general_query",
           entities: {},
           action: "none",
-          rawResponse: responseText
+          rawResponse: responseText,
+          truncated: isTruncated
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );

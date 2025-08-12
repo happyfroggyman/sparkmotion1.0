@@ -161,7 +161,7 @@ export function AIChatbot() {
       const errorMessage: ChatMessage = {
         id: `assistant-${Date.now()}`,
         role: "assistant",
-        content: "I'm having trouble connecting to my systems. Please try again later.",
+        content: "I'm having trouble connecting to my systems right now. This might be due to high demand or a temporary service issue. Please try asking your question again, or try rephrasing it for better results.",
         timestamp: new Date(),
       };
       
@@ -170,10 +170,10 @@ export function AIChatbot() {
       // Save error message to database
       await saveChatMessage(errorMessage);
       
-      // Show toast with technical error for debugging
+      // Show toast with more helpful error information
       toast({
-        title: "Assistant Error",
-        description: `${error.message || "Unknown error"}`,
+        title: "Connection Issue",
+        description: "Please try your question again. If the problem persists, try rephrasing your request.",
         variant: "destructive",
       });
     } finally {
