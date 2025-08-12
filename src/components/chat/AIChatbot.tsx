@@ -65,7 +65,7 @@ export function AIChatbot() {
           const welcomeMessage = {
             id: 'welcome-1',
             role: 'assistant' as const,
-            content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. How can I help you today?',
+            content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. I provide step-by-step guidance for all dashboard features.\n\nTry asking:\n• "How do I schedule a class?"\n• "Where do I find the Retention Rate widget?"\n• "Help me with payroll management"\n• "How do I set up the POS system?"\n\nWhat would you like help with today?',
             timestamp: new Date(),
           };
           
@@ -196,7 +196,7 @@ export function AIChatbot() {
           Sparky
         </CardTitle>
         <CardDescription>
-          Your comprehensive AI assistant for SparkMotion admin dashboard. Ask me step-by-step instructions for scheduling classes, managing widgets, setting up payroll, POS system, student progress tracking, and more!
+          Get detailed, step-by-step guidance for all SparkMotion features. I provide complete instructions with specific navigation paths and security warnings for sensitive actions.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4">
@@ -249,7 +249,7 @@ export function AIChatbot() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask me: 'How do I schedule a class?' • 'What's the Retention Rate widget?' • 'Help me with payroll setup' • And much more..."
+            placeholder="Try: 'How do I schedule a class?' or 'Where is the Retention Rate widget?' or 'Help me with payroll management'"
             className="min-h-10 flex-1 resize-none"
             disabled={isLoading}
             rows={2}
@@ -266,7 +266,7 @@ export function AIChatbot() {
         </div>
         {isLoading && (
           <div className="text-sm text-muted-foreground mt-2">
-            Sparky is thinking...
+            Sparky is analyzing your question and preparing detailed guidance...
           </div>
         )}
       </CardFooter>
