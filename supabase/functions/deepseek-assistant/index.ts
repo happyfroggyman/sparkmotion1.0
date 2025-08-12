@@ -61,7 +61,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "deepseek-chat",
         messages: [{ role: "user", content: effectivePrompt }],
-        max_tokens: 2000, // Increased from 500 to prevent truncation
+        max_tokens: 1000, // Increased from 500 to prevent truncation
         temperature: 0.7,
       }),
     });
