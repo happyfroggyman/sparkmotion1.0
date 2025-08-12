@@ -125,7 +125,7 @@ const Index = () => {
         </div>
 
         <div className="flex flex-col items-center text-center relative z-10">
-          <motion.div className="space-y-8 max-w-4xl mx-auto" variants={fadeInUp}>
+          <motion.div className="space-y-8 max-w-4xl mx-auto mt-16" variants={fadeInUp}>
             <h1 className="text-6xl md:text-7xl font-bold tracking-tight">
               <span className="block text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">
                 SPARK MOTION
