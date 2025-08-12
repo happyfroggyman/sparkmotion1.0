@@ -65,7 +65,7 @@ export function AIChatbot() {
           const welcomeMessage = {
             id: 'welcome-1',
             role: 'assistant' as const,
-            content: 'Hello! I\'m Sparky, your SparkMotion AI assistant. I provide step-by-step guidance for all dashboard features.\n\nTry asking:\n• "How do I schedule a class?"\n• "Where do I find the Retention Rate widget?"\n• "Help me with payroll management"\n• "How do I set up the POS system?"\n\nWhat would you like help with today?',
+            content: 'Hello! I\'m Sparky, your friendly SparkMotion AI assistant! 🔥 I\'m here to help you navigate and master all your gym management features.\n\nFeel free to chat with me casually or ask about specific features:\n\n💬 Try casual greetings like "How are you?" or "What\'s up?"\n📋 Ask feature questions like:\n• "How do I schedule a class?"\n• "Where do I find the Retention Rate widget?"\n• "Help me with payroll management"\n• "How do I set up the POS system?"\n\nWhat would you like to chat about today?',
             timestamp: new Date(),
           };
           
@@ -196,7 +196,7 @@ export function AIChatbot() {
           Sparky
         </CardTitle>
         <CardDescription>
-          Get detailed, step-by-step guidance for all SparkMotion features. I provide complete instructions with specific navigation paths and security warnings for sensitive actions.
+          Your friendly SparkMotion assistant! Chat casually or get detailed, step-by-step guidance for all features. I provide complete instructions with specific navigation paths and security warnings for sensitive actions.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4">
@@ -249,7 +249,7 @@ export function AIChatbot() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Try: 'How do I schedule a class?' or 'Where is the Retention Rate widget?' or 'Help me with payroll management'"
+            placeholder="Say hi or ask: 'How do I schedule a class?' or 'Where is the Retention Rate widget?' or 'Help me with payroll management'"
             className="min-h-10 flex-1 resize-none"
             disabled={isLoading}
             rows={2}
