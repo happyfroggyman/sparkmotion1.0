@@ -318,9 +318,6 @@ export function StaffScheduling() {
 
   return (
     <div className="space-y-6">
-      {/* Substitute Requests Section */}
-      <SubstituteRequestsManager />
-      
       {editingSchedule && (
         <StaffScheduleEditor
           schedule={editingSchedule}
@@ -446,6 +443,9 @@ export function StaffScheduling() {
           )}
         </div>
       </div>
+
+      {/* Substitute Requests Section - Moved below the schedule table */}
+      <SubstituteRequestsManager />
 
       {/* Enhanced Delete Confirmation Dialog */}
       <AlertDialog open={!!scheduleToDelete} onOpenChange={() => {

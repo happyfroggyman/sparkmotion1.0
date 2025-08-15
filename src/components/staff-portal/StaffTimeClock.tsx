@@ -384,6 +384,28 @@ export function StaffTimeClock() {
     retry: 1,
   });
 
+  // Substitute Requests Query - Fetch requests for current staff member's classes
+  const { data: substituteRequests, isLoading: substituteRequestsLoading } = useQuery({
+    queryKey: ['substitute-requests-staff', user?.id, profile?.gym_id],
+    queryFn: async () => {
+      if (!user?.id || !profile?.gym_id) return [];
+
+      const { data, error } = await supabase
+        .from('substitute_requests')
+        .select('*')
+        .eq('staff_id', user.id)
+        .eq('gym_id', profile.gym_id);
+
+      if (error) {
+        console.error('Error fetching substitute requests:', error);
+        return [];
+      }
+
+      return data || [];
+    },
+    enabled: !!user?.id && !!profile?.gym_id,
+  });
+
   // Instructor Name Query - only fetch when dialog is open
   const { data: instructorName, isLoading: instructorLoading } = useQuery({
     queryKey: ['instructor-name', selectedClass?.instructor],
@@ -399,6 +421,58 @@ export function StaffTimeClock() {
     enabled: !!selectedClass?.class_type_id,
     retry: 1,
   });
+
+  // Helper function to get substitute request status for a class
+  const getSubstituteRequestStatus = (classId: string) => {
+    if (!substituteRequests) return null;
+    
+    // Find the most recent request for this class
+    const classRequest = substituteRequests
+      .filter(req => req.class_id === classId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+    
+    return classRequest || null;
+  };
+
+  // Helper function to get button text and variant based on request status
+  const getButtonConfig = (classId: string) => {
+    const request = getSubstituteRequestStatus(classId);
+    
+    if (!request) {
+      return {
+        text: 'Request Substitute',
+        variant: 'outline' as const,
+        disabled: false,
+      };
+    }
+    
+    switch (request.status) {
+      case 'pending':
+        return {
+          text: 'Pending Substitute Approval',
+          variant: 'outline' as const,
+          disabled: true,
+        };
+      case 'approved':
+        return {
+          text: 'Substitute Approved',
+          variant: 'outline' as const,
+          disabled: true,
+        };
+      case 'denied':
+        return {
+          text: 'Request Substitute',
+          variant: 'outline' as const,
+          disabled: false,
+        };
+      default:
+        return {
+          text: 'Request Substitute',
+          variant: 'outline' as const,
+          disabled: false,
+        };
+    }
+  };
 
   if (scheduleError) {
     toast({
@@ -634,15 +708,36 @@ export function StaffTimeClock() {
                     <TableCell>{format(new Date(classItem.date), 'MMM d, yyyy')}</TableCell>
                     <TableCell>{classItem.enrolled_students} / {classItem.max_students}</TableCell>
                     <TableCell>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSubstituteRequestClass(classItem)}
-                        className="text-primary hover:text-primary-foreground"
-                      >
-                        <UserCheck className="h-4 w-4 mr-1" />
-                        Request Substitute
-                      </Button>
+                      {substituteRequestsLoading ? (
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span className="text-sm">Loading...</span>
+                        </div>
+                      ) : (
+                        (() => {
+                          const buttonConfig = getButtonConfig(classItem.id);
+                          const request = getSubstituteRequestStatus(classItem.id);
+                          
+                          return (
+                            <Button
+                              size="sm"
+                              variant={buttonConfig.variant}
+                              onClick={() => !buttonConfig.disabled && setSubstituteRequestClass(classItem)}
+                              disabled={buttonConfig.disabled}
+                              className={`${
+                                request?.status === 'pending' 
+                                  ? 'text-amber-600 hover:text-amber-700 border-amber-300' 
+                                  : request?.status === 'approved'
+                                    ? 'text-green-600 hover:text-green-700 border-green-300'
+                                    : 'text-primary hover:text-primary-foreground'
+                              }`}
+                            >
+                              <UserCheck className="h-4 w-4 mr-1" />
+                              {buttonConfig.text}
+                            </Button>
+                          );
+                        })()
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

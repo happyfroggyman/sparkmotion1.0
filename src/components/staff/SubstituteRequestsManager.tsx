@@ -224,6 +224,7 @@ export function SubstituteRequestsManager() {
                   <TableHead>Class</TableHead>
                   <TableHead>Date & Time</TableHead>
                   <TableHead>Requested Substitute</TableHead>
+                  <TableHead>Notes</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Submitted</TableHead>
                   <TableHead>Actions</TableHead>
@@ -252,6 +253,17 @@ export function SubstituteRequestsManager() {
                         `${request.requested_substitute.first_name} ${request.requested_substitute.last_name}`
                       ) : (
                         <span className="text-muted-foreground">No preference</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {request.notes ? (
+                        <div className="max-w-xs">
+                          <p className="text-sm truncate" title={request.notes}>
+                            {request.notes}
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">No notes</span>
                       )}
                     </TableCell>
                     <TableCell>
