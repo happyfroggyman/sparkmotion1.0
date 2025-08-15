@@ -37,10 +37,12 @@ import {
   MapPin,
   ClipboardList,
   Loader2,
-  UserCheck
+  UserCheck,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getStaffSchedule, StaffClass } from '@/utils/scheduleUtils';
+import { getStaffSchedule, StaffClass, getStaffWeeklySchedule, WeeklySchedule, StaffScheduleItem } from '@/utils/scheduleUtils';
 import { getInstructorName, getClassTypeName } from '@/utils/classDetailsUtils';
 import { SubstituteRequestDialog } from '@/components/staff/SubstituteRequestDialog';
 
@@ -64,11 +66,13 @@ export function StaffTimeClock() {
   const [clockInDialogOpen, setClockInDialogOpen] = useState(false);
   const [clockOutDialogOpen, setClockOutDialogOpen] = useState(false);
   const [selectedClass, setSelectedClass] = useState<StaffClass | null>(null);
+  const [selectedScheduleItem, setSelectedScheduleItem] = useState<StaffScheduleItem | null>(null);
   const [substituteRequestClass, setSubstituteRequestClass] = useState<StaffClass | null>(null);
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isFetchingLocation, setIsFetchingLocation] = useState(false);
   const [notes, setNotes] = useState('');
+  const [currentWeekOffset, setCurrentWeekOffset] = useState(0);
   
   const { user, profile, gymData } = useAuth();
   const { toast } = useToast();
@@ -376,10 +380,10 @@ export function StaffTimeClock() {
     return `${hours}h ${minutes}m`;
   };
 
-  // Staff Schedule Query
-  const { data: staffSchedule, isLoading: scheduleLoading, error: scheduleError } = useQuery({
-    queryKey: ['staff-schedule', user?.id],
-    queryFn: () => getStaffSchedule(user?.id || ''),
+  // Staff Weekly Schedule Query
+  const { data: weeklySchedule, isLoading: scheduleLoading, error: scheduleError } = useQuery({
+    queryKey: ['staff-weekly-schedule', user?.id, currentWeekOffset],
+    queryFn: () => getStaffWeeklySchedule(user?.id || '', currentWeekOffset),
     enabled: !!user?.id,
     retry: 1,
   });
@@ -666,13 +670,45 @@ export function StaffTimeClock() {
       {/* Staff Schedule Section */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-primary" />
-            My Schedule
-          </CardTitle>
-          <CardDescription>
-            View your assigned classes
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="h-5 w-5 text-primary" />
+                My Schedule
+              </CardTitle>
+              <CardDescription>
+                {weeklySchedule ? weeklySchedule.weekLabel : 'View your assigned classes'}
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentWeekOffset(prev => prev - 1)}
+                disabled={scheduleLoading}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentWeekOffset(0)}
+                disabled={scheduleLoading || currentWeekOffset === 0}
+              >
+                This Week
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentWeekOffset(prev => prev + 1)}
+                disabled={scheduleLoading}
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {scheduleLoading ? (
@@ -680,49 +716,64 @@ export function StaffTimeClock() {
               <Loader2 className="h-6 w-6 animate-spin mr-2" />
               <span>Loading schedule...</span>
             </div>
-          ) : staffSchedule && staffSchedule.length > 0 ? (
+          ) : weeklySchedule && weeklySchedule.scheduleItems.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Class Name</TableHead>
+                  <TableHead>Date</TableHead>
                   <TableHead>Day</TableHead>
                   <TableHead>Time</TableHead>
-                  <TableHead>Date</TableHead>
                   <TableHead>Enrolled / Max Students</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {staffSchedule.map((classItem) => (
-                  <TableRow key={classItem.id}>
+                {weeklySchedule.scheduleItems.map((scheduleItem) => (
+                  <TableRow key={scheduleItem.id}>
                     <TableCell 
                       className="font-medium cursor-pointer hover:text-primary"
-                      onClick={() => setSelectedClass(classItem)}
+                      onClick={() => setSelectedScheduleItem(scheduleItem)}
                     >
-                      {classItem.name}
+                      {scheduleItem.class_name || 'Unassigned'}
                     </TableCell>
-                    <TableCell>{classItem.day_of_week}</TableCell>
-                    <TableCell>
-                      {format(new Date(`2000-01-01T${classItem.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${classItem.end_time}`), 'h:mm a')}
+                    <TableCell className="font-medium">
+                      {format(new Date(scheduleItem.date), 'MMM d, yyyy')}
                     </TableCell>
-                    <TableCell>{format(new Date(classItem.date), 'MMM d, yyyy')}</TableCell>
-                    <TableCell>{classItem.enrolled_students} / {classItem.max_students}</TableCell>
                     <TableCell>
-                      {substituteRequestsLoading ? (
-                        <div className="flex items-center gap-2">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span className="text-sm">Loading...</span>
-                        </div>
-                      ) : (
+                      {format(new Date(scheduleItem.date), 'EEEE')}
+                    </TableCell>
+                    <TableCell>
+                      {format(new Date(`2000-01-01T${scheduleItem.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${scheduleItem.end_time}`), 'h:mm a')}
+                    </TableCell>
+                    <TableCell>
+                      {scheduleItem.class_id ? `${scheduleItem.enrolled_students || 0} / ${scheduleItem.max_students || 0}` : 'N/A'}
+                    </TableCell>
+                    <TableCell>
+                      {scheduleItem.class_id && !substituteRequestsLoading ? (
                         (() => {
-                          const buttonConfig = getButtonConfig(classItem.id);
-                          const request = getSubstituteRequestStatus(classItem.id);
+                          const buttonConfig = getButtonConfig(scheduleItem.class_id);
+                          const request = getSubstituteRequestStatus(scheduleItem.class_id);
                           
                           return (
                             <Button
                               size="sm"
                               variant={buttonConfig.variant}
-                              onClick={() => !buttonConfig.disabled && setSubstituteRequestClass(classItem)}
+                              onClick={() => !buttonConfig.disabled && scheduleItem.class_name && setSubstituteRequestClass({
+                                id: scheduleItem.class_id!,
+                                name: scheduleItem.class_name,
+                                gym_id: scheduleItem.gym_id,
+                                max_students: scheduleItem.max_students || 0,
+                                start_time: scheduleItem.start_time,
+                                end_time: scheduleItem.end_time,
+                                day_of_week: format(new Date(scheduleItem.date), 'EEEE'),
+                                date: scheduleItem.date,
+                                instructor: scheduleItem.staff_id,
+                                created_at: new Date().toISOString(),
+                                is_recurring: false,
+                                class_type_id: scheduleItem.class_type_id,
+                                enrolled_students: scheduleItem.enrolled_students || 0
+                              })}
                               disabled={buttonConfig.disabled}
                               className={`${
                                 request?.status === 'pending' 
@@ -737,7 +788,12 @@ export function StaffTimeClock() {
                             </Button>
                           );
                         })()
-                      )}
+                      ) : substituteRequestsLoading ? (
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span className="text-sm">Loading...</span>
+                        </div>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -746,59 +802,56 @@ export function StaffTimeClock() {
           ) : (
             <div className="text-center py-8 text-muted-foreground">
               <Calendar className="h-12 w-12 mx-auto mb-2 opacity-50" />
-              <p>No scheduled classes found.</p>
+              <p>No scheduled classes found for {weeklySchedule?.weekLabel.toLowerCase()}.</p>
               <p className="text-sm">Contact your administrator to get classes assigned.</p>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Class Details Dialog */}
-      <Dialog open={!!selectedClass} onOpenChange={() => setSelectedClass(null)}>
+      {/* Schedule Item Details Dialog */}
+      <Dialog open={!!selectedScheduleItem} onOpenChange={() => setSelectedScheduleItem(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Class Details</DialogTitle>
+            <DialogTitle>Schedule Details</DialogTitle>
             <DialogDescription>
-              View complete information about this class
+              View complete information about this scheduled class
             </DialogDescription>
           </DialogHeader>
-          {selectedClass && (
+          {selectedScheduleItem && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-4">
                 <div>
                   <Label className="text-sm font-medium text-muted-foreground">Class Name</Label>
-                  <p className="font-medium">{selectedClass.name}</p>
+                  <p className="font-medium">{selectedScheduleItem.class_name || 'Unassigned'}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Day of Week</Label>
-                  <p>{selectedClass.day_of_week}</p>
+                  <Label className="text-sm font-medium text-muted-foreground">Date</Label>
+                  <p>{format(new Date(selectedScheduleItem.date), 'EEEE, MMMM d, yyyy')}</p>
                 </div>
                 <div>
                   <Label className="text-sm font-medium text-muted-foreground">Time</Label>
                   <p>
-                    {format(new Date(`2000-01-01T${selectedClass.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${selectedClass.end_time}`), 'h:mm a')}
+                    {format(new Date(`2000-01-01T${selectedScheduleItem.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${selectedScheduleItem.end_time}`), 'h:mm a')}
                   </p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Date</Label>
-                  <p>{format(new Date(selectedClass.date), 'EEEE, MMMM d, yyyy')}</p>
-                </div>
-                <div>
                   <Label className="text-sm font-medium text-muted-foreground">Enrollment</Label>
-                  <p>{selectedClass.enrolled_students} / {selectedClass.max_students} students</p>
+                  <p>
+                    {selectedScheduleItem.class_id 
+                      ? `${selectedScheduleItem.enrolled_students || 0} / ${selectedScheduleItem.max_students || 0} students`
+                      : 'Not applicable'}
+                  </p>
                 </div>
               </div>
               <div className="space-y-4">
                 <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Instructor</Label>
-                  {instructorLoading ? (
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      <span className="text-sm">Loading...</span>
-                    </div>
-                  ) : (
-                    <p>{instructorName || 'Not assigned'}</p>
-                  )}
+                  <Label className="text-sm font-medium text-muted-foreground">Schedule Type</Label>
+                  <p>{selectedScheduleItem.class_id ? 'Class Assignment' : 'Open Schedule'}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-muted-foreground">Day of Week</Label>
+                  <p>{format(new Date(selectedScheduleItem.date), 'EEEE')}</p>
                 </div>
                 <div>
                   <Label className="text-sm font-medium text-muted-foreground">Class Type</Label>
@@ -807,25 +860,25 @@ export function StaffTimeClock() {
                       <Loader2 className="h-3 w-3 animate-spin" />
                       <span className="text-sm">Loading...</span>
                     </div>
-                  ) : selectedClass.class_type_id ? (
+                  ) : selectedScheduleItem.class_type_id ? (
                     <p>{classTypeName || 'Unknown class type'}</p>
                   ) : (
                     <p>Not specified</p>
                   )}
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Recurring Class</Label>
-                  <p>{selectedClass.is_recurring ? 'Yes' : 'No'}</p>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Created</Label>
-                  <p>{format(new Date(selectedClass.created_at), 'MMM d, yyyy h:mm a')}</p>
+                  <Label className="text-sm font-medium text-muted-foreground">Status</Label>
+                  <p className="flex items-center gap-2">
+                    <Badge variant={selectedScheduleItem.class_id ? "default" : "secondary"}>
+                      {selectedScheduleItem.class_id ? "Assigned" : "Available"}
+                    </Badge>
+                  </p>
                 </div>
               </div>
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSelectedClass(null)}>
+            <Button variant="outline" onClick={() => setSelectedScheduleItem(null)}>
               Close
             </Button>
           </DialogFooter>
