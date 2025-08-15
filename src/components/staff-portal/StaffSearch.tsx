@@ -47,17 +47,14 @@ export function StaffSearch() {
   const { profile } = useAuth();
   const gymId = profile?.gym_id;
   
-  // Fetch students with profile pictures
+  // Fetch students
   const { data: students, isLoading: studentsLoading, error: studentsError } = useQuery({
     queryKey: ['search-students', gymId],
     queryFn: async () => {
       console.log('Fetching students for gym_id:', gymId);
       const { data, error } = await supabase
         .from('students')
-        .select(`
-          *,
-          profiles(avatar_url)
-        `)
+        .select('*')
         .eq('gym_id', gymId)
         .order('last_name');
         
@@ -314,7 +311,7 @@ export function StaffSearch() {
               <div className="flex items-start gap-4">
                 <Avatar className="h-16 w-16">
                   <AvatarImage 
-                    src={selectedStudent.profiles?.avatar_url || selectedStudent.avatar_url} 
+                    src={selectedStudent.avatar_url} 
                     alt={`${selectedStudent.first_name} ${selectedStudent.last_name}`}
                   />
                   <AvatarFallback>
@@ -579,7 +576,7 @@ function SearchStudentCard({ student, onClick }: { student: any; onClick: () => 
       <CardContent className="p-4 flex items-center gap-4">
         <Avatar className="h-10 w-10">
           <AvatarImage 
-            src={student.profiles?.avatar_url || student.avatar_url} 
+            src={student.avatar_url} 
             alt={`${student.first_name} ${student.last_name}`}
           />
           <AvatarFallback>{student.first_name[0]}{student.last_name[0]}</AvatarFallback>
