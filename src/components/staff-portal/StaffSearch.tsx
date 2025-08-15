@@ -559,11 +559,7 @@ function SearchStudentCard({ student, onClick }: { student: any; onClick: () => 
         </div>
         
         <div className="flex gap-2">
-          {student.medical_info && (
-            <Badge variant="outline" className="bg-red-50 text-red-700">
-              <AlertTriangle className="h-3 w-3 mr-1" /> Medical
-            </Badge>
-          )}
+          {/* Medical badge removed as requested */}
         </div>
       </CardContent>
     </Card>
