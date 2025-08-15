@@ -48,9 +48,10 @@ export function StaffSearch() {
   const gymId = profile?.gym_id;
   
   // Fetch students with profile pictures
-  const { data: students, isLoading: studentsLoading } = useQuery({
+  const { data: students, isLoading: studentsLoading, error: studentsError } = useQuery({
     queryKey: ['search-students', gymId],
     queryFn: async () => {
+      console.log('Fetching students for gym_id:', gymId);
       const { data, error } = await supabase
         .from('students')
         .select(`
@@ -60,10 +61,15 @@ export function StaffSearch() {
         .eq('gym_id', gymId)
         .order('last_name');
         
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching students:', error);
+        throw error;
+      }
+      console.log('Students fetched:', data?.length || 0);
       return data;
     },
-    enabled: searchType === 'students' && !!gymId
+    enabled: searchType === 'students' && !!gymId,
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
   
   // Fetch classes
@@ -178,7 +184,19 @@ export function StaffSearch() {
             <ScrollArea className="h-[400px]">
               {searchType === 'students' && (
                 <div className="space-y-2">
-                  {filteredStudents && filteredStudents.length > 0 ? (
+                  {studentsLoading ? (
+                    <div className="text-center py-10">
+                      <div className="text-sm text-muted-foreground">Loading students...</div>
+                    </div>
+                  ) : studentsError ? (
+                    <div className="flex flex-col items-center justify-center py-10 text-center">
+                      <AlertTriangle className="h-10 w-10 text-red-500 mb-4" />
+                      <h3 className="text-lg font-medium mb-2 text-red-600">Error Loading Students</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Unable to load students. Please try again.
+                      </p>
+                    </div>
+                  ) : filteredStudents && filteredStudents.length > 0 ? (
                     filteredStudents.map(student => (
                       <SearchStudentCard 
                         key={student.id} 
@@ -189,9 +207,16 @@ export function StaffSearch() {
                   ) : (
                     <div className="flex flex-col items-center justify-center py-10 text-center">
                       <User className="h-10 w-10 text-muted-foreground mb-4" />
-                      <h3 className="text-lg font-medium mb-2">No Students Found</h3>
+                      <h3 className="text-lg font-medium mb-2">
+                        {students && students.length === 0 ? "No Students Found in Your Gym" : "No Students Match Your Search"}
+                      </h3>
                       <p className="text-sm text-muted-foreground">
-                        {searchQuery ? "Try adjusting your search term" : "Enter a search term to find students"}
+                        {students && students.length === 0 
+                          ? "No students have been added to your gym yet." 
+                          : searchQuery 
+                          ? "Try adjusting your search term" 
+                          : "Enter a search term to find students"
+                        }
                       </p>
                     </div>
                   )}
