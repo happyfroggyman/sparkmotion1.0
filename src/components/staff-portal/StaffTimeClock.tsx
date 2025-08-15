@@ -36,11 +36,13 @@ import {
   AlertTriangle, 
   MapPin,
   ClipboardList,
-  Loader2
+  Loader2,
+  UserCheck
 } from 'lucide-react';
-  import { useAuth } from '@/contexts/AuthContext';
-  import { getStaffSchedule, StaffClass } from '@/utils/scheduleUtils';
-  import { getInstructorName, getClassTypeName } from '@/utils/classDetailsUtils';
+import { useAuth } from '@/contexts/AuthContext';
+import { getStaffSchedule, StaffClass } from '@/utils/scheduleUtils';
+import { getInstructorName, getClassTypeName } from '@/utils/classDetailsUtils';
+import { SubstituteRequestDialog } from '@/components/staff/SubstituteRequestDialog';
 
 // Define the time clock entry type explicitly
 type TimeClockEntry = {
@@ -62,6 +64,7 @@ export function StaffTimeClock() {
   const [clockInDialogOpen, setClockInDialogOpen] = useState(false);
   const [clockOutDialogOpen, setClockOutDialogOpen] = useState(false);
   const [selectedClass, setSelectedClass] = useState<StaffClass | null>(null);
+  const [substituteRequestClass, setSubstituteRequestClass] = useState<StaffClass | null>(null);
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isFetchingLocation, setIsFetchingLocation] = useState(false);
@@ -612,22 +615,35 @@ export function StaffTimeClock() {
                   <TableHead>Time</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Enrolled / Max Students</TableHead>
+                  <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {staffSchedule.map((classItem) => (
-                  <TableRow 
-                    key={classItem.id} 
-                    onClick={() => setSelectedClass(classItem)}
-                    className="cursor-pointer hover:bg-muted"
-                  >
-                    <TableCell className="font-medium">{classItem.name}</TableCell>
+                  <TableRow key={classItem.id}>
+                    <TableCell 
+                      className="font-medium cursor-pointer hover:text-primary"
+                      onClick={() => setSelectedClass(classItem)}
+                    >
+                      {classItem.name}
+                    </TableCell>
                     <TableCell>{classItem.day_of_week}</TableCell>
                     <TableCell>
                       {format(new Date(`2000-01-01T${classItem.start_time}`), 'h:mm a')} - {format(new Date(`2000-01-01T${classItem.end_time}`), 'h:mm a')}
                     </TableCell>
                     <TableCell>{format(new Date(classItem.date), 'MMM d, yyyy')}</TableCell>
                     <TableCell>{classItem.enrolled_students} / {classItem.max_students}</TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSubstituteRequestClass(classItem)}
+                        className="text-primary hover:text-primary-foreground"
+                      >
+                        <UserCheck className="h-4 w-4 mr-1" />
+                        Request Substitute
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -825,6 +841,15 @@ export function StaffTimeClock() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Substitute Request Dialog */}
+      {substituteRequestClass && (
+        <SubstituteRequestDialog
+          classItem={substituteRequestClass}
+          isOpen={!!substituteRequestClass}
+          onClose={() => setSubstituteRequestClass(null)}
+        />
+      )}
     </div>
   );
 }

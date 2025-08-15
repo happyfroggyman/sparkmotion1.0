@@ -7,7 +7,7 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instanciate createClient with right options
+  // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "12.2.3 (519615d)"
@@ -1591,6 +1591,39 @@ export type Database = {
           },
         ]
       }
+      substitute_requests: {
+        Row: {
+          class_id: string
+          created_at: string | null
+          gym_id: string
+          id: string
+          notes: string | null
+          requested_substitute_id: string | null
+          staff_id: string
+          status: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string | null
+          gym_id: string
+          id?: string
+          notes?: string | null
+          requested_substitute_id?: string | null
+          staff_id: string
+          status?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string | null
+          gym_id?: string
+          id?: string
+          notes?: string | null
+          requested_substitute_id?: string | null
+          staff_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       time_clock_entries: {
         Row: {
           clock_in: string
@@ -1749,7 +1782,7 @@ export type Database = {
         Returns: undefined
       }
       generate_event_instances: {
-        Args: { start_date_param: string; end_date_param: string }
+        Args: { end_date_param: string; start_date_param: string }
         Returns: number
       }
       generate_unique_code: {
@@ -1777,7 +1810,7 @@ export type Database = {
         Returns: number
       }
       user_id_is_group_member: {
-        Args: { user_uuid: string; group_uuid: string }
+        Args: { group_uuid: string; user_uuid: string }
         Returns: boolean
       }
       user_is_admin: {
