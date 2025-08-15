@@ -37,6 +37,8 @@ interface Schedule {
   day_of_week: number;
   start_time: string;
   end_time: string;
+  class_id?: string;
+  gym_id?: string;
 }
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -149,7 +151,9 @@ export function StaffScheduling() {
       start_date: format(day, 'yyyy-MM-dd'),
       day_of_week: dayOfWeek,
       start_time: '09:00:00',
-      end_time: '10:00:00'
+      end_time: '10:00:00',
+      class_id: '',
+      gym_id: profile?.gym_id
     };
     setEditingSchedule(newSchedule);
   };
@@ -172,7 +176,8 @@ export function StaffScheduling() {
             day_of_week: schedule.day_of_week,
             start_time: schedule.start_time,
             end_time: schedule.end_time,
-            start_date: schedule.start_date
+            start_date: schedule.start_date,
+            class_id: schedule.class_id || null
           })
           .eq('id', schedule.id);
           
@@ -192,7 +197,9 @@ export function StaffScheduling() {
             start_date: schedule.start_date,
             day_of_week: schedule.day_of_week,
             start_time: schedule.start_time,
-            end_time: schedule.end_time
+            end_time: schedule.end_time,
+            gym_id: profile?.gym_id,
+            class_id: schedule.class_id || null
           });
           
         if (error) throw error;

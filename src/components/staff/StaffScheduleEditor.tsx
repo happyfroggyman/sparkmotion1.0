@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { useQuery } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 
 type Schedule = {
@@ -18,6 +20,8 @@ type Schedule = {
   day_of_week: number;
   start_time: string;
   end_time: string;
+  class_id?: string;
+  gym_id?: string;
 };
 
 const daysOfWeek = [
@@ -43,6 +47,31 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
   const [error, setError] = useState<string>('');
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
+  const { profile } = useAuth();
+
+  // Fetch classes for the gym
+  const { data: classes, isLoading: classesLoading } = useQuery({
+    queryKey: ['gym-classes', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      const { data, error } = await supabase
+        .from('classes')
+        .select('id, name, start_time, end_time')
+        .eq('gym_id', profile.gym_id)
+        .order('name');
+        
+      if (error) {
+        console.error('Error fetching classes:', error);
+        throw error;
+      }
+      
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+  });
   
   const handleInputChange = (field: keyof Schedule, value: string | number) => {
     setEditedSchedule(prev => ({ ...prev, [field]: value }));
@@ -149,6 +178,29 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
               </Select>
             </div>
             
+            <div className="space-y-2">
+              <Label htmlFor="class_id">Class Assignment (Optional)</Label>
+              <Select 
+                value={editedSchedule.class_id || ''} 
+                onValueChange={(value) => handleInputChange('class_id', value || '')}
+                disabled={classesLoading}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a class (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="">No class assignment</SelectItem>
+                    {classes?.map((classItem) => (
+                      <SelectItem key={classItem.id} value={classItem.id}>
+                        {classItem.name} ({classItem.start_time} - {classItem.end_time})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="start_time">Start Time</Label>

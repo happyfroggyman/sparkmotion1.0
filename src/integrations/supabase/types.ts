@@ -1407,36 +1407,57 @@ export type Database = {
       }
       staff_schedules: {
         Row: {
+          class_id: string | null
           created_at: string
           date: string
           day_of_week: number
           end_time: string
+          gym_id: string
           id: string
           staff_id: string
           start_date: string
           start_time: string
         }
         Insert: {
+          class_id?: string | null
           created_at?: string
           date: string
           day_of_week?: number
           end_time?: string
+          gym_id: string
           id?: string
           staff_id: string
           start_date?: string
           start_time?: string
         }
         Update: {
+          class_id?: string | null
           created_at?: string
           date?: string
           day_of_week?: number
           end_time?: string
+          gym_id?: string
           id?: string
           staff_id?: string
           start_date?: string
           start_time?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "staff_schedules_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_schedules_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       student_skills: {
         Row: {

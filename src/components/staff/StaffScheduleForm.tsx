@@ -18,7 +18,8 @@ const scheduleFormSchema = z.object({
   day_of_week: z.number().min(0).max(6, 'Please select a day of week'),
   start_time: z.string().min(1, 'Please enter start time'),
   end_time: z.string().min(1, 'Please enter end time'),
-  weeks: z.number().min(1).max(52).default(4)
+  weeks: z.number().min(1).max(52).default(4),
+  class_id: z.string().optional()
 }).refine((data) => {
   if (data.start_time && data.end_time) {
     const start = new Date(`1970-01-01T${data.start_time}:00`);
@@ -55,7 +56,8 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
       day_of_week: 1,
       start_time: '09:00',
       end_time: '10:00',
-      weeks: 4
+      weeks: 4,
+      class_id: ''
     }
   });
 
@@ -82,6 +84,33 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
       }
       
       console.log('Staff members fetched:', data);
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Fetch classes for the gym
+  const { data: classes, isLoading: classesLoading } = useQuery({
+    queryKey: ['gym-classes', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) {
+        throw new Error('Gym ID not found');
+      }
+
+      console.log('Fetching classes for gym_id:', profile.gym_id);
+
+      const { data, error } = await supabase
+        .from('classes')
+        .select('id, name, start_time, end_time')
+        .eq('gym_id', profile.gym_id)
+        .order('name');
+        
+      if (error) {
+        console.error('Error fetching classes:', error);
+        throw error;
+      }
+      
+      console.log('Classes fetched:', data);
       return data;
     },
     enabled: !!profile?.gym_id,
@@ -121,7 +150,9 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
           start_date: scheduleDate.toISOString().split('T')[0],
           day_of_week: values.day_of_week,
           start_time: values.start_time,
-          end_time: values.end_time
+          end_time: values.end_time,
+          gym_id: profile.gym_id,
+          class_id: values.class_id || null
         });
       }
 
@@ -205,6 +236,26 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
             )}
           </div>
 
+          <div className="space-y-2">
+            <Label htmlFor="class_id">Class Assignment (Optional)</Label>
+            <Select value={form.watch('class_id') || ''} onValueChange={(value) => form.setValue('class_id', value || '')}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a class (optional)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">No class assignment</SelectItem>
+                {classes?.map((classItem) => (
+                  <SelectItem key={classItem.id} value={classItem.id}>
+                    {classItem.name} ({classItem.start_time} - {classItem.end_time})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {form.formState.errors.class_id && (
+              <p className="text-sm text-red-500">{form.formState.errors.class_id.message}</p>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="start_time">Start Time</Label>
@@ -248,7 +299,7 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
             </p>
           </div>
 
-          <Button type="submit" disabled={isSubmitting || staffLoading} className="w-full">
+          <Button type="submit" disabled={isSubmitting || staffLoading || classesLoading} className="w-full">
             {isSubmitting ? 'Creating Schedule...' : 'Create Schedule'}
           </Button>
         </form>
