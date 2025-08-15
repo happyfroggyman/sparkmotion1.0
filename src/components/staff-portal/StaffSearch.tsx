@@ -36,6 +36,7 @@ import { Class } from '@/types/Class';
 import { Camp, Event } from '@/types/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { StudentDetailsDialog } from '@/components/students/StudentDetailsDialog';
+import { AttendanceDialog } from '@/components/staff-portal/AttendanceDialog';
 import { getInstructorName } from '@/utils/classDetailsUtils';
 
 export function StaffSearch() {
@@ -47,6 +48,8 @@ export function StaffSearch() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showFullProfile, setShowFullProfile] = useState(false);
   const [fullProfileStudent, setFullProfileStudent] = useState<any | null>(null);
+  const [showAttendance, setShowAttendance] = useState(false);
+  const [attendanceStudent, setAttendanceStudent] = useState<any | null>(null);
   const { profile } = useAuth();
   const gymId = profile?.gym_id;
   
@@ -411,7 +414,15 @@ export function StaffSearch() {
                 </Button>
                 
                 <div className="flex gap-2">
-                  <Button variant="outline" className="gap-2">
+                  <Button 
+                    variant="outline" 
+                    className="gap-2"
+                    onClick={() => {
+                      setAttendanceStudent(selectedStudent);
+                      setShowAttendance(true);
+                      setSelectedStudent(null); // Close current dialog
+                    }}
+                  >
                     <Calendar className="h-4 w-4" />
                     Attendance
                   </Button>
@@ -585,6 +596,16 @@ export function StaffSearch() {
         onClose={() => {
           setShowFullProfile(false);
           setFullProfileStudent(null);
+        }}
+      />
+      
+      {/* Attendance Dialog */}
+      <AttendanceDialog
+        student={attendanceStudent}
+        isOpen={showAttendance}
+        onClose={() => {
+          setShowAttendance(false);
+          setAttendanceStudent(null);
         }}
       />
     </div>
