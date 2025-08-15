@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { getInstructorName } from '@/utils/classDetailsUtils';
 
 interface AttendanceDialogProps {
   student: any | null;
@@ -22,6 +23,7 @@ interface AttendanceDialogProps {
 export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogProps) {
   const [selectedDate, setSelectedDate] = useState<Date>();
   const [selectedClassId, setSelectedClassId] = useState<string>('');
+  const [instructorNames, setInstructorNames] = useState<Record<string, string>>({});
   const { toast } = useToast();
   const { profile } = useAuth();
   const queryClient = useQueryClient();
@@ -138,6 +140,35 @@ export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogP
     },
   });
 
+  // Fetch instructor names when enrollments are loaded
+  useEffect(() => {
+    const fetchInstructorNames = async () => {
+      if (!enrollments || enrollments.length === 0) return;
+
+      const instructorIds = enrollments
+        .map(enrollment => enrollment.classes?.instructor)
+        .filter(instructorId => instructorId && !instructorNames[instructorId]);
+
+      if (instructorIds.length === 0) return;
+
+      const names: Record<string, string> = { ...instructorNames };
+      
+      for (const instructorId of instructorIds) {
+        try {
+          const name = await getInstructorName(instructorId);
+          names[instructorId] = name;
+        } catch (error) {
+          console.error('Error fetching instructor name:', error);
+          names[instructorId] = 'Unknown Instructor';
+        }
+      }
+
+      setInstructorNames(names);
+    };
+
+    fetchInstructorNames();
+  }, [enrollments, instructorNames]);
+
   const handleMarkAttendance = (status: 'present' | 'absent') => {
     if (!selectedDate || !selectedClassId) {
       toast({
@@ -200,16 +231,20 @@ export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogP
               <div className="space-y-2">
                 <label className="text-sm font-medium">Class</label>
                 <select
-                  className="border rounded-md px-3 py-2 w-[200px]"
+                  className="border rounded-md px-3 py-2 w-[300px]"
                   value={selectedClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
                 >
                   <option value="">Select a class</option>
-                  {enrollments?.map((enrollment: any) => (
-                    <option key={enrollment.classes.id} value={enrollment.classes.id}>
-                      {enrollment.classes.name} - {enrollment.classes.instructor}
-                    </option>
-                  ))}
+                  {enrollments?.map((enrollment: any) => {
+                    const instructorName = instructorNames[enrollment.classes.instructor] || enrollment.classes.instructor || 'Unknown Instructor';
+                    const classTime = enrollment.classes.start_time ? format(new Date(`1970-01-01T${enrollment.classes.start_time}`), 'HH:mm') : '';
+                    return (
+                      <option key={enrollment.classes.id} value={enrollment.classes.id}>
+                        {enrollment.classes.name} - Instructor: {instructorName}{classTime && ` - ${classTime}`}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
