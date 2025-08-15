@@ -57,7 +57,7 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
       start_time: '09:00',
       end_time: '10:00',
       weeks: 4,
-      class_id: ''
+      class_id: undefined
     }
   });
 
@@ -238,12 +238,11 @@ export function StaffScheduleForm({ onScheduleCreated }: { onScheduleCreated?: (
 
           <div className="space-y-2">
             <Label htmlFor="class_id">Class Assignment (Optional)</Label>
-            <Select value={form.watch('class_id') || ''} onValueChange={(value) => form.setValue('class_id', value || '')}>
+            <Select value={form.watch('class_id') || undefined} onValueChange={(value) => form.setValue('class_id', value || undefined)}>
               <SelectTrigger>
-                <SelectValue placeholder="Select a class (optional)" />
+                <SelectValue placeholder="No class assignment" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No class assignment</SelectItem>
                 {classes?.map((classItem) => (
                   <SelectItem key={classItem.id} value={classItem.id}>
                     {classItem.name} ({classItem.start_time} - {classItem.end_time})
