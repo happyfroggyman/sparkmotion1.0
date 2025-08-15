@@ -418,11 +418,11 @@ export function StaffTimeClock() {
     retry: 1,
   });
 
-  // Class Type Name Query - only fetch when dialog is open
+  // Class Type Name Query - only fetch when schedule dialog is open
   const { data: classTypeName, isLoading: classTypeLoading } = useQuery({
-    queryKey: ['class-type-name', selectedClass?.class_type_id],
-    queryFn: () => getClassTypeName(selectedClass?.class_type_id || ''),
-    enabled: !!selectedClass?.class_type_id,
+    queryKey: ['class-type-name', selectedScheduleItem?.class_type_id],
+    queryFn: () => getClassTypeName(selectedScheduleItem?.class_type_id || ''),
+    enabled: !!selectedScheduleItem?.class_type_id,
     retry: 1,
   });
 
