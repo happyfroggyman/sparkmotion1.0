@@ -257,8 +257,8 @@ export function SubstituteRequestsManager() {
                     </TableCell>
                     <TableCell>
                       {request.notes ? (
-                        <div className="max-w-xs">
-                          <p className="text-sm truncate" title={request.notes}>
+                        <div className="max-w-md">
+                          <p className="text-sm whitespace-pre-wrap break-words">
                             {request.notes}
                           </p>
                         </div>
