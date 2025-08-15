@@ -47,13 +47,16 @@ export function StaffSearch() {
   const { profile } = useAuth();
   const gymId = profile?.gym_id;
   
-  // Fetch students
+  // Fetch students with profile pictures
   const { data: students, isLoading: studentsLoading } = useQuery({
     queryKey: ['search-students', gymId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('students')
-        .select('*')
+        .select(`
+          *,
+          profiles(avatar_url)
+        `)
         .eq('gym_id', gymId)
         .order('last_name');
         
@@ -546,6 +549,10 @@ function SearchStudentCard({ student, onClick }: { student: any; onClick: () => 
     <Card className="hover:bg-accent transition-colors cursor-pointer" onClick={onClick}>
       <CardContent className="p-4 flex items-center gap-4">
         <Avatar className="h-10 w-10">
+          <AvatarImage 
+            src={student.profiles?.avatar_url || student.avatar_url} 
+            alt={`${student.first_name} ${student.last_name}`}
+          />
           <AvatarFallback>{student.first_name[0]}{student.last_name[0]}</AvatarFallback>
         </Avatar>
         
