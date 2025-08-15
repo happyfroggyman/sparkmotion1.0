@@ -322,17 +322,20 @@ export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogP
               </div>
             ) : enrollments?.length ? (
               <div className="grid gap-2">
-                {enrollments.map((enrollment: any) => (
-                  <div key={enrollment.id} className="border rounded-md p-3">
-                    <div className="font-medium">{enrollment.classes.name}</div>
-                    <div className="text-sm text-muted-foreground">
-                      Instructor: {enrollment.classes.instructor}
+                {enrollments.map((enrollment: any) => {
+                  const instructorName = instructorNames[enrollment.classes.instructor] || enrollment.classes.instructor || 'Unassigned';
+                  return (
+                    <div key={enrollment.id} className="border rounded-md p-3">
+                      <div className="font-medium">{enrollment.classes.name}</div>
+                      <div className="text-sm text-muted-foreground">
+                        Instructor: {instructorName}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        Time: {enrollment.classes.start_time} - {enrollment.classes.end_time}
+                      </div>
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      Time: {enrollment.classes.start_time} - {enrollment.classes.end_time}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="text-center py-4 text-muted-foreground">
