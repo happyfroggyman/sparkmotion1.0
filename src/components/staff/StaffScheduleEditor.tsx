@@ -73,7 +73,7 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
     enabled: !!profile?.gym_id,
   });
   
-  const handleInputChange = (field: keyof Schedule, value: string | number) => {
+  const handleInputChange = (field: keyof Schedule, value: string | number | undefined) => {
     setEditedSchedule(prev => ({ ...prev, [field]: value }));
     setError(''); // Clear error when user makes changes
   };
@@ -181,16 +181,15 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
             <div className="space-y-2">
               <Label htmlFor="class_id">Class Assignment (Optional)</Label>
               <Select 
-                value={editedSchedule.class_id || ''} 
-                onValueChange={(value) => handleInputChange('class_id', value || '')}
+                value={editedSchedule.class_id || undefined} 
+                onValueChange={(value) => handleInputChange('class_id', value || undefined)}
                 disabled={classesLoading}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a class (optional)" />
+                  <SelectValue placeholder="No class assignment" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="">No class assignment</SelectItem>
                     {classes?.map((classItem) => (
                       <SelectItem key={classItem.id} value={classItem.id}>
                         {classItem.name} ({classItem.start_time} - {classItem.end_time})

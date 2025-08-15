@@ -152,7 +152,7 @@ export function StaffScheduling() {
       day_of_week: dayOfWeek,
       start_time: '09:00:00',
       end_time: '10:00:00',
-      class_id: '',
+      class_id: undefined,
       gym_id: profile?.gym_id
     };
     setEditingSchedule(newSchedule);
