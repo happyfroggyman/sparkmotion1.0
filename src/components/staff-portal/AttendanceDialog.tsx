@@ -69,7 +69,7 @@ export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogP
           classes:class_id (
             id,
             name,
-            users:instructor_id (
+            users:instructor (
               id,
               first_name,
               last_name

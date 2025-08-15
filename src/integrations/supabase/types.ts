@@ -263,7 +263,7 @@ export type Database = {
           end_time: string
           gym_id: string
           id: string
-          instructor: string
+          instructor: string | null
           is_recurring: boolean | null
           max_students: number
           name: string
@@ -277,7 +277,7 @@ export type Database = {
           end_time: string
           gym_id: string
           id?: string
-          instructor: string
+          instructor?: string | null
           is_recurring?: boolean | null
           max_students?: number
           name: string
@@ -291,7 +291,7 @@ export type Database = {
           end_time?: string
           gym_id?: string
           id?: string
-          instructor?: string
+          instructor?: string | null
           is_recurring?: boolean | null
           max_students?: number
           name?: string
@@ -310,6 +310,13 @@ export type Database = {
             columns: ["gym_id"]
             isOneToOne: false
             referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_classes_instructor_id"
+            columns: ["instructor"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
