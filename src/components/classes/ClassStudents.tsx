@@ -4,7 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Edit } from 'lucide-react';
+import { EditClassDialog } from './EditClassDialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { Class } from '@/types/Class';
@@ -32,6 +33,7 @@ const ClassStudents = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [instructor, setInstructor] = useState<Instructor | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -161,6 +163,53 @@ const ClassStudents = () => {
     navigate(-1); // Navigate back to previous page
   };
 
+  // Handle opening edit dialog
+  const handleEditClass = () => {
+    setEditDialogOpen(true);
+  };
+
+  // Handle successful edit to refresh data
+  const handleEditSuccess = () => {
+    // Refetch class details
+    if (classId) {
+      const fetchClassDetails = async () => {
+        try {
+          // Fetch class details
+          const { data: classData, error: classError } = await supabase
+            .from('classes')
+            .select('*, class_types(name)')
+            .eq('id', classId)
+            .single();
+
+          if (!classError && classData) {
+            setClassDetails(classData as Class);
+
+            // Fetch instructor information if changed
+            if (classData.instructor) {
+              const { data: instructorData, error: instructorError } = await supabase
+                .from('users')
+                .select('id, first_name, last_name')
+                .eq('id', classData.instructor)
+                .single();
+
+              if (!instructorError && instructorData) {
+                setInstructor(instructorData);
+              } else {
+                setInstructor(null);
+              }
+            } else {
+              setInstructor(null);
+            }
+          }
+        } catch (error) {
+          console.error('Error refreshing class details:', error);
+        }
+      };
+
+      fetchClassDetails();
+    }
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -206,10 +255,16 @@ const ClassStudents = () => {
       <div className="flex flex-col space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold">Class Details</h1>
-          <Button variant="outline" onClick={handleGoBack}>
-            <ChevronLeft className="h-4 w-4 mr-2" />
-            Back
-          </Button>
+          <div className="flex items-center space-x-2">
+            <Button onClick={handleEditClass}>
+              <Edit className="h-4 w-4 mr-2" />
+              Edit Class
+            </Button>
+            <Button variant="outline" onClick={handleGoBack}>
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+          </div>
         </div>
 
         <Card>
@@ -302,6 +357,14 @@ const ClassStudents = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Edit Class Dialog */}
+      <EditClassDialog
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        classData={classDetails}
+        onSuccess={handleEditSuccess}
+      />
     </DashboardLayout>
   );
 };

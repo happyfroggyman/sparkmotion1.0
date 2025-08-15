@@ -1,0 +1,286 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Class } from '@/types/Class';
+
+interface EditClassDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  classData: Class | null;
+  onSuccess: () => void;
+}
+
+interface Staff {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
+const DAYS_OF_WEEK = [
+  'Monday',
+  'Tuesday',
+  'Wednesday', 
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday'
+];
+
+export const EditClassDialog: React.FC<EditClassDialogProps> = ({
+  open,
+  onOpenChange,
+  classData,
+  onSuccess,
+}) => {
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const [formData, setFormData] = useState({
+    name: '',
+    start_time: '',
+    end_time: '',
+    day_of_week: '',
+    instructor_id: '',
+    max_students: 10,
+  });
+  const [loading, setLoading] = useState(false);
+
+  // Fetch staff members (instructors) for the gym
+  const { data: staff, isLoading: staffLoading } = useQuery({
+    queryKey: ['staff', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return [];
+      
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, first_name, last_name')
+        .eq('gym_id', profile.gym_id)
+        .in('role', ['admin', 'staff']);
+        
+      if (error) throw error;
+      return data as Staff[];
+    },
+    enabled: !!profile?.gym_id && open,
+  });
+
+  // Update form data when classData changes
+  useEffect(() => {
+    if (classData) {
+      setFormData({
+        name: classData.name || '',
+        start_time: classData.start_time || '',
+        end_time: classData.end_time || '',
+        day_of_week: classData.day_of_week || '',
+        instructor_id: classData.instructor || '',
+        max_students: classData.max_students || 10,
+      });
+    }
+  }, [classData]);
+
+  const handleInputChange = (field: string, value: string | number) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleSubmit = async () => {
+    if (!classData?.id) {
+      toast({
+        title: 'Error',
+        description: 'No class selected for editing',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!formData.name.trim() || !formData.start_time || !formData.end_time) {
+      toast({
+        title: 'Error',
+        description: 'Please fill in all required fields',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from('classes')
+        .update({
+          name: formData.name.trim(),
+          start_time: formData.start_time,
+          end_time: formData.end_time,
+          day_of_week: formData.day_of_week || null,
+          instructor: formData.instructor_id || null,
+          max_students: formData.max_students,
+        })
+        .eq('id', classData.id)
+        .eq('gym_id', profile?.gym_id); // Ensure user can only update classes in their gym
+
+      if (error) throw error;
+
+      toast({
+        title: 'Success',
+        description: 'Class updated successfully',
+      });
+
+      // Invalidate and refetch queries to update the UI
+      queryClient.invalidateQueries({ queryKey: ['class-details', classData.id] });
+      queryClient.invalidateQueries({ queryKey: ['classes'] });
+      
+      onSuccess();
+      onOpenChange(false);
+    } catch (error: any) {
+      console.error('Error updating class:', error);
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to update class',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = () => {
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle>Edit Class</DialogTitle>
+        </DialogHeader>
+        
+        <div className="space-y-4">
+          {/* Class Name */}
+          <div>
+            <Label htmlFor="name">Class Name *</Label>
+            <Input
+              id="name"
+              value={formData.name}
+              onChange={(e) => handleInputChange('name', e.target.value)}
+              placeholder="Enter class name"
+            />
+          </div>
+
+          {/* Start Time */}
+          <div>
+            <Label htmlFor="start_time">Start Time *</Label>
+            <Input
+              id="start_time"
+              type="time"
+              value={formData.start_time}
+              onChange={(e) => handleInputChange('start_time', e.target.value)}
+            />
+          </div>
+
+          {/* End Time */}
+          <div>
+            <Label htmlFor="end_time">End Time *</Label>
+            <Input
+              id="end_time"
+              type="time"
+              value={formData.end_time}
+              onChange={(e) => handleInputChange('end_time', e.target.value)}
+            />
+          </div>
+
+          {/* Day of Week */}
+          <div>
+            <Label htmlFor="day_of_week">Day of Week</Label>
+            <Select
+              value={formData.day_of_week}
+              onValueChange={(value) => handleInputChange('day_of_week', value)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select day of week" />
+              </SelectTrigger>
+              <SelectContent>
+                {DAYS_OF_WEEK.map((day) => (
+                  <SelectItem key={day} value={day}>
+                    {day}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Instructor */}
+          <div>
+            <Label htmlFor="instructor">Instructor</Label>
+            <Select
+              value={formData.instructor_id}
+              onValueChange={(value) => handleInputChange('instructor_id', value)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select instructor" />
+              </SelectTrigger>
+              <SelectContent>
+                {staffLoading ? (
+                  <div className="p-2 text-center text-sm text-muted-foreground">
+                    Loading staff...
+                  </div>
+                ) : staff && staff.length > 0 ? (
+                  staff.map((member) => (
+                    <SelectItem key={member.id} value={member.id}>
+                      {member.first_name} {member.last_name}
+                    </SelectItem>
+                  ))
+                ) : (
+                  <div className="p-2 text-center text-sm text-muted-foreground">
+                    No staff members found
+                  </div>
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Max Students */}
+          <div>
+            <Label htmlFor="max_students">Maximum Students</Label>
+            <Input
+              id="max_students"
+              type="number"
+              min="1"
+              max="100"
+              value={formData.max_students}
+              onChange={(e) => handleInputChange('max_students', parseInt(e.target.value) || 10)}
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={handleCancel} disabled={loading}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit} disabled={loading}>
+            {loading ? 'Updating...' : 'Update Class'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
