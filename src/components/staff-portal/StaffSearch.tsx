@@ -288,6 +288,10 @@ export function StaffSearch() {
             <div className="space-y-4">
               <div className="flex items-start gap-4">
                 <Avatar className="h-16 w-16">
+                  <AvatarImage 
+                    src={selectedStudent.profiles?.avatar_url || selectedStudent.avatar_url} 
+                    alt={`${selectedStudent.first_name} ${selectedStudent.last_name}`}
+                  />
                   <AvatarFallback>
                     {selectedStudent.first_name[0]}{selectedStudent.last_name[0]}
                   </AvatarFallback>
