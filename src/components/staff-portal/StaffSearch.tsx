@@ -35,6 +35,7 @@ import {
 import { Class } from '@/types/Class';
 import { Camp, Event } from '@/types/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { StudentDetailsDialog } from '@/components/students/StudentDetailsDialog';
 import { getInstructorName } from '@/utils/classDetailsUtils';
 
 export function StaffSearch() {
@@ -44,6 +45,8 @@ export function StaffSearch() {
   const [selectedClass, setSelectedClass] = useState<any | null>(null);
   const [selectedCamp, setSelectedCamp] = useState<Camp | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [showFullProfile, setShowFullProfile] = useState(false);
+  const [fullProfileStudent, setFullProfileStudent] = useState<any | null>(null);
   const { profile } = useAuth();
   const gymId = profile?.gym_id;
   
@@ -394,7 +397,15 @@ export function StaffSearch() {
               </div>
               
               <div className="flex justify-between">
-                <Button variant="outline" className="gap-2">
+                <Button 
+                  variant="outline" 
+                  className="gap-2"
+                  onClick={() => {
+                    setFullProfileStudent(selectedStudent);
+                    setShowFullProfile(true);
+                    setSelectedStudent(null); // Close current dialog
+                  }}
+                >
                   <FileText className="h-4 w-4" />
                   View Full Profile
                 </Button>
@@ -566,6 +577,16 @@ export function StaffSearch() {
           )}
         </DialogContent>
       </Dialog>
+      
+      {/* Full Student Profile Dialog */}
+      <StudentDetailsDialog
+        student={fullProfileStudent}
+        isOpen={showFullProfile}
+        onClose={() => {
+          setShowFullProfile(false);
+          setFullProfileStudent(null);
+        }}
+      />
     </div>
   );
 }
