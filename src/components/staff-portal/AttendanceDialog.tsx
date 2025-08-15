@@ -6,8 +6,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar as CalendarIcon, Loader2 } from 'lucide-react';
-import { format, formatISO } from 'date-fns';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Calendar as CalendarIcon, Loader2, Trash2 } from 'lucide-react';
+import { format, formatISO, parseISO } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -68,7 +69,11 @@ export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogP
           classes:class_id (
             id,
             name,
-            instructor
+            users:instructor_id (
+              id,
+              first_name,
+              last_name
+            )
           )
         `)
         .eq('student_id', student.id)
@@ -135,6 +140,34 @@ export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogP
       toast({
         title: "Error",
         description: error.message || "Failed to record attendance",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete attendance mutation
+  const deleteAttendanceMutation = useMutation({
+    mutationFn: async (attendanceId: string) => {
+      const { error } = await supabase
+        .from('attendance')
+        .delete()
+        .eq('id', attendanceId)
+        .eq('gym_id', gymId); // Ensure they can only delete from their gym
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Attendance record deleted successfully",
+      });
+      queryClient.invalidateQueries({ queryKey: ['student-attendance', student?.id] });
+    },
+    onError: (error: any) => {
+      console.error('Error deleting attendance:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete attendance record",
         variant: "destructive",
       });
     },
@@ -284,26 +317,68 @@ export function AttendanceDialog({ student, isOpen, onClose }: AttendanceDialogP
                     <TableHead>Class</TableHead>
                     <TableHead>Instructor</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {attendanceHistory.map((record: any) => (
-                    <TableRow key={record.id}>
-                      <TableCell>{format(new Date(record.date), 'MMM dd, yyyy')}</TableCell>
-                      <TableCell>{record.classes?.name || 'Unknown Class'}</TableCell>
-                      <TableCell>{record.classes?.instructor || 'Unknown Instructor'}</TableCell>
-                      <TableCell>
-                        <span className={cn(
-                          "px-2 py-1 rounded-full text-xs font-medium",
-                          record.status === 'present' 
-                            ? "bg-green-100 text-green-800" 
-                            : "bg-red-100 text-red-800"
-                        )}>
-                          {record.status === 'present' ? 'Present' : 'Absent'}
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {attendanceHistory.map((record: any) => {
+                    // Fix date display by parsing as ISO date (avoids timezone issues)
+                    const attendanceDate = parseISO(record.date + 'T00:00:00');
+                    
+                    // Get instructor name from the joined users table
+                    const instructorName = record.classes?.users?.first_name && record.classes?.users?.last_name
+                      ? `${record.classes.users.first_name} ${record.classes.users.last_name}`
+                      : 'Unknown Instructor';
+
+                    return (
+                      <TableRow key={record.id}>
+                        <TableCell>{format(attendanceDate, 'MMM dd, yyyy')}</TableCell>
+                        <TableCell>{record.classes?.name || 'Unknown Class'}</TableCell>
+                        <TableCell>{instructorName}</TableCell>
+                        <TableCell>
+                          <span className={cn(
+                            "px-2 py-1 rounded-full text-xs font-medium",
+                            record.status === 'present' 
+                              ? "bg-green-100 text-green-800" 
+                              : "bg-red-100 text-red-800"
+                          )}>
+                            {record.status === 'present' ? 'Present' : 'Absent'}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                                disabled={deleteAttendanceMutation.isPending}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Delete Attendance Record</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Are you sure you want to delete this attendance record for {format(attendanceDate, 'MMM dd, yyyy')}? This action cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => deleteAttendanceMutation.mutate(record.id)}
+                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                >
+                                  Delete
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             ) : (
