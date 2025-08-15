@@ -49,18 +49,23 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
   const { toast } = useToast();
   const { profile } = useAuth();
 
-  // Fetch classes for the gym
+  // Fetch classes for the gym filtered by selected day of week
+  const selectedDayOfWeek = editedSchedule.day_of_week;
   const { data: classes, isLoading: classesLoading } = useQuery({
-    queryKey: ['gym-classes', profile?.gym_id],
+    queryKey: ['gym-classes', profile?.gym_id, selectedDayOfWeek],
     queryFn: async () => {
       if (!profile?.gym_id) {
         throw new Error('Gym ID not found');
       }
 
+      const dayName = daysOfWeek.find(d => d.value === selectedDayOfWeek)?.label;
+      console.log('Fetching classes for gym_id:', profile.gym_id, 'and day:', dayName);
+
       const { data, error } = await supabase
         .from('classes')
-        .select('id, name, start_time, end_time')
+        .select('id, name, start_time, end_time, day_of_week')
         .eq('gym_id', profile.gym_id)
+        .eq('day_of_week', dayName)
         .order('name');
         
       if (error) {
@@ -68,9 +73,10 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
         throw error;
       }
       
+      console.log('Classes fetched for', dayName + ':', data);
       return data;
     },
-    enabled: !!profile?.gym_id,
+    enabled: !!profile?.gym_id && selectedDayOfWeek !== undefined,
   });
   
   const handleInputChange = (field: keyof Schedule, value: string | number | undefined) => {
@@ -186,7 +192,11 @@ export function StaffScheduleEditor({ schedule, staffName, date, onSave, onCance
                 disabled={classesLoading}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="No class assignment" />
+                  <SelectValue placeholder={
+                    classesLoading ? "Loading classes..." : 
+                    !classes?.length ? "No classes available for selected day" : 
+                    "No class assignment"
+                  } />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
