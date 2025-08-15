@@ -471,19 +471,6 @@ export function StaffScheduling() {
                           <Badge className="mb-1">
                             {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
                           </Badge>
-                          {schedule.class_name && (
-                            <span className="text-xs text-center font-medium text-primary mb-1">
-                              {schedule.class_name}
-                            </span>
-                          )}
-                          {schedule.instructor_name && (
-                            <span className="text-xs text-center text-muted-foreground mb-1">
-                              Instructor: {schedule.instructor_name}
-                            </span>
-                          )}
-                          <span className="text-xs text-center text-muted-foreground">
-                            {daysOfWeek[schedule.day_of_week]}
-                          </span>
                           <div className="absolute top-1 right-1 flex gap-1">
                             <button 
                               className="p-1 rounded-full bg-background hover:bg-accent"
