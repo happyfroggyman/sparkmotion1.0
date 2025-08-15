@@ -41,6 +41,12 @@ interface Schedule {
   gym_id?: string;
 }
 
+// Extended schedule interface with instructor information
+interface ScheduleWithInstructor extends Schedule {
+  instructor_name?: string;
+  class_name?: string;
+}
+
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function StaffScheduling() {
@@ -86,35 +92,93 @@ export function StaffScheduling() {
     enabled: !!profile?.gym_id,
   });
   
-  // Schedules query - Extended date range to capture 4 weeks of schedules
+  // Schedules query with instructor information - Extended date range to capture 4 weeks of schedules
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
-    queryKey: ['staff-schedules', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
-    queryFn: async (): Promise<Schedule[]> => {
-      console.log('Fetching schedules for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
+    queryKey: ['staff-schedules-with-instructors', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
+    queryFn: async (): Promise<ScheduleWithInstructor[]> => {
+      console.log('Fetching schedules with instructor info for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
       
       // Fetch all schedules that could potentially be in this 4-week period
-      const { data, error } = await supabase
+      const { data: schedulesData, error: schedulesError } = await supabase
         .from('staff_schedules')
         .select('*')
         .gte('date', format(startDate, 'yyyy-MM-dd'))
         .lte('date', format(endDate, 'yyyy-MM-dd'));
         
-      if (error) {
-        console.error('Error fetching schedules:', error);
-        throw error;
+      if (schedulesError) {
+        console.error('Error fetching schedules:', schedulesError);
+        throw schedulesError;
       }
       
-      console.log('Schedules fetched successfully:', data);
+      console.log('Schedules fetched successfully:', schedulesData);
+      
+      // For each schedule with a class_id, fetch class and instructor information
+      const schedulesWithInstructors = await Promise.all(
+        (schedulesData || []).map(async (schedule) => {
+          if (schedule.class_id) {
+            try {
+              // Fetch class information
+              const { data: classData, error: classError } = await supabase
+                .from('classes')
+                .select('id, name, instructor')
+                .eq('id', schedule.class_id)
+                .maybeSingle();
+              
+              if (classError) {
+                console.error('Error fetching class data for schedule', schedule.id, ':', classError);
+                return {
+                  ...schedule,
+                  class_name: undefined,
+                  instructor_name: undefined
+                } as ScheduleWithInstructor;
+              }
+              
+              if (classData) {
+                let instructorName = undefined;
+                
+                // If class has an instructor, fetch the instructor's name
+                if (classData.instructor) {
+                  const { data: instructorData, error: instructorError } = await supabase
+                    .from('users')
+                    .select('first_name, last_name')
+                    .eq('id', classData.instructor)
+                    .maybeSingle();
+                  
+                  if (!instructorError && instructorData) {
+                    instructorName = `${instructorData.first_name} ${instructorData.last_name}`.trim();
+                  }
+                }
+                
+                return {
+                  ...schedule,
+                  class_name: classData.name,
+                  instructor_name: instructorName
+                } as ScheduleWithInstructor;
+              }
+            } catch (error) {
+              console.error('Error fetching instructor for schedule', schedule.id, ':', error);
+            }
+          }
+          
+          return {
+            ...schedule,
+            class_name: undefined,
+            instructor_name: undefined
+          } as ScheduleWithInstructor;
+        })
+      );
+      
       // Add debug logging for day_of_week values
-      data?.forEach(schedule => {
-        console.log(`Schedule ${schedule.id}: day_of_week=${schedule.day_of_week}, date=${schedule.date}`);
+      schedulesWithInstructors?.forEach(schedule => {
+        console.log(`Schedule ${schedule.id}: day_of_week=${schedule.day_of_week}, date=${schedule.date}, instructor=${schedule.instructor_name || 'None'}`);
       });
-      return data as Schedule[];
+      
+      return schedulesWithInstructors as ScheduleWithInstructor[];
     },
   });
   
   // Function to check if a staff member is scheduled on a particular day
-  const getScheduleForStaffOnDay = (staffId: string, day: Date): Schedule | null => {
+  const getScheduleForStaffOnDay = (staffId: string, day: Date): ScheduleWithInstructor | null => {
     if (!schedules) return null;
     
     // Get the day of week for the calendar day (0 = Sunday, 1 = Monday, etc.)
@@ -407,6 +471,16 @@ export function StaffScheduling() {
                           <Badge className="mb-1">
                             {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
                           </Badge>
+                          {schedule.class_name && (
+                            <span className="text-xs text-center font-medium text-primary mb-1">
+                              {schedule.class_name}
+                            </span>
+                          )}
+                          {schedule.instructor_name && (
+                            <span className="text-xs text-center text-muted-foreground mb-1">
+                              Instructor: {schedule.instructor_name}
+                            </span>
+                          )}
                           <span className="text-xs text-center text-muted-foreground">
                             {daysOfWeek[schedule.day_of_week]}
                           </span>
