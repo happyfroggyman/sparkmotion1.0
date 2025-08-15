@@ -127,11 +127,14 @@ export function SubstituteRequestsManager() {
 
   // Mutation to update request status
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ requestId, status, classId, newInstructorId }: {
+    mutationFn: async ({ requestId, status, classId, newInstructorId, classDate, startTime, endTime }: {
       requestId: string;
       status: 'approved' | 'denied';
       classId: string;
       newInstructorId?: string;
+      classDate?: string;
+      startTime?: string;
+      endTime?: string;
     }) => {
       // Update request status
       const { error: requestError } = await supabase
@@ -141,14 +144,48 @@ export function SubstituteRequestsManager() {
 
       if (requestError) throw requestError;
 
-      // If approved and there's a substitute, update the class instructor
-      if (status === 'approved' && newInstructorId) {
-        const { error: classError } = await supabase
-          .from('classes')
-          .update({ instructor: newInstructorId })
-          .eq('id', classId);
+      // If approved and there's a substitute, create a date-specific schedule entry
+      if (status === 'approved' && newInstructorId && classDate && startTime && endTime) {
+        // Get the day of week for the date (0=Sunday, 1=Monday, etc.)
+        const dayOfWeek = new Date(classDate).getDay() + 1; // Adding 1 since DB uses 1=Sunday, 2=Monday, etc.
+        
+        // Check if there's already a staff schedule for this date and class
+        const { data: existingSchedule } = await supabase
+          .from('staff_schedules')
+          .select('id')
+          .eq('class_id', classId)
+          .eq('date', classDate)
+          .single();
 
-        if (classError) throw classError;
+        if (existingSchedule) {
+          // Update existing schedule with the substitute
+          const { error: updateError } = await supabase
+            .from('staff_schedules')
+            .update({ 
+              staff_id: newInstructorId,
+              start_time: startTime,
+              end_time: endTime
+            })
+            .eq('id', existingSchedule.id);
+
+          if (updateError) throw updateError;
+        } else {
+          // Create new schedule entry for the substitute
+          const { error: insertError } = await supabase
+            .from('staff_schedules')
+            .insert({
+              staff_id: newInstructorId,
+              class_id: classId,
+              date: classDate,
+              start_time: startTime,
+              end_time: endTime,
+              day_of_week: dayOfWeek,
+              start_date: classDate,
+              gym_id: profile?.gym_id
+            });
+
+          if (insertError) throw insertError;
+        }
       }
     },
     onSuccess: (_, variables) => {
@@ -182,6 +219,9 @@ export function SubstituteRequestsManager() {
       status: action,
       classId: request.class_id,
       newInstructorId: action === 'approved' ? request.requested_substitute_id || undefined : undefined,
+      classDate: request.classes.date,
+      startTime: request.classes.start_time,
+      endTime: request.classes.end_time,
     });
   };
 
@@ -337,8 +377,8 @@ export function SubstituteRequestsManager() {
             </strong>?
             {actionRequest?.action === 'approved' && actionRequest?.request.requested_substitute && (
               <span>
-                {' '}This will assign {actionRequest.request.requested_substitute.first_name}{' '}
-                {actionRequest.request.requested_substitute.last_name} as the new instructor.
+                {' '}This will temporarily assign {actionRequest.request.requested_substitute.first_name}{' '}
+                {actionRequest.request.requested_substitute.last_name} as the instructor for this date only. The original class instructor will remain unchanged.
               </span>
             )}
           </AlertDialogDescription>
