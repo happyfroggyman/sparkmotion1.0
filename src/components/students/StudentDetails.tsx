@@ -16,13 +16,14 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Target } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInitials, getFullName, formatEventType, formatTimeTo12Hour, formatDateWithDayOfWeek } from '@/lib/utils';
 import { StudentEditForm } from './StudentEditForm';
+import { SkillsTrackingDialog } from './SkillsTrackingDialog';
 import { getAvailableClasses, enrollStudentInClass, getAvailableEvents, registerStudentForEvent } from '@/utils/enrollmentUtils';
 
 // Define types for Student
@@ -97,6 +98,7 @@ const StudentDetails: React.FC = () => {
   const [events, setEvents] = useState<EventRegistration[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isSkillsDialogOpen, setIsSkillsDialogOpen] = useState(false);
   const [enrollDialogOpen, setEnrollDialogOpen] = useState(false);
   const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
   const [selectedClass, setSelectedClass] = useState('');
@@ -331,6 +333,11 @@ const StudentDetails: React.FC = () => {
     setIsEditDialogOpen(true);
   };
 
+  // Handle skills button click
+  const handleSkillsClick = () => {
+    setIsSkillsDialogOpen(true);
+  };
+
   // Handle successful edit
   const handleEditSuccess = () => {
     setIsEditDialogOpen(false);
@@ -494,10 +501,16 @@ const StudentDetails: React.FC = () => {
               <CardTitle>Personal Information</CardTitle>
               <CardDescription>Basic details about the student</CardDescription>
             </div>
-            <Button size="sm" variant="ghost" onClick={handleEditClick}>
-              <Pencil className="h-4 w-4 mr-1" />
-              Edit
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={handleSkillsClick}>
+                <Target className="h-4 w-4 mr-1" />
+                Skills
+              </Button>
+              <Button size="sm" variant="ghost" onClick={handleEditClick}>
+                <Pencil className="h-4 w-4 mr-1" />
+                Edit
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="flex items-start mb-6">
@@ -707,6 +720,14 @@ const StudentDetails: React.FC = () => {
             <p>{student.medical_notes || student.medical_info || 'No medical information provided.'}</p>
           </CardContent>
         </Card>
+
+        {/* Skills Tracking Dialog */}
+        <SkillsTrackingDialog
+          studentId={studentId!}
+          studentName={`${student.first_name} ${student.last_name}`}
+          isOpen={isSkillsDialogOpen}
+          onClose={() => setIsSkillsDialogOpen(false)}
+        />
 
         {/* Edit Student Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>

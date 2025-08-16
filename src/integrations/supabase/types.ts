@@ -1475,6 +1475,8 @@ export type Database = {
       }
       student_skills: {
         Row: {
+          created_at: string | null
+          gym_id: string
           id: string
           level: number
           notes: string | null
@@ -1483,6 +1485,8 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          created_at?: string | null
+          gym_id: string
           id?: string
           level: number
           notes?: string | null
@@ -1491,6 +1495,8 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          created_at?: string | null
+          gym_id?: string
           id?: string
           level?: number
           notes?: string | null
