@@ -30,6 +30,7 @@ import {
   MapPin,
   Smartphone
 } from 'lucide-react';
+import { StaffPhotoDialog } from './StaffPhotoDialog';
 
 export function StaffAccount() {
   const { user, profile, signOut } = useAuth();
@@ -46,9 +47,32 @@ export function StaffAccount() {
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Fetch user data including avatar_url from users table
+  const { data: userData } = useQuery({
+    queryKey: ['user-data', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return null;
+      
+      const { data, error } = await supabase
+        .from('users')
+        .select('avatar_url')
+        .eq('id', user.id)
+        .single();
+        
+      if (error) {
+        console.error('Error fetching user data:', error);
+        return null;
+      }
+      
+      return data;
+    },
+    enabled: !!user?.id,
+  });
   
   const updateProfileMutation = useMutation({
     mutationFn: async (updatedProfile: any) => {
@@ -115,6 +139,11 @@ export function StaffAccount() {
   const initials = profile?.first_name && profile?.last_name
     ? `${profile.first_name[0]}${profile.last_name[0]}`
     : user?.email?.substring(0, 2).toUpperCase() || 'U';
+
+  // Get avatar URL from users table
+  const avatarUrl = userData?.avatar_url 
+    ? `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/profile-photos/${userData.avatar_url}`
+    : null;
   
   return (
     <div className="space-y-6">
@@ -133,7 +162,7 @@ export function StaffAccount() {
           <CardContent className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center mb-6">
               <Avatar className="h-20 w-20">
-                <AvatarImage src={profile?.avatar_url || ''} alt="Profile" />
+                <AvatarImage src={avatarUrl || ''} alt="Profile" />
                 <AvatarFallback className="text-lg">{initials}</AvatarFallback>
               </Avatar>
               
@@ -147,7 +176,10 @@ export function StaffAccount() {
                 </p>
               </div>
               
-              <Button className="flex items-center gap-2">
+              <Button 
+                className="flex items-center gap-2"
+                onClick={() => setPhotoDialogOpen(true)}
+              >
                 <Camera className="h-4 w-4" />
                 <span>Change Photo</span>
               </Button>
@@ -323,6 +355,11 @@ export function StaffAccount() {
       <div className="flex justify-end">
         <Button variant="outline" onClick={() => signOut()}>Sign Out</Button>
       </div>
+
+      <StaffPhotoDialog 
+        open={photoDialogOpen} 
+        onOpenChange={setPhotoDialogOpen} 
+      />
     </div>
   );
 }

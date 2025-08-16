@@ -1759,6 +1759,7 @@ export type Database = {
       }
       users: {
         Row: {
+          avatar_url: string | null
           created_at: string
           email: string
           first_name: string
@@ -1772,6 +1773,7 @@ export type Database = {
           weekly_hours: number | null
         }
         Insert: {
+          avatar_url?: string | null
           created_at?: string
           email: string
           first_name: string
@@ -1785,6 +1787,7 @@ export type Database = {
           weekly_hours?: number | null
         }
         Update: {
+          avatar_url?: string | null
           created_at?: string
           email?: string
           first_name?: string
