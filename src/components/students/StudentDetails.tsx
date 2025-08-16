@@ -503,7 +503,21 @@ const StudentDetails: React.FC = () => {
               <CardDescription>Basic details about the student</CardDescription>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" variant="ghost" onClick={handleSkillsClick}>
+              <Button 
+                size="sm" 
+                variant="ghost" 
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  console.log('=== SKILLS BUTTON CLICKED ===');
+                  console.log('Current isSkillsDialogOpen state:', isSkillsDialogOpen);
+                  console.log('Student ID:', studentId);
+                  console.log('Student name:', student ? `${student.first_name} ${student.last_name}` : 'No student');
+                  handleSkillsClick();
+                  console.log('After handleSkillsClick, isSkillsDialogOpen should be true');
+                }}
+                style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+              >
                 <Target className="h-4 w-4 mr-1" />
                 Skills
               </Button>
@@ -723,11 +737,23 @@ const StudentDetails: React.FC = () => {
         </Card>
 
         {/* Skills Tracking Dialog */}
+        {(() => {
+          console.log('=== RENDERING SKILLS DIALOG ===', { 
+            studentId, 
+            studentName: student ? `${student.first_name} ${student.last_name}` : 'No student',
+            isSkillsDialogOpen,
+            student: !!student 
+          });
+          return null;
+        })()}
         <SkillsTrackingDialog
           studentId={studentId!}
-          studentName={`${student.first_name} ${student.last_name}`}
+          studentName={student ? `${student.first_name} ${student.last_name}` : 'Unknown'}
           isOpen={isSkillsDialogOpen}
-          onClose={() => setIsSkillsDialogOpen(false)}
+          onClose={() => {
+            console.log('=== CLOSING SKILLS DIALOG ===');
+            setIsSkillsDialogOpen(false);
+          }}
         />
 
         {/* Edit Student Dialog */}
