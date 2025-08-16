@@ -335,6 +335,7 @@ const StudentDetails: React.FC = () => {
 
   // Handle skills button click
   const handleSkillsClick = () => {
+    console.log('Skills button clicked, opening dialog...');
     setIsSkillsDialogOpen(true);
   };
 

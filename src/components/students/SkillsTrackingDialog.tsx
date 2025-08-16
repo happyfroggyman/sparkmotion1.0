@@ -205,7 +205,12 @@ export function SkillsTrackingDialog({
     { value: 'advanced', label: 'Advanced' },
   ];
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    console.log('SkillsTrackingDialog: isOpen is false, returning null');
+    return null;
+  }
+  
+  console.log('SkillsTrackingDialog: Rendering dialog, props:', { studentId, studentName, isOpen });
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
