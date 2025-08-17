@@ -1432,6 +1432,57 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_reviews: {
+        Row: {
+          created_at: string | null
+          gym_id: string | null
+          id: string
+          parent_id: string | null
+          rating: number
+          review_text: string | null
+          staff_id: string | null
+          submitted_at: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          gym_id?: string | null
+          id?: string
+          parent_id?: string | null
+          rating: number
+          review_text?: string | null
+          staff_id?: string | null
+          submitted_at?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          gym_id?: string | null
+          id?: string
+          parent_id?: string | null
+          rating?: number
+          review_text?: string | null
+          staff_id?: string | null
+          submitted_at?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_reviews_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_reviews_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_schedules: {
         Row: {
           class_id: string | null
