@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,30 +17,6 @@ interface Student {
   id: string;
   first_name: string;
   last_name: string;
-}
-
-interface Program {
-  id: string;
-  name: string;
-  gym_id: string;
-}
-
-interface Skill {
-  id: string;
-  name: string;
-  description: string | null;
-  program_id: string;
-  gym_id: string;
-}
-
-interface StudentSkill {
-  id: string;
-  student_id: string;
-  skill_id: string;
-  level: number;
-  notes: string | null;
-  updated_at: string;
-  skill: Skill;
 }
 
 interface SkillWithProgress {
@@ -68,7 +43,6 @@ export function SkillProgress() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
-  const [selectedProgramId, setSelectedProgramId] = useState<string>('');
   const [selectedSkill, setSelectedSkill] = useState<SkillWithProgress | null>(null);
   const [skillDialogOpen, setSkillDialogOpen] = useState(false);
 
@@ -90,54 +64,11 @@ export function SkillProgress() {
     enabled: !!profile?.gym_id && !!user?.id
   });
 
-  // Fetch programs for the selected student based on their enrollments
-  const { data: programs = [], isLoading: programsLoading, error: programsError } = useQuery({
-    queryKey: ['parent-student-programs', selectedStudentId, profile?.gym_id],
+  // Fetch skill progress for selected student
+  const { data: skillCategories = [], isLoading: skillsLoading, error: skillsError } = useQuery({
+    queryKey: ['parent-skill-progress', selectedStudentId, profile?.gym_id],
     queryFn: async () => {
       if (!selectedStudentId || !profile?.gym_id) return [];
-      
-      // Get programs for classes the student is enrolled in
-      const { data, error } = await supabase
-        .from('enrollments')
-        .select(`
-          classes:classes!inner(
-            program_id,
-            programs:programs!inner(
-              id,
-              name,
-              gym_id
-            )
-          )
-        `)
-        .eq('student_id', selectedStudentId)
-        .eq('active', true);
-
-      if (error) {
-        console.error('Error fetching student programs:', error);
-        throw error;
-      }
-
-      // Extract unique programs from the nested data
-      const uniquePrograms = new Map();
-      data?.forEach(enrollment => {
-        if (enrollment.classes?.programs) {
-          const program = enrollment.classes.programs;
-          if (program.gym_id === profile.gym_id) {
-            uniquePrograms.set(program.id, program);
-          }
-        }
-      });
-
-      return Array.from(uniquePrograms.values());
-    },
-    enabled: !!selectedStudentId && !!profile?.gym_id
-  });
-
-  // Fetch skill progress for selected student and program
-  const { data: skillCategories = [], isLoading: skillsLoading, error: skillsError } = useQuery({
-    queryKey: ['parent-skill-progress', selectedStudentId, selectedProgramId, profile?.gym_id],
-    queryFn: async () => {
-      if (!selectedStudentId || !selectedProgramId || !profile?.gym_id) return [];
 
       try {
         // Get all skills for the gym
@@ -168,7 +99,7 @@ export function SkillProgress() {
           const rating = ratingsMap.get(skill.id);
           const ratingValue = rating?.rating || 0;
           
-          // Convert rating to status (3-star system)
+          // Convert rating to status (3-star system: 1=Developing, 2=Proficient, 3=Advanced)
           let status: 'not-started' | 'in-progress' | 'mastered';
           if (ratingValue === 0) {
             status = 'not-started';
@@ -189,50 +120,34 @@ export function SkillProgress() {
           };
         });
 
-        // Group by selected program
-        const selectedProgram = programs.find(p => p.id === selectedProgramId);
-        if (selectedProgram) {
-          const totalSkills = skillsWithProgress.length;
-          const completedSkills = skillsWithProgress.filter(s => s.status === 'mastered').length;
+        // Create a single category with all skills
+        const totalSkills = skillsWithProgress.length;
+        const completedSkills = skillsWithProgress.filter(s => s.status === 'mastered').length;
+        const selectedStudent = students.find(s => s.id === selectedStudentId);
 
-          return [{
-            id: selectedProgram.id,
-            name: selectedProgram.name,
-            description: `Skills for ${selectedProgram.name} program`,
-            totalSkills,
-            completedSkills,
-            skills: skillsWithProgress
-          }];
-        }
+        return skillsWithProgress.length > 0 ? [{
+          id: 'all-skills',
+          name: 'All Skills',
+          description: `Skills progress for ${selectedStudent?.first_name || 'student'}`,
+          totalSkills,
+          completedSkills,
+          skills: skillsWithProgress
+        }] : [];
 
-        return [];
       } catch (error) {
         console.error('Error fetching skill progress:', error);
         throw error;
       }
     },
-    enabled: !!selectedStudentId && !!selectedProgramId && !!profile?.gym_id && programs.length > 0
+    enabled: !!selectedStudentId && !!profile?.gym_id
   });
 
-  // Set default selections when data loads
+  // Set default student selection when data loads
   useEffect(() => {
     if (students.length > 0 && !selectedStudentId) {
       setSelectedStudentId(students[0].id);
     }
   }, [students, selectedStudentId]);
-
-  // Reset program selection when student changes
-  useEffect(() => {
-    if (selectedStudentId) {
-      setSelectedProgramId('');
-    }
-  }, [selectedStudentId]);
-
-  useEffect(() => {
-    if (programs.length > 0 && !selectedProgramId) {
-      setSelectedProgramId(programs[0].id);
-    }
-  }, [programs, selectedProgramId]);
 
   // Setup real-time subscription for skill ratings updates
   useEffect(() => {
@@ -271,16 +186,15 @@ export function SkillProgress() {
     }
 
     const selectedStudent = students.find(s => s.id === selectedStudentId);
-    const selectedProgram = programs.find(p => p.id === selectedProgramId);
     
     const csvContent = [
-      'Student,Program,Skill Name,Status,Last Updated,Notes',
+      'Student,Skill Name,Status,Rating Level,Last Updated,Notes',
       ...skillCategories.flatMap(category =>
         category.skills.map(skill => [
           `"${selectedStudent?.first_name} ${selectedStudent?.last_name}"`,
-          `"${selectedProgram?.name}"`,
           `"${skill.name}"`,
           skill.status,
+          skill.level.toString(),
           skill.updated_at ? format(new Date(skill.updated_at), 'yyyy-MM-dd') : '',
           `"${skill.notes || ''}"`
         ].join(','))
@@ -302,10 +216,9 @@ export function SkillProgress() {
   const progressPercentage = totalSkills > 0 ? Math.round((completedSkills / totalSkills) * 100) : 0;
 
   const selectedStudent = students.find(s => s.id === selectedStudentId);
-  const selectedProgram = programs.find(p => p.id === selectedProgramId);
 
-  const isLoading = studentsLoading || programsLoading || skillsLoading;
-  const error = studentsError || programsError || skillsError;
+  const isLoading = studentsLoading || skillsLoading;
+  const error = studentsError || skillsError;
 
   if (isLoading) {
     return (
@@ -337,25 +250,12 @@ export function SkillProgress() {
         <div className="flex flex-wrap gap-3">
           <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
             <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Select Student" />
+              <SelectValue placeholder="Select Child" />
             </SelectTrigger>
             <SelectContent>
               {students.map((student) => (
                 <SelectItem key={student.id} value={student.id}>
                   {student.first_name} {student.last_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          
-          <Select value={selectedProgramId} onValueChange={setSelectedProgramId}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Select Program" />
-            </SelectTrigger>
-            <SelectContent>
-              {programs.map((program) => (
-                <SelectItem key={program.id} value={program.id}>
-                  {program.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -368,11 +268,11 @@ export function SkillProgress() {
         </div>
       </div>
 
-      {!selectedStudentId || !selectedProgramId ? (
+      {!selectedStudentId ? (
         <Card>
           <CardContent className="p-6">
             <p className="text-muted-foreground text-center">
-              Please select a student and program to view skill progress.
+              Please select a child to view skill progress.
             </p>
           </CardContent>
         </Card>
@@ -386,7 +286,7 @@ export function SkillProgress() {
                     {selectedStudent?.first_name} {selectedStudent?.last_name}'s Progress
                   </CardTitle>
                   <CardDescription>
-                    {selectedProgram?.name} Program
+                    Overall skill development progress
                   </CardDescription>
                 </div>
                 <div className="text-right">
@@ -406,7 +306,7 @@ export function SkillProgress() {
             <Card>
               <CardContent className="p-6">
                 <p className="text-muted-foreground text-center">
-                  No skills found for this student and program combination.
+                  No skills found for this student. Skills will appear here once staff evaluates them.
                 </p>
               </CardContent>
             </Card>
@@ -445,11 +345,21 @@ export function SkillProgress() {
                             </div>
                             <div>
                               <p className="font-medium">{skill.name}</p>
-                              {skill.updated_at && (
-                                <p className="text-xs text-muted-foreground">
-                                  {format(new Date(skill.updated_at), 'MMM dd, yyyy')}
-                                </p>
-                              )}
+                              <div className="flex items-center gap-2">
+                                {skill.level > 0 && (
+                                  <span className="text-xs text-muted-foreground">
+                                    Level {skill.level}/3 - {
+                                      skill.level === 1 ? 'Developing' : 
+                                      skill.level === 2 ? 'Proficient' : 'Advanced'
+                                    }
+                                  </span>
+                                )}
+                                {skill.updated_at && (
+                                  <span className="text-xs text-muted-foreground">
+                                    • {format(new Date(skill.updated_at), 'MMM dd, yyyy')}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <Button 
@@ -495,9 +405,9 @@ export function SkillProgress() {
                       : 'bg-gray-500'
                 }>
                   {selectedSkill.status === 'mastered' 
-                    ? 'Mastered' 
+                    ? 'Advanced (Level 3)' 
                     : selectedSkill.status === 'in-progress' 
-                      ? 'In Progress'
+                      ? selectedSkill.level === 1 ? 'Developing (Level 1)' : 'Proficient (Level 2)'
                       : 'Not Started'
                   }
                 </Badge>
@@ -527,12 +437,6 @@ export function SkillProgress() {
                 <div className="p-3 bg-muted rounded-md">
                   <p className="text-sm font-semibold mb-1">Instructor Notes:</p>
                   <p className="text-sm">{selectedSkill.notes}</p>
-                </div>
-              )}
-              
-              {selectedSkill.status !== 'not-started' && (
-                <div className="aspect-video bg-gray-200 rounded-md flex items-center justify-center">
-                  <p className="text-muted-foreground">Skill demonstration video</p>
                 </div>
               )}
             </div>
