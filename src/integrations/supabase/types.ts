@@ -267,6 +267,7 @@ export type Database = {
           is_recurring: boolean | null
           max_students: number
           name: string
+          program_id: string | null
           start_time: string
         }
         Insert: {
@@ -281,6 +282,7 @@ export type Database = {
           is_recurring?: boolean | null
           max_students?: number
           name: string
+          program_id?: string | null
           start_time: string
         }
         Update: {
@@ -295,6 +297,7 @@ export type Database = {
           is_recurring?: boolean | null
           max_students?: number
           name?: string
+          program_id?: string | null
           start_time?: string
         }
         Relationships: [
@@ -310,6 +313,13 @@ export type Database = {
             columns: ["gym_id"]
             isOneToOne: false
             referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "classes_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
             referencedColumns: ["id"]
           },
           {

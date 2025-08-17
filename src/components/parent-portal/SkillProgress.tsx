@@ -90,21 +90,47 @@ export function SkillProgress() {
     enabled: !!profile?.gym_id && !!user?.id
   });
 
-  // Fetch programs for this gym
+  // Fetch programs for the selected student based on their enrollments
   const { data: programs = [], isLoading: programsLoading, error: programsError } = useQuery({
-    queryKey: ['parent-programs', profile?.gym_id],
+    queryKey: ['parent-student-programs', selectedStudentId, profile?.gym_id],
     queryFn: async () => {
-      if (!profile?.gym_id) return [];
+      if (!selectedStudentId || !profile?.gym_id) return [];
       
+      // Get programs for classes the student is enrolled in
       const { data, error } = await supabase
-        .from('programs')
-        .select('id, name, gym_id')
-        .eq('gym_id', profile.gym_id);
+        .from('enrollments')
+        .select(`
+          classes:classes!inner(
+            program_id,
+            programs:programs!inner(
+              id,
+              name,
+              gym_id
+            )
+          )
+        `)
+        .eq('student_id', selectedStudentId)
+        .eq('active', true);
 
-      if (error) throw error;
-      return data || [];
+      if (error) {
+        console.error('Error fetching student programs:', error);
+        throw error;
+      }
+
+      // Extract unique programs from the nested data
+      const uniquePrograms = new Map();
+      data?.forEach(enrollment => {
+        if (enrollment.classes?.programs) {
+          const program = enrollment.classes.programs;
+          if (program.gym_id === profile.gym_id) {
+            uniquePrograms.set(program.id, program);
+          }
+        }
+      });
+
+      return Array.from(uniquePrograms.values());
     },
-    enabled: !!profile?.gym_id
+    enabled: !!selectedStudentId && !!profile?.gym_id
   });
 
   // Fetch skill progress for selected student and program
@@ -194,6 +220,13 @@ export function SkillProgress() {
       setSelectedStudentId(students[0].id);
     }
   }, [students, selectedStudentId]);
+
+  // Reset program selection when student changes
+  useEffect(() => {
+    if (selectedStudentId) {
+      setSelectedProgramId('');
+    }
+  }, [selectedStudentId]);
 
   useEffect(() => {
     if (programs.length > 0 && !selectedProgramId) {
