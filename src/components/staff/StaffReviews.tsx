@@ -13,6 +13,8 @@ interface StaffReview {
   id: string;
   rating: number;
   review_text: string | null;
+  satisfaction_rating: number | null;
+  feedback: string | null;
   submitted_at: string;
   parent_id: string;
 }
@@ -224,15 +226,40 @@ const StaffReviews = () => {
                             >
                               <div className="flex items-center justify-between mb-2">
                                 {renderStars(review.rating, 'sm')}
-                                <span className="text-sm text-muted-foreground">
-                                  {formatDate(review.submitted_at)}
-                                </span>
-                              </div>
-                              {review.review_text && (
-                                <p className="text-sm leading-relaxed">
-                                  "{review.review_text}"
-                                </p>
-                              )}
+                                 <span className="text-sm text-muted-foreground">
+                                   {formatDate(review.submitted_at)}
+                                 </span>
+                               </div>
+                               
+                               <div className="space-y-3">
+                                 {review.satisfaction_rating && (
+                                   <div>
+                                     <p className="text-xs text-muted-foreground mb-1">Student Satisfaction:</p>
+                                     <div className="flex items-center gap-2">
+                                       {renderStars(review.satisfaction_rating, 'sm')}
+                                       <span className="text-xs">({review.satisfaction_rating}/5)</span>
+                                     </div>
+                                   </div>
+                                 )}
+                                 
+                                 {review.review_text && (
+                                   <div>
+                                     <p className="text-xs text-muted-foreground mb-1">Review:</p>
+                                     <p className="text-sm leading-relaxed">
+                                       "{review.review_text}"
+                                     </p>
+                                   </div>
+                                 )}
+                                 
+                                 {review.feedback && review.feedback !== review.review_text && (
+                                   <div>
+                                     <p className="text-xs text-muted-foreground mb-1">Additional Feedback:</p>
+                                     <p className="text-sm leading-relaxed text-muted-foreground">
+                                       "{review.feedback}"
+                                     </p>
+                                   </div>
+                                 )}
+                               </div>
                             </div>
                           ))}
                         </div>

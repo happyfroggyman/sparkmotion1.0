@@ -1435,33 +1435,39 @@ export type Database = {
       staff_reviews: {
         Row: {
           created_at: string | null
+          feedback: string | null
           gym_id: string | null
           id: string
           parent_id: string | null
           rating: number
           review_text: string | null
+          satisfaction_rating: number | null
           staff_id: string | null
           submitted_at: string | null
           updated_at: string | null
         }
         Insert: {
           created_at?: string | null
+          feedback?: string | null
           gym_id?: string | null
           id?: string
           parent_id?: string | null
           rating: number
           review_text?: string | null
+          satisfaction_rating?: number | null
           staff_id?: string | null
           submitted_at?: string | null
           updated_at?: string | null
         }
         Update: {
           created_at?: string | null
+          feedback?: string | null
           gym_id?: string | null
           id?: string
           parent_id?: string | null
           rating?: number
           review_text?: string | null
+          satisfaction_rating?: number | null
           staff_id?: string | null
           submitted_at?: string | null
           updated_at?: string | null

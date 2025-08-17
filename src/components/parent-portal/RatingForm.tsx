@@ -93,10 +93,10 @@ export function RatingForm() {
   }, [profile?.id, profile?.gym_id, toast]);
 
   const handleSubmitRatings = async () => {
-    if (!selectedStudent) {
+    if (!selectedStudent || !selectedInstructor) {
       toast({
         title: "Validation Error",
-        description: "Please select a student.",
+        description: "Please select a student and an instructor.",
         variant: "destructive"
       });
       return;
@@ -104,17 +104,17 @@ export function RatingForm() {
 
     setIsSubmitting(true);
     try {
+      // Insert into staff_reviews table for staff reviews display
       const { error } = await supabase
-        .from('ratings')
+        .from('staff_reviews')
         .insert({
           parent_id: user?.id,
-          student_id: selectedStudent,
-          class_id: selectedClass || null,
+          staff_id: selectedInstructor,
           gym_id: profile?.gym_id,
+          rating: instructorRating,
+          review_text: feedback.trim() || null,
           satisfaction_rating: satisfactionRating,
-          instructor_rating: instructorRating,
           feedback: feedback.trim() || null,
-          instructor_id: selectedInstructor || null,
         });
 
       if (error) {
@@ -270,8 +270,8 @@ export function RatingForm() {
           </div>
           
           <div className="space-y-3">
-            <label className="text-sm font-medium">Select Instructor (Optional)</label>
-            <p className="text-xs text-muted-foreground">Choose a specific instructor for this feedback</p>
+            <label className="text-sm font-medium">Select Instructor *</label>
+            <p className="text-xs text-muted-foreground">Choose the instructor you want to rate</p>
             <Select value={selectedInstructor} onValueChange={setSelectedInstructor}>
               <SelectTrigger>
                 <SelectValue placeholder="Choose an instructor (optional)" />
@@ -290,7 +290,7 @@ export function RatingForm() {
         <div className="space-y-4">
           <Button 
             onClick={handleSubmitRatings} 
-            disabled={isSubmitting || !selectedStudent}
+            disabled={isSubmitting || !selectedStudent || !selectedInstructor}
             className="w-full md:w-auto"
           >
             {isSubmitting ? 'Submitting...' : 'Submit Ratings'}
