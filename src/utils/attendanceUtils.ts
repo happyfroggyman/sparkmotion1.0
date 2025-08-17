@@ -7,7 +7,7 @@ export const getEnrolledStudents = async (supabase: any, classId: string) => {
     .from('enrollments')
     .select(`
       student_id,
-      students ( id, first_name, last_name )
+      students ( id, first_name, last_name, avatar_url )
     `)
     .eq('class_id', classId)
     .eq('active', true);
@@ -33,6 +33,7 @@ export const getEnrolledStudents = async (supabase: any, classId: string) => {
     return {
       id: e.student_id,
       name: `${e.students.first_name} ${e.students.last_name}`,
+      avatar_url: e.students.avatar_url,
     };
   }).filter(Boolean);
   

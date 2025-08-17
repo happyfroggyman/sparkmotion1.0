@@ -19,6 +19,7 @@ import { getEnrolledStudents } from '@/utils/attendanceUtils';
 import { formatClassDisplay } from '@/utils/classUtils';
 import { Class } from '@/types/Class';
 import { AttendanceRecord } from '@/types/Attendance';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export function StaffAttendance() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -345,6 +346,15 @@ export function StaffAttendance() {
                         }
                         disabled={attendanceMutation.isPending}
                       />
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage 
+                          src={student.avatar_url || ''} 
+                          alt={`${student.name} profile`}
+                        />
+                        <AvatarFallback className="text-xs">
+                          {student.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
+                        </AvatarFallback>
+                      </Avatar>
                       <Label 
                         htmlFor={`student-${student.id}`}
                         className="text-sm font-medium cursor-pointer"
