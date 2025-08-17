@@ -30,7 +30,8 @@ import {
   Edit,
   MapPin,
   Users,
-  Tent
+  Tent,
+  Camera
 } from 'lucide-react';
 import { Class } from '@/types/Class';
 import { Camp, Event } from '@/types/supabase';
@@ -38,6 +39,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { StudentDetailsDialog } from '@/components/students/StudentDetailsDialog';
 import { AttendanceDialog } from '@/components/staff-portal/AttendanceDialog';
 import { SkillsTrackingDialog } from '@/components/students/SkillsTrackingDialog';
+import { EditStudentPhotoDialog } from '@/components/staff-portal/EditStudentPhotoDialog';
 import { getInstructorName } from '@/utils/classDetailsUtils';
 
 export function StaffSearch() {
@@ -53,6 +55,8 @@ export function StaffSearch() {
   const [attendanceStudent, setAttendanceStudent] = useState<any | null>(null);
   const [showSkillsDialog, setShowSkillsDialog] = useState(false);
   const [skillsStudent, setSkillsStudent] = useState<any | null>(null);
+  const [showEditPhotoDialog, setShowEditPhotoDialog] = useState(false);
+  const [editPhotoStudent, setEditPhotoStudent] = useState<any | null>(null);
   const { profile } = useAuth();
   const gymId = profile?.gym_id;
   
@@ -442,6 +446,19 @@ export function StaffSearch() {
                     <Dumbbell className="h-4 w-4" />
                     Skills
                   </Button>
+                  
+                  <Button 
+                    className="gap-2"
+                    onClick={() => {
+                      console.log('=== EDIT PHOTO BUTTON CLICKED ===');
+                      setEditPhotoStudent(selectedStudent);
+                      setShowEditPhotoDialog(true);
+                      setSelectedStudent(null); // Close current dialog
+                    }}
+                  >
+                    <Camera className="h-4 w-4" />
+                    Edit Photo
+                  </Button>
                 </div>
               </div>
             </div>
@@ -630,6 +647,21 @@ export function StaffSearch() {
             console.log('=== CLOSING SKILLS DIALOG IN STAFF SEARCH ===');
             setShowSkillsDialog(false);
             setSkillsStudent(null);
+          }}
+        />
+      )}
+      
+      {/* Edit Student Photo Dialog */}
+      {editPhotoStudent && (
+        <EditStudentPhotoDialog
+          studentId={editPhotoStudent.id}
+          studentName={`${editPhotoStudent.first_name} ${editPhotoStudent.last_name}`}
+          currentAvatarUrl={editPhotoStudent.avatar_url}
+          isOpen={showEditPhotoDialog}
+          onClose={() => {
+            console.log('=== CLOSING EDIT PHOTO DIALOG ===');
+            setShowEditPhotoDialog(false);
+            setEditPhotoStudent(null);
           }}
         />
       )}
