@@ -406,7 +406,7 @@ export function StaffSearch() {
                 </div>
               </div>
               
-              <div className="flex justify-between">
+              <div className="grid grid-cols-2 gap-3 pt-2">
                 <Button 
                   variant="outline" 
                   className="gap-2"
@@ -420,46 +420,45 @@ export function StaffSearch() {
                   View Full Profile
                 </Button>
                 
-                <div className="flex gap-2">
-                  <Button 
-                    variant="outline" 
-                    className="gap-2"
-                    onClick={() => {
-                      setAttendanceStudent(selectedStudent);
-                      setShowAttendance(true);
-                      setSelectedStudent(null); // Close current dialog
-                    }}
-                  >
-                    <Calendar className="h-4 w-4" />
-                    Attendance
-                  </Button>
-                  
-                  <Button 
-                    className="gap-2"
-                    onClick={() => {
-                      console.log('=== SKILLS BUTTON CLICKED IN STAFF SEARCH ===');
-                      setSkillsStudent(selectedStudent);
-                      setShowSkillsDialog(true);
-                      setSelectedStudent(null); // Close current dialog
-                    }}
-                  >
-                    <Dumbbell className="h-4 w-4" />
-                    Skills
-                  </Button>
-                  
-                  <Button 
-                    className="gap-2"
-                    onClick={() => {
-                      console.log('=== EDIT PHOTO BUTTON CLICKED ===');
-                      setEditPhotoStudent(selectedStudent);
-                      setShowEditPhotoDialog(true);
-                      setSelectedStudent(null); // Close current dialog
-                    }}
-                  >
-                    <Camera className="h-4 w-4" />
-                    Edit Photo
-                  </Button>
-                </div>
+                <Button 
+                  variant="outline" 
+                  className="gap-2"
+                  onClick={() => {
+                    setAttendanceStudent(selectedStudent);
+                    setShowAttendance(true);
+                    setSelectedStudent(null); // Close current dialog
+                  }}
+                >
+                  <Calendar className="h-4 w-4" />
+                  Attendance
+                </Button>
+                
+                <Button 
+                  className="gap-2"
+                  onClick={() => {
+                    console.log('=== SKILLS BUTTON CLICKED IN STAFF SEARCH ===');
+                    setSkillsStudent(selectedStudent);
+                    setShowSkillsDialog(true);
+                    setSelectedStudent(null); // Close current dialog
+                  }}
+                >
+                  <Dumbbell className="h-4 w-4" />
+                  Skills
+                </Button>
+                
+                <Button 
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => {
+                    console.log('=== EDIT PHOTO BUTTON CLICKED ===');
+                    setEditPhotoStudent(selectedStudent);
+                    setShowEditPhotoDialog(true);
+                    setSelectedStudent(null); // Close current dialog
+                  }}
+                >
+                  <Camera className="h-4 w-4" />
+                  Edit Photo
+                </Button>
               </div>
             </div>
           )}
