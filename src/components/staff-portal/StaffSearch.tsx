@@ -37,6 +37,7 @@ import { Camp, Event } from '@/types/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { StudentDetailsDialog } from '@/components/students/StudentDetailsDialog';
 import { AttendanceDialog } from '@/components/staff-portal/AttendanceDialog';
+import { SkillsTrackingDialog } from '@/components/students/SkillsTrackingDialog';
 import { getInstructorName } from '@/utils/classDetailsUtils';
 
 export function StaffSearch() {
@@ -50,6 +51,8 @@ export function StaffSearch() {
   const [fullProfileStudent, setFullProfileStudent] = useState<any | null>(null);
   const [showAttendance, setShowAttendance] = useState(false);
   const [attendanceStudent, setAttendanceStudent] = useState<any | null>(null);
+  const [showSkillsDialog, setShowSkillsDialog] = useState(false);
+  const [skillsStudent, setSkillsStudent] = useState<any | null>(null);
   const { profile } = useAuth();
   const gymId = profile?.gym_id;
   
@@ -427,7 +430,15 @@ export function StaffSearch() {
                     Attendance
                   </Button>
                   
-                  <Button className="gap-2">
+                  <Button 
+                    className="gap-2"
+                    onClick={() => {
+                      console.log('=== SKILLS BUTTON CLICKED IN STAFF SEARCH ===');
+                      setSkillsStudent(selectedStudent);
+                      setShowSkillsDialog(true);
+                      setSelectedStudent(null); // Close current dialog
+                    }}
+                  >
                     <Dumbbell className="h-4 w-4" />
                     Skills
                   </Button>
@@ -608,6 +619,20 @@ export function StaffSearch() {
           setAttendanceStudent(null);
         }}
       />
+      
+      {/* Skills Tracking Dialog */}
+      {skillsStudent && (
+        <SkillsTrackingDialog
+          studentId={skillsStudent.id}
+          studentName={`${skillsStudent.first_name} ${skillsStudent.last_name}`}
+          isOpen={showSkillsDialog}
+          onClose={() => {
+            console.log('=== CLOSING SKILLS DIALOG IN STAFF SEARCH ===');
+            setShowSkillsDialog(false);
+            setSkillsStudent(null);
+          }}
+        />
+      )}
     </div>
   );
 }
