@@ -12,6 +12,7 @@ import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { saveAs } from 'file-saver';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 interface Student {
   id: string;
@@ -65,104 +66,87 @@ interface SkillCategory {
 export function SkillProgress() {
   const { user, profile } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [selectedProgramId, setSelectedProgramId] = useState<string>('');
-  const [students, setStudents] = useState<Student[]>([]);
-  const [programs, setPrograms] = useState<Program[]>([]);
-  const [skillCategories, setSkillCategories] = useState<SkillCategory[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
   const [selectedSkill, setSelectedSkill] = useState<SkillWithProgress | null>(null);
   const [skillDialogOpen, setSkillDialogOpen] = useState(false);
 
-  // Fetch initial data
-  useEffect(() => {
-    const fetchInitialData = async () => {
-      if (!profile?.gym_id || !user?.id) return;
+  // Fetch students for this parent
+  const { data: students = [], isLoading: studentsLoading, error: studentsError } = useQuery({
+    queryKey: ['parent-students', user?.id, profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id || !user?.id) return [];
+      
+      const { data, error } = await supabase
+        .from('students')
+        .select('id, first_name, last_name')
+        .eq('gym_id', profile.gym_id)
+        .eq('parent_id', user.id);
 
-      setLoading(true);
-      setError(null);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!profile?.gym_id && !!user?.id
+  });
 
-      try {
-        // Fetch students associated with the current parent (filter by parent_id)
-        const { data: studentsData, error: studentsError } = await supabase
-          .from('students')
-          .select('id, first_name, last_name')
-          .eq('gym_id', profile.gym_id)
-          .eq('parent_id', user.id);
+  // Fetch programs for this gym
+  const { data: programs = [], isLoading: programsLoading, error: programsError } = useQuery({
+    queryKey: ['parent-programs', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return [];
+      
+      const { data, error } = await supabase
+        .from('programs')
+        .select('id, name, gym_id')
+        .eq('gym_id', profile.gym_id);
 
-        if (studentsError) throw studentsError;
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!profile?.gym_id
+  });
 
-        // Fetch programs for the gym
-        const { data: programsData, error: programsError } = await supabase
-          .from('programs')
-          .select('id, name, gym_id')
-          .eq('gym_id', profile.gym_id);
-
-        if (programsError) throw programsError;
-
-        setStudents(studentsData || []);
-        setPrograms(programsData || []);
-
-        // Set default selections
-        if (studentsData && studentsData.length > 0) {
-          setSelectedStudentId(studentsData[0].id);
-        }
-        if (programsData && programsData.length > 0) {
-          setSelectedProgramId(programsData[0].id);
-        }
-      } catch (err: any) {
-        console.error('Error fetching initial data:', err);
-        setError('Failed to load skill progress data');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchInitialData();
-  }, [profile?.gym_id]);
-
-  // Fetch skills when student or program changes
-  useEffect(() => {
-    const fetchSkills = async () => {
-      if (!selectedStudentId || !selectedProgramId) {
-        setSkillCategories([]);
-        return;
-      }
+  // Fetch skill progress for selected student and program
+  const { data: skillCategories = [], isLoading: skillsLoading, error: skillsError } = useQuery({
+    queryKey: ['parent-skill-progress', selectedStudentId, selectedProgramId, profile?.gym_id],
+    queryFn: async () => {
+      if (!selectedStudentId || !selectedProgramId || !profile?.gym_id) return [];
 
       try {
-        // First, get all skills for the selected program
-        const { data: programSkills, error: skillsError } = await supabase
+        // Get all skills for the gym
+        const { data: skills, error: skillsError } = await supabase
           .from('skills')
           .select('id, name, description, gym_id')
-          .eq('gym_id', profile?.gym_id);
+          .eq('gym_id', profile.gym_id);
 
         if (skillsError) throw skillsError;
 
-        // Then get student progress for these skills
-        const { data: studentSkillsData, error: studentSkillsError } = await supabase
+        // Get skill ratings for this student
+        const { data: skillRatings, error: ratingsError } = await supabase
           .from('skill_ratings')
-          .select('id, skill_id, rating, updated_at')
-          .eq('student_id', selectedStudentId);
+          .select('id, skill_id, rating, updated_at, notes')
+          .eq('student_id', selectedStudentId)
+          .eq('gym_id', profile.gym_id);
 
-        if (studentSkillsError) throw studentSkillsError;
+        if (ratingsError) throw ratingsError;
 
-        // Create a map of student skills for quick lookup
-        const studentSkillsMap = new Map();
-        studentSkillsData?.forEach(ss => {
-          studentSkillsMap.set(ss.skill_id, ss);
+        // Create a map for quick lookup
+        const ratingsMap = new Map();
+        skillRatings?.forEach(rating => {
+          ratingsMap.set(rating.skill_id, rating);
         });
 
-        // Transform skills data to include progress
-        const skillsWithProgress: SkillWithProgress[] = (programSkills || []).map(skill => {
-          const studentSkill = studentSkillsMap.get(skill.id);
-          const rating = studentSkill?.rating || 0;
+        // Transform skills with progress
+        const skillsWithProgress: SkillWithProgress[] = (skills || []).map(skill => {
+          const rating = ratingsMap.get(skill.id);
+          const ratingValue = rating?.rating || 0;
           
-          // Convert rating to status (1-3 scale)
+          // Convert rating to status (3-star system)
           let status: 'not-started' | 'in-progress' | 'mastered';
-          if (rating === 0) {
+          if (ratingValue === 0) {
             status = 'not-started';
-          } else if (rating >= 3) {
+          } else if (ratingValue >= 3) {
             status = 'mastered';
           } else {
             status = 'in-progress';
@@ -173,38 +157,75 @@ export function SkillProgress() {
             name: skill.name,
             description: skill.description,
             status,
-            level: rating,
-            updated_at: studentSkill?.updated_at || null,
-            notes: studentSkill?.notes || null
+            level: ratingValue,
+            updated_at: rating?.updated_at || null,
+            notes: rating?.notes || null
           };
         });
 
-        // Group skills by program
+        // Group by selected program
         const selectedProgram = programs.find(p => p.id === selectedProgramId);
         if (selectedProgram) {
           const totalSkills = skillsWithProgress.length;
           const completedSkills = skillsWithProgress.filter(s => s.status === 'mastered').length;
 
-          const category: SkillCategory = {
+          return [{
             id: selectedProgram.id,
             name: selectedProgram.name,
             description: `Skills for ${selectedProgram.name} program`,
             totalSkills,
             completedSkills,
             skills: skillsWithProgress
-          };
-
-          setSkillCategories([category]);
+          }];
         }
-      } catch (err: any) {
-        console.error('Error fetching skills:', err);
-        setError('Failed to load skills data');
-        setSkillCategories([]);
-      }
-    };
 
-    fetchSkills();
-  }, [selectedStudentId, selectedProgramId, programs, profile?.gym_id]);
+        return [];
+      } catch (error) {
+        console.error('Error fetching skill progress:', error);
+        throw error;
+      }
+    },
+    enabled: !!selectedStudentId && !!selectedProgramId && !!profile?.gym_id && programs.length > 0
+  });
+
+  // Set default selections when data loads
+  useEffect(() => {
+    if (students.length > 0 && !selectedStudentId) {
+      setSelectedStudentId(students[0].id);
+    }
+  }, [students, selectedStudentId]);
+
+  useEffect(() => {
+    if (programs.length > 0 && !selectedProgramId) {
+      setSelectedProgramId(programs[0].id);
+    }
+  }, [programs, selectedProgramId]);
+
+  // Setup real-time subscription for skill ratings updates
+  useEffect(() => {
+    if (!profile?.gym_id) return;
+
+    const channel = supabase
+      .channel('skill-ratings-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'skill_ratings',
+          filter: `gym_id=eq.${profile.gym_id}`
+        },
+        () => {
+          // Invalidate queries when skill ratings change
+          queryClient.invalidateQueries({ queryKey: ['parent-skill-progress'] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile?.gym_id, queryClient]);
 
   const handleExportReport = () => {
     if (!skillCategories.length) {
@@ -250,7 +271,10 @@ export function SkillProgress() {
   const selectedStudent = students.find(s => s.id === selectedStudentId);
   const selectedProgram = programs.find(p => p.id === selectedProgramId);
 
-  if (loading) {
+  const isLoading = studentsLoading || programsLoading || skillsLoading;
+  const error = studentsError || programsError || skillsError;
+
+  if (isLoading) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-center p-8">
@@ -264,7 +288,9 @@ export function SkillProgress() {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-center p-8">
-          <p className="text-destructive">{error}</p>
+          <p className="text-destructive">
+            Failed to load skill progress data. Please try again.
+          </p>
         </div>
       </div>
     );
