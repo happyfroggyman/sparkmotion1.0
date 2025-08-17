@@ -141,8 +141,8 @@ export function SkillProgress() {
 
         // Then get student progress for these skills
         const { data: studentSkillsData, error: studentSkillsError } = await supabase
-          .from('student_skills')
-          .select('id, skill_id, level, notes, updated_at')
+          .from('skill_ratings')
+          .select('id, skill_id, rating, updated_at')
           .eq('student_id', selectedStudentId);
 
         if (studentSkillsError) throw studentSkillsError;
@@ -156,13 +156,13 @@ export function SkillProgress() {
         // Transform skills data to include progress
         const skillsWithProgress: SkillWithProgress[] = (programSkills || []).map(skill => {
           const studentSkill = studentSkillsMap.get(skill.id);
-          const level = studentSkill?.level || 0;
+          const rating = studentSkill?.rating || 0;
           
-          // Convert level to status
+          // Convert rating to status (1-3 scale)
           let status: 'not-started' | 'in-progress' | 'mastered';
-          if (level === 0) {
+          if (rating === 0) {
             status = 'not-started';
-          } else if (level >= 5) {
+          } else if (rating >= 3) {
             status = 'mastered';
           } else {
             status = 'in-progress';
@@ -173,7 +173,7 @@ export function SkillProgress() {
             name: skill.name,
             description: skill.description,
             status,
-            level,
+            level: rating,
             updated_at: studentSkill?.updated_at || null,
             notes: studentSkill?.notes || null
           };

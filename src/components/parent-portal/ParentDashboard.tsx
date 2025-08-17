@@ -179,7 +179,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
 
           // Fetch recent skill updates
           const { data: recentSkillUpdates, error: skillsError } = await supabase
-            .from('student_skills')
+            .from('skill_ratings')
             .select(`
               id,
               updated_at,

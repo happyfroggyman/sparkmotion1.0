@@ -60,7 +60,7 @@ export function StaffSkillTracking() {
     queryKey: ['skills', selectedSkillSet, gymId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('skills' as any)
+        .from('skills')
         .select('*')
         .eq('level', selectedSkillSet)
         .eq('gym_id', gymId)
@@ -74,17 +74,18 @@ export function StaffSkillTracking() {
 
   // Fetch existing ratings for the selected student
   const { data: studentRatings, isLoading: ratingsLoading } = useQuery({
-    queryKey: ['studentRatings', selectedStudent],
+    queryKey: ['student-ratings', selectedStudent, gymId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('skill_ratings' as any)
+        .from('skill_ratings')
         .select('skill_id, rating')
-        .eq('student_id', selectedStudent || '');
+        .eq('student_id', selectedStudent || '')
+        .eq('gym_id', gymId);
         
       if (error) throw error;
       return data as any[];
     },
-    enabled: !!selectedStudent,
+    enabled: !!selectedStudent && !!gymId,
   });
 
   // Save ratings mutation
@@ -96,10 +97,11 @@ export function StaffSkillTracking() {
         student_id: selectedStudent,
         skill_id: skillId,
         rating,
+        gym_id: gymId,
       }));
 
       const { error } = await supabase
-        .from('skill_ratings' as any)
+        .from('skill_ratings')
         .upsert(updates, { onConflict: 'student_id, skill_id' });
         
       if (error) throw error;
@@ -109,6 +111,8 @@ export function StaffSkillTracking() {
         title: 'Success',
         description: 'Skill evaluations saved successfully.',
       });
+      // Invalidate both query keys to sync across components
+      queryClient.invalidateQueries({ queryKey: ['student-ratings', selectedStudent, gymId] });
       queryClient.invalidateQueries({ queryKey: ['studentRatings', selectedStudent] });
     },
     onError: (error) => {

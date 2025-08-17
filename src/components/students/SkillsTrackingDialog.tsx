@@ -73,16 +73,16 @@ export function SkillsTrackingDialog({
 
   // Fetch existing student skill ratings
   const { data: studentSkills, isLoading: studentSkillsLoading } = useQuery({
-    queryKey: ['student-skills', studentId, gymId],
+    queryKey: ['student-ratings', studentId, gymId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('student_skills')
+        .from('skill_ratings')
         .select('*')
         .eq('student_id', studentId)
         .eq('gym_id', gymId);
       
       if (error) throw error;
-      return data as StudentSkill[];
+      return data as any[];
     },
     enabled: !!studentId && !!gymId,
   });
@@ -92,7 +92,7 @@ export function SkillsTrackingDialog({
     if (studentSkills) {
       const ratingsMap: { [skillId: string]: number } = {};
       studentSkills.forEach(ss => {
-        ratingsMap[ss.skill_id] = ss.level;
+        ratingsMap[ss.skill_id] = ss.rating;
       });
       setRatings(ratingsMap);
     }
@@ -101,44 +101,27 @@ export function SkillsTrackingDialog({
   // Mutation to save skill ratings
   const saveRatingsMutation = useMutation({
     mutationFn: async (ratingsToSave: { [skillId: string]: number }) => {
-      const promises = Object.entries(ratingsToSave).map(async ([skillId, rating]) => {
-        // Check if student skill record exists
-        const existingSkill = studentSkills?.find(ss => ss.skill_id === skillId);
+      const updates = Object.entries(ratingsToSave).map(([skillId, rating]) => ({
+        student_id: studentId,
+        skill_id: skillId,
+        rating,
+        gym_id: gymId,
+      }));
+
+      const { error } = await supabase
+        .from('skill_ratings')
+        .upsert(updates, { onConflict: 'student_id, skill_id' });
         
-        if (existingSkill) {
-          // Update existing record
-          const { error } = await supabase
-            .from('student_skills')
-            .update({ 
-              level: rating,
-              updated_at: new Date().toISOString()
-            })
-            .eq('id', existingSkill.id);
-          
-          if (error) throw error;
-        } else {
-          // Create new record
-          const { error } = await supabase
-            .from('student_skills')
-            .insert({
-              student_id: studentId,
-              skill_id: skillId,
-              level: rating,
-              gym_id: gymId,
-            });
-          
-          if (error) throw error;
-        }
-      });
-      
-      await Promise.all(promises);
+      if (error) throw error;
     },
     onSuccess: () => {
       toast({
         title: 'Success',
         description: 'Skill ratings saved successfully.',
       });
-      queryClient.invalidateQueries({ queryKey: ['student-skills', studentId, gymId] });
+      // Invalidate both query keys to sync across components
+      queryClient.invalidateQueries({ queryKey: ['student-ratings', studentId, gymId] });
+      queryClient.invalidateQueries({ queryKey: ['studentRatings', studentId] });
     },
     onError: (error) => {
       console.error('Error saving skill ratings:', error);

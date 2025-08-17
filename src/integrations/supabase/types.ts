@@ -1297,6 +1297,7 @@ export type Database = {
       skill_ratings: {
         Row: {
           created_at: string
+          gym_id: string | null
           id: string
           notes: string | null
           rating: number
@@ -1306,6 +1307,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          gym_id?: string | null
           id?: string
           notes?: string | null
           rating: number
@@ -1315,6 +1317,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          gym_id?: string | null
           id?: string
           notes?: string | null
           rating?: number
