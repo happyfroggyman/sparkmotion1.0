@@ -723,6 +723,7 @@ export type Database = {
           id: string
           name: string
           parent_signup_code: string | null
+          preferred_processor: string | null
           signup_code: string | null
           stripe_account_id: string | null
         }
@@ -733,6 +734,7 @@ export type Database = {
           id?: string
           name: string
           parent_signup_code?: string | null
+          preferred_processor?: string | null
           signup_code?: string | null
           stripe_account_id?: string | null
         }
@@ -743,6 +745,7 @@ export type Database = {
           id?: string
           name?: string
           parent_signup_code?: string | null
+          preferred_processor?: string | null
           signup_code?: string | null
           stripe_account_id?: string | null
         }

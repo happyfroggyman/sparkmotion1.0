@@ -6,17 +6,19 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Wallet, CreditCard, DollarSign, Receipt } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Wallet, CreditCard, DollarSign, Receipt, Settings } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 export function PaymentProcessingTab() {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
   const { toast } = useToast();
   const { user, profile } = useAuth();
+  const queryClient = useQueryClient();
 
   // Debug logging for auth context
   useEffect(() => {
@@ -102,6 +104,52 @@ export function PaymentProcessingTab() {
       });
     }
   }, [paymentsError, toast]);
+
+  // Fetch gym data including preferred processor
+  const { data: gymData, refetch: refetchGym } = useQuery({
+    queryKey: ['gym', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return null;
+      const { data, error } = await supabase
+        .from('gyms')
+        .select('id, name, preferred_processor')
+        .eq('id', profile.gym_id)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+  });
+
+  // Mutation to update preferred processor
+  const updateProcessorMutation = useMutation({
+    mutationFn: async (processor: string) => {
+      if (!profile?.gym_id) throw new Error('No gym ID');
+      const { error } = await supabase
+        .from('gyms')
+        .update({ preferred_processor: processor })
+        .eq('id', profile.gym_id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gym', profile?.gym_id] });
+      toast({
+        title: "Success",
+        description: "Payment processor updated successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update payment processor",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleProcessorChange = (processor: string) => {
+    updateProcessorMutation.mutate(processor);
+  };
 
   useEffect(() => {
     // Check for stripe_success parameter in URL
@@ -334,42 +382,148 @@ export function PaymentProcessingTab() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {stripeError ? (
-                <Alert variant="destructive">
-                  <AlertTitle>Error Loading Payment Data</AlertTitle>
-                  <AlertDescription>
-                    {stripeError.message || 'Failed to load payment overview. Please try again or contact support.'}
-                  </AlertDescription>
-                </Alert>
-              ) : stripeLoading ? (
-                <div className="text-center py-4 text-muted-foreground">
-                  Loading payment overview...
+              {/* Current Processor Status */}
+              <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                <div className="flex items-center gap-3">
+                  {gymData?.preferred_processor === 'paypal' ? (
+                    <Wallet className="h-5 w-5 text-blue-600" />
+                  ) : (
+                    <CreditCard className="h-5 w-5 text-purple-600" />
+                  )}
+                  <div>
+                    <h3 className="font-medium">Current Payment Processor</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {gymData?.preferred_processor === 'paypal' ? 'PayPal' : 'Stripe'}
+                    </p>
+                  </div>
                 </div>
-              ) : stripeData?.stripe_account_id && stripeData?.onboarding_completed ? (
-                <div className="space-y-6">
-                    <Alert className="bg-green-50 border-green-200">
-                      <AlertTitle className="text-green-800">Your Stripe account is connected</AlertTitle>
-                      <AlertDescription className="text-green-700">
-                        You're ready to accept payments from parents and customers.
-                        SparkMotion takes a 5% platform fee from each transaction.
+                <Badge variant="outline">
+                  {gymData?.preferred_processor === 'paypal' ? 'PayPal' : 'Stripe'}
+                </Badge>
+              </div>
+
+              {/* Stripe-specific Overview */}
+              {gymData?.preferred_processor === 'stripe' ? (
+                <>
+                  {stripeError ? (
+                    <Alert variant="destructive">
+                      <AlertTitle>Error Loading Payment Data</AlertTitle>
+                      <AlertDescription>
+                        {stripeError.message || 'Failed to load payment overview. Please try again or contact support.'}
                       </AlertDescription>
                     </Alert>
-                  
+                  ) : stripeLoading ? (
+                    <div className="text-center py-4 text-muted-foreground">
+                      Loading payment overview...
+                    </div>
+                  ) : stripeData?.stripe_account_id && stripeData?.onboarding_completed ? (
+                    <div className="space-y-6">
+                      <Alert className="bg-green-50 border-green-200">
+                        <AlertTitle className="text-green-800">Your Stripe account is connected</AlertTitle>
+                        <AlertDescription className="text-green-700">
+                          You're ready to accept payments from parents and customers.
+                          SparkMotion takes a 5% platform fee from each transaction.
+                        </AlertDescription>
+                      </Alert>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <Card>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-lg">Total Revenue</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-2xl font-bold">{formatCurrency(payments?.reduce((sum, payment) => 
+                              payment.status === 'paid' ? sum + (payment.amount_total || 0) : sum, 0) || 0)}</p>
+                            <p className="text-sm text-muted-foreground">
+                              After platform fees
+                            </p>
+                          </CardContent>
+                        </Card>
+                      
+                        <Card>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-lg">Transactions</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-2xl font-bold">{payments?.length || 0}</p>
+                          </CardContent>
+                        </Card>
+                      
+                        <Card>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-lg">Pending</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-2xl font-bold">{payments?.filter(p => p.status === 'pending').length || 0}</p>
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </div>
+                  ) : stripeData?.stripe_account_id && !stripeData?.onboarding_completed ? (
+                    <div className="space-y-6 py-4">
+                      <Alert className="bg-yellow-50 border-yellow-200">
+                        <AlertTitle className="text-yellow-800">Complete Stripe Onboarding</AlertTitle>
+                        <AlertDescription className="text-yellow-700">
+                          Your Stripe account has been created but you need to complete the onboarding process
+                          to start accepting payments. This includes verifying your identity and business information.
+                        </AlertDescription>
+                      </Alert>
+                      
+                      <Button 
+                        onClick={handleCompleteOnboarding}
+                        disabled={isLoading}
+                        className="flex items-center gap-2"
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        {isLoading ? "Loading..." : "Complete Onboarding"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-6 py-4">
+                      <Alert>
+                        <AlertTitle>Connect your Stripe account</AlertTitle>
+                        <AlertDescription>
+                          To start accepting payments, you need to connect your Stripe account. 
+                          This will allow you to process tuition payments, event fees, and other gym-related payments.
+                        </AlertDescription>
+                      </Alert>
+                      
+                      <Button 
+                        onClick={handleConnectStripe}
+                        disabled={isLoading}
+                        className="flex items-center gap-2"
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        {isLoading ? "Connecting..." : "Connect Stripe"}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                /* PayPal Overview */
+                <div className="space-y-6">
+                  <Alert className="bg-blue-50 border-blue-200">
+                    <AlertTitle className="text-blue-800">PayPal is your selected processor</AlertTitle>
+                    <AlertDescription className="text-blue-700">
+                      You're ready to accept PayPal payments from parents and customers.
+                      SparkMotion takes a 5% platform fee from each transaction.
+                    </AlertDescription>
+                  </Alert>
                   
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <Card>
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-lg">Total Revenue</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold">{formatCurrency(payments?.reduce((sum, payment) => 
-                            payment.status === 'paid' ? sum + (payment.amount_total || 0) : sum, 0) || 0)}</p>
-                          <p className="text-sm text-muted-foreground">
-                            After platform fees
-                          </p>
-                        </CardContent>
-                      </Card>
-                    
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-lg">Total Revenue</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{formatCurrency(payments?.reduce((sum, payment) => 
+                          payment.status === 'paid' ? sum + (payment.amount_total || 0) : sum, 0) || 0)}</p>
+                        <p className="text-sm text-muted-foreground">
+                          After platform fees
+                        </p>
+                      </CardContent>
+                    </Card>
+                  
                     <Card>
                       <CardHeader className="pb-2">
                         <CardTitle className="text-lg">Transactions</CardTitle>
@@ -378,7 +532,7 @@ export function PaymentProcessingTab() {
                         <p className="text-2xl font-bold">{payments?.length || 0}</p>
                       </CardContent>
                     </Card>
-                    
+                  
                     <Card>
                       <CardHeader className="pb-2">
                         <CardTitle className="text-lg">Pending</CardTitle>
@@ -388,44 +542,6 @@ export function PaymentProcessingTab() {
                       </CardContent>
                     </Card>
                   </div>
-                </div>
-              ) : stripeData?.stripe_account_id && !stripeData?.onboarding_completed ? (
-                <div className="space-y-6 py-4">
-                  <Alert className="bg-yellow-50 border-yellow-200">
-                    <AlertTitle className="text-yellow-800">Complete Stripe Onboarding</AlertTitle>
-                    <AlertDescription className="text-yellow-700">
-                      Your Stripe account has been created but you need to complete the onboarding process
-                      to start accepting payments. This includes verifying your identity and business information.
-                    </AlertDescription>
-                  </Alert>
-                  
-                  <Button 
-                    onClick={handleCompleteOnboarding}
-                    disabled={isLoading}
-                    className="flex items-center gap-2"
-                  >
-                    <CreditCard className="h-4 w-4" />
-                    {isLoading ? "Loading..." : "Complete Onboarding"}
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-6 py-4">
-                  <Alert>
-                    <AlertTitle>Connect your Stripe account</AlertTitle>
-                    <AlertDescription>
-                      To start accepting payments, you need to connect your Stripe account. 
-                      This will allow you to process tuition payments, event fees, and other gym-related payments.
-                    </AlertDescription>
-                  </Alert>
-                  
-                  <Button 
-                    onClick={handleConnectStripe}
-                    disabled={isLoading}
-                    className="flex items-center gap-2"
-                  >
-                    <CreditCard className="h-4 w-4" />
-                    {isLoading ? "Connecting..." : "Connect Stripe"}
-                  </Button>
                 </div>
               )}
             </CardContent>
@@ -493,95 +609,194 @@ export function PaymentProcessingTab() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5" />
+                <Settings className="h-5 w-5" />
                 Payment Settings
               </CardTitle>
               <CardDescription>
-                Configure your payment processing settings
+                Configure your payment processing settings and choose your preferred processor
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {stripeError ? (
-                <Alert variant="destructive">
-                  <AlertTitle>Error Loading Payment Settings</AlertTitle>
-                  <AlertDescription>
-                    {stripeError.message || 'Failed to load payment settings. Please try again or contact support.'}
-                  </AlertDescription>
-                </Alert>
-              ) : stripeLoading ? (
-                <div className="text-center py-4 text-muted-foreground">
-                  Loading payment settings...
-                </div>
-              ) : stripeData?.stripe_account_id && stripeData?.onboarding_completed ? (
-                <div className="space-y-4">
-                  <div className="bg-gray-50 p-4 rounded-md">
-                    <h3 className="font-medium mb-1">Stripe Account Status</h3>
-                    <p className="text-green-600 flex items-center gap-1">
-                      <span className="inline-block w-2 h-2 rounded-full bg-green-600"></span>
-                      Connected
-                    </p>
+              {/* Payment Processor Selection */}
+              <div className="space-y-4">
+                <div>
+                  <h3 className="font-medium mb-3">Payment Processor</h3>
+                  <div className="flex items-center gap-3">
+                    <Select
+                      value={gymData?.preferred_processor || 'stripe'}
+                      onValueChange={handleProcessorChange}
+                      disabled={updateProcessorMutation.isPending}
+                    >
+                      <SelectTrigger className="w-48">
+                        <SelectValue placeholder="Select processor" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="stripe">
+                          <div className="flex items-center gap-2">
+                            <CreditCard className="h-4 w-4" />
+                            Stripe
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="paypal">
+                          <div className="flex items-center gap-2">
+                            <Wallet className="h-4 w-4" />
+                            PayPal
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {updateProcessorMutation.isPending && (
+                      <div className="text-sm text-muted-foreground">Updating...</div>
+                    )}
                   </div>
-                  
-                  <div>
-                    <h3 className="font-medium mb-2">Payment Options</h3>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between p-3 border rounded-md">
-                        <div>
-                          <p className="font-medium">Credit Card Payments</p>
-                          <p className="text-sm text-muted-foreground">Accept Visa, Mastercard, Amex</p>
-                        </div>
-                        <Badge className="bg-green-100 text-green-800">Enabled</Badge>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Choose your preferred payment processor for handling transactions
+                  </p>
+                </div>
+              </div>
+
+              {/* Processor-specific settings */}
+              {gymData?.preferred_processor === 'stripe' ? (
+                <>
+                  {stripeError ? (
+                    <Alert variant="destructive">
+                      <AlertTitle>Error Loading Stripe Settings</AlertTitle>
+                      <AlertDescription>
+                        {stripeError.message || 'Failed to load Stripe settings. Please try again or contact support.'}
+                      </AlertDescription>
+                    </Alert>
+                  ) : stripeLoading ? (
+                    <div className="text-center py-4 text-muted-foreground">
+                      Loading Stripe settings...
+                    </div>
+                  ) : stripeData?.stripe_account_id && stripeData?.onboarding_completed ? (
+                    <div className="space-y-4">
+                      <div className="bg-green-50 p-4 rounded-md border border-green-200">
+                        <h3 className="font-medium mb-1 text-green-800">Stripe Account Status</h3>
+                        <p className="text-green-700 flex items-center gap-1">
+                          <span className="inline-block w-2 h-2 rounded-full bg-green-600"></span>
+                          Connected & Ready
+                        </p>
                       </div>
                       
-                      <div className="flex items-center justify-between p-3 border rounded-md">
-                        <div>
-                          <p className="font-medium">Apple Pay / Google Pay</p>
-                          <p className="text-sm text-muted-foreground">Digital wallet payments</p>
+                      <div>
+                        <h3 className="font-medium mb-2">Payment Methods</h3>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between p-3 border rounded-md">
+                            <div>
+                              <p className="font-medium">Credit & Debit Cards</p>
+                              <p className="text-sm text-muted-foreground">Visa, Mastercard, Amex, Discover</p>
+                            </div>
+                            <Badge className="bg-green-100 text-green-800">Active</Badge>
+                          </div>
+                          
+                          <div className="flex items-center justify-between p-3 border rounded-md">
+                            <div>
+                              <p className="font-medium">Digital Wallets</p>
+                              <p className="text-sm text-muted-foreground">Apple Pay, Google Pay, Link</p>
+                            </div>
+                            <Badge className="bg-green-100 text-green-800">Active</Badge>
+                          </div>
                         </div>
-                        <Badge className="bg-green-100 text-green-800">Enabled</Badge>
+                      </div>
+                      
+                      <div>
+                        <h3 className="font-medium mb-2">Account Management</h3>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          Manage payouts, view detailed analytics, and configure advanced settings in your Stripe Dashboard.
+                        </p>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => window.open('https://dashboard.stripe.com/', '_blank')}
+                        >
+                          Open Stripe Dashboard
+                        </Button>
+                      </div>
+                    </div>
+                  ) : stripeData?.stripe_account_id && !stripeData?.onboarding_completed ? (
+                    <div className="space-y-4">
+                      <Alert className="bg-yellow-50 border-yellow-200">
+                        <AlertTitle className="text-yellow-800">Complete Stripe Setup</AlertTitle>
+                        <AlertDescription className="text-yellow-700">
+                          Your Stripe account needs to complete the onboarding process before you can accept payments.
+                        </AlertDescription>
+                      </Alert>
+                      <Button 
+                        onClick={handleCompleteOnboarding}
+                        disabled={isLoading}
+                        className="flex items-center gap-2"
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        {isLoading ? "Loading..." : "Complete Setup"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <Alert>
+                        <AlertTitle>Connect Stripe Account</AlertTitle>
+                        <AlertDescription>
+                          Connect your Stripe account to start accepting credit card payments, digital wallets, and more.
+                        </AlertDescription>
+                      </Alert>
+                      <Button 
+                        onClick={handleConnectStripe}
+                        disabled={isLoading}
+                        className="flex items-center gap-2"
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        {isLoading ? "Connecting..." : "Connect Stripe"}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="bg-blue-50 p-4 rounded-md border border-blue-200">
+                    <h3 className="font-medium mb-1 text-blue-800">PayPal Integration</h3>
+                    <p className="text-blue-700 text-sm">
+                      PayPal integration is currently in development. You can accept PayPal payments through our platform.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="font-medium mb-2">PayPal Features</h3>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between p-3 border rounded-md bg-gray-50">
+                        <div>
+                          <p className="font-medium">PayPal Payments</p>
+                          <p className="text-sm text-muted-foreground">Accept payments via PayPal accounts</p>
+                        </div>
+                        <Badge className="bg-blue-100 text-blue-800">Available</Badge>
+                      </div>
+                      
+                      <div className="flex items-center justify-between p-3 border rounded-md bg-gray-50">
+                        <div>
+                          <p className="font-medium">PayPal Credit</p>
+                          <p className="text-sm text-muted-foreground">Allow customers to pay later options</p>
+                        </div>
+                        <Badge className="bg-blue-100 text-blue-800">Available</Badge>
                       </div>
                     </div>
                   </div>
-                  
-                  <div>
-                    <h3 className="font-medium mb-2">Payout Schedule</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Payouts are automatically processed according to your Stripe account settings. 
-                      Visit your Stripe Dashboard to modify your payout schedule.
-                    </p>
-                    <Button variant="outline" className="mt-2" onClick={() => window.open('https://dashboard.stripe.com/', '_blank')}>
-                      Go to Stripe Dashboard
-                    </Button>
-                  </div>
-                </div>
-              ) : stripeData?.stripe_account_id && !stripeData?.onboarding_completed ? (
-                <div className="text-center py-6 space-y-4">
-                  <Alert className="bg-yellow-50 border-yellow-200">
-                    <AlertTitle className="text-yellow-800">Complete Stripe Onboarding</AlertTitle>
-                    <AlertDescription className="text-yellow-700">
-                      Complete your Stripe onboarding to manage payment settings and accept payments.
+
+                  <Alert>
+                    <AlertTitle>PayPal Setup</AlertTitle>
+                    <AlertDescription>
+                      PayPal payments will be processed securely through our integrated system. 
+                      No additional setup required from your end.
                     </AlertDescription>
                   </Alert>
-                  <Button 
-                    onClick={handleCompleteOnboarding}
-                    disabled={isLoading}
-                  >
-                    {isLoading ? "Loading..." : "Complete Onboarding"}
-                  </Button>
-                </div>
-              ) : (
-                <div className="text-center py-6 space-y-4">
-                  <p className="text-muted-foreground">
-                    You need to connect your Stripe account to manage payment settings
-                  </p>
-                  <Button 
-                    onClick={handleConnectStripe}
-                    disabled={isLoading}
-                  >
-                    {isLoading ? "Connecting..." : "Connect Stripe"}
-                  </Button>
                 </div>
               )}
+
+              {/* Platform Fee Notice */}
+              <div className="bg-gray-50 p-4 rounded-md">
+                <h3 className="font-medium mb-1">Platform Fees</h3>
+                <p className="text-sm text-muted-foreground">
+                  SparkMotion charges a 5% platform fee on all transactions, regardless of the payment processor selected. 
+                  Additional processor fees may apply based on your chosen payment method.
+                </p>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
