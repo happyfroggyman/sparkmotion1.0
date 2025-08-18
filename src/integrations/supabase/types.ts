@@ -647,6 +647,47 @@ export type Database = {
         }
         Relationships: []
       }
+      gym_paypal_accounts: {
+        Row: {
+          account_status: string | null
+          created_at: string | null
+          gym_id: string | null
+          id: string
+          onboarding_completed: boolean | null
+          payouts_enabled: boolean | null
+          paypal_account_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          account_status?: string | null
+          created_at?: string | null
+          gym_id?: string | null
+          id?: string
+          onboarding_completed?: boolean | null
+          payouts_enabled?: boolean | null
+          paypal_account_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          account_status?: string | null
+          created_at?: string | null
+          gym_id?: string | null
+          id?: string
+          onboarding_completed?: boolean | null
+          payouts_enabled?: boolean | null
+          paypal_account_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gym_paypal_accounts_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gym_settings: {
         Row: {
           class_types: Json
