@@ -223,9 +223,28 @@ export function PaymentProcessingTab() {
       });
     },
     onError: (error: any) => {
+      console.error('Payment processor update error:', error);
+      
+      let errorMessage = "Failed to update payment processor";
+      
+      // Check for specific constraint violations
+      if (error.message?.includes('preferred_processor_check') || 
+          error.code === '23514' || 
+          error.message?.includes('check constraint')) {
+        errorMessage = "Invalid processor selected. Please choose from Stripe, PayPal, or QuickBooks.";
+      } else if (error.code === '23502') {
+        errorMessage = "Payment processor cannot be empty.";
+      } else if (error.code === '42P01') {
+        errorMessage = "Database table not found. Please contact support.";
+      } else if (error.message?.includes('JWT')) {
+        errorMessage = "Authentication expired. Please refresh the page and try again.";
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
       toast({
         title: "Error",
-        description: error.message || "Failed to update payment processor",
+        description: errorMessage,
         variant: "destructive",
       });
     },
