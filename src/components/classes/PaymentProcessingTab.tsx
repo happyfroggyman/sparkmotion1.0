@@ -121,6 +121,48 @@ export function PaymentProcessingTab() {
     enabled: !!profile?.gym_id,
   });
 
+  // Fetch PayPal account data
+  const { data: paypalData, refetch: refetchPaypal, error: paypalError, isLoading: paypalLoading } = useQuery({
+    queryKey: ['paypalConnection', profile?.gym_id],
+    queryFn: async () => {
+      console.log('PaymentProcessingTab - Starting PayPal query for gym_id:', profile?.gym_id);
+      if (!profile?.gym_id) {
+        console.warn('PaymentProcessingTab - No gym_id available for PayPal, returning null');
+        return null;
+      }
+      
+      console.log('PaymentProcessingTab - Executing PayPal Supabase query...');
+      const { data, error } = await supabase
+        .from('gym_paypal_accounts')
+        .select('paypal_account_id, onboarding_completed, payouts_enabled, account_status')
+        .eq('gym_id', profile.gym_id)
+        .maybeSingle();
+      
+      if (error) {
+        console.error('PaymentProcessingTab - PayPal connection query error:', error);
+        throw error;
+      }
+      
+      console.log('PaymentProcessingTab - PayPal query successful, data:', data);
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+    retry: 2,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
+  // Handle paypal error separately
+  useEffect(() => {
+    if (paypalError) {
+      console.error('PayPal data query failed:', paypalError);
+      toast({
+        title: "Error",
+        description: "Failed to load PayPal connection data. Please refresh the page.",
+        variant: "destructive"
+      });
+    }
+  }, [paypalError, toast]);
+
   // Mutation to update preferred processor
   const updateProcessorMutation = useMutation({
     mutationFn: async (processor: string) => {
@@ -164,6 +206,19 @@ export function PaymentProcessingTab() {
       const newUrl = window.location.pathname + '?tab=payment';
       window.history.replaceState({}, document.title, newUrl);
       refetchStripe(); // Refresh connection status
+    }
+    
+    // Check for paypal_success parameter in URL
+    if (urlParams.get('paypal_success') === 'true') {
+      toast({
+        title: "Success!",
+        description: "Your PayPal account has been connected successfully.",
+        variant: "default"
+      });
+      // Remove the parameter from URL
+      const newUrl = window.location.pathname + '?tab=payment';
+      window.history.replaceState({}, document.title, newUrl);
+      refetchPaypal(); // Refresh connection status
     }
   }, []);
 
@@ -274,6 +329,113 @@ export function PaymentProcessingTab() {
         setIsLoading(false);
       }
     };
+
+  const handleConnectPaypal = async () => {
+    setIsLoading(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionToken = sessionData.session?.access_token;
+
+      if (!sessionToken) {
+        console.error('PaymentProcessingTab - No session token available');
+        throw new Error('Not authenticated - please log in again');
+      }
+
+      if (!profile?.gym_id) {
+        console.error('PaymentProcessingTab - No gym_id in profile:', profile);
+        throw new Error('No gym ID found in profile - please refresh and try again');
+      }
+
+      console.log('PaymentProcessingTab - Starting PayPal connection for gym:', profile.gym_id);
+      console.log('PaymentProcessingTab - User info:', { userId: user?.id, email: user?.email });
+
+      const requestBody = { 
+        gymId: profile.gym_id
+      };
+      console.log('PaymentProcessingTab - PayPal Request body:', requestBody);
+
+      const { data, error } = await supabase.functions.invoke('onboard-gym-paypal', {
+        body: requestBody,
+        headers: {
+          Authorization: `Bearer ${sessionToken}`
+        }
+      });
+      
+      console.log('PaymentProcessingTab - PayPal Edge function response:', { data, error });
+      
+      if (error) {
+        console.error('PaymentProcessingTab - PayPal Edge function error details:', {
+          message: error.message,
+          name: error.name,
+          stack: error.stack,
+          context: error.context
+        });
+        
+        // Handle specific error types
+        let errorMessage = 'Failed to connect to PayPal';
+        if (error.message) {
+          if (error.message.includes('FunctionsHttpError')) {
+            errorMessage = 'Server error occurred. Please check the logs or try again later.';
+          } else {
+            errorMessage = error.message;
+          }
+        } else if (typeof error === 'string') {
+          errorMessage = error;
+        }
+        
+        throw new Error(errorMessage);
+      }
+      
+      if (data?.error) {
+        console.error('PaymentProcessingTab - PayPal Server returned error:', data.error);
+        throw new Error(`PayPal server error: ${data.error}`);
+      }
+      
+      if (data && data.url) {
+        console.log('PaymentProcessingTab - Success! Redirecting to PayPal onboarding:', data.url);
+        // Open in same window to maintain session
+        window.location.href = data.url;
+      } else {
+        console.error('PaymentProcessingTab - Invalid PayPal response structure:', data);
+        throw new Error('Invalid response from server - no PayPal onboarding URL provided');
+      }
+    } catch (error: any) {
+      console.error("PaymentProcessingTab - Comprehensive PayPal error details:", {
+        message: error.message,
+        name: error.name,
+        stack: error.stack,
+        cause: error.cause,
+        gymId: profile?.gym_id,
+        userId: user?.id
+      });
+      
+      let displayMessage = "Failed to connect to PayPal.";
+      if (error.message) {
+        displayMessage = error.message;
+      }
+      
+      // Add more specific error messages based on common issues
+      if (error.message?.includes('PAYPAL_CLIENT_ID')) {
+        displayMessage = "PayPal is not configured. Please contact support.";
+      } else if (error.message?.includes('No user found')) {
+        displayMessage = "User not found for this gym. Please contact support.";
+      } else if (error.message?.includes('permission')) {
+        displayMessage = "You don't have permission to connect PayPal for this gym.";
+      } else if (error.message?.includes('Authentication error')) {
+        displayMessage = "Authentication failed. Please log out and log back in.";
+      } else if (error.message?.includes('Server error')) {
+        displayMessage = "Server error occurred. Please check the edge function logs.";
+      }
+      
+      toast({
+        title: "PayPal Connection Error",
+        description: displayMessage,
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleCompleteOnboarding = async () => {
     setIsLoading(true);
@@ -751,41 +913,96 @@ export function PaymentProcessingTab() {
                 </>
               ) : (
                 <div className="space-y-4">
-                  <div className="bg-blue-50 p-4 rounded-md border border-blue-200">
-                    <h3 className="font-medium mb-1 text-blue-800">PayPal Integration</h3>
-                    <p className="text-blue-700 text-sm">
-                      PayPal integration is currently in development. You can accept PayPal payments through our platform.
-                    </p>
-                  </div>
-
-                  <div>
-                    <h3 className="font-medium mb-2">PayPal Features</h3>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between p-3 border rounded-md bg-gray-50">
-                        <div>
-                          <p className="font-medium">PayPal Payments</p>
-                          <p className="text-sm text-muted-foreground">Accept payments via PayPal accounts</p>
-                        </div>
-                        <Badge className="bg-blue-100 text-blue-800">Available</Badge>
+                  {paypalError ? (
+                    <Alert variant="destructive">
+                      <AlertTitle>Error Loading PayPal Settings</AlertTitle>
+                      <AlertDescription>
+                        {paypalError.message || 'Failed to load PayPal settings. Please try again or contact support.'}
+                      </AlertDescription>
+                    </Alert>
+                  ) : paypalLoading ? (
+                    <div className="text-center py-4 text-muted-foreground">
+                      Loading PayPal settings...
+                    </div>
+                  ) : paypalData?.paypal_account_id && paypalData?.onboarding_completed ? (
+                    <div className="space-y-4">
+                      <div className="bg-blue-50 p-4 rounded-md border border-blue-200">
+                        <h3 className="font-medium mb-1 text-blue-800">PayPal Account Status</h3>
+                        <p className="text-blue-700 flex items-center gap-1">
+                          <span className="inline-block w-2 h-2 rounded-full bg-blue-600"></span>
+                          Connected & Ready
+                        </p>
                       </div>
                       
-                      <div className="flex items-center justify-between p-3 border rounded-md bg-gray-50">
-                        <div>
-                          <p className="font-medium">PayPal Credit</p>
-                          <p className="text-sm text-muted-foreground">Allow customers to pay later options</p>
+                      <div>
+                        <h3 className="font-medium mb-2">PayPal Features</h3>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between p-3 border rounded-md">
+                            <div>
+                              <p className="font-medium">PayPal Payments</p>
+                              <p className="text-sm text-muted-foreground">Accept payments via PayPal accounts</p>
+                            </div>
+                            <Badge className="bg-blue-100 text-blue-800">Active</Badge>
+                          </div>
+                          
+                          <div className="flex items-center justify-between p-3 border rounded-md">
+                            <div>
+                              <p className="font-medium">PayPal Credit</p>
+                              <p className="text-sm text-muted-foreground">Allow customers to pay later options</p>
+                            </div>
+                            <Badge className="bg-blue-100 text-blue-800">Active</Badge>
+                          </div>
                         </div>
-                        <Badge className="bg-blue-100 text-blue-800">Available</Badge>
+                      </div>
+                      
+                      <div>
+                        <h3 className="font-medium mb-2">Account Management</h3>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          Manage payouts, view detailed analytics, and configure advanced settings in your PayPal Business Dashboard.
+                        </p>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => window.open('https://www.paypal.com/businessmanage/overview', '_blank')}
+                        >
+                          Open PayPal Dashboard
+                        </Button>
                       </div>
                     </div>
-                  </div>
-
-                  <Alert>
-                    <AlertTitle>PayPal Setup</AlertTitle>
-                    <AlertDescription>
-                      PayPal payments will be processed securely through our integrated system. 
-                      No additional setup required from your end.
-                    </AlertDescription>
-                  </Alert>
+                  ) : paypalData?.paypal_account_id && !paypalData?.onboarding_completed ? (
+                    <div className="space-y-4">
+                      <Alert className="bg-yellow-50 border-yellow-200">
+                        <AlertTitle className="text-yellow-800">Complete PayPal Setup</AlertTitle>
+                        <AlertDescription className="text-yellow-700">
+                          Your PayPal account needs to complete the onboarding process before you can accept payments.
+                        </AlertDescription>
+                      </Alert>
+                      <Button 
+                        onClick={handleConnectPaypal}
+                        disabled={isLoading}
+                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700"
+                      >
+                        <Wallet className="h-4 w-4" />
+                        {isLoading ? "Loading..." : "Complete Setup"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <Alert>
+                        <AlertTitle>Connect PayPal Account</AlertTitle>
+                        <AlertDescription>
+                          Connect your PayPal business account to start accepting PayPal payments, PayPal Credit, and more.
+                        </AlertDescription>
+                      </Alert>
+                      <Button 
+                        onClick={handleConnectPaypal}
+                        disabled={isLoading}
+                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700"
+                      >
+                        <Wallet className="h-4 w-4" />
+                        {isLoading ? "Connecting..." : "Connect PayPal"}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
 
