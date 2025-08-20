@@ -2,11 +2,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { MessageProvider } from '@/contexts/MessageContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { AIChatbox } from '@/components/chat/AIChatbox';
 import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
+import { MessageMenu } from '@/components/messaging/MessageMenu';
 import { StaffAttendance } from '@/components/staff-portal/StaffAttendance';
 import { StaffSkillTracking } from '@/components/staff-portal/StaffSkillTracking';
 import { StaffTimeClock } from '@/components/staff-portal/StaffTimeClock';
@@ -19,13 +19,11 @@ import {
   CheckSquare, 
   Award,
   BookOpen,
-  Search,
-  MessageCircle
+  Search
 } from 'lucide-react';
 
 export default function StaffPortal() {
   const { user, profile, gymData, loading } = useAuth();
-  const [showAIChat, setShowAIChat] = useState(false);
   const navigate = useNavigate();
   
   // Check authentication and role on mount
@@ -64,32 +62,26 @@ export default function StaffPortal() {
   };
   
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-10 border-b bg-background">
-        <div className="container flex h-16 items-center justify-between py-4">
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <UserRound className="h-6 w-6 text-primary" />
-              <h1 className="text-xl font-bold">Staff Portal</h1>
+    <MessageProvider>
+      <div className="flex min-h-screen flex-col">
+        <header className="sticky top-0 z-10 border-b bg-background">
+          <div className="container flex h-16 items-center justify-between py-4">
+            <div className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <UserRound className="h-6 w-6 text-primary" />
+                <h1 className="text-xl font-bold">Staff Portal</h1>
+              </div>
+              <p className="text-sm text-gray-600 ml-8">
+                {getGymDisplayText()}
+              </p>
             </div>
-            <p className="text-sm text-gray-600 ml-8">
-              {getGymDisplayText()}
-            </p>
+            
+            <div className="flex items-center gap-2">
+              <MessageMenu />
+              <UserMenu />
+            </div>
           </div>
-          
-          <div className="flex items-center gap-2">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setShowAIChat(!showAIChat)}
-            >
-              <MessageCircle className="h-4 w-4 mr-2" />
-              Chat
-            </Button>
-            <UserMenu />
-          </div>
-        </div>
-      </header>
+        </header>
       
       <main className="flex-1 container py-6">
         <div className="grid gap-6">
@@ -151,11 +143,10 @@ export default function StaffPortal() {
         </div>
       </main>
       
-      {showAIChat && <AIChatbox onClose={() => setShowAIChat(false)} />}
-      
       {/* Add floating chat button */}
       <FloatingChatButton />
-    </div>
+      </div>
+    </MessageProvider>
   );
 }
 
