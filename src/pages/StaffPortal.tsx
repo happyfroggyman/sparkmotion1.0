@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { AIChatbox } from '@/components/chat/AIChatbox';
+import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
 import { StaffAttendance } from '@/components/staff-portal/StaffAttendance';
 import { StaffSkillTracking } from '@/components/staff-portal/StaffSkillTracking';
 import { StaffTimeClock } from '@/components/staff-portal/StaffTimeClock';
@@ -19,7 +20,7 @@ import {
   Award,
   BookOpen,
   Search,
-  MessageSquareText
+  MessageCircle
 } from 'lucide-react';
 
 export default function StaffPortal() {
@@ -82,8 +83,8 @@ export default function StaffPortal() {
               size="sm" 
               onClick={() => setShowAIChat(!showAIChat)}
             >
-              <MessageSquareText className="h-4 w-4 mr-2" />
-              AI Help
+              <MessageCircle className="h-4 w-4 mr-2" />
+              Chat
             </Button>
             <UserMenu />
           </div>
@@ -151,6 +152,9 @@ export default function StaffPortal() {
       </main>
       
       {showAIChat && <AIChatbox onClose={() => setShowAIChat(false)} />}
+      
+      {/* Add floating chat button */}
+      <FloatingChatButton />
     </div>
   );
 }
