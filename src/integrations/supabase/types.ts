@@ -688,6 +688,39 @@ export type Database = {
           },
         ]
       }
+      gym_quickbooks_accounts: {
+        Row: {
+          account_status: string | null
+          created_at: string
+          gym_id: string
+          id: string
+          onboarding_completed: boolean
+          payouts_enabled: boolean | null
+          quickbooks_account_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_status?: string | null
+          created_at?: string
+          gym_id: string
+          id?: string
+          onboarding_completed?: boolean
+          payouts_enabled?: boolean | null
+          quickbooks_account_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_status?: string | null
+          created_at?: string
+          gym_id?: string
+          id?: string
+          onboarding_completed?: boolean
+          payouts_enabled?: boolean | null
+          quickbooks_account_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       gym_settings: {
         Row: {
           class_types: Json
