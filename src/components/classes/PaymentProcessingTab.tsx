@@ -151,6 +151,36 @@ export function PaymentProcessingTab() {
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
+  // Fetch QuickBooks account data
+  const { data: quickbooksData, refetch: refetchQuickbooks, error: quickbooksError, isLoading: quickbooksLoading } = useQuery({
+    queryKey: ['quickbooksConnection', profile?.gym_id],
+    queryFn: async () => {
+      console.log('PaymentProcessingTab - Starting QuickBooks query for gym_id:', profile?.gym_id);
+      if (!profile?.gym_id) {
+        console.warn('PaymentProcessingTab - No gym_id available for QuickBooks, returning null');
+        return null;
+      }
+      
+      console.log('PaymentProcessingTab - Executing QuickBooks Supabase query...');
+      const { data, error } = await supabase
+        .from('gym_quickbooks_accounts')
+        .select('quickbooks_account_id, onboarding_completed, payouts_enabled, account_status')
+        .eq('gym_id', profile.gym_id)
+        .maybeSingle();
+      
+      if (error) {
+        console.error('PaymentProcessingTab - QuickBooks connection query error:', error);
+        throw error;
+      }
+      
+      console.log('PaymentProcessingTab - QuickBooks query successful, data:', data);
+      return data;
+    },
+    enabled: !!profile?.gym_id,
+    retry: 2,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
   // Handle paypal error separately
   useEffect(() => {
     if (paypalError) {
@@ -162,6 +192,18 @@ export function PaymentProcessingTab() {
       });
     }
   }, [paypalError, toast]);
+
+  // Handle quickbooks error separately
+  useEffect(() => {
+    if (quickbooksError) {
+      console.error('QuickBooks data query failed:', quickbooksError);
+      toast({
+        title: "Error",
+        description: "Failed to load QuickBooks connection data. Please refresh the page.",
+        variant: "destructive"
+      });
+    }
+  }, [quickbooksError, toast]);
 
   // Mutation to update preferred processor
   const updateProcessorMutation = useMutation({
@@ -219,6 +261,19 @@ export function PaymentProcessingTab() {
       const newUrl = window.location.pathname + '?tab=payment';
       window.history.replaceState({}, document.title, newUrl);
       refetchPaypal(); // Refresh connection status
+    }
+
+    // Check for quickbooks_success parameter in URL
+    if (urlParams.get('quickbooks_success') === 'true') {
+      toast({
+        title: "Success!",
+        description: "Your QuickBooks account has been connected successfully.",
+        variant: "default"
+      });
+      // Remove the parameter from URL
+      const newUrl = window.location.pathname + '?tab=payment';
+      window.history.replaceState({}, document.title, newUrl);
+      refetchQuickbooks(); // Refresh connection status
     }
   }, []);
 
@@ -330,6 +385,112 @@ export function PaymentProcessingTab() {
       }
     };
 
+  const handleConnectQuickbooks = async () => {
+    setIsLoading(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionToken = sessionData.session?.access_token;
+
+      if (!sessionToken) {
+        console.error('PaymentProcessingTab - No session token available');
+        throw new Error('Not authenticated - please log in again');
+      }
+
+      if (!profile?.gym_id) {
+        console.error('PaymentProcessingTab - No gym_id in profile:', profile);
+        throw new Error('No gym ID found in profile - please refresh and try again');
+      }
+
+      console.log('PaymentProcessingTab - Starting QuickBooks connection for gym:', profile.gym_id);
+      console.log('PaymentProcessingTab - User info:', { userId: user?.id, email: user?.email });
+
+      const requestBody = { 
+        gymId: profile.gym_id
+      };
+      console.log('PaymentProcessingTab - QuickBooks Request body:', requestBody);
+
+      const { data, error } = await supabase.functions.invoke('onboard-gym-quickbooks', {
+        body: requestBody,
+        headers: {
+          Authorization: `Bearer ${sessionToken}`
+        }
+      });
+      
+      console.log('PaymentProcessingTab - QuickBooks Edge function response:', { data, error });
+      
+      if (error) {
+        console.error('PaymentProcessingTab - QuickBooks Edge function error details:', {
+          message: error.message,
+          name: error.name,
+          stack: error.stack,
+          context: error.context
+        });
+        
+        // Handle specific error types
+        let errorMessage = 'Failed to connect to QuickBooks';
+        if (error.message) {
+          if (error.message.includes('FunctionsHttpError')) {
+            errorMessage = 'Server error occurred. Please check the logs or try again later.';
+          } else {
+            errorMessage = error.message;
+          }
+        } else if (typeof error === 'string') {
+          errorMessage = error;
+        }
+        
+        throw new Error(errorMessage);
+      }
+      
+      if (data?.error) {
+        console.error('PaymentProcessingTab - QuickBooks Server returned error:', data.error);
+        throw new Error(`QuickBooks server error: ${data.error}`);
+      }
+      
+      if (data && data.url) {
+        console.log('PaymentProcessingTab - Success! Redirecting to QuickBooks onboarding:', data.url);
+        // Open in same window to maintain session
+        window.location.href = data.url;
+      } else {
+        console.error('PaymentProcessingTab - Invalid QuickBooks response structure:', data);
+        throw new Error('Invalid response from server - no QuickBooks onboarding URL provided');
+      }
+    } catch (error: any) {
+      console.error("PaymentProcessingTab - Comprehensive QuickBooks error details:", {
+        message: error.message,
+        name: error.name,
+        stack: error.stack,
+        cause: error.cause,
+        gymId: profile?.gym_id,
+        userId: user?.id
+      });
+      
+      let displayMessage = "Failed to connect to QuickBooks.";
+      if (error.message) {
+        displayMessage = error.message;
+      }
+      
+      // Add more specific error messages based on common issues
+      if (error.message?.includes('QB_CLIENT_ID')) {
+        displayMessage = "QuickBooks is not configured. Please contact support.";
+      } else if (error.message?.includes('No user found')) {
+        displayMessage = "User not found for this gym. Please contact support.";
+      } else if (error.message?.includes('permission')) {
+        displayMessage = "You don't have permission to connect QuickBooks for this gym.";
+      } else if (error.message?.includes('Authentication error')) {
+        displayMessage = "Authentication failed. Please log out and log back in.";
+      } else if (error.message?.includes('Server error')) {
+        displayMessage = "Server error occurred. Please check the edge function logs.";
+      }
+      
+      toast({
+        title: "QuickBooks Connection Error",
+        description: displayMessage,
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
   const handleConnectPaypal = async () => {
     setIsLoading(true);
     try {
@@ -549,22 +710,28 @@ export function PaymentProcessingTab() {
                 <div className="flex items-center gap-3">
                   {gymData?.preferred_processor === 'paypal' ? (
                     <Wallet className="h-5 w-5 text-blue-600" />
+                  ) : gymData?.preferred_processor === 'quickbooks' ? (
+                    <Receipt className="h-5 w-5 text-green-600" />
                   ) : (
                     <CreditCard className="h-5 w-5 text-purple-600" />
                   )}
                   <div>
                     <h3 className="font-medium">Current Payment Processor</h3>
                     <p className="text-sm text-muted-foreground">
-                      {gymData?.preferred_processor === 'paypal' ? 'PayPal' : 'Stripe'}
+                      {gymData?.preferred_processor === 'paypal' ? 'PayPal' : 
+                       gymData?.preferred_processor === 'quickbooks' ? 'QuickBooks' : 
+                       'Stripe'}
                     </p>
                   </div>
                 </div>
                 <Badge variant="outline">
-                  {gymData?.preferred_processor === 'paypal' ? 'PayPal' : 'Stripe'}
+                  {gymData?.preferred_processor === 'paypal' ? 'PayPal' : 
+                   gymData?.preferred_processor === 'quickbooks' ? 'QuickBooks' : 
+                   'Stripe'}
                 </Badge>
               </div>
 
-              {/* Stripe-specific Overview */}
+              {/* Processor-specific Overview */}
               {gymData?.preferred_processor === 'stripe' ? (
                 <>
                   {stripeError ? (
@@ -661,13 +828,57 @@ export function PaymentProcessingTab() {
                     </div>
                   )}
                 </>
-              ) : (
+              ) : gymData?.preferred_processor === 'paypal' ? (
                 /* PayPal Overview */
                 <div className="space-y-6">
                   <Alert className="bg-blue-50 border-blue-200">
                     <AlertTitle className="text-blue-800">PayPal is your selected processor</AlertTitle>
                     <AlertDescription className="text-blue-700">
                       You're ready to accept PayPal payments from parents and customers.
+                      SparkMotion takes a 5% platform fee from each transaction.
+                    </AlertDescription>
+                  </Alert>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-lg">Total Revenue</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{formatCurrency(payments?.reduce((sum, payment) => 
+                          payment.status === 'paid' ? sum + (payment.amount_total || 0) : sum, 0) || 0)}</p>
+                        <p className="text-sm text-muted-foreground">
+                          After platform fees
+                        </p>
+                      </CardContent>
+                    </Card>
+                  
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-lg">Transactions</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{payments?.length || 0}</p>
+                      </CardContent>
+                    </Card>
+                  
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-lg">Pending</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{payments?.filter(p => p.status === 'pending').length || 0}</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
+              ) : (
+                /* QuickBooks Overview */
+                <div className="space-y-6">
+                  <Alert className="bg-green-50 border-green-200">
+                    <AlertTitle className="text-green-800">QuickBooks is your selected processor</AlertTitle>
+                    <AlertDescription className="text-green-700">
+                      You're ready to accept QuickBooks payments from parents and customers.
                       SparkMotion takes a 5% platform fee from each transaction.
                     </AlertDescription>
                   </Alert>
@@ -805,6 +1016,12 @@ export function PaymentProcessingTab() {
                             PayPal
                           </div>
                         </SelectItem>
+                        <SelectItem value="quickbooks">
+                          <div className="flex items-center gap-2">
+                            <Receipt className="h-4 w-4" />
+                            QuickBooks
+                          </div>
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                     {updateProcessorMutation.isPending && (
@@ -911,7 +1128,7 @@ export function PaymentProcessingTab() {
                     </div>
                   )}
                 </>
-              ) : (
+              ) : gymData?.preferred_processor === 'paypal' ? (
                 <div className="space-y-4">
                   {paypalError ? (
                     <Alert variant="destructive">
@@ -1000,6 +1217,100 @@ export function PaymentProcessingTab() {
                       >
                         <Wallet className="h-4 w-4" />
                         {isLoading ? "Connecting..." : "Connect PayPal"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* QuickBooks Settings */
+                <div className="space-y-4">
+                  {quickbooksError ? (
+                    <Alert variant="destructive">
+                      <AlertTitle>Error Loading QuickBooks Settings</AlertTitle>
+                      <AlertDescription>
+                        {quickbooksError.message || 'Failed to load QuickBooks settings. Please try again or contact support.'}
+                      </AlertDescription>
+                    </Alert>
+                  ) : quickbooksLoading ? (
+                    <div className="text-center py-4 text-muted-foreground">
+                      Loading QuickBooks settings...
+                    </div>
+                  ) : quickbooksData?.quickbooks_account_id && quickbooksData?.onboarding_completed ? (
+                    <div className="space-y-4">
+                      <div className="bg-green-50 p-4 rounded-md border border-green-200">
+                        <h3 className="font-medium mb-1 text-green-800">QuickBooks Account Status</h3>
+                        <p className="text-green-700 flex items-center gap-1">
+                          <span className="inline-block w-2 h-2 rounded-full bg-green-600"></span>
+                          Connected & Ready
+                        </p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="font-medium mb-2">QuickBooks Features</h3>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between p-3 border rounded-md">
+                            <div>
+                              <p className="font-medium">QuickBooks Payments</p>
+                              <p className="text-sm text-muted-foreground">Accept credit cards and ACH payments</p>
+                            </div>
+                            <Badge className="bg-green-100 text-green-800">Active</Badge>
+                          </div>
+                          
+                          <div className="flex items-center justify-between p-3 border rounded-md">
+                            <div>
+                              <p className="font-medium">Accounting Integration</p>
+                              <p className="text-sm text-muted-foreground">Automatic transaction sync with QuickBooks</p>
+                            </div>
+                            <Badge className="bg-green-100 text-green-800">Active</Badge>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <h3 className="font-medium mb-2">Account Management</h3>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          Manage payments, view detailed reports, and configure settings in your QuickBooks Dashboard.
+                        </p>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => window.open('https://qbo.intuit.com/', '_blank')}
+                        >
+                          Open QuickBooks Dashboard
+                        </Button>
+                      </div>
+                    </div>
+                  ) : quickbooksData?.quickbooks_account_id && !quickbooksData?.onboarding_completed ? (
+                    <div className="space-y-4">
+                      <Alert className="bg-yellow-50 border-yellow-200">
+                        <AlertTitle className="text-yellow-800">Complete QuickBooks Setup</AlertTitle>
+                        <AlertDescription className="text-yellow-700">
+                          Your QuickBooks account needs to complete the onboarding process before you can accept payments.
+                        </AlertDescription>
+                      </Alert>
+                      <Button 
+                        onClick={handleConnectQuickbooks}
+                        disabled={isLoading}
+                        className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                      >
+                        <Receipt className="h-4 w-4" />
+                        {isLoading ? "Loading..." : "Complete Setup"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <Alert>
+                        <AlertTitle>Connect QuickBooks Account</AlertTitle>
+                        <AlertDescription>
+                          Connect your QuickBooks account to start accepting payments and sync transactions automatically.
+                        </AlertDescription>
+                      </Alert>
+                      <Button 
+                        onClick={handleConnectQuickbooks}
+                        disabled={isLoading}
+                        className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                      >
+                        <Receipt className="h-4 w-4" />
+                        {isLoading ? "Connecting..." : "Connect QuickBooks"}
                       </Button>
                     </div>
                   )}
