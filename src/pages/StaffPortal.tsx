@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { MessageProvider } from '@/contexts/MessageContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -25,6 +25,10 @@ import {
 export default function StaffPortal() {
   const { user, profile, gymData, loading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  
+  // Get the active tab from URL parameters, default to "attendance"
+  const activeTab = searchParams.get('tab') || 'attendance';
   
   // Check authentication and role on mount
   useEffect(() => {
@@ -112,7 +116,7 @@ export default function StaffPortal() {
             />
           </div>
           
-          <Tabs defaultValue="attendance" className="w-full">
+          <Tabs value={activeTab} onValueChange={(value) => setSearchParams({ tab: value })} className="w-full">
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="attendance">Attendance</TabsTrigger>
               <TabsTrigger value="skills">Skill Tracking</TabsTrigger>
