@@ -29,11 +29,12 @@ export default function ParentSignup() {
       console.log(`Fetching gym data by parent_signup_code: ${gymCode}`);
       
       try {
-        const { data, error, count } = await supabase
-          .from('gyms')
-          .select('id, name, code')
-          .eq('parent_signup_code', gymCode)
-          .maybeSingle();
+        // Use secure function to get gym data by parent signup code
+        const { data, error } = await supabase
+          .rpc('get_gym_by_parent_code', { parent_code_param: gymCode });
+        
+        // Convert the array result to single object for compatibility
+        const gymData = data && data.length > 0 ? data[0] : null;
 
         if (error) {
           console.error('Error fetching gym data:', error.message, error.details);
@@ -41,20 +42,14 @@ export default function ParentSignup() {
           return;
         }
 
-        if (!data) {
+        if (!gymData) {
           console.log(`No gym found for parent_signup_code: ${gymCode}`);
           setError('Invalid gym code. No gym found with this code.');
           return;
         }
 
-        if (count && count > 1) {
-          console.error(`Multiple gyms found for parent_signup_code: ${gymCode}, count: ${count}`);
-          setError('Invalid gym code. Multiple gyms found with this code.');
-          return;
-        }
-
-        console.log('Gym data fetched successfully:', data);
-        setGym(data);
+        console.log('Gym data fetched successfully:', gymData);
+        setGym(gymData);
       } catch (err: any) {
         console.error('Error:', err.message);
         setError('Failed to load gym data. Please try again.');
