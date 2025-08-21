@@ -100,12 +100,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return;
       }
 
-      if (!user.user_metadata?.gym_id) {
-        setLoadingUsers(false);
-        setLoading(false);
-        return;
-      }
-
+      // No need to check for gym_id here, we'll get it in each fetch function
       setLoadingUsers(true);
       setErrorUsers(null);
       setLoading(true);
@@ -129,7 +124,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     fetchData();
 
-    // Set up real-time subscriptions
+    // Set up real-time subscriptions - we'll get gym_id dynamically
     const messageSubscription = supabase
       .channel('message_changes')
       .on(
@@ -137,8 +132,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         { 
           event: '*', 
           schema: 'public', 
-          table: 'messages',
-          filter: `gym_id=eq.${profile?.gym_id || user?.user_metadata?.gym_id}`
+          table: 'messages'
+          // Remove gym_id filter for now since we need to get it from users table
         },
         () => {
           fetchMessages();
@@ -153,8 +148,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         { 
           event: '*', 
           schema: 'public', 
-          table: 'groups',
-          filter: `gym_id=eq.${profile?.gym_id || user?.user_metadata?.gym_id}`
+          table: 'groups'
+          // Remove gym_id filter for now since we need to get it from users table
         },
         () => {
           fetchGroups();
@@ -182,7 +177,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       groupSubscription.unsubscribe();
       groupMemberSubscription.unsubscribe();
     };
-  }, [user?.id, user?.user_metadata?.gym_id]);
+  }, [user?.id]);
 
   const fetchCurrentUser = async () => {
     try {
@@ -213,22 +208,41 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchUsers = async () => {
     try {
-      if (!user?.user_metadata?.gym_id) {
+      // First get current user's gym_id from the users table
+      if (!user?.id) {
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
-        setErrorUsers('No gym ID found');
+        setErrorUsers('No user session found');
         return;
       }
+
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('Failed to get user gym_id:', currentUserError);
+        setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
+        setErrorUsers('No gym ID found for user');
+        return;
+      }
+
+      console.log('Fetching users for gym_id:', currentUserData.gym_id);
 
       const { data: usersData, error: usersError } = await supabase
         .from('users')
         .select('id, first_name, last_name, role, gym_id, email')
-        .eq('gym_id', profile?.gym_id || user.user_metadata.gym_id)
+        .eq('gym_id', currentUserData.gym_id)
         .neq('id', user.id);
         
       if (usersError) {
+        console.error('Users fetch error:', usersError);
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers(`Failed to load users: ${usersError.message}`);
       } else {
+        console.log('Users fetched:', usersData);
         const categorizedUsers = (usersData || []).reduce((acc, u) => {
           const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
           if (!acc[category]) acc[category] = [];
@@ -239,20 +253,36 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           return acc;
         }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
         
+        console.log('Categorized users:', categorizedUsers);
         setAvailableUsers(categorizedUsers);
+        setErrorUsers(null); // Clear any previous errors
       }
     } catch (err) {
+      console.error('Error in fetchUsers:', err);
       setErrorUsers('Failed to load users');
     }
   };
 
   const fetchMessages = async () => {
     try {
-      console.log('Fetching messages for gym:', user?.user_metadata?.gym_id);
-      if (!user?.user_metadata?.gym_id) {
-        console.error('No gym ID available for fetchMessages');
+      if (!user?.id) {
+        console.error('No user ID available for fetchMessages');
         return;
       }
+
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('Failed to get user gym_id for messages:', currentUserError);
+        return;
+      }
+
+      console.log('Fetching messages for gym_id:', currentUserData.gym_id);
 
       const { data: messagesData, error: messagesError } = await supabase
         .from('messages')
@@ -268,7 +298,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           parent_id,
           gym_id
         `)
-        .eq('gym_id', profile?.gym_id || user.user_metadata.gym_id)
+        .eq('gym_id', currentUserData.gym_id)
         .order('created_at', { ascending: false });
 
       if (messagesError) {
@@ -322,7 +352,19 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchGroups = async () => {
     try {
-      if (!user?.user_metadata?.gym_id) {
+      if (!user?.id) {
+        return;
+      }
+
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('Failed to get user gym_id for groups:', currentUserError);
         return;
       }
 
@@ -335,7 +377,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
             users (id, first_name, last_name, role, email)
           )
         `)
-        .eq('gym_id', profile?.gym_id || user.user_metadata.gym_id);
+        .eq('gym_id', currentUserData.gym_id);
 
       if (groupsError) {
         console.error('Groups fetch error:', groupsError);
@@ -386,10 +428,22 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!user?.id) return;
 
     try {
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('Failed to get user gym_id for markAllAsRead:', currentUserError);
+        return;
+      }
+
       const { error } = await supabase
         .from('messages')
         .update({ read: true })
-        .eq('gym_id', profile?.gym_id || user.user_metadata?.gym_id)
+        .eq('gym_id', currentUserData.gym_id)
         .or(`recipient_id.eq.${user.id},and(group_id.is.not.null,sender_id.neq.${user.id})`)
         .eq('read', false);
 
@@ -409,11 +463,23 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!user?.id || !content.trim()) return;
 
     try {
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('Failed to get user gym_id for sendMessage:', currentUserError);
+        throw new Error('Failed to get gym information');
+      }
+
       const messageData = {
         sender_id: user.id,
         recipient_id: recipientId,
         content: content.trim(),
-        gym_id: profile?.gym_id || user.user_metadata?.gym_id,
+        gym_id: currentUserData.gym_id,
         thread_id: threadId || uuidv4(),
       };
 
@@ -444,12 +510,24 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!user?.id || !content.trim()) return;
 
     try {
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('Failed to get user gym_id for sendGroupMessage:', currentUserError);
+        throw new Error('Failed to get gym information');
+      }
+
       const messageData = {
         sender_id: user.id,
         group_id: groupId,
         recipient_id: null, // Explicitly set to null for group messages
         content: content.trim(),
-        gym_id: profile?.gym_id || user.user_metadata?.gym_id,
+        gym_id: currentUserData.gym_id,
         thread_id: groupId, // Use group ID as thread ID for group messages
       };
 
@@ -476,12 +554,24 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const createGroup = async (name: string, memberIds: string[]) => {
     try {
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user?.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('Failed to get user gym_id for createGroup:', currentUserError);
+        throw new Error('Failed to get gym information');
+      }
+
       const { data: groupData, error: groupError } = await supabase
         .from('groups')
         .insert([{
           name,
           creator_id: user?.id,
-          gym_id: profile?.gym_id || user?.user_metadata?.gym_id
+          gym_id: currentUserData.gym_id
         }])
         .select()
         .single();

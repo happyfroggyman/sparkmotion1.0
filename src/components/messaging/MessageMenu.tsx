@@ -106,12 +106,23 @@ export function MessageMenu() {
     };
   }, []);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Debug: Log available users whenever they change
   useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    if (Object.values(availableUsers).some(users => users.length > 0)) {
+      console.log('Available users updated:', availableUsers);
+      toast({
+        title: 'Users loaded',
+        description: `Found ${Object.values(availableUsers).reduce((sum, users) => sum + users.length, 0)} users in your gym`,
+      });
+    } else if (errorUsers) {
+      console.error('Error loading users:', errorUsers);
+      toast({
+        title: 'Error loading users',
+        description: errorUsers,
+        variant: 'destructive',
+      });
     }
-  }, [getThreadMessages(selectedThreadId || '').length, getGroupMessages(selectedGroupId || '').length]);
+  }, [availableUsers, errorUsers]);
 
   const handleSendMessage = async () => {
     if ((!selectedUserId && !selectedGroupId) || !messageInput.trim()) return;
@@ -438,14 +449,22 @@ export function MessageMenu() {
                     <div className="px-2 py-4 text-sm text-muted-foreground text-center">
                       Loading users...
                     </div>
-                  ) : errorUsers ? (
-                    <div className="px-2 py-4 text-sm text-red-500 text-center">
-                      {errorUsers}
-                    </div>
-                  ) : !Object.values(availableUsers).some(users => users.length > 0) ? (
-                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                      No users found in your gym
-                    </div>
+          ) : errorUsers ? (
+            <div className="px-2 py-4 text-sm text-red-500 text-center">
+              Error: {errorUsers}
+              <br />
+              <small className="text-xs text-muted-foreground">
+                Check console for details
+              </small>
+            </div>
+          ) : !Object.values(availableUsers).some(users => users.length > 0) ? (
+            <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+              No users found in your gym
+              <br />
+              <small className="text-xs">
+                Total users loaded: {Object.values(availableUsers).reduce((sum, users) => sum + users.length, 0)}
+              </small>
+            </div>
                   ) : (
                     Object.entries(availableUsers).map(([role, users]) => (
                       users.length > 0 && (
