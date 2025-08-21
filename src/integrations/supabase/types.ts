@@ -2005,6 +2005,13 @@ export type Database = {
           signup_code: string
         }[]
       }
+      get_public_gym_list: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
       get_user_gym_id: {
         Args: Record<PropertyKey, never>
         Returns: string

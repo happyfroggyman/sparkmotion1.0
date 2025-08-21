@@ -57,14 +57,13 @@ const ParentAuth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Fetch gyms for dropdown with improved debugging
+  // Fetch gyms for dropdown using secure function
   const { data: gyms, isLoading: gymsLoading } = useQuery({
     queryKey: ['gyms'],
     queryFn: async () => {
-      console.log('Parent Auth: Fetching gyms from the gyms table...');
+      console.log('Parent Auth: Fetching gyms using secure function...');
       const { data, error } = await supabase
-        .from('gyms')
-        .select('id, name');
+        .rpc('get_public_gym_list');
 
       if (error) {
         console.error('Parent Auth: Error fetching gyms:', error);
