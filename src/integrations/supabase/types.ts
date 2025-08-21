@@ -47,6 +47,13 @@ export type Database = {
             foreignKeyName: "announcements_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -169,6 +176,13 @@ export type Database = {
             foreignKeyName: "camps_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "camps_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -249,6 +263,13 @@ export type Database = {
             foreignKeyName: "class_types_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_types_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -306,6 +327,13 @@ export type Database = {
             columns: ["class_type_id"]
             isOneToOne: false
             referencedRelation: "class_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "classes_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gym_signup_info"
             referencedColumns: ["id"]
           },
           {
@@ -435,6 +463,13 @@ export type Database = {
           student_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "enrollments_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "enrollments_gym_id_fkey"
             columns: ["gym_id"]
@@ -589,6 +624,13 @@ export type Database = {
             foreignKeyName: "events_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -679,6 +721,13 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "gym_paypal_accounts_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "gym_paypal_accounts_gym_id_fkey"
             columns: ["gym_id"]
@@ -780,6 +829,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "gym_stripe_accounts_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: true
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "gym_stripe_accounts_gym_id_fkey"
             columns: ["gym_id"]
@@ -1010,6 +1066,13 @@ export type Database = {
             foreignKeyName: "orders_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -1186,6 +1249,13 @@ export type Database = {
           uploaded_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "policies_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "policies_gym_id_fkey"
             columns: ["gym_id"]
@@ -1369,6 +1439,13 @@ export type Database = {
             foreignKeyName: "registrations_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registrations_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -1465,6 +1542,13 @@ export type Database = {
             foreignKeyName: "skills_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "skills_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -1554,6 +1638,13 @@ export type Database = {
             foreignKeyName: "staff_reviews_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_reviews_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -1609,6 +1700,13 @@ export type Database = {
             columns: ["class_id"]
             isOneToOne: false
             referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_schedules_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gym_signup_info"
             referencedColumns: ["id"]
           },
           {
@@ -1730,6 +1828,13 @@ export type Database = {
             foreignKeyName: "students_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "students_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -1770,6 +1875,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "subscriptions_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "subscriptions_gym_id_fkey"
             columns: ["gym_id"]
@@ -1857,6 +1969,13 @@ export type Database = {
             foreignKeyName: "time_clock_entries_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_clock_entries_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -1894,6 +2013,13 @@ export type Database = {
           type?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "transactions_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "transactions_gym_id_fkey"
             columns: ["gym_id"]
@@ -1958,6 +2084,13 @@ export type Database = {
             foreignKeyName: "users_gym_id_fkey"
             columns: ["gym_id"]
             isOneToOne: false
+            referencedRelation: "gym_signup_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
             referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
@@ -1965,7 +2098,27 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      gym_signup_info: {
+        Row: {
+          id: string | null
+          name: string | null
+          parent_signup_code: string | null
+          signup_code: string | null
+        }
+        Insert: {
+          id?: string | null
+          name?: string | null
+          parent_signup_code?: string | null
+          signup_code?: string | null
+        }
+        Update: {
+          id?: string | null
+          name?: string | null
+          parent_signup_code?: string | null
+          signup_code?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       delete_event_registration: {
@@ -1987,6 +2140,23 @@ export type Database = {
       get_current_user_role: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      get_gym_by_parent_code: {
+        Args: { parent_code_param: string }
+        Returns: {
+          code: string
+          id: string
+          name: string
+        }[]
+      }
+      get_gym_by_signup_code: {
+        Args: { code_param: string }
+        Returns: {
+          id: string
+          name: string
+          parent_signup_code: string
+          signup_code: string
+        }[]
       }
       get_user_gym_id: {
         Args: Record<PropertyKey, never>
