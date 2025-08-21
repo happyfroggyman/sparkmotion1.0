@@ -68,6 +68,7 @@ interface MessageContextType {
   getGroupMessages: (groupId: string) => Message[];
   getUserThreads: () => { [threadId: string]: Message[] };
   getGroupThreads: () => { [groupId: string]: Message[] };
+  findExistingThread: (userId1: string, userId2: string) => string | null;
   createGroup: (name: string, memberIds: string[]) => Promise<void>;
   addGroupMember: (groupId: string, userId: string) => Promise<void>;
   removeGroupMember: (groupId: string, userId: string) => Promise<void>;
@@ -643,6 +644,16 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   };
 
+  const findExistingThread = (userId1: string, userId2: string): string | null => {
+    const existingMessage = messages.find(msg => 
+      !msg.group_id && (
+        (msg.sender_id === userId1 && msg.recipient_id === userId2) ||
+        (msg.sender_id === userId2 && msg.recipient_id === userId1)
+      )
+    );
+    return existingMessage ? existingMessage.thread_id : null;
+  };
+
   const getUserThreads = (): { [threadId: string]: Message[] } => {
     const threads: { [threadId: string]: Message[] } = {};
     
@@ -714,6 +725,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       getGroupMessages,
       getUserThreads,
       getGroupThreads,
+      findExistingThread,
       createGroup,
       addGroupMember,
       removeGroupMember,

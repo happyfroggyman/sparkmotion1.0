@@ -71,6 +71,7 @@ export function MessageMenu() {
     getGroupThreads,
     getThreadMessages,
     getGroupMessages,
+    findExistingThread,
     createGroup,
     addGroupMember,
     removeGroupMember
@@ -124,6 +125,26 @@ export function MessageMenu() {
     }
   }, [availableUsers, errorUsers]);
 
+  const selectedThreadMessages = selectedThreadId ? getThreadMessages(selectedThreadId) : [];
+  const selectedGroupMessages = selectedGroupId ? getGroupMessages(selectedGroupId) : [];
+  const currentMessages = selectedGroupId ? selectedGroupMessages : selectedThreadMessages;
+
+  const selectedGroup = selectedGroupId ? groups.find(g => g.id === selectedGroupId) : null;
+
+  // Auto-scroll to bottom when messages change
+  useEffect(() => {
+    if (chatDialogOpen && currentMessages.length > 0) {
+      setTimeout(() => {
+        if (scrollAreaRef.current) {
+          const scrollElement = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+          if (scrollElement) {
+            scrollElement.scrollTop = scrollElement.scrollHeight;
+          }
+        }
+      }, 100);
+    }
+  }, [currentMessages, chatDialogOpen]);
+
   const handleSendMessage = async () => {
     if ((!selectedUserId && !selectedGroupId) || !messageInput.trim()) return;
 
@@ -132,9 +153,26 @@ export function MessageMenu() {
       if (selectedGroupId) {
         await sendGroupMessage(selectedGroupId, messageInput);
       } else if (selectedUserId) {
-        await sendMessage(selectedUserId, messageInput, selectedThreadId || undefined);
+        // Use existing thread if available, or create new one
+        const existingThreadId = selectedThreadId || findExistingThread(user?.id!, selectedUserId);
+        await sendMessage(selectedUserId, messageInput, existingThreadId || undefined);
+        
+        // If we didn't have a thread selected, but now we do (from the sent message), update the selected thread
+        if (!selectedThreadId && existingThreadId) {
+          setSelectedThreadId(existingThreadId);
+        }
       }
       setMessageInput('');
+      
+      // Scroll to bottom after sending message
+      setTimeout(() => {
+        if (scrollAreaRef.current) {
+          const scrollElement = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+          if (scrollElement) {
+            scrollElement.scrollTop = scrollElement.scrollHeight;
+          }
+        }
+      }, 100);
     } catch (err) {
       console.error('Failed to send message:', err);
       toast({
@@ -244,8 +282,11 @@ export function MessageMenu() {
     .sort((a, b) => new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime());
 
   const openChatWithUser = (userId: string, threadId?: string) => {
+    // If no specific thread is provided, look for existing thread
+    const existingThreadId = threadId || findExistingThread(user?.id!, userId);
+    
     setSelectedUserId(userId);
-    setSelectedThreadId(threadId || null);
+    setSelectedThreadId(existingThreadId);
     setSelectedGroupId(null);
     setChatDialogOpen(true);
     setOpen(false);
@@ -258,12 +299,6 @@ export function MessageMenu() {
     setChatDialogOpen(true);
     setOpen(false);
   };
-
-  const selectedThreadMessages = selectedThreadId ? getThreadMessages(selectedThreadId) : [];
-  const selectedGroupMessages = selectedGroupId ? getGroupMessages(selectedGroupId) : [];
-  const currentMessages = selectedGroupId ? selectedGroupMessages : selectedThreadMessages;
-
-  const selectedGroup = selectedGroupId ? groups.find(g => g.id === selectedGroupId) : null;
 
   return (
     <>
@@ -440,7 +475,14 @@ export function MessageMenu() {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="mb-2"
               />
-              <Select value={selectedUserId || undefined} onValueChange={setSelectedUserId}>
+              <Select value={selectedUserId || undefined} onValueChange={(value) => {
+                if (value) {
+                  // Check for existing thread when selecting a user
+                  const existingThreadId = findExistingThread(user?.id!, value);
+                  setSelectedUserId(value);
+                  setSelectedThreadId(existingThreadId);
+                }
+              }}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a user to message" />
                 </SelectTrigger>
