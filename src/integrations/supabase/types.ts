@@ -1996,6 +1996,18 @@ export type Database = {
         Args: { user_id: string }
         Returns: string
       }
+      get_user_role_safe: {
+        Args: { user_id: string }
+        Returns: string
+      }
+      is_user_admin: {
+        Args: { user_id: string }
+        Returns: boolean
+      }
+      is_user_staff_or_admin: {
+        Args: { user_id: string }
+        Returns: boolean
+      }
       migrate_event_registrations_to_instances: {
         Args: Record<PropertyKey, never>
         Returns: number
