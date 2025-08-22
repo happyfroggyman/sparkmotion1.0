@@ -302,39 +302,47 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       // First get current user's gym_id from the users table
       if (!user?.id) {
+        console.log('DEBUG: No user.id found');
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers('No user session found');
         return;
       }
 
+      console.log('DEBUG: Current user.id:', user.id);
+      console.log('DEBUG: User metadata gym_id:', user?.user_metadata?.gym_id);
+
       // Get current user's gym_id
       const { data: currentUserData, error: currentUserError } = await supabase
         .from('users')
-        .select('gym_id')
+        .select('gym_id, role, first_name, last_name')
         .eq('id', user.id)
         .single();
+
+      console.log('DEBUG: Current user query result:', { currentUserData, currentUserError });
 
       if (currentUserError || !currentUserData?.gym_id) {
         console.error('Failed to get user gym_id:', currentUserError);
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
-        setErrorUsers('No gym ID found for user');
+        setErrorUsers(`No gym ID found for user: ${currentUserError?.message || 'No data returned'}`);
         return;
       }
 
-      console.log('Fetching users for gym_id:', currentUserData.gym_id);
+      console.log('DEBUG: Fetching users for gym_id:', currentUserData.gym_id);
 
       const { data: usersData, error: usersError } = await supabase
         .from('users')
         .select('id, first_name, last_name, role, gym_id, email')
         .eq('gym_id', currentUserData.gym_id)
         .neq('id', user.id);
+
+      console.log('DEBUG: Users query result:', { usersData, usersError, count: usersData?.length || 0 });
         
       if (usersError) {
         console.error('Users fetch error:', usersError);
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers(`Failed to load users: ${usersError.message}`);
       } else {
-        console.log('Users fetched:', usersData);
+        console.log('DEBUG: Total users loaded:', usersData?.length || 0);
         const categorizedUsers = (usersData || []).reduce((acc, u) => {
           if (!u || !u.id || !u.role || !u.first_name || !u.last_name) {
             console.warn('Invalid user data:', u);
