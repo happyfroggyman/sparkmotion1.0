@@ -254,7 +254,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           return acc;
         }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
         
-        console.log('Categorized users:', categorizedUsers);
+        // Only log on initial load or significant changes to prevent console spam
+        const hasChanges = JSON.stringify(categorizedUsers) !== JSON.stringify(availableUsers);
+        if (hasChanges) {
+          console.log('Available users updated:', categorizedUsers);
+        }
         setAvailableUsers(categorizedUsers);
         setErrorUsers(null); // Clear any previous errors
       }
