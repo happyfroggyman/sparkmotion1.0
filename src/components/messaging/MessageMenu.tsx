@@ -107,15 +107,9 @@ export function MessageMenu() {
     };
   }, []);
 
-  // Debug: Log available users whenever they change
+  // Show error if users fail to load
   useEffect(() => {
-    if (Object.values(availableUsers).some(users => users.length > 0)) {
-      console.log('Available users updated:', availableUsers);
-      toast({
-        title: 'Users loaded',
-        description: `Found ${Object.values(availableUsers).reduce((sum, users) => sum + users.length, 0)} users in your gym`,
-      });
-    } else if (errorUsers) {
+    if (errorUsers) {
       console.error('Error loading users:', errorUsers);
       toast({
         title: 'Error loading users',
@@ -123,7 +117,7 @@ export function MessageMenu() {
         variant: 'destructive',
       });
     }
-  }, [availableUsers, errorUsers]);
+  }, [errorUsers, toast]);
 
   const selectedThreadMessages = selectedThreadId ? getThreadMessages(selectedThreadId) : [];
   const selectedGroupMessages = selectedGroupId ? getGroupMessages(selectedGroupId) : [];
@@ -155,11 +149,11 @@ export function MessageMenu() {
       } else if (selectedUserId) {
         // Use existing thread if available, or create new one
         const existingThreadId = selectedThreadId || findExistingThread(user?.id!, selectedUserId);
-        await sendMessage(selectedUserId, messageInput, existingThreadId || undefined);
+        const finalThreadId = await sendMessage(selectedUserId, messageInput, existingThreadId || undefined);
         
-        // If we didn't have a thread selected, but now we do (from the sent message), update the selected thread
-        if (!selectedThreadId && existingThreadId) {
-          setSelectedThreadId(existingThreadId);
+        // Always update the selected thread to the thread used for the message
+        if (finalThreadId && finalThreadId !== selectedThreadId) {
+          setSelectedThreadId(finalThreadId);
         }
       }
       setMessageInput('');

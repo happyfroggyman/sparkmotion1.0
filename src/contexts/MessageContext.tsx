@@ -62,7 +62,7 @@ interface MessageContextType {
   isAdmin: boolean;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
-  sendMessage: (recipientId: string, content: string, threadId?: string) => Promise<void>;
+  sendMessage: (recipientId: string, content: string, threadId?: string) => Promise<string>;
   sendGroupMessage: (groupId: string, content: string) => Promise<void>;
   getThreadMessages: (threadId: string) => Message[];
   getGroupMessages: (groupId: string) => Message[];
@@ -488,8 +488,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const sendMessage = async (recipientId: string, content: string, threadId?: string) => {
-    if (!user?.id || !content.trim()) return;
+  const sendMessage = async (recipientId: string, content: string, threadId?: string): Promise<string> => {
+    if (!user?.id || !content.trim()) throw new Error('Invalid message data');
 
     try {
       // Get current user's gym_id
@@ -504,12 +504,13 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('Failed to get gym information');
       }
 
+      const finalThreadId = threadId || uuidv4();
       const messageData = {
         sender_id: user.id,
         recipient_id: recipientId,
         content: content.trim(),
         gym_id: currentUserData.gym_id,
-        thread_id: threadId || uuidv4(),
+        thread_id: finalThreadId,
       };
 
       const { data, error } = await supabase
@@ -528,6 +529,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       };
 
       setMessages(prev => [newMessage, ...prev]);
+      return finalThreadId;
     } catch (err) {
       console.error('Error sending message:', err);
       setError('Failed to send message');
