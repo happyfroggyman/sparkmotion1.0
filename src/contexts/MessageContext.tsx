@@ -134,70 +134,93 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
 
     fetchData();
+  }, [user?.id]);
 
-    // Only set up subscriptions if we have a valid user and gym_id
-    if (!user?.id || !user?.user_metadata?.gym_id) {
-      return;
-    }
+  // Separate effect for real-time subscriptions that runs after we have gym_id
+  useEffect(() => {
+    const setupRealtimeSubscriptions = async () => {
+      if (!user?.id) {
+        console.log('DEBUG: No user ID for real-time subscriptions');
+        return;
+      }
 
-    const currentUserId = user.id;
-    const currentGymId = user.user_metadata.gym_id;
+      console.log('DEBUG: Setting up real-time subscriptions...');
 
-    // Set up filtered real-time subscriptions
-    const messageChannel = supabase
-      .channel('messages-realtime-' + currentUserId)
-      .on(
-        'postgres_changes',
-        { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'messages',
-          filter: `gym_id=eq.${currentGymId}`
-        },
-        async (payload) => {
-          try {
-            if (payload.new && payload.new.gym_id === currentGymId) {
-              // Fetch sender info for the new message
-              const { data: senderData } = await supabase
-                .from('users')
-                .select('first_name, last_name')
-                .eq('id', payload.new.sender_id)
-                .single();
+      // Get current user's gym_id from database
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
 
-              let recipientData = null;
-              if (payload.new.recipient_id) {
-                const { data } = await supabase
+      if (currentUserError || !currentUserData?.gym_id) {
+        console.error('DEBUG: Cannot setup real-time - no gym_id:', currentUserError);
+        return;
+      }
+
+      const currentUserId = user.id;
+      const currentGymId = currentUserData.gym_id;
+      
+      console.log('DEBUG: Setting up subscriptions for gym:', currentGymId);
+
+      // Set up filtered real-time subscriptions
+      const messageChannel = supabase
+        .channel('messages-realtime-' + currentUserId)
+        .on(
+          'postgres_changes',
+          { 
+            event: 'INSERT', 
+            schema: 'public', 
+            table: 'messages',
+            filter: `gym_id=eq.${currentGymId}`
+          },
+          async (payload) => {
+            try {
+              console.log('DEBUG: Received real-time message INSERT:', payload.new);
+              if (payload.new && payload.new.gym_id === currentGymId) {
+                // Fetch sender info for the new message
+                const { data: senderData } = await supabase
                   .from('users')
                   .select('first_name, last_name')
-                  .eq('id', payload.new.recipient_id)
+                  .eq('id', payload.new.sender_id)
                   .single();
-                recipientData = data;
-              }
 
-              const newMessage: Message = {
-                id: payload.new.id,
-                sender_id: payload.new.sender_id,
-                recipient_id: payload.new.recipient_id,
-                group_id: payload.new.group_id,
-                content: payload.new.content,
-                read: payload.new.read,
-                created_at: payload.new.created_at,
-                thread_id: payload.new.thread_id,
-                parent_id: payload.new.parent_id,
-                gym_id: payload.new.gym_id,
-                sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
-                recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}` : undefined,
-              };
+                let recipientData = null;
+                if (payload.new.recipient_id) {
+                  const { data } = await supabase
+                    .from('users')
+                    .select('first_name, last_name')
+                    .eq('id', payload.new.recipient_id)
+                    .single();
+                  recipientData = data;
+                }
 
-              // Add new message to state
-              setMessages(prev => [newMessage, ...prev]);
-              
-              // Update unread count if this message is for current user
-              if ((newMessage.recipient_id === currentUserId) || 
-                  (newMessage.group_id && newMessage.sender_id !== currentUserId)) {
-                setUnreadCount(prev => prev + 1);
+                const newMessage: Message = {
+                  id: payload.new.id,
+                  sender_id: payload.new.sender_id,
+                  recipient_id: payload.new.recipient_id,
+                  group_id: payload.new.group_id,
+                  content: payload.new.content,
+                  read: payload.new.read,
+                  created_at: payload.new.created_at,
+                  thread_id: payload.new.thread_id,
+                  parent_id: payload.new.parent_id,
+                  gym_id: payload.new.gym_id,
+                  sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
+                  recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}` : undefined,
+                };
+
+                console.log('DEBUG: Adding new message to state:', newMessage);
+                // Add new message to state
+                setMessages(prev => [newMessage, ...prev]);
+                
+                // Update unread count if this message is for current user
+                if ((newMessage.recipient_id === currentUserId) || 
+                    (newMessage.group_id && newMessage.sender_id !== currentUserId)) {
+                  console.log('DEBUG: Incrementing unread count for new message');
+                  setUnreadCount(prev => prev + 1);
+                }
               }
-            }
           } catch (err) {
             console.error('Error handling real-time message:', err);
           }
@@ -212,72 +235,80 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           filter: `gym_id=eq.${currentGymId}`
         },
         (payload) => {
-          try {
-            if (payload.new && payload.new.gym_id === currentGymId) {
-              // Update existing message in state
-              setMessages(prev => 
-                prev.map(msg => 
-                  msg.id === payload.new.id 
-                    ? { ...msg, ...payload.new }
-                    : msg
-                )
-              );
-              
-              // Update unread count if message was marked as read
-              if (payload.old?.read === false && payload.new?.read === true) {
-                setUnreadCount(prev => Math.max(0, prev - 1));
+            try {
+              console.log('DEBUG: Received real-time message UPDATE:', payload.new);
+              if (payload.new && payload.new.gym_id === currentGymId) {
+                // Update existing message in state
+                setMessages(prev => 
+                  prev.map(msg => 
+                    msg.id === payload.new.id 
+                      ? { ...msg, ...payload.new }
+                      : msg
+                  )
+                );
+                
+                // Update unread count if message was marked as read
+                if (payload.old?.read === false && payload.new?.read === true) {
+                  console.log('DEBUG: Decrementing unread count for read message');
+                  setUnreadCount(prev => Math.max(0, prev - 1));
+                }
               }
+            } catch (err) {
+              console.error('Error handling real-time message update:', err);
             }
-          } catch (err) {
-            console.error('Error handling real-time message update:', err);
           }
-        }
       )
-      .subscribe();
+        .subscribe();
 
-    const groupChannel = supabase
-      .channel('groups-realtime-' + currentUserId)
-      .on(
-        'postgres_changes',
-        { 
-          event: '*', 
-          schema: 'public', 
-          table: 'groups',
-          filter: `gym_id=eq.${currentGymId}`
-        },
-        () => {
-          // For groups, still do full refetch due to complexity of joins
-          fetchGroups().catch(err => console.error('Error refetching groups:', err));
+      const groupChannel = supabase
+        .channel('groups-realtime-' + currentUserId)
+        .on(
+          'postgres_changes',
+          { 
+            event: '*', 
+            schema: 'public', 
+            table: 'groups',
+            filter: `gym_id=eq.${currentGymId}`
+          },
+          () => {
+            console.log('DEBUG: Groups table changed, refetching...');
+            // For groups, still do full refetch due to complexity of joins
+            fetchGroups().catch(err => console.error('Error refetching groups:', err));
+          }
+        )
+        .subscribe();
+
+      const groupMemberChannel = supabase
+        .channel('group-members-realtime-' + currentUserId)
+        .on(
+          'postgres_changes',
+          { 
+            event: '*', 
+            schema: 'public', 
+            table: 'group_members'
+          },
+          () => {
+            console.log('DEBUG: Group members changed, refetching groups...');
+            // Refetch groups when membership changes
+            fetchGroups().catch(err => console.error('Error refetching groups after member change:', err));
+          }
+        )
+        .subscribe();
+
+      return () => {
+        try {
+          console.log('DEBUG: Cleaning up real-time subscriptions');
+          supabase.removeChannel(messageChannel);
+          supabase.removeChannel(groupChannel);
+          supabase.removeChannel(groupMemberChannel);
+        } catch (err) {
+          console.error('Error cleaning up subscriptions:', err);
         }
-      )
-      .subscribe();
-
-    const groupMemberChannel = supabase
-      .channel('group-members-realtime-' + currentUserId)
-      .on(
-        'postgres_changes',
-        { 
-          event: '*', 
-          schema: 'public', 
-          table: 'group_members'
-        },
-        () => {
-          // Refetch groups when membership changes
-          fetchGroups().catch(err => console.error('Error refetching groups after member change:', err));
-        }
-      )
-      .subscribe();
-
-    return () => {
-      try {
-        supabase.removeChannel(messageChannel);
-        supabase.removeChannel(groupChannel);
-        supabase.removeChannel(groupMemberChannel);
-      } catch (err) {
-        console.error('Error cleaning up subscriptions:', err);
-      }
+      };
     };
-  }, [user?.id, user?.user_metadata?.gym_id]);
+
+    setupRealtimeSubscriptions();
+  }, [user?.id]);
 
   const fetchCurrentUser = async () => {
     try {
