@@ -142,13 +142,23 @@ export function MessageMenu() {
   const handleSendMessage = async () => {
     if ((!selectedUserId && !selectedGroupId) || !messageInput.trim()) return;
 
+    // Add null check for user before sending
+    if (!user?.id) {
+      toast({
+        title: 'Error',
+        description: 'User session not found. Please refresh and try again.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
     setSendingMessage(true);
     try {
       if (selectedGroupId) {
         await sendGroupMessage(selectedGroupId, messageInput);
       } else if (selectedUserId) {
         // Use existing thread if available, or create new one
-        const existingThreadId = selectedThreadId || findExistingThread(user?.id!, selectedUserId);
+        const existingThreadId = selectedThreadId || findExistingThread(user.id, selectedUserId);
         const finalThreadId = await sendMessage(selectedUserId, messageInput, existingThreadId || undefined);
         
         // Always update the selected thread to the thread used for the message
@@ -244,7 +254,13 @@ export function MessageMenu() {
   
   const threadEntries = Object.entries(threads).map(([threadId, threadMessages]) => {
     const latestMessage = threadMessages[threadMessages.length - 1];
-    const otherParticipant = latestMessage.sender_id === user?.id 
+    
+    // Add null checks for safety
+    if (!latestMessage || !user?.id) {
+      return null;
+    }
+    
+    const otherParticipant = latestMessage.sender_id === user.id 
       ? latestMessage.recipient_name 
       : latestMessage.sender_name;
     
@@ -252,15 +268,21 @@ export function MessageMenu() {
       threadId,
       latestMessage,
       otherParticipant,
-      unreadCount: threadMessages.filter(m => !m.read && m.recipient_id === user?.id).length,
+      unreadCount: threadMessages.filter(m => m && !m.read && m.recipient_id === user.id).length,
       type: 'individual' as const
     };
-  });
+  }).filter(Boolean); // Filter out null entries
 
   const groupEntries = Object.entries(groupThreads).map(([groupId, groupMessages]) => {
-    const group = groups.find(g => g.id === groupId);
+    const group = groups.find(g => g && g.id === groupId);
     const latestMessage = groupMessages[groupMessages.length - 1];
-    const unreadCount = groupMessages.filter(m => !m.read && m.sender_id !== user?.id).length;
+    
+    // Add null checks for safety
+    if (!latestMessage || !user?.id) {
+      return null;
+    }
+    
+    const unreadCount = groupMessages.filter(m => m && !m.read && m.sender_id !== user.id).length;
     
     return {
       threadId: groupId,
@@ -270,14 +292,25 @@ export function MessageMenu() {
       type: 'group' as const,
       group
     };
-  });
+  }).filter(Boolean); // Filter out null entries
 
   const allConversations = [...threadEntries, ...groupEntries]
     .sort((a, b) => new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime());
 
   const openChatWithUser = (userId: string, threadId?: string) => {
+    // Add null check for user before proceeding
+    if (!user?.id) {
+      console.error('No user ID available for openChatWithUser');
+      toast({
+        title: 'Error',
+        description: 'User session not found. Please refresh and try again.',
+        variant: 'destructive'
+      });
+      return;
+    }
+    
     // If no specific thread is provided, look for existing thread
-    const existingThreadId = threadId || findExistingThread(user?.id!, userId);
+    const existingThreadId = threadId || findExistingThread(user.id, userId);
     
     setSelectedUserId(userId);
     setSelectedThreadId(existingThreadId);
@@ -378,7 +411,18 @@ export function MessageMenu() {
                       const otherUserId = conversation.latestMessage.sender_id === user?.id 
                         ? conversation.latestMessage.recipient_id 
                         : conversation.latestMessage.sender_id;
-                      openChatWithUser(otherUserId!, conversation.threadId);
+                      
+                      // Add null check before opening chat
+                      if (otherUserId && user?.id) {
+                        openChatWithUser(otherUserId, conversation.threadId);
+                      } else {
+                        console.error('Invalid user IDs for chat:', { otherUserId, userId: user?.id });
+                        toast({
+                          title: 'Error',
+                          description: 'Unable to open chat. Please refresh and try again.',
+                          variant: 'destructive'
+                        });
+                      }
                     }
                     
                     // Mark messages as read
@@ -470,11 +514,17 @@ export function MessageMenu() {
                 className="mb-2"
               />
               <Select value={selectedUserId || undefined} onValueChange={(value) => {
-                if (value) {
+                if (value && user?.id) {
                   // Check for existing thread when selecting a user
-                  const existingThreadId = findExistingThread(user?.id!, value);
+                  const existingThreadId = findExistingThread(user.id, value);
                   setSelectedUserId(value);
                   setSelectedThreadId(existingThreadId);
+                } else if (!user?.id) {
+                  toast({
+                    title: 'Error',
+                    description: 'User session not found. Please refresh and try again.',
+                    variant: 'destructive'
+                  });
                 }
               }}>
                 <SelectTrigger>

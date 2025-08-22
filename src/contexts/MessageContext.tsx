@@ -153,7 +153,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
               .from('users')
               .select('first_name, last_name')
               .eq('id', payload.new.sender_id)
-              .single();
+              .maybeSingle();
 
             const newMessage: Message = {
               ...payload.new,
@@ -189,7 +189,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
               .select('user_id')
               .eq('group_id', payload.new.group_id)
               .eq('user_id', user.id)
-              .single();
+              .maybeSingle();
 
             if (groupMember && payload.new.sender_id !== user.id) {
               console.log('New group message received:', payload.new);
@@ -198,7 +198,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 .from('users')
                 .select('first_name, last_name')
                 .eq('id', payload.new.sender_id)
-                .single();
+                .maybeSingle();
 
               const newMessage: Message = {
                 ...payload.new,
@@ -431,7 +431,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
             .from('users')
             .select('first_name, last_name')
             .eq('id', msg.sender_id)
-            .single();
+            .maybeSingle();
 
           let recipientData = null;
           if (msg.recipient_id) {
@@ -439,7 +439,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
               .from('users')
               .select('first_name, last_name')
               .eq('id', msg.recipient_id)
-              .single();
+              .maybeSingle();
             recipientData = data;
           }
 
