@@ -39,6 +39,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useMessages } from '@/contexts/MessageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -232,6 +233,22 @@ export function MessageMenu() {
     }
   };
 
+  // Helper function to get user avatar
+  const getUserAvatar = (userId: string): { avatarUrl?: string; name?: string } => {
+    const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
+    const foundUser = allUsers.find(u => u.id === userId);
+    return {
+      avatarUrl: foundUser?.avatar_url,
+      name: foundUser?.name
+    };
+  };
+
+  // Helper function to get initials from name
+  const getInitials = (name?: string): string => {
+    if (!name) return '?';
+    return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  };
+
   const formatMessageDate = (timestamp: string) => {
     const date = new Date(timestamp);
     return isToday(date) 
@@ -367,62 +384,92 @@ export function MessageMenu() {
                 No conversations yet
               </div>
             ) : (
-              allConversations.map((conversation) => (
-                <DropdownMenuItem 
-                  key={conversation.threadId}
-                  className="flex flex-col items-start p-3 cursor-pointer space-y-1"
-                  onClick={() => {
-                    if (conversation.type === 'group') {
-                      openGroupChat(conversation.threadId);
-                    } else {
-                      const otherUserId = conversation.latestMessage.sender_id === user?.id 
-                        ? conversation.latestMessage.recipient_id 
-                        : conversation.latestMessage.sender_id;
-                      openChatWithUser(otherUserId!, conversation.threadId);
-                    }
-                    
-                    // Mark messages as read
-                    if (conversation.unreadCount > 0) {
-                      const messages = conversation.type === 'group' 
-                        ? getGroupMessages(conversation.threadId) 
-                        : getThreadMessages(conversation.threadId);
-                      const unreadMsgs = messages.filter(m => 
-                        !m.read && (
-                          (conversation.type === 'individual' && m.recipient_id === user?.id) ||
-                          (conversation.type === 'group' && m.sender_id !== user?.id)
-                        )
-                      );
-                      unreadMsgs.forEach(msg => markAsRead(msg.id));
-                    }
-                  }}
-                >
-                  <div className="flex justify-between w-full">
-                    <div className="flex items-center gap-2">
-                      {conversation.type === 'group' && <Users className="h-4 w-4 text-muted-foreground" />}
-                      <span className="font-medium text-sm">
-                        {conversation.type === 'group' 
-                          ? conversation.groupName 
-                          : conversation.otherParticipant || 'Unknown User'}
-                      </span>
+              allConversations.map((conversation) => {
+                const otherUserId = conversation.type === 'individual' 
+                  ? (conversation.latestMessage.sender_id === user?.id 
+                      ? conversation.latestMessage.recipient_id 
+                      : conversation.latestMessage.sender_id)
+                  : null;
+                const userInfo = otherUserId ? getUserAvatar(otherUserId) : { name: conversation.type === 'group' ? conversation.groupName : 'Unknown' };
+                
+                return (
+                  <DropdownMenuItem 
+                    key={conversation.threadId}
+                    className="flex flex-col items-start p-3 cursor-pointer space-y-1"
+                    onClick={() => {
+                      if (conversation.type === 'group') {
+                        openGroupChat(conversation.threadId);
+                      } else {
+                        const otherUserId = conversation.latestMessage.sender_id === user?.id 
+                          ? conversation.latestMessage.recipient_id 
+                          : conversation.latestMessage.sender_id;
+                        openChatWithUser(otherUserId!, conversation.threadId);
+                      }
+                      
+                      // Mark messages as read
+                      if (conversation.unreadCount > 0) {
+                        const messages = conversation.type === 'group' 
+                          ? getGroupMessages(conversation.threadId) 
+                          : getThreadMessages(conversation.threadId);
+                        const unreadMsgs = messages.filter(m => 
+                          !m.read && (
+                            (conversation.type === 'individual' && m.recipient_id === user?.id) ||
+                            (conversation.type === 'group' && m.sender_id !== user?.id)
+                          )
+                        );
+                        unreadMsgs.forEach(msg => markAsRead(msg.id));
+                      }
+                    }}
+                  >
+                    <div className="flex justify-between w-full">
+                      <div className="flex items-center gap-2">
+                        {conversation.type === 'group' ? (
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-8 w-8">
+                              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                                <Users className="h-4 w-4" />
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="font-medium text-sm">
+                              {conversation.groupName}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                             <Avatar className="h-8 w-8">
+                               <AvatarImage 
+                                 src={'avatarUrl' in userInfo ? userInfo.avatarUrl : undefined} 
+                                 alt={userInfo.name || 'User'}
+                               />
+                               <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                                 {getInitials(userInfo.name)}
+                               </AvatarFallback>
+                             </Avatar>
+                             <span className="font-medium text-sm">
+                               {conversation.otherParticipant || 'Unknown User'}
+                             </span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {formatMessageDate(conversation.latestMessage.created_at)}
+                        </span>
+                        {conversation.unreadCount > 0 && (
+                          <Badge variant="secondary" className="h-5 text-xs">
+                            {conversation.unreadCount}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        {formatMessageDate(conversation.latestMessage.created_at)}
-                      </span>
-                      {conversation.unreadCount > 0 && (
-                        <Badge variant="secondary" className="h-5 text-xs">
-                          {conversation.unreadCount}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground line-clamp-1 w-full">
-                    {conversation.latestMessage.sender_id === user?.id ? 'You: ' : 
-                     (conversation.type === 'group' ? `${conversation.latestMessage.sender_name}: ` : '')
-                    }{conversation.latestMessage.content}
-                  </p>
-                </DropdownMenuItem>
-              ))
+                    <p className="text-sm text-muted-foreground line-clamp-1 w-full ml-10">
+                      {conversation.latestMessage.sender_id === user?.id ? 'You: ' : 
+                       (conversation.type === 'group' ? `${conversation.latestMessage.sender_name}: ` : '')
+                      }{conversation.latestMessage.content}
+                    </p>
+                  </DropdownMenuItem>
+                );
+              })
             )}
           </ScrollArea>
         </DropdownMenuContent>
@@ -528,29 +575,56 @@ export function MessageMenu() {
                     Start a conversation...
                   </div>
                 ) : (
-                  currentMessages.map((message) => (
-                    <div key={message.id} className={`flex ${message.sender_id === user?.id ? 'justify-end' : 'justify-start'} mb-3`}>
-                      <div className={`max-w-[80%] p-3 rounded-lg ${
-                        message.sender_id === user?.id 
-                          ? 'bg-primary text-primary-foreground' 
-                          : 'bg-muted'
-                      }`}>
-                        {selectedGroupId && message.sender_id !== user?.id && (
-                          <p className="text-xs font-medium mb-1 opacity-70">
-                            {message.sender_name}
-                          </p>
+                  currentMessages.map((message) => {
+                    const senderInfo = getUserAvatar(message.sender_id);
+                    const isOwnMessage = message.sender_id === user?.id;
+                    
+                    return (
+                      <div key={message.id} className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'} mb-3`}>
+                        {!isOwnMessage && (
+                          <Avatar className="h-8 w-8 mr-2 mt-1 flex-shrink-0">
+                            <AvatarImage 
+                              src={senderInfo.avatarUrl} 
+                              alt={senderInfo.name || message.sender_name || 'User'}
+                            />
+                            <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                              {getInitials(senderInfo.name || message.sender_name)}
+                            </AvatarFallback>
+                          </Avatar>
                         )}
-                        <p className="text-sm">{message.content}</p>
-                        <p className={`text-xs mt-1 ${
-                          message.sender_id === user?.id 
-                            ? 'text-primary-foreground/70' 
-                            : 'text-muted-foreground'
+                        <div className={`max-w-[80%] p-3 rounded-lg ${
+                          isOwnMessage 
+                            ? 'bg-primary text-primary-foreground' 
+                            : 'bg-muted'
                         }`}>
-                          {formatMessageDate(message.created_at)}
-                        </p>
+                          {selectedGroupId && !isOwnMessage && (
+                            <p className="text-xs font-medium mb-1 opacity-70">
+                              {message.sender_name}
+                            </p>
+                          )}
+                          <p className="text-sm">{message.content}</p>
+                          <p className={`text-xs mt-1 ${
+                            isOwnMessage 
+                              ? 'text-primary-foreground/70' 
+                              : 'text-muted-foreground'
+                          }`}>
+                            {formatMessageDate(message.created_at)}
+                          </p>
+                        </div>
+                        {isOwnMessage && (
+                          <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
+                            <AvatarImage 
+                              src={currentUser?.avatar_url} 
+                              alt={currentUser?.name || 'You'}
+                            />
+                            <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                              {getInitials(currentUser?.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                        )}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </ScrollArea>
               
@@ -609,22 +683,31 @@ export function MessageMenu() {
                     <div key={role} className="mb-3">
                       <h4 className="text-sm font-medium text-muted-foreground mb-2">{role}</h4>
                       {users.map((user) => (
-                        <div key={user.id} className="flex items-center space-x-2 mb-2">
-                          <Checkbox
-                            id={user.id}
-                            checked={selectedMembers.includes(user.id)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                setSelectedMembers([...selectedMembers, user.id]);
-                              } else {
-                                setSelectedMembers(selectedMembers.filter(id => id !== user.id));
-                              }
-                            }}
-                          />
-                          <label htmlFor={user.id} className="text-sm">
-                            {user.name} ({user.role})
-                          </label>
-                        </div>
+                           <div key={user.id} className="flex items-center space-x-2 mb-2">
+                             <Avatar className="h-6 w-6">
+                               <AvatarImage 
+                                 src={user.avatar_url} 
+                                 alt={user.name}
+                               />
+                               <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                                 {getInitials(user.name)}
+                               </AvatarFallback>
+                             </Avatar>
+                             <Checkbox
+                               id={user.id}
+                               checked={selectedMembers.includes(user.id)}
+                               onCheckedChange={(checked) => {
+                                 if (checked) {
+                                   setSelectedMembers([...selectedMembers, user.id]);
+                                 } else {
+                                   setSelectedMembers(selectedMembers.filter(id => id !== user.id));
+                                 }
+                               }}
+                             />
+                             <label htmlFor={user.id} className="text-sm flex-1">
+                               {user.name} ({user.role})
+                             </label>
+                           </div>
                       ))}
                     </div>
                   )
@@ -666,20 +749,31 @@ export function MessageMenu() {
                 <div>
                   <Label>Members</Label>
                   <ScrollArea className="h-[200px] border rounded-md p-2">
-                    {group.members?.map((member) => (
-                      <div key={member.id} className="flex items-center justify-between p-2">
-                        <span className="text-sm">{member.name} ({member.role})</span>
-                        {isAdmin && member.id !== currentUser?.id && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveMember(group.id, member.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    ))}
+                     {group.members?.map((member) => (
+                       <div key={member.id} className="flex items-center justify-between p-2">
+                         <div className="flex items-center gap-2">
+                           <Avatar className="h-6 w-6">
+                             <AvatarImage 
+                               src={member.avatar_url} 
+                               alt={member.name}
+                             />
+                             <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                               {getInitials(member.name)}
+                             </AvatarFallback>
+                           </Avatar>
+                           <span className="text-sm">{member.name} ({member.role})</span>
+                         </div>
+                         {isAdmin && member.id !== currentUser?.id && (
+                           <Button
+                             variant="ghost"
+                             size="sm"
+                             onClick={() => handleRemoveMember(group.id, member.id)}
+                           >
+                             <Trash2 className="h-4 w-4" />
+                           </Button>
+                         )}
+                       </div>
+                     ))}
                   </ScrollArea>
                 </div>
               </div>

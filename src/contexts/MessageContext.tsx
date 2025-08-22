@@ -25,6 +25,7 @@ export interface User {
   name: string;
   role: string;
   email: string;
+  avatar_url?: string;
 }
 
 export interface Group {
@@ -419,7 +420,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       const { data: usersData, error: usersError } = await supabase
         .from('users')
-        .select('id, first_name, last_name, role, gym_id, email')
+        .select('id, first_name, last_name, role, gym_id, email, avatar_url')
         .eq('gym_id', currentUserData.gym_id)
         .neq('id', user.id);
 
@@ -578,7 +579,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           *,
           group_members (
             user_id,
-            users (id, first_name, last_name, role, email)
+            users (id, first_name, last_name, role, email, avatar_url)
           )
         `)
         .eq('gym_id', currentUserData.gym_id);
