@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { v4 as uuidv4 } from 'uuid';
@@ -92,6 +92,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [errorUsers, setErrorUsers] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  
+  // Use ref to track initial load to prevent excessive logging
+  const initialLoad = useRef(true);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -125,16 +128,19 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     fetchData();
 
-    // Set up real-time subscriptions - we'll get gym_id dynamically
-    const messageSubscription = supabase
-      .channel('message_changes')
+    // Set up real-time subscriptions with proper cleanup
+    const messageChannel = supabase.channel('message_changes');
+    const groupChannel = supabase.channel('group_changes');
+    const groupMemberChannel = supabase.channel('group_member_changes');
+    const userChannel = supabase.channel('user_changes');
+
+    messageChannel
       .on(
         'postgres_changes',
         { 
           event: '*', 
           schema: 'public', 
           table: 'messages'
-          // Remove gym_id filter for now since we need to get it from users table
         },
         () => {
           fetchMessages();
@@ -142,15 +148,13 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       )
       .subscribe();
 
-    const groupSubscription = supabase
-      .channel('group_changes')
+    groupChannel
       .on(
         'postgres_changes',
         { 
           event: '*', 
           schema: 'public', 
           table: 'groups'
-          // Remove gym_id filter for now since we need to get it from users table
         },
         () => {
           fetchGroups();
@@ -158,8 +162,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       )
       .subscribe();
 
-    const groupMemberSubscription = supabase
-      .channel('group_member_changes')
+    groupMemberChannel
       .on(
         'postgres_changes',
         { 
@@ -173,10 +176,28 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       )
       .subscribe();
 
+    // Add users subscription to handle user changes without excessive refetching
+    userChannel
+      .on(
+        'postgres_changes',
+        { 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'users'
+        },
+        () => {
+          // Only refetch users on actual INSERT events
+          fetchUsers();
+        }
+      )
+      .subscribe();
+
     return () => {
-      messageSubscription.unsubscribe();
-      groupSubscription.unsubscribe();
-      groupMemberSubscription.unsubscribe();
+      // Proper cleanup using removeChannel
+      supabase.removeChannel(messageChannel);
+      supabase.removeChannel(groupChannel);
+      supabase.removeChannel(groupMemberChannel);
+      supabase.removeChannel(userChannel);
     };
   }, [user?.id]);
 
@@ -256,8 +277,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         
         // Only log on initial load or significant changes to prevent console spam
         const hasChanges = JSON.stringify(categorizedUsers) !== JSON.stringify(availableUsers);
-        if (hasChanges) {
-          console.log('Available users updated:', categorizedUsers);
+        if (initialLoad.current) {
+          console.log('Initial users loaded:', categorizedUsers);
+          initialLoad.current = false;
+        } else if (hasChanges && categorizedUsers.Staff.length + categorizedUsers.Parent.length + categorizedUsers.Admin.length !== availableUsers.Staff.length + availableUsers.Parent.length + availableUsers.Admin.length) {
+          console.log('Users count changed:', categorizedUsers);
         }
         setAvailableUsers(categorizedUsers);
         setErrorUsers(null); // Clear any previous errors
