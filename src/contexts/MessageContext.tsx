@@ -98,13 +98,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     const fetchData = async () => {
-      if (!user?.id) {
+      if (!user?.id || !user?.user_metadata?.gym_id) {
         setLoadingUsers(false);
         setLoading(false);
         return;
       }
 
-      // No need to check for gym_id here, we'll get it in each fetch function
       setLoadingUsers(true);
       setErrorUsers(null);
       setLoading(true);
@@ -128,41 +127,125 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     fetchData();
 
-    // Set up real-time subscriptions with proper cleanup
-    const messageChannel = supabase.channel('message_changes');
-    const groupChannel = supabase.channel('group_changes');
-    const groupMemberChannel = supabase.channel('group_member_changes');
-    const userChannel = supabase.channel('user_changes');
+    // Only set up subscriptions if we have a valid user and gym_id
+    if (!user?.id || !user?.user_metadata?.gym_id) {
+      return;
+    }
 
-    messageChannel
+    const currentUserId = user.id;
+    const currentGymId = user.user_metadata.gym_id;
+
+    // Set up filtered real-time subscriptions
+    const messageChannel = supabase
+      .channel('messages-realtime-' + currentUserId)
+      .on(
+        'postgres_changes',
+        { 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'messages',
+          filter: `gym_id=eq.${currentGymId}`
+        },
+        async (payload) => {
+          try {
+            if (payload.new && payload.new.gym_id === currentGymId) {
+              // Fetch sender info for the new message
+              const { data: senderData } = await supabase
+                .from('users')
+                .select('first_name, last_name')
+                .eq('id', payload.new.sender_id)
+                .single();
+
+              let recipientData = null;
+              if (payload.new.recipient_id) {
+                const { data } = await supabase
+                  .from('users')
+                  .select('first_name, last_name')
+                  .eq('id', payload.new.recipient_id)
+                  .single();
+                recipientData = data;
+              }
+
+              const newMessage: Message = {
+                id: payload.new.id,
+                sender_id: payload.new.sender_id,
+                recipient_id: payload.new.recipient_id,
+                group_id: payload.new.group_id,
+                content: payload.new.content,
+                read: payload.new.read,
+                created_at: payload.new.created_at,
+                thread_id: payload.new.thread_id,
+                parent_id: payload.new.parent_id,
+                gym_id: payload.new.gym_id,
+                sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
+                recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}` : undefined,
+              };
+
+              // Add new message to state
+              setMessages(prev => [newMessage, ...prev]);
+              
+              // Update unread count if this message is for current user
+              if ((newMessage.recipient_id === currentUserId) || 
+                  (newMessage.group_id && newMessage.sender_id !== currentUserId)) {
+                setUnreadCount(prev => prev + 1);
+              }
+            }
+          } catch (err) {
+            console.error('Error handling real-time message:', err);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { 
+          event: 'UPDATE', 
+          schema: 'public', 
+          table: 'messages',
+          filter: `gym_id=eq.${currentGymId}`
+        },
+        (payload) => {
+          try {
+            if (payload.new && payload.new.gym_id === currentGymId) {
+              // Update existing message in state
+              setMessages(prev => 
+                prev.map(msg => 
+                  msg.id === payload.new.id 
+                    ? { ...msg, ...payload.new }
+                    : msg
+                )
+              );
+              
+              // Update unread count if message was marked as read
+              if (payload.old?.read === false && payload.new?.read === true) {
+                setUnreadCount(prev => Math.max(0, prev - 1));
+              }
+            }
+          } catch (err) {
+            console.error('Error handling real-time message update:', err);
+          }
+        }
+      )
+      .subscribe();
+
+    const groupChannel = supabase
+      .channel('groups-realtime-' + currentUserId)
       .on(
         'postgres_changes',
         { 
           event: '*', 
           schema: 'public', 
-          table: 'messages'
+          table: 'groups',
+          filter: `gym_id=eq.${currentGymId}`
         },
         () => {
-          fetchMessages();
+          // For groups, still do full refetch due to complexity of joins
+          fetchGroups().catch(err => console.error('Error refetching groups:', err));
         }
       )
       .subscribe();
 
-    groupChannel
-      .on(
-        'postgres_changes',
-        { 
-          event: '*', 
-          schema: 'public', 
-          table: 'groups'
-        },
-        () => {
-          fetchGroups();
-        }
-      )
-      .subscribe();
-
-    groupMemberChannel
+    const groupMemberChannel = supabase
+      .channel('group-members-realtime-' + currentUserId)
       .on(
         'postgres_changes',
         { 
@@ -171,35 +254,22 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           table: 'group_members'
         },
         () => {
-          fetchGroups();
-        }
-      )
-      .subscribe();
-
-    // Add users subscription to handle user changes without excessive refetching
-    userChannel
-      .on(
-        'postgres_changes',
-        { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'users'
-        },
-        () => {
-          // Only refetch users on actual INSERT events
-          fetchUsers();
+          // Refetch groups when membership changes
+          fetchGroups().catch(err => console.error('Error refetching groups after member change:', err));
         }
       )
       .subscribe();
 
     return () => {
-      // Proper cleanup using removeChannel
-      supabase.removeChannel(messageChannel);
-      supabase.removeChannel(groupChannel);
-      supabase.removeChannel(groupMemberChannel);
-      supabase.removeChannel(userChannel);
+      try {
+        supabase.removeChannel(messageChannel);
+        supabase.removeChannel(groupChannel);
+        supabase.removeChannel(groupMemberChannel);
+      } catch (err) {
+        console.error('Error cleaning up subscriptions:', err);
+      }
     };
-  }, [user?.id]);
+  }, [user?.id, user?.user_metadata?.gym_id]);
 
   const fetchCurrentUser = async () => {
     try {
@@ -266,6 +336,10 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } else {
         console.log('Users fetched:', usersData);
         const categorizedUsers = (usersData || []).reduce((acc, u) => {
+          if (!u || !u.id || !u.role || !u.first_name || !u.last_name) {
+            console.warn('Invalid user data:', u);
+            return acc;
+          }
           const category = u.role.charAt(0).toUpperCase() + u.role.slice(1) as keyof CategorizedUsers;
           if (!acc[category]) acc[category] = [];
           acc[category].push({
@@ -335,10 +409,15 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw messagesError;
       }
 
-      // Fetch sender information for all messages
+      // Fetch sender information for all messages with null safety
       const formattedMessages = [];
-      if (messagesData) {
+      if (messagesData && Array.isArray(messagesData)) {
         for (const msg of messagesData) {
+          if (!msg || !msg.id || !msg.sender_id) {
+            console.warn('Invalid message data:', msg);
+            continue;
+          }
+
           const { data: senderData } = await supabase
             .from('users')
             .select('first_name, last_name')
@@ -365,9 +444,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       setMessages(formattedMessages);
       
-      // Calculate unread count for individual and group messages
+      // Calculate unread count for individual and group messages with null safety
       const unread = formattedMessages.filter(msg => 
-        !msg.read && (
+        msg && !msg.read && (
           (msg.recipient_id === user?.id) || // Individual messages to me
           (msg.group_id && msg.sender_id !== user?.id) // Group messages not from me
         )
@@ -415,13 +494,25 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       console.log('Groups fetched:', groupsData);
 
-      const groupsWithMembers = groupsData?.map(group => ({
-        ...group,
-        members: group.group_members?.map((gm: any) => ({
-          ...gm.users,
-          name: `${gm.users.first_name} ${gm.users.last_name}`
-        })) || []
-      })) || [];
+      const groupsWithMembers = groupsData?.map(group => {
+        if (!group || !group.id) {
+          console.warn('Invalid group data:', group);
+          return null;
+        }
+        return {
+          ...group,
+          members: group.group_members?.map((gm: any) => {
+            if (!gm?.users || !gm.users.id) {
+              console.warn('Invalid group member data:', gm);
+              return null;
+            }
+            return {
+              ...gm.users,
+              name: `${gm.users.first_name || ''} ${gm.users.last_name || ''}`.trim() || 'Unknown User'
+            };
+          }).filter(Boolean) || []
+        };
+      }).filter(Boolean) || [];
 
       console.log('Groups with members:', groupsWithMembers);
       setGroups(groupsWithMembers);
