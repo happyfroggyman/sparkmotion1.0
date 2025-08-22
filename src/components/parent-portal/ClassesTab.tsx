@@ -189,7 +189,7 @@ export function ClassesTab() {
   };
 
   const handleAddClassToCart = (classId: string) => {
-    const classItem = classes?.find(c => c && c.id === classId);
+    const classItem = classes.find(c => c.id === classId);
     if (classItem) {
       addItem({
         id: classItem.id,
@@ -207,7 +207,7 @@ export function ClassesTab() {
   };
 
   const handleAddEventToCart = (eventId: string) => {
-    const eventItem = events?.find(e => e && e.id === eventId);
+    const eventItem = events.find(e => e.id === eventId);
     if (eventItem) {
       addItem({
         id: eventItem.id,

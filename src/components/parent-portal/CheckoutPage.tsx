@@ -342,14 +342,11 @@ const CheckoutPage = () => {
                           No children found. Please add a child to your account first.
                         </p>
                       )}
-                       {selectedStudents[item.id] && (
-                         <p className="text-sm text-green-600">
-                           {(() => {
-                             const selectedStudent = students?.find(s => s && s.id === selectedStudents[item.id]);
-                             return selectedStudent ? `Selected: ${selectedStudent.first_name} ${selectedStudent.last_name}` : 'Student not found';
-                           })()}
-                         </p>
-                       )}
+                      {selectedStudents[item.id] && (
+                        <p className="text-sm text-green-600">
+                          Selected: {students.find(s => s.id === selectedStudents[item.id])?.first_name} {students.find(s => s.id === selectedStudents[item.id])?.last_name}
+                        </p>
+                      )}
                     </div>
                   )}
                 </li>

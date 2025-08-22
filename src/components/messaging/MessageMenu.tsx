@@ -123,7 +123,7 @@ export function MessageMenu() {
   const selectedGroupMessages = selectedGroupId ? getGroupMessages(selectedGroupId) : [];
   const currentMessages = selectedGroupId ? selectedGroupMessages : selectedThreadMessages;
 
-  const selectedGroup = selectedGroupId ? groups.find(g => g && g.id === selectedGroupId) : null;
+  const selectedGroup = selectedGroupId ? groups.find(g => g.id === selectedGroupId) : null;
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -142,23 +142,13 @@ export function MessageMenu() {
   const handleSendMessage = async () => {
     if ((!selectedUserId && !selectedGroupId) || !messageInput.trim()) return;
 
-    // Add null check for user before sending
-    if (!user?.id) {
-      toast({
-        title: 'Error',
-        description: 'User session not found. Please refresh and try again.',
-        variant: 'destructive'
-      });
-      return;
-    }
-
     setSendingMessage(true);
     try {
       if (selectedGroupId) {
         await sendGroupMessage(selectedGroupId, messageInput);
       } else if (selectedUserId) {
         // Use existing thread if available, or create new one
-        const existingThreadId = selectedThreadId || findExistingThread(user.id, selectedUserId);
+        const existingThreadId = selectedThreadId || findExistingThread(user?.id!, selectedUserId);
         const finalThreadId = await sendMessage(selectedUserId, messageInput, existingThreadId || undefined);
         
         // Always update the selected thread to the thread used for the message
@@ -254,13 +244,7 @@ export function MessageMenu() {
   
   const threadEntries = Object.entries(threads).map(([threadId, threadMessages]) => {
     const latestMessage = threadMessages[threadMessages.length - 1];
-    
-    // Add null checks for safety
-    if (!latestMessage || !user?.id) {
-      return null;
-    }
-    
-    const otherParticipant = latestMessage.sender_id === user.id 
+    const otherParticipant = latestMessage.sender_id === user?.id 
       ? latestMessage.recipient_name 
       : latestMessage.sender_name;
     
@@ -268,21 +252,15 @@ export function MessageMenu() {
       threadId,
       latestMessage,
       otherParticipant,
-      unreadCount: threadMessages.filter(m => m && !m.read && m.recipient_id && user.id && m.recipient_id === user.id).length,
+      unreadCount: threadMessages.filter(m => !m.read && m.recipient_id === user?.id).length,
       type: 'individual' as const
     };
-  }).filter(Boolean); // Filter out null entries
+  });
 
   const groupEntries = Object.entries(groupThreads).map(([groupId, groupMessages]) => {
-    const group = groups.find(g => g && g.id === groupId);
+    const group = groups.find(g => g.id === groupId);
     const latestMessage = groupMessages[groupMessages.length - 1];
-    
-    // Add null checks for safety
-    if (!latestMessage || !user?.id) {
-      return null;
-    }
-    
-    const unreadCount = groupMessages.filter(m => m && !m.read && m.sender_id && user.id && m.sender_id !== user.id).length;
+    const unreadCount = groupMessages.filter(m => !m.read && m.sender_id !== user?.id).length;
     
     return {
       threadId: groupId,
@@ -292,33 +270,14 @@ export function MessageMenu() {
       type: 'group' as const,
       group
     };
-  }).filter(Boolean); // Filter out null entries
+  });
 
-                  const allConversations = [...threadEntries, ...groupEntries]
-                    .filter(entry => entry !== null && entry.latestMessage && entry.threadId)
-                    .sort((a, b) => {
-                      try {
-                        return new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime();
-                      } catch (err) {
-                        console.error('Error sorting conversations:', err);
-                        return 0;
-                      }
-                    });
+  const allConversations = [...threadEntries, ...groupEntries]
+    .sort((a, b) => new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime());
 
   const openChatWithUser = (userId: string, threadId?: string) => {
-    // Add null check for user before proceeding
-    if (!user?.id) {
-      console.error('No user ID available for openChatWithUser');
-      toast({
-        title: 'Error',
-        description: 'User session not found. Please refresh and try again.',
-        variant: 'destructive'
-      });
-      return;
-    }
-    
     // If no specific thread is provided, look for existing thread
-    const existingThreadId = threadId || findExistingThread(user.id, userId);
+    const existingThreadId = threadId || findExistingThread(user?.id!, userId);
     
     setSelectedUserId(userId);
     setSelectedThreadId(existingThreadId);
@@ -419,18 +378,7 @@ export function MessageMenu() {
                       const otherUserId = conversation.latestMessage.sender_id === user?.id 
                         ? conversation.latestMessage.recipient_id 
                         : conversation.latestMessage.sender_id;
-                      
-                      // Add null check before opening chat
-                      if (otherUserId && user?.id) {
-                        openChatWithUser(otherUserId, conversation.threadId);
-                      } else {
-                        console.error('Invalid user IDs for chat:', { otherUserId, userId: user?.id });
-                        toast({
-                          title: 'Error',
-                          description: 'Unable to open chat. Please refresh and try again.',
-                          variant: 'destructive'
-                        });
-                      }
+                      openChatWithUser(otherUserId!, conversation.threadId);
                     }
                     
                     // Mark messages as read
@@ -493,7 +441,7 @@ export function MessageMenu() {
                   </>
                 ) : selectedUserId ? (() => {
                   const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
-                  const selectedUser = allUsers.find(u => u && u.id === selectedUserId);
+                  const selectedUser = allUsers.find(u => u.id === selectedUserId);
                   return selectedUser ? `Chat with ${selectedUser.name}` : 'New Message';
                 })() : 'New Message'}
               </span>
@@ -522,17 +470,11 @@ export function MessageMenu() {
                 className="mb-2"
               />
               <Select value={selectedUserId || undefined} onValueChange={(value) => {
-                if (value && user?.id) {
+                if (value) {
                   // Check for existing thread when selecting a user
-                  const existingThreadId = findExistingThread(user.id, value);
+                  const existingThreadId = findExistingThread(user?.id!, value);
                   setSelectedUserId(value);
                   setSelectedThreadId(existingThreadId);
-                } else if (!user?.id) {
-                  toast({
-                    title: 'Error',
-                    description: 'User session not found. Please refresh and try again.',
-                    variant: 'destructive'
-                  });
                 }
               }}>
                 <SelectTrigger>
@@ -566,13 +508,11 @@ export function MessageMenu() {
                           <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
                             {role}
                           </div>
-                           {users.map((availableUser) => (
-                             availableUser && availableUser.id ? (
-                               <SelectItem key={availableUser.id} value={availableUser.id}>
-                                 {availableUser.name} ({availableUser.role})
-                               </SelectItem>
-                             ) : null
-                           )).filter(Boolean)}
+                          {users.map((availableUser) => (
+                            <SelectItem key={availableUser.id} value={availableUser.id}>
+                              {availableUser.name} ({availableUser.role})
+                            </SelectItem>
+                          ))}
                         </React.Fragment>
                       )
                     ))
@@ -668,28 +608,24 @@ export function MessageMenu() {
                   users.length > 0 && (
                     <div key={role} className="mb-3">
                       <h4 className="text-sm font-medium text-muted-foreground mb-2">{role}</h4>
-                       {users.map((availableUser) => (
-                         <div key={availableUser?.id || Math.random()} className="flex items-center space-x-2 mb-2">
-                           {availableUser?.id && (
-                             <>
-                               <Checkbox
-                                 id={availableUser.id}
-                                 checked={selectedMembers.includes(availableUser.id)}
-                                 onCheckedChange={(checked) => {
-                                   if (checked) {
-                                     setSelectedMembers([...selectedMembers, availableUser.id]);
-                                   } else {
-                                     setSelectedMembers(selectedMembers.filter(id => id !== availableUser.id));
-                                   }
-                                 }}
-                               />
-                               <label htmlFor={availableUser.id} className="text-sm">
-                                 {availableUser.name} ({availableUser.role})
-                               </label>
-                             </>
-                           )}
-                         </div>
-                       ))}
+                      {users.map((user) => (
+                        <div key={user.id} className="flex items-center space-x-2 mb-2">
+                          <Checkbox
+                            id={user.id}
+                            checked={selectedMembers.includes(user.id)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedMembers([...selectedMembers, user.id]);
+                              } else {
+                                setSelectedMembers(selectedMembers.filter(id => id !== user.id));
+                              }
+                            }}
+                          />
+                          <label htmlFor={user.id} className="text-sm">
+                            {user.name} ({user.role})
+                          </label>
+                        </div>
+                      ))}
                     </div>
                   )
                 ))}
@@ -719,7 +655,7 @@ export function MessageMenu() {
           </DialogHeader>
           
           {currentGroup && (() => {
-            const group = groups.find(g => g && g.id === currentGroup);
+            const group = groups.find(g => g.id === currentGroup);
             return group ? (
               <div className="space-y-4">
                 <div>
@@ -731,21 +667,19 @@ export function MessageMenu() {
                   <Label>Members</Label>
                   <ScrollArea className="h-[200px] border rounded-md p-2">
                     {group.members?.map((member) => (
-                      member && member.id ? (
-                        <div key={member.id} className="flex items-center justify-between p-2">
-                          <span className="text-sm">{member.name} ({member.role})</span>
-                          {isAdmin && member.id !== currentUser?.id && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleRemoveMember(group.id, member.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      ) : null
-                    )).filter(Boolean)}
+                      <div key={member.id} className="flex items-center justify-between p-2">
+                        <span className="text-sm">{member.name} ({member.role})</span>
+                        {isAdmin && member.id !== currentUser?.id && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveMember(group.id, member.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    ))}
                   </ScrollArea>
                 </div>
               </div>

@@ -134,104 +134,16 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const groupMemberChannel = supabase.channel('group_member_changes');
     const userChannel = supabase.channel('user_changes');
 
-    // Enhanced message subscription for real-time updates across accounts
     messageChannel
       .on(
         'postgres_changes',
         { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'messages',
-          filter: `recipient_id=eq.${user.id}`
-        },
-        async (payload) => {
-          console.log('New message received for current user:', payload.new);
-          
-          // Get sender information for the new message
-          try {
-            const { data: senderData } = await supabase
-              .from('users')
-              .select('first_name, last_name')
-              .eq('id', payload.new.sender_id)
-              .maybeSingle();
-
-            const newMessage: Message = {
-              ...payload.new,
-              sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
-              recipient_name: currentUser?.name || 'You',
-            } as Message;
-
-            // Add to messages state immediately
-            setMessages(prev => [newMessage, ...prev]);
-            
-            // Update unread count if message is unread
-            if (!payload.new.read) {
-              setUnreadCount(prev => prev + 1);
-            }
-          } catch (err) {
-            console.error('Error processing new message:', err);
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'messages',
-          filter: `group_id=neq.null`
-        },
-        async (payload) => {
-          // Handle group messages - only add if user is a member of the group
-          try {
-            const { data: groupMember } = await supabase
-              .from('group_members')
-              .select('user_id')
-              .eq('group_id', payload.new.group_id)
-              .eq('user_id', user.id)
-              .maybeSingle();
-
-            if (groupMember && payload.new.sender_id !== user.id) {
-              console.log('New group message received:', payload.new);
-              
-              const { data: senderData } = await supabase
-                .from('users')
-                .select('first_name, last_name')
-                .eq('id', payload.new.sender_id)
-                .maybeSingle();
-
-              const newMessage: Message = {
-                ...payload.new,
-                sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
-              } as Message;
-
-              setMessages(prev => [newMessage, ...prev]);
-              
-              if (!payload.new.read) {
-                setUnreadCount(prev => prev + 1);
-              }
-            }
-          } catch (err) {
-            console.error('Error processing new group message:', err);
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        { 
-          event: 'UPDATE', 
+          event: '*', 
           schema: 'public', 
           table: 'messages'
         },
-        (payload) => {
-          // Handle message updates (e.g., read status changes)
-          setMessages(prev => 
-            prev.map(msg => 
-              msg.id === payload.new.id 
-                ? { ...msg, ...payload.new }
-                : msg
-            )
-          );
+        () => {
+          fetchMessages();
         }
       )
       .subscribe();
@@ -427,17 +339,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const formattedMessages = [];
       if (messagesData) {
         for (const msg of messagesData) {
-          // Add null check for message
-          if (!msg || !msg.sender_id) {
-            console.warn('Invalid message data encountered:', msg);
-            continue;
-          }
-          
           const { data: senderData } = await supabase
             .from('users')
             .select('first_name, last_name')
             .eq('id', msg.sender_id)
-            .maybeSingle();
+            .single();
 
           let recipientData = null;
           if (msg.recipient_id) {
@@ -445,7 +351,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
               .from('users')
               .select('first_name, last_name')
               .eq('id', msg.recipient_id)
-              .maybeSingle();
+              .single();
             recipientData = data;
           }
 
@@ -757,35 +663,20 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const getThreadMessages = (threadId: string): Message[] => {
-    // Add null checks for safety
-    if (!threadId || !messages || messages.length === 0) {
-      return [];
-    }
-    
     return messages
-      .filter(msg => msg && msg.thread_id === threadId && !msg.group_id)
+      .filter(msg => msg.thread_id === threadId && !msg.group_id)
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   };
 
   const getGroupMessages = (groupId: string): Message[] => {
-    // Add null checks for safety
-    if (!groupId || !messages || messages.length === 0) {
-      return [];
-    }
-    
     return messages
-      .filter(msg => msg && msg.group_id === groupId)
+      .filter(msg => msg.group_id === groupId)
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   };
 
   const findExistingThread = (userId1: string, userId2: string): string | null => {
-    // Add null checks for safety
-    if (!userId1 || !userId2 || !messages || messages.length === 0) {
-      return null;
-    }
-    
     const existingMessage = messages.find(msg => 
-      msg && !msg.group_id && (
+      !msg.group_id && (
         (msg.sender_id === userId1 && msg.recipient_id === userId2) ||
         (msg.sender_id === userId2 && msg.recipient_id === userId1)
       )
@@ -796,13 +687,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const getUserThreads = (): { [threadId: string]: Message[] } => {
     const threads: { [threadId: string]: Message[] } = {};
     
-    // Add null checks for safety
-    if (!user?.id || !messages || messages.length === 0) {
-      return threads;
-    }
-    
     messages
-      .filter(msg => msg && !msg.group_id && (msg.sender_id === user.id || msg.recipient_id === user.id))
+      .filter(msg => !msg.group_id && (msg.sender_id === user?.id || msg.recipient_id === user?.id))
       .forEach(msg => {
         if (!threads[msg.thread_id]) {
           threads[msg.thread_id] = [];
@@ -820,13 +706,8 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const getGroupThreads = (): { [groupId: string]: Message[] } => {
     const threads: { [groupId: string]: Message[] } = {};
     
-    // Add null checks for safety
-    if (!messages || messages.length === 0) {
-      return threads;
-    }
-    
     messages
-      .filter(msg => msg && msg.group_id)
+      .filter(msg => msg.group_id)
       .forEach(msg => {
         if (!threads[msg.group_id!]) {
           threads[msg.group_id!] = [];
@@ -841,52 +722,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return threads;
   };
 
-  // Filter users based on search term with null safety
+  // Filter users based on search term
   const filteredUsers: CategorizedUsers = {
-    Staff: availableUsers.Staff.filter(u => u && u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase())),
-    Parent: availableUsers.Parent.filter(u => u && u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase())),
-    Admin: availableUsers.Admin.filter(u => u && u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Staff: availableUsers.Staff.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Parent: availableUsers.Parent.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Admin: availableUsers.Admin.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
   };
-
-  // Add null check for user and add defensive checks
-  if (!user?.id) {
-    console.warn('MessageProvider: No user ID available, returning empty state');
-    return (
-      <MessageContext.Provider value={{
-        messages: [], 
-        groups: [],
-        unreadCount: 0, 
-        loading: false,
-        error: null,
-        selectedThreadId: null,
-        selectedGroupId: null,
-        setSelectedThreadId: () => {},
-        setSelectedGroupId: () => {},
-        availableUsers: { Staff: [], Parent: [], Admin: [] },
-        searchTerm: '',
-        setSearchTerm: () => {},
-        loadingUsers: false,
-        errorUsers: null,
-        currentUser: null,
-        isAdmin: false,
-        markAsRead: () => {}, 
-        markAllAsRead: () => {}, 
-        sendMessage: () => Promise.reject(new Error('No user session')),
-        sendGroupMessage: () => Promise.reject(new Error('No user session')),
-        getThreadMessages: () => [],
-        getGroupMessages: () => [],
-        getUserThreads: () => ({}),
-        getGroupThreads: () => ({}),
-        findExistingThread: () => null,
-        createGroup: () => Promise.reject(new Error('No user session')),
-        addGroupMember: () => Promise.reject(new Error('No user session')),
-        removeGroupMember: () => Promise.reject(new Error('No user session')),
-        refreshGroups: () => Promise.reject(new Error('No user session'))
-      }}>
-        {children}
-      </MessageContext.Provider>
-    );
-  }
 
   return (
     <MessageContext.Provider value={{ 
