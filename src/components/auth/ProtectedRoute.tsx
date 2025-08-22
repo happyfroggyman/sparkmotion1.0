@@ -71,11 +71,25 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
           if (error) {
             console.error('ProtectedRoute: Subscription check error:', error);
-            toast({
-              title: 'Error',
-              description: 'Failed to check subscription status. Please try again.',
-              variant: 'destructive',
-            });
+            
+            // Check for specific RLS recursion or permission errors
+            if (error.message?.includes('infinite recursion') || 
+                error.message?.includes('permission denied') ||
+                error.code === 'PGRST116' ||
+                error.code === '42501') {
+              toast({
+                title: 'Subscription Check Failed',
+                description: 'Subscription check failed due to permission issue. Please contact support.',
+                variant: 'destructive',
+              });
+              console.error('ProtectedRoute: RLS recursion or permission error detected:', error);
+            } else {
+              toast({
+                title: 'Error',
+                description: 'Failed to check subscription status. Please try again.',
+                variant: 'destructive',
+              });
+            }
             setHasActiveSubscription(false); // Default to no subscription on error
             setSubscriptionInfo(null);
           } else {
@@ -95,13 +109,27 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
               setSubscriptionInfo(null);
             }
           }
-        } catch (error) {
+        } catch (error: any) {
           console.error('ProtectedRoute: Error checking subscription:', error);
-          toast({
-            title: 'Error',
-            description: 'Failed to check subscription status. Please try again.',
-            variant: 'destructive',
-          });
+          
+          // Check for specific RLS recursion or permission errors in caught exceptions
+          if (error?.message?.includes('infinite recursion') || 
+              error?.message?.includes('permission denied') ||
+              error?.code === 'PGRST116' ||
+              error?.code === '42501') {
+            toast({
+              title: 'Subscription Check Failed',
+              description: 'Subscription check failed due to permission issue. Please contact support.',
+              variant: 'destructive',
+            });
+            console.error('ProtectedRoute: RLS recursion or permission error in catch block:', error);
+          } else {
+            toast({
+              title: 'Error',
+              description: 'Failed to check subscription status. Please try again.',
+              variant: 'destructive',
+            });
+          }
           setHasActiveSubscription(false);
           setSubscriptionInfo(null);
         }
