@@ -144,6 +144,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchUserProfile = async (user: User, retries = 3, delay = 5000) => {
     try {
+      // Add null check for user parameter
+      if (!user || !user.id) {
+        console.error('fetchUserProfile called with invalid user:', user);
+        return;
+      }
+
       if (isFetchingRef.current) {
         console.log(`Profile fetch already in progress for user ${user.id}, waiting for it to complete.`);
         return;
