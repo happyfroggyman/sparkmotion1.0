@@ -134,16 +134,104 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const groupMemberChannel = supabase.channel('group_member_changes');
     const userChannel = supabase.channel('user_changes');
 
+    // Enhanced message subscription for real-time updates across accounts
     messageChannel
       .on(
         'postgres_changes',
         { 
-          event: '*', 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'messages',
+          filter: `recipient_id=eq.${user.id}`
+        },
+        async (payload) => {
+          console.log('New message received for current user:', payload.new);
+          
+          // Get sender information for the new message
+          try {
+            const { data: senderData } = await supabase
+              .from('users')
+              .select('first_name, last_name')
+              .eq('id', payload.new.sender_id)
+              .single();
+
+            const newMessage: Message = {
+              ...payload.new,
+              sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
+              recipient_name: currentUser?.name || 'You',
+            } as Message;
+
+            // Add to messages state immediately
+            setMessages(prev => [newMessage, ...prev]);
+            
+            // Update unread count if message is unread
+            if (!payload.new.read) {
+              setUnreadCount(prev => prev + 1);
+            }
+          } catch (err) {
+            console.error('Error processing new message:', err);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'messages',
+          filter: `group_id=neq.null`
+        },
+        async (payload) => {
+          // Handle group messages - only add if user is a member of the group
+          try {
+            const { data: groupMember } = await supabase
+              .from('group_members')
+              .select('user_id')
+              .eq('group_id', payload.new.group_id)
+              .eq('user_id', user.id)
+              .single();
+
+            if (groupMember && payload.new.sender_id !== user.id) {
+              console.log('New group message received:', payload.new);
+              
+              const { data: senderData } = await supabase
+                .from('users')
+                .select('first_name, last_name')
+                .eq('id', payload.new.sender_id)
+                .single();
+
+              const newMessage: Message = {
+                ...payload.new,
+                sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
+              } as Message;
+
+              setMessages(prev => [newMessage, ...prev]);
+              
+              if (!payload.new.read) {
+                setUnreadCount(prev => prev + 1);
+              }
+            }
+          } catch (err) {
+            console.error('Error processing new group message:', err);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { 
+          event: 'UPDATE', 
           schema: 'public', 
           table: 'messages'
         },
-        () => {
-          fetchMessages();
+        (payload) => {
+          // Handle message updates (e.g., read status changes)
+          setMessages(prev => 
+            prev.map(msg => 
+              msg.id === payload.new.id 
+                ? { ...msg, ...payload.new }
+                : msg
+            )
+          );
         }
       )
       .subscribe();
