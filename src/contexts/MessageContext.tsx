@@ -98,12 +98,20 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     const fetchData = async () => {
-      if (!user?.id || !user?.user_metadata?.gym_id) {
+      console.log('DEBUG: MessageContext useEffect triggered');
+      console.log('DEBUG: User object:', user);
+      console.log('DEBUG: User ID:', user?.id);
+      console.log('DEBUG: User metadata:', user?.user_metadata);
+      console.log('DEBUG: User metadata gym_id:', user?.user_metadata?.gym_id);
+
+      if (!user?.id) {
+        console.log('DEBUG: No user ID found, skipping fetch');
         setLoadingUsers(false);
         setLoading(false);
         return;
       }
 
+      console.log('DEBUG: Starting data fetch...');
       setLoadingUsers(true);
       setErrorUsers(null);
       setLoading(true);
