@@ -268,7 +268,7 @@ export function MessageMenu() {
       threadId,
       latestMessage,
       otherParticipant,
-      unreadCount: threadMessages.filter(m => m && !m.read && m.recipient_id === user.id).length,
+      unreadCount: threadMessages.filter(m => m && !m.read && m.recipient_id && user.id && m.recipient_id === user.id).length,
       type: 'individual' as const
     };
   }).filter(Boolean); // Filter out null entries
@@ -282,7 +282,7 @@ export function MessageMenu() {
       return null;
     }
     
-    const unreadCount = groupMessages.filter(m => m && !m.read && m.sender_id !== user.id).length;
+    const unreadCount = groupMessages.filter(m => m && !m.read && m.sender_id && user.id && m.sender_id !== user.id).length;
     
     return {
       threadId: groupId,
@@ -294,8 +294,16 @@ export function MessageMenu() {
     };
   }).filter(Boolean); // Filter out null entries
 
-  const allConversations = [...threadEntries, ...groupEntries]
-    .sort((a, b) => new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime());
+                  const allConversations = [...threadEntries, ...groupEntries]
+                    .filter(entry => entry !== null && entry.latestMessage && entry.threadId)
+                    .sort((a, b) => {
+                      try {
+                        return new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime();
+                      } catch (err) {
+                        console.error('Error sorting conversations:', err);
+                        return 0;
+                      }
+                    });
 
   const openChatWithUser = (userId: string, threadId?: string) => {
     // Add null check for user before proceeding

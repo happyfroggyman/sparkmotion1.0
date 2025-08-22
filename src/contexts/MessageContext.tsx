@@ -427,6 +427,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const formattedMessages = [];
       if (messagesData) {
         for (const msg of messagesData) {
+          // Add null check for message
+          if (!msg || !msg.sender_id) {
+            console.warn('Invalid message data encountered:', msg);
+            continue;
+          }
+          
           const { data: senderData } = await supabase
             .from('users')
             .select('first_name, last_name')
@@ -835,12 +841,52 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return threads;
   };
 
-  // Filter users based on search term
+  // Filter users based on search term with null safety
   const filteredUsers: CategorizedUsers = {
-    Staff: availableUsers.Staff.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
-    Parent: availableUsers.Parent.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
-    Admin: availableUsers.Admin.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Staff: availableUsers.Staff.filter(u => u && u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Parent: availableUsers.Parent.filter(u => u && u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    Admin: availableUsers.Admin.filter(u => u && u.name && u.name.toLowerCase().includes(searchTerm.toLowerCase())),
   };
+
+  // Add null check for user and add defensive checks
+  if (!user?.id) {
+    console.warn('MessageProvider: No user ID available, returning empty state');
+    return (
+      <MessageContext.Provider value={{
+        messages: [], 
+        groups: [],
+        unreadCount: 0, 
+        loading: false,
+        error: null,
+        selectedThreadId: null,
+        selectedGroupId: null,
+        setSelectedThreadId: () => {},
+        setSelectedGroupId: () => {},
+        availableUsers: { Staff: [], Parent: [], Admin: [] },
+        searchTerm: '',
+        setSearchTerm: () => {},
+        loadingUsers: false,
+        errorUsers: null,
+        currentUser: null,
+        isAdmin: false,
+        markAsRead: () => {}, 
+        markAllAsRead: () => {}, 
+        sendMessage: () => Promise.reject(new Error('No user session')),
+        sendGroupMessage: () => Promise.reject(new Error('No user session')),
+        getThreadMessages: () => [],
+        getGroupMessages: () => [],
+        getUserThreads: () => ({}),
+        getGroupThreads: () => ({}),
+        findExistingThread: () => null,
+        createGroup: () => Promise.reject(new Error('No user session')),
+        addGroupMember: () => Promise.reject(new Error('No user session')),
+        removeGroupMember: () => Promise.reject(new Error('No user session')),
+        refreshGroups: () => Promise.reject(new Error('No user session'))
+      }}>
+        {children}
+      </MessageContext.Provider>
+    );
+  }
 
   return (
     <MessageContext.Provider value={{ 
