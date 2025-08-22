@@ -222,6 +222,16 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
                 console.log('DEBUG: Adding new message to state:', newMessage);
                 
+                // Only add message if current user is the recipient or it's a group message
+                // Don't add messages sent by current user (they're already added via sendMessage)
+                const isForCurrentUser = (newMessage.recipient_id === currentUserId && newMessage.sender_id !== currentUserId) ||
+                                        (newMessage.group_id && newMessage.sender_id !== currentUserId);
+                
+                if (!isForCurrentUser) {
+                  console.log('DEBUG: Message not for current user or sent by current user, skipping');
+                  return;
+                }
+
                 // Add new message to state (avoid duplicates)
                 setMessages(prev => {
                   const exists = prev.some(msg => msg.id === newMessage.id);
