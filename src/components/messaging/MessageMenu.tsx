@@ -123,7 +123,7 @@ export function MessageMenu() {
   const selectedGroupMessages = selectedGroupId ? getGroupMessages(selectedGroupId) : [];
   const currentMessages = selectedGroupId ? selectedGroupMessages : selectedThreadMessages;
 
-  const selectedGroup = selectedGroupId ? groups.find(g => g.id === selectedGroupId) : null;
+  const selectedGroup = selectedGroupId ? groups.find(g => g && g.id === selectedGroupId) : null;
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -485,7 +485,7 @@ export function MessageMenu() {
                   </>
                 ) : selectedUserId ? (() => {
                   const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
-                  const selectedUser = allUsers.find(u => u.id === selectedUserId);
+                  const selectedUser = allUsers.find(u => u && u.id === selectedUserId);
                   return selectedUser ? `Chat with ${selectedUser.name}` : 'New Message';
                 })() : 'New Message'}
               </span>
@@ -558,11 +558,13 @@ export function MessageMenu() {
                           <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
                             {role}
                           </div>
-                          {users.map((availableUser) => (
-                            <SelectItem key={availableUser.id} value={availableUser.id}>
-                              {availableUser.name} ({availableUser.role})
-                            </SelectItem>
-                          ))}
+                           {users.map((availableUser) => (
+                             availableUser && availableUser.id ? (
+                               <SelectItem key={availableUser.id} value={availableUser.id}>
+                                 {availableUser.name} ({availableUser.role})
+                               </SelectItem>
+                             ) : null
+                           )).filter(Boolean)}
                         </React.Fragment>
                       )
                     ))
@@ -658,24 +660,28 @@ export function MessageMenu() {
                   users.length > 0 && (
                     <div key={role} className="mb-3">
                       <h4 className="text-sm font-medium text-muted-foreground mb-2">{role}</h4>
-                      {users.map((user) => (
-                        <div key={user.id} className="flex items-center space-x-2 mb-2">
-                          <Checkbox
-                            id={user.id}
-                            checked={selectedMembers.includes(user.id)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                setSelectedMembers([...selectedMembers, user.id]);
-                              } else {
-                                setSelectedMembers(selectedMembers.filter(id => id !== user.id));
-                              }
-                            }}
-                          />
-                          <label htmlFor={user.id} className="text-sm">
-                            {user.name} ({user.role})
-                          </label>
-                        </div>
-                      ))}
+                       {users.map((availableUser) => (
+                         <div key={availableUser?.id || Math.random()} className="flex items-center space-x-2 mb-2">
+                           {availableUser?.id && (
+                             <>
+                               <Checkbox
+                                 id={availableUser.id}
+                                 checked={selectedMembers.includes(availableUser.id)}
+                                 onCheckedChange={(checked) => {
+                                   if (checked) {
+                                     setSelectedMembers([...selectedMembers, availableUser.id]);
+                                   } else {
+                                     setSelectedMembers(selectedMembers.filter(id => id !== availableUser.id));
+                                   }
+                                 }}
+                               />
+                               <label htmlFor={availableUser.id} className="text-sm">
+                                 {availableUser.name} ({availableUser.role})
+                               </label>
+                             </>
+                           )}
+                         </div>
+                       ))}
                     </div>
                   )
                 ))}
@@ -705,7 +711,7 @@ export function MessageMenu() {
           </DialogHeader>
           
           {currentGroup && (() => {
-            const group = groups.find(g => g.id === currentGroup);
+            const group = groups.find(g => g && g.id === currentGroup);
             return group ? (
               <div className="space-y-4">
                 <div>
@@ -717,19 +723,21 @@ export function MessageMenu() {
                   <Label>Members</Label>
                   <ScrollArea className="h-[200px] border rounded-md p-2">
                     {group.members?.map((member) => (
-                      <div key={member.id} className="flex items-center justify-between p-2">
-                        <span className="text-sm">{member.name} ({member.role})</span>
-                        {isAdmin && member.id !== currentUser?.id && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveMember(group.id, member.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    ))}
+                      member && member.id ? (
+                        <div key={member.id} className="flex items-center justify-between p-2">
+                          <span className="text-sm">{member.name} ({member.role})</span>
+                          {isAdmin && member.id !== currentUser?.id && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRemoveMember(group.id, member.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      ) : null
+                    )).filter(Boolean)}
                   </ScrollArea>
                 </div>
               </div>

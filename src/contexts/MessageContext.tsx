@@ -751,20 +751,35 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const getThreadMessages = (threadId: string): Message[] => {
+    // Add null checks for safety
+    if (!threadId || !messages || messages.length === 0) {
+      return [];
+    }
+    
     return messages
-      .filter(msg => msg.thread_id === threadId && !msg.group_id)
+      .filter(msg => msg && msg.thread_id === threadId && !msg.group_id)
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   };
 
   const getGroupMessages = (groupId: string): Message[] => {
+    // Add null checks for safety
+    if (!groupId || !messages || messages.length === 0) {
+      return [];
+    }
+    
     return messages
-      .filter(msg => msg.group_id === groupId)
+      .filter(msg => msg && msg.group_id === groupId)
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   };
 
   const findExistingThread = (userId1: string, userId2: string): string | null => {
+    // Add null checks for safety
+    if (!userId1 || !userId2 || !messages || messages.length === 0) {
+      return null;
+    }
+    
     const existingMessage = messages.find(msg => 
-      !msg.group_id && (
+      msg && !msg.group_id && (
         (msg.sender_id === userId1 && msg.recipient_id === userId2) ||
         (msg.sender_id === userId2 && msg.recipient_id === userId1)
       )
@@ -775,8 +790,13 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const getUserThreads = (): { [threadId: string]: Message[] } => {
     const threads: { [threadId: string]: Message[] } = {};
     
+    // Add null checks for safety
+    if (!user?.id || !messages || messages.length === 0) {
+      return threads;
+    }
+    
     messages
-      .filter(msg => !msg.group_id && (msg.sender_id === user?.id || msg.recipient_id === user?.id))
+      .filter(msg => msg && !msg.group_id && (msg.sender_id === user.id || msg.recipient_id === user.id))
       .forEach(msg => {
         if (!threads[msg.thread_id]) {
           threads[msg.thread_id] = [];
@@ -794,8 +814,13 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const getGroupThreads = (): { [groupId: string]: Message[] } => {
     const threads: { [groupId: string]: Message[] } = {};
     
+    // Add null checks for safety
+    if (!messages || messages.length === 0) {
+      return threads;
+    }
+    
     messages
-      .filter(msg => msg.group_id)
+      .filter(msg => msg && msg.group_id)
       .forEach(msg => {
         if (!threads[msg.group_id!]) {
           threads[msg.group_id!] = [];
