@@ -292,6 +292,9 @@ export function MessageMenu() {
   const allConversations = [...threadEntries, ...groupEntries]
     .sort((a, b) => new Date(b.latestMessage.created_at).getTime() - new Date(a.latestMessage.created_at).getTime());
 
+  // Get groups that don't have any messages yet
+  const groupsWithoutMessages = groups.filter(group => !groupThreads[group.id]);
+
   const openChatWithUser = (userId: string, threadId?: string) => {
     // If no specific thread is provided, look for existing thread
     const existingThreadId = threadId || findExistingThread(user?.id!, userId);
@@ -379,12 +382,59 @@ export function MessageMenu() {
               <div className="py-6 text-center text-red-500 text-sm">
                 {error || errorUsers}
               </div>
-            ) : allConversations.length === 0 ? (
+            ) : allConversations.length === 0 && groupsWithoutMessages.length === 0 ? (
               <div className="py-6 text-center text-muted-foreground text-sm">
                 No conversations yet
               </div>
             ) : (
-              allConversations.map((conversation) => {
+              <>
+                {/* Groups without messages */}
+                {groupsWithoutMessages.length > 0 && (
+                  <>
+                    <div className="px-3 py-2">
+                      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                        Groups
+                      </span>
+                    </div>
+                    {groupsWithoutMessages.map((group) => (
+                      <DropdownMenuItem 
+                        key={group.id}
+                        className="flex flex-col items-start p-3 cursor-pointer space-y-1"
+                        onClick={() => openGroupChat(group.id)}
+                      >
+                        <div className="flex justify-between w-full">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-8 w-8">
+                              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                                <Users className="h-4 w-4" />
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="font-medium text-sm">
+                              {group.name}
+                            </span>
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {formatMessageDate(group.created_at)}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-1 w-full ml-10">
+                          No messages yet
+                        </p>
+                      </DropdownMenuItem>
+                    ))}
+                    {allConversations.length > 0 && <DropdownMenuSeparator />}
+                  </>
+                )}
+                
+                {/* Recent conversations */}
+                {allConversations.length > 0 && (
+                  <>
+                    <div className="px-3 py-2">
+                      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                        Recent Conversations
+                      </span>
+                    </div>
+                    {allConversations.map((conversation) => {
                 const otherUserId = conversation.type === 'individual' 
                   ? (conversation.latestMessage.sender_id === user?.id 
                       ? conversation.latestMessage.recipient_id 
@@ -468,8 +518,11 @@ export function MessageMenu() {
                       }{conversation.latestMessage.content}
                     </p>
                   </DropdownMenuItem>
-                );
-              })
+                    );
+                  })}
+                </>
+                )}
+              </>
             )}
           </ScrollArea>
         </DropdownMenuContent>
