@@ -205,15 +205,18 @@ const TotalStudentsWidget = () => {
   }
 
   if (error || !studentData) {
+    console.error('[TotalStudentsWidget] Final error state:', { error, studentData });
     return (
       <StatCard
         title="Total Students"
         value="Error"
-        trend={{ value: "Unable to load", isPositive: false }}
+        trend={{ value: "Check console logs", isPositive: false }}
         icon="👥"
       />
     );
   }
+
+  console.log('[TotalStudentsWidget] Rendering with data:', studentData);
 
   return (
     <StatCard
