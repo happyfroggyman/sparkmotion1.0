@@ -12,6 +12,7 @@ import { WidgetWrapper } from '@/components/dashboard/WidgetWrapper';
 import { TrialBanner } from '@/components/dashboard/TrialBanner';
 import { useSubscriptionInfo } from '@/hooks/useSubscriptionInfo';
 import { GroupMessagingTest } from '@/components/messaging/GroupMessagingTest';
+import { AvatarTest } from '@/components/messaging/AvatarTest';
 import 'react-grid-layout/css/styles.css';
 
 // Create a responsive grid layout with width provider
@@ -524,6 +525,11 @@ const Dashboard = () => {
       {!subscriptionLoading && subscriptionInfo.status === 'trialing' && subscriptionInfo.daysLeft !== undefined && (
         <TrialBanner daysLeft={subscriptionInfo.daysLeft} />
       )}
+      
+      {/* Avatar Test Component - Temporary for debugging */}
+      <div className="mb-6">
+        <AvatarTest />
+      </div>
       
       {isLoading ? (
         <div className="flex justify-center items-center p-12">

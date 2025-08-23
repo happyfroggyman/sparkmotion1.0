@@ -401,7 +401,8 @@ export function MessageMenu() {
       userId,
       userName: foundUser.name,
       rawAvatarUrl: foundUser.avatar_url,
-      processedAvatarUrl: avatarUrl
+      processedAvatarUrl: avatarUrl,
+      avatarUrlType: typeof avatarUrl
     });
     
     return {
@@ -841,18 +842,24 @@ export function MessageMenu() {
                     
                     return (
                       <div key={message.id} className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'} mb-3`}>
-                        {!isOwnMessage && (
-                          <Avatar className="h-8 w-8 mr-2 mt-1 flex-shrink-0">
-                             <AvatarImage 
-                               src={senderInfo.avatarUrl} 
-                               alt={senderInfo.name || message.sender_name || 'User'}
-                               onError={handleAvatarError}
-                             />
-                            <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
-                              {getInitials(senderInfo.name || message.sender_name)}
-                            </AvatarFallback>
-                          </Avatar>
-                        )}
+                         {!isOwnMessage && (
+                           <Avatar className="h-8 w-8 mr-2 mt-1 flex-shrink-0">
+                              <AvatarImage 
+                                src={senderInfo.avatarUrl} 
+                                alt={senderInfo.name || message.sender_name || 'User'}
+                                onError={(e) => {
+                                  console.error(`[MessageMenu] Avatar load error for ${message.sender_id}:`, e.currentTarget.src);
+                                  handleAvatarError(e);
+                                }}
+                                onLoad={() => {
+                                  console.log(`[MessageMenu] Avatar loaded successfully for ${message.sender_id}:`, senderInfo.avatarUrl);
+                                }}
+                              />
+                             <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                               {getInitials(senderInfo.name || message.sender_name)}
+                             </AvatarFallback>
+                           </Avatar>
+                         )}
                         <div className={`max-w-[80%] p-3 rounded-lg ${
                           isOwnMessage 
                             ? 'bg-primary text-primary-foreground' 
@@ -872,18 +879,24 @@ export function MessageMenu() {
                             {formatMessageDate(message.created_at)}
                           </p>
                         </div>
-                        {isOwnMessage && (
-                           <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
-                             <AvatarImage 
-                               src={getAvatarUrl(currentUser?.avatar_url)} 
-                               alt={currentUser?.name || 'You'}
-                               onError={handleAvatarError}
-                             />
-                             <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                               {getInitials(currentUser?.name)}
-                             </AvatarFallback>
-                           </Avatar>
-                        )}
+                         {isOwnMessage && (
+                            <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
+                              <AvatarImage 
+                                src={getAvatarUrl(currentUser?.avatar_url)} 
+                                alt={currentUser?.name || 'You'}
+                                onError={(e) => {
+                                  console.error(`[MessageMenu] Current user avatar load error:`, e.currentTarget.src);
+                                  handleAvatarError(e);
+                                }}
+                                onLoad={() => {
+                                  console.log(`[MessageMenu] Current user avatar loaded successfully:`, getAvatarUrl(currentUser?.avatar_url));
+                                }}
+                              />
+                              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                                {getInitials(currentUser?.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                         )}
                       </div>
                     );
                   })
