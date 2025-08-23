@@ -795,7 +795,17 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .select()
         .single();
 
-      if (groupError) throw groupError;
+      if (groupError) {
+        // Check for specific RLS recursion or permission errors
+        if (groupError.message?.includes('infinite recursion') || 
+            groupError.message?.includes('permission denied') ||
+            groupError.code === 'PGRST116' ||
+            groupError.code === '42501') {
+          console.error('Group creation failed due to RLS recursion or permission issue:', groupError);
+          throw new Error('Group creation failed due to permission issue. Please contact support.');
+        }
+        throw groupError;
+      }
 
       // Add members to the group (including creator)
       const memberInserts = [...memberIds, user?.id].map(userId => ({
@@ -807,11 +817,30 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .from('group_members')
         .insert(memberInserts);
 
-      if (membersError) throw membersError;
+      if (membersError) {
+        // Check for specific RLS recursion or permission errors in group members
+        if (membersError.message?.includes('infinite recursion') || 
+            membersError.message?.includes('permission denied') ||
+            membersError.code === 'PGRST116' ||
+            membersError.code === '42501') {
+          console.error('Group member addition failed due to RLS recursion or permission issue:', membersError);
+          throw new Error('Failed to add group members due to permission issue. Please contact support.');
+        }
+        throw membersError;
+      }
 
       await fetchGroups();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error creating group:', err);
+      
+      // Enhanced error handling for different error types
+      if (err?.message?.includes('infinite recursion') || 
+          err?.message?.includes('permission denied') ||
+          err?.code === 'PGRST116' ||
+          err?.code === '42501') {
+        throw new Error('Group creation failed due to permission issue. Please contact support.');
+      }
+      
       throw err;
     }
   };
