@@ -335,12 +335,23 @@ export function MessageMenu() {
     }
   };
 
+  // Helper function to construct full avatar URL
+  const getAvatarUrl = (avatar_url?: string) => {
+    if (!avatar_url) return undefined;
+    
+    // If it's already a full URL, return as is
+    if (avatar_url.startsWith('http')) return avatar_url;
+    
+    // Otherwise construct the full Supabase storage URL
+    return `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/avatars/${avatar_url}`;
+  };
+
   // Helper function to get user avatar
   const getUserAvatar = (userId: string): { avatarUrl?: string; name?: string } => {
     const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
     const foundUser = allUsers.find(u => u.id === userId);
     return {
-      avatarUrl: foundUser?.avatar_url,
+      avatarUrl: getAvatarUrl(foundUser?.avatar_url),
       name: foundUser?.name
     };
   };
@@ -807,14 +818,14 @@ export function MessageMenu() {
                         </div>
                         {isOwnMessage && (
                           <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
-                            <AvatarImage 
-                              src={currentUser?.avatar_url} 
-                              alt={currentUser?.name || 'You'}
-                            />
-                            <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                              {getInitials(currentUser?.name)}
-                            </AvatarFallback>
-                          </Avatar>
+                             <AvatarImage 
+                               src={getAvatarUrl(currentUser?.avatar_url)} 
+                               alt={currentUser?.name || 'You'}
+                             />
+                             <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                               {getInitials(currentUser?.name)}
+                             </AvatarFallback>
+                           </Avatar>
                         )}
                       </div>
                     );
@@ -910,15 +921,15 @@ export function MessageMenu() {
                       <h4 className="text-sm font-medium text-muted-foreground mb-2">{role}</h4>
                       {users.map((user) => (
                            <div key={user.id} className="flex items-center space-x-2 mb-2">
-                             <Avatar className="h-6 w-6">
-                               <AvatarImage 
-                                 src={user.avatar_url} 
-                                 alt={user.name}
-                               />
-                               <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
-                                 {getInitials(user.name)}
-                               </AvatarFallback>
-                             </Avatar>
+                              <Avatar className="h-6 w-6">
+                                <AvatarImage 
+                                  src={getAvatarUrl(user.avatar_url)} 
+                                  alt={user.name}
+                                />
+                                <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                                  {getInitials(user.name)}
+                                </AvatarFallback>
+                              </Avatar>
                              <Checkbox
                                id={user.id}
                                checked={selectedMembers.includes(user.id)}
@@ -1016,15 +1027,15 @@ export function MessageMenu() {
                      {group.members?.map((member) => (
                        <div key={member.id} className="flex items-center justify-between p-2">
                          <div className="flex items-center gap-2">
-                           <Avatar className="h-6 w-6">
-                             <AvatarImage 
-                               src={member.avatar_url} 
-                               alt={member.name}
-                             />
-                             <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
-                               {getInitials(member.name)}
-                             </AvatarFallback>
-                           </Avatar>
+                            <Avatar className="h-6 w-6">
+                              <AvatarImage 
+                                src={getAvatarUrl(member.avatar_url)} 
+                                alt={member.name}
+                              />
+                              <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                                {getInitials(member.name)}
+                              </AvatarFallback>
+                            </Avatar>
                            <span className="text-sm">{member.name} ({member.role})</span>
                          </div>
                          {isAdmin && member.id !== currentUser?.id && (
