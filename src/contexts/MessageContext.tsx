@@ -137,28 +137,35 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     fetchData();
   }, [user?.id]);
 
-  // Real-time subscriptions with better error handling and cleanup
+  // Real-time subscriptions with enhanced error handling and null checks
   useEffect(() => {
     let cleanupFunctions: (() => void)[] = [];
+    let subscriptionTimeout: NodeJS.Timeout | null = null;
     
     const setupRealtimeSubscriptions = async () => {
-      if (!user?.id) {
-        console.log('DEBUG: No user ID for real-time subscriptions');
+      // Enhanced null checks to prevent runtime errors
+      if (!user?.id || typeof user.id !== 'string' || user.id.trim() === '') {
+        console.log('DEBUG: Invalid or missing user ID for real-time subscriptions');
         return;
       }
 
-      console.log('DEBUG: Setting up real-time subscriptions...');
+      console.log('DEBUG: Setting up real-time subscriptions for user:', user.id);
 
       try {
-        // Get current user's gym_id from database
+        // Get current user's gym_id from database with enhanced error handling
         const { data: currentUserData, error: currentUserError } = await supabase
           .from('users')
-          .select('gym_id')
+          .select('gym_id, role')
           .eq('id', user.id)
           .single();
 
-        if (currentUserError || !currentUserData?.gym_id) {
-          console.error('DEBUG: Cannot setup real-time - no gym_id:', currentUserError);
+        if (currentUserError) {
+          console.error('DEBUG: Error fetching user data for real-time:', currentUserError);
+          return;
+        }
+
+        if (!currentUserData || !currentUserData.gym_id || typeof currentUserData.gym_id !== 'string') {
+          console.error('DEBUG: Cannot setup real-time - invalid gym_id:', currentUserData);
           return;
         }
 
@@ -183,45 +190,79 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
             },
             async (payload) => {
               try {
-                console.log('DEBUG: Received real-time message INSERT:', payload.new);
-                if (!payload.new || payload.new.gym_id !== currentGymId) {
-                  console.log('DEBUG: Ignoring message - wrong gym or invalid payload');
+                console.log('DEBUG: Received real-time message INSERT:', payload?.new);
+                
+                // Enhanced null checks for payload
+                if (!payload || !payload.new || typeof payload.new !== 'object') {
+                  console.log('DEBUG: Invalid payload structure, skipping');
                   return;
                 }
 
-                // Fetch sender info for the new message
-                const { data: senderData } = await supabase
-                  .from('users')
-                  .select('first_name, last_name')
-                  .eq('id', payload.new.sender_id)
-                  .single();
+                const newMessageData = payload.new;
+                
+                // Validate all required message fields
+                if (!newMessageData.id || 
+                    !newMessageData.sender_id || 
+                    !newMessageData.gym_id || 
+                    typeof newMessageData.content !== 'string') {
+                  console.log('DEBUG: Invalid message data, missing required fields:', newMessageData);
+                  return;
+                }
 
-                let recipientData = null;
-                if (payload.new.recipient_id) {
-                  const { data } = await supabase
+                if (newMessageData.gym_id !== currentGymId) {
+                  console.log('DEBUG: Ignoring message - wrong gym ID');
+                  return;
+                }
+
+                // Safely fetch sender info for the new message
+                let senderData = null;
+                try {
+                  const senderResponse = await supabase
                     .from('users')
                     .select('first_name, last_name')
-                    .eq('id', payload.new.recipient_id)
+                    .eq('id', newMessageData.sender_id)
                     .single();
-                  recipientData = data;
+                  
+                  if (senderResponse.data && senderResponse.data.first_name && senderResponse.data.last_name) {
+                    senderData = senderResponse.data;
+                  }
+                } catch (senderError) {
+                  console.warn('Failed to fetch sender data:', senderError);
+                }
+
+                let recipientData = null;
+                if (newMessageData.recipient_id && typeof newMessageData.recipient_id === 'string') {
+                  try {
+                    const recipientResponse = await supabase
+                      .from('users')
+                      .select('first_name, last_name')
+                      .eq('id', newMessageData.recipient_id)
+                      .single();
+                    
+                    if (recipientResponse.data && recipientResponse.data.first_name && recipientResponse.data.last_name) {
+                      recipientData = recipientResponse.data;
+                    }
+                  } catch (recipientError) {
+                    console.warn('Failed to fetch recipient data:', recipientError);
+                  }
                 }
 
                 const newMessage: Message = {
-                  id: payload.new.id,
-                  sender_id: payload.new.sender_id,
-                  recipient_id: payload.new.recipient_id,
-                  group_id: payload.new.group_id,
-                  content: payload.new.content,
-                  read: payload.new.read,
-                  created_at: payload.new.created_at,
-                  thread_id: payload.new.thread_id,
-                  parent_id: payload.new.parent_id,
-                  gym_id: payload.new.gym_id,
-                  sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}` : 'Unknown User',
-                  recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}` : undefined,
+                  id: newMessageData.id,
+                  sender_id: newMessageData.sender_id,
+                  recipient_id: newMessageData.recipient_id || undefined,
+                  group_id: newMessageData.group_id || undefined,
+                  content: newMessageData.content || '',
+                  read: Boolean(newMessageData.read),
+                  created_at: newMessageData.created_at || new Date().toISOString(),
+                  thread_id: newMessageData.thread_id || '',
+                  parent_id: newMessageData.parent_id || null,
+                  gym_id: newMessageData.gym_id,
+                  sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}`.trim() : 'Unknown User',
+                  recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}`.trim() : undefined,
                 };
 
-                console.log('DEBUG: Adding new message to state:', newMessage);
+                console.log('DEBUG: Processed new message:', newMessage);
                 
                 // Only add message if current user is the recipient or it's a group message
                 // Don't add messages sent by current user (they're already added via sendMessage)
@@ -235,7 +276,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
                 // Add new message to state (avoid duplicates)
                 setMessages(prev => {
-                  const exists = prev.some(msg => msg.id === newMessage.id);
+                  if (!prev || !Array.isArray(prev)) {
+                    console.warn('DEBUG: Previous messages state is invalid, initializing');
+                    return [newMessage];
+                  }
+                  
+                  const exists = prev.some(msg => msg && msg.id === newMessage.id);
                   if (exists) {
                     console.log('DEBUG: Message already exists, skipping');
                     return prev;
@@ -247,7 +293,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 if ((newMessage.recipient_id === currentUserId && newMessage.sender_id !== currentUserId) || 
                     (newMessage.group_id && newMessage.sender_id !== currentUserId)) {
                   console.log('DEBUG: Incrementing unread count for new message');
-                  setUnreadCount(prev => prev + 1);
+                  setUnreadCount(prev => (prev || 0) + 1);
                 }
               } catch (err) {
                 console.error('Error handling real-time message INSERT:', err);
