@@ -71,6 +71,7 @@ interface MessageContextType {
   getGroupThreads: () => { [groupId: string]: Message[] };
   findExistingThread: (userId1: string, userId2: string) => string | null;
   createGroup: (name: string, memberIds: string[]) => Promise<void>;
+  updateGroup: (groupId: string, name: string) => Promise<void>;
   addGroupMember: (groupId: string, userId: string) => Promise<void>;
   removeGroupMember: (groupId: string, userId: string) => Promise<void>;
   deleteGroup: (groupId: string) => Promise<void>;
@@ -922,6 +923,32 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  const updateGroup = async (groupId: string, name: string) => {
+    try {
+      if (!user?.id) {
+        throw new Error('User not authenticated');
+      }
+
+      const { error } = await supabase
+        .from('groups')
+        .update({ name })
+        .eq('id', groupId)
+        .eq('creator_id', user.id); // Only allow creator to update
+
+      if (error) throw error;
+
+      // Update local state
+      setGroups(prev => prev.map(g => 
+        g.id === groupId ? { ...g, name } : g
+      ));
+      
+      await fetchGroups();
+    } catch (err) {
+      console.error('Error updating group:', err);
+      throw err;
+    }
+  };
+
   const deleteGroup = async (groupId: string) => {
     try {
       if (!user?.id) {
@@ -1068,6 +1095,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       getGroupThreads,
       findExistingThread,
       createGroup,
+      updateGroup,
       addGroupMember,
       removeGroupMember,
       deleteGroup,

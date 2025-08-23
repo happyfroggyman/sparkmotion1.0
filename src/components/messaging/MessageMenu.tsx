@@ -82,6 +82,7 @@ export function MessageMenu() {
     getGroupMessages,
     findExistingThread,
     createGroup,
+    updateGroup,
     addGroupMember,
     removeGroupMember,
     deleteGroup
@@ -93,6 +94,10 @@ export function MessageMenu() {
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [editingGroupName, setEditingGroupName] = useState(false);
+  const [editGroupName, setEditGroupName] = useState('');
+  const [saveNameDialogOpen, setSaveNameDialogOpen] = useState(false);
+  const [savingGroupName, setSavingGroupName] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState('');
@@ -274,6 +279,49 @@ export function MessageMenu() {
   const openDeleteDialog = (group: { id: string; name: string }) => {
     setGroupToDelete(group);
     setDeleteDialogOpen(true);
+  };
+
+  const startEditingGroupName = (groupName: string) => {
+    setEditGroupName(groupName);
+    setEditingGroupName(true);
+  };
+
+  const cancelEditingGroupName = () => {
+    setEditingGroupName(false);
+    setEditGroupName('');
+  };
+
+  const confirmSaveGroupName = () => {
+    if (editGroupName.trim() && editGroupName.trim() !== currentGroup) {
+      setSaveNameDialogOpen(true);
+    } else {
+      cancelEditingGroupName();
+    }
+  };
+
+  const saveGroupName = async () => {
+    if (!currentGroup || !editGroupName.trim()) return;
+
+    setSavingGroupName(true);
+    try {
+      await updateGroup(currentGroup, editGroupName.trim());
+      toast({
+        title: 'Success',
+        description: 'Group name updated successfully',
+      });
+      setEditingGroupName(false);
+      setEditGroupName('');
+      setSaveNameDialogOpen(false);
+    } catch (error) {
+      console.error('Error updating group name:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update group name. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setSavingGroupName(false);
+    }
   };
 
   const handleEmojiSelect = (emoji: any) => {
@@ -921,7 +969,45 @@ export function MessageMenu() {
               <div className="space-y-4">
                 <div>
                   <Label>Group Name</Label>
-                  <p className="font-medium">{group.name}</p>
+                  {editingGroupName ? (
+                    <div className="flex gap-2 mt-1">
+                      <Input
+                        value={editGroupName}
+                        onChange={(e) => setEditGroupName(e.target.value)}
+                        placeholder="Enter group name..."
+                        maxLength={50}
+                        className="flex-1"
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={cancelEditingGroupName}
+                        disabled={savingGroupName}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={confirmSaveGroupName}
+                        disabled={savingGroupName || !editGroupName.trim()}
+                      >
+                        Save
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <p className="font-medium">{group.name}</p>
+                      {isAdmin && group.creator_id === user?.id && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEditingGroupName(group.name)}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 
                 <div>
@@ -961,6 +1047,41 @@ export function MessageMenu() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setGroupSettingsOpen(false)}>
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Save Group Name Confirmation Dialog */}
+      <Dialog open={saveNameDialogOpen} onOpenChange={setSaveNameDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirm Group Name Change</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to change the group name to "{editGroupName}"?
+            </DialogDescription>
+          </DialogHeader>
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setSaveNameDialogOpen(false)}
+              disabled={savingGroupName}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={saveGroupName}
+              disabled={savingGroupName}
+            >
+              {savingGroupName ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
