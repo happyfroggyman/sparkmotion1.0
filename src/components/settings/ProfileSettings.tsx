@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError } from '@/utils/avatarUtils';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,10 +62,12 @@ export function ProfileSettings() {
 
   // Get user initials for avatar fallback
   const getInitials = () => {
-    if (formData.first_name && formData.last_name) {
-      return `${formData.first_name[0]}${formData.last_name[0]}`.toUpperCase();
-    }
-    return user?.email?.substring(0, 2).toUpperCase() || "U";
+    return getInitialsFromFullName(`${formData.first_name || ''} ${formData.last_name || ''}`.trim() || user?.email || 'User');
+  };
+
+  const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const userName = `${formData.first_name || ''} ${formData.last_name || ''}`.trim() || user?.email || 'User';
+    utilsHandleAvatarError(e, userName);
   };
 
   return (
@@ -80,7 +83,11 @@ export function ProfileSettings() {
         <div className="flex flex-col md:flex-row gap-8 items-start">
           <Card className="w-full md:w-auto p-6 flex flex-col items-center space-y-4">
             <Avatar className="h-24 w-24">
-              <AvatarImage src={profile?.avatar_url || undefined} />
+              <AvatarImage 
+                src={getAvatarUrlWithFallback(profile?.avatar_url, `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim())} 
+                alt={`${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || 'User'}
+                onError={handleAvatarError}
+              />
               <AvatarFallback className="text-2xl">{getInitials()}</AvatarFallback>
             </Avatar>
             <div className="text-center">

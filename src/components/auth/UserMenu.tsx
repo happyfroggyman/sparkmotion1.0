@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError } from '@/utils/avatarUtils';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -28,10 +29,12 @@ export function UserMenu() {
 
   // Get user initials for avatar fallback
   const getInitials = () => {
-    if (profile?.first_name && profile?.last_name) {
-      return `${profile.first_name[0]}${profile.last_name[0]}`.toUpperCase();
-    }
-    return user.email?.substring(0, 2).toUpperCase() || 'U';
+    return getInitialsFromFullName(`${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || user?.email || 'User');
+  };
+
+  const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const userName = `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || user?.email || 'User';
+    utilsHandleAvatarError(e, userName);
   };
 
   // Format display name
@@ -134,7 +137,11 @@ export function UserMenu() {
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger className="focus:outline-none">
         <Avatar className="h-9 w-9 cursor-pointer">
-          <AvatarImage src={profile?.avatar_url || undefined} />
+          <AvatarImage 
+            src={getAvatarUrlWithFallback(profile?.avatar_url, `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim())} 
+            alt={`${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || 'User'}
+            onError={handleAvatarError}
+          />
           <AvatarFallback>{getInitials()}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>

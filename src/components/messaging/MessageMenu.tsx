@@ -49,6 +49,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useMessages } from '@/contexts/MessageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError } from '@/utils/avatarUtils';
 import { supabase } from '@/integrations/supabase/client';
 import data from '@emoji-mart/data';
 import Picker from '@emoji-mart/react';
@@ -336,93 +337,41 @@ export function MessageMenu() {
     }
   };
 
-  // Helper function to construct full avatar URL using Supabase storage API
-  const getAvatarUrl = (avatar_url?: string): string | undefined => {
-    if (!avatar_url) {
-      console.log('[MessageMenu] No avatar_url provided');
-      return undefined;
-    }
-    
-    // If it's already a full URL, return as is
-    if (avatar_url.startsWith('http')) {
-      console.log('[MessageMenu] Full URL provided:', avatar_url);
-      return avatar_url;
-    }
-    
-    try {
-      // Use Supabase storage API to get proper public URL
-      const { data } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(avatar_url);
-      
-      console.log('[MessageMenu] Constructed avatar URL via Supabase API:', data.publicUrl, 'for path:', avatar_url);
-      return data.publicUrl;
-    } catch (error) {
-      console.error('[MessageMenu] Error constructing avatar URL:', error);
-      return undefined;
-    }
-  };
-
-  // Enhanced avatar error handling with fallback to UI Avatars
-  const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    const imgElement = e.currentTarget;
-    const originalSrc = imgElement.src;
-    
-    console.error('[MessageMenu] Avatar failed to load:', originalSrc);
-    
-    // Prevent infinite loops
-    if (imgElement.getAttribute('data-error') === 'true') {
-      console.log('[MessageMenu] Already attempted fallback, using initials');
-      return;
-    }
-    
-    // Set error flag and use fallback
-    imgElement.setAttribute('data-error', 'true');
-    
-    // Try to get the user name from alt attribute for fallback
-    const userName = imgElement.alt || 'User';
-    const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=6366f1&color=ffffff&size=128`;
-    
-    console.log('[MessageMenu] Using UI Avatars fallback:', fallbackUrl);
-    imgElement.src = fallbackUrl;
-    
-    // Show toast notification
-    toast({
-      title: "Avatar Loading Error",
-      description: `Failed to load profile picture for ${userName}. Using fallback.`,
-      variant: "destructive",
-    });
-  };
-
-  // Helper function to get user avatar with enhanced debugging
-  const getUserAvatar = (userId: string): { avatarUrl?: string; name?: string } => {
+  // Helper function to get user avatar with enhanced fallback strategy
+  const getUserAvatar = (userId: string): { avatarUrl: string; name: string } => {
     const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
     const foundUser = allUsers.find(u => u.id === userId);
     
     if (!foundUser) {
       console.log('[MessageMenu] User not found for avatar:', userId);
-      return { avatarUrl: undefined, name: undefined };
+      const fallbackUrl = getAvatarUrlWithFallback(null, 'Unknown User');
+      return { avatarUrl: fallbackUrl, name: 'Unknown User' };
     }
     
-    const avatarUrl = getAvatarUrl(foundUser.avatar_url);
+    const avatarUrl = getAvatarUrlWithFallback(foundUser.avatar_url, foundUser.name);
     console.log('[MessageMenu] getUserAvatar result:', {
       userId,
       userName: foundUser.name,
       rawAvatarUrl: foundUser.avatar_url,
       processedAvatarUrl: avatarUrl,
-      avatarUrlType: typeof avatarUrl
+      strategy: 'UI Avatars primary'
     });
     
     return {
       avatarUrl,
-      name: foundUser.name
+      name: foundUser.name || 'User'
     };
   };
 
+  // Enhanced avatar error handling
+  const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const userName = e.currentTarget.alt || 'User';
+    utilsHandleAvatarError(e, userName);
+  };
+
   // Helper function to get initials from name
-  const getInitials = (name?: string): string => {
-    if (!name) return '?';
-    return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  const getInitials = (name?: string) => {
+    return getInitialsFromFullName(name);
   };
 
   const formatMessageDate = (timestamp: string) => {
@@ -855,16 +804,13 @@ export function MessageMenu() {
                               <AvatarImage 
                                 src={senderInfo.avatarUrl} 
                                 alt={senderInfo.name || message.sender_name || 'User'}
-                                onError={(e) => {
-                                  console.error(`[MessageMenu] Avatar load error for ${message.sender_id}:`, e.currentTarget.src);
-                                  handleAvatarError(e);
-                                }}
+                                onError={handleAvatarError}
                                 onLoad={() => {
                                   console.log(`[MessageMenu] Avatar loaded successfully for ${message.sender_id}:`, senderInfo.avatarUrl);
                                 }}
                               />
-                             <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
-                               {getInitials(senderInfo.name || message.sender_name)}
+                             <AvatarFallback className="bg-secondary text-secondary-foreground text-xs font-semibold">
+                               {getInitials(senderInfo.name || message.sender_name || 'User')}
                              </AvatarFallback>
                            </Avatar>
                          )}
@@ -890,18 +836,15 @@ export function MessageMenu() {
                          {isOwnMessage && (
                             <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
                               <AvatarImage 
-                                src={getAvatarUrl(currentUser?.avatar_url)} 
+                                src={getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name)} 
                                 alt={currentUser?.name || 'You'}
-                                onError={(e) => {
-                                  console.error(`[MessageMenu] Current user avatar load error:`, e.currentTarget.src);
-                                  handleAvatarError(e);
-                                }}
+                                onError={handleAvatarError}
                                 onLoad={() => {
-                                  console.log(`[MessageMenu] Current user avatar loaded successfully:`, getAvatarUrl(currentUser?.avatar_url));
+                                  console.log(`[MessageMenu] Current user avatar loaded successfully:`, getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name));
                                 }}
                               />
-                              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                                {getInitials(currentUser?.name)}
+                              <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+                                {getInitials(currentUser?.name || 'You')}
                               </AvatarFallback>
                             </Avatar>
                          )}
@@ -999,16 +942,16 @@ export function MessageMenu() {
                       <h4 className="text-sm font-medium text-muted-foreground mb-2">{role}</h4>
                       {users.map((user) => (
                            <div key={user.id} className="flex items-center space-x-2 mb-2">
-                              <Avatar className="h-6 w-6">
-                                <AvatarImage 
-                                  src={getAvatarUrl(user.avatar_url)} 
-                                  alt={user.name}
-                                  onError={handleAvatarError}
-                                />
-                                <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
-                                  {getInitials(user.name)}
-                                </AvatarFallback>
-                              </Avatar>
+                               <Avatar className="h-6 w-6">
+                                 <AvatarImage 
+                                   src={getAvatarUrlWithFallback(user.avatar_url, user.name)} 
+                                   alt={user.name}
+                                   onError={handleAvatarError}
+                                 />
+                                 <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                                   {getInitials(user.name)}
+                                 </AvatarFallback>
+                               </Avatar>
                              <Checkbox
                                id={user.id}
                                checked={selectedMembers.includes(user.id)}
@@ -1106,16 +1049,16 @@ export function MessageMenu() {
                      {group.members?.map((member) => (
                        <div key={member.id} className="flex items-center justify-between p-2">
                          <div className="flex items-center gap-2">
-                            <Avatar className="h-6 w-6">
-                              <AvatarImage 
-                                src={getAvatarUrl(member.avatar_url)} 
-                                alt={member.name}
-                                onError={handleAvatarError}
-                              />
-                              <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
-                                {getInitials(member.name)}
-                              </AvatarFallback>
-                            </Avatar>
+                             <Avatar className="h-6 w-6">
+                               <AvatarImage 
+                                 src={getAvatarUrlWithFallback(member.avatar_url, member.name)} 
+                                 alt={member.name}
+                                 onError={handleAvatarError}
+                               />
+                               <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
+                                 {getInitials(member.name)}
+                               </AvatarFallback>
+                             </Avatar>
                            <span className="text-sm">{member.name} ({member.role})</span>
                          </div>
                          {isAdmin && member.id !== currentUser?.id && (
