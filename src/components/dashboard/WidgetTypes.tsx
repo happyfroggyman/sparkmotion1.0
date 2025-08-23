@@ -165,6 +165,9 @@ const TotalStudentsWidget = () => {
   const { toast } = useToast();
   const gymId = profile?.gym_id;
 
+  console.log('[TotalStudentsWidget] Profile:', profile);
+  console.log('[TotalStudentsWidget] GymId:', gymId);
+
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],
     queryFn: async () => {
@@ -180,6 +183,7 @@ const TotalStudentsWidget = () => {
 
   React.useEffect(() => {
     if (error) {
+      console.error('[TotalStudentsWidget] Error:', error);
       toast({
         title: 'Error',
         description: 'Failed to load student data. Please try again.',
@@ -187,6 +191,8 @@ const TotalStudentsWidget = () => {
       });
     }
   }, [error, toast]);
+
+  console.log('[TotalStudentsWidget] Query result:', { studentData, isLoading, error });
 
   if (isLoading) {
     return (

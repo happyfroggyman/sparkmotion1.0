@@ -1,18 +1,31 @@
 import { supabase } from '@/integrations/supabase/client';
 
 export const getTotalStudentsWithTrend = async (gymId: string) => {
+  console.log('[StudentUtils] getTotalStudentsWithTrend called with gymId:', gymId);
+  
+  if (!gymId) {
+    console.error('[StudentUtils] No gymId provided');
+    throw new Error('No gym ID provided');
+  }
+
   const now = new Date();
   const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
 
   // Get all current active students
+  console.log('[StudentUtils] Querying students for gym:', gymId);
   const { count: totalStudents, error: totalError } = await supabase
     .from('students')
     .select('*', { count: 'exact', head: true })
     .eq('gym_id', gymId);
   
-  if (totalError) throw totalError;
+  console.log('[StudentUtils] Total students query result:', { totalStudents, totalError });
+  
+  if (totalError) {
+    console.error('[StudentUtils] Error fetching total students:', totalError);
+    throw totalError;
+  }
 
   // Get students enrolled in current month
   const { count: currentMonthEnrollments, error: currentError } = await supabase
@@ -46,11 +59,14 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
     isPositive = true;
   }
 
-  return {
+  const result = {
     value: totalStudents || 0,
     trend: { 
       value: `${isPositive ? '+' : ''}${trendValue}%`, 
       isPositive 
     },
   };
+  
+  console.log('[StudentUtils] Final result:', result);
+  return result;
 };
