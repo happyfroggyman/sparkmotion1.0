@@ -343,7 +343,14 @@ export function MessageMenu() {
     if (avatar_url.startsWith('http')) return avatar_url;
     
     // Otherwise construct the full Supabase storage URL
-    return `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/avatars/${avatar_url}`;
+    const fullUrl = `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/avatars/${avatar_url}`;
+    console.log('[MessageMenu] Constructed avatar URL:', fullUrl);
+    return fullUrl;
+  };
+
+  // Helper function to handle avatar loading errors
+  const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    console.error('[MessageMenu] Avatar failed to load:', e.currentTarget.src);
   };
 
   // Helper function to get user avatar
@@ -817,10 +824,11 @@ export function MessageMenu() {
                           </p>
                         </div>
                         {isOwnMessage && (
-                          <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
+                           <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
                              <AvatarImage 
                                src={getAvatarUrl(currentUser?.avatar_url)} 
                                alt={currentUser?.name || 'You'}
+                               onError={handleAvatarError}
                              />
                              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                                {getInitials(currentUser?.name)}
@@ -925,6 +933,7 @@ export function MessageMenu() {
                                 <AvatarImage 
                                   src={getAvatarUrl(user.avatar_url)} 
                                   alt={user.name}
+                                  onError={handleAvatarError}
                                 />
                                 <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
                                   {getInitials(user.name)}
@@ -1031,6 +1040,7 @@ export function MessageMenu() {
                               <AvatarImage 
                                 src={getAvatarUrl(member.avatar_url)} 
                                 alt={member.name}
+                                onError={handleAvatarError}
                               />
                               <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
                                 {getInitials(member.name)}
