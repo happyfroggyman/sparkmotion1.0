@@ -615,6 +615,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "fk_group_members_user"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "group_members_group_id_fkey"
             columns: ["group_id"]
             isOneToOne: false
