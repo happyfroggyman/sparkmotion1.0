@@ -2028,6 +2028,14 @@ export type Database = {
         Args: { user_id: string }
         Returns: string
       }
+      is_group_admin: {
+        Args: { group_id_param: string }
+        Returns: boolean
+      }
+      is_group_member: {
+        Args: { group_id_param: string }
+        Returns: boolean
+      }
       is_user_admin: {
         Args: { user_id: string }
         Returns: boolean
