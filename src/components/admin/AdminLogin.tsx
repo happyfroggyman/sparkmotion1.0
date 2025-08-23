@@ -45,23 +45,28 @@ const AdminLogin = () => {
 
   const checkSubscriptionStatus = async (userId: string) => {
     try {
-      // Updated to check for both 'active' and 'trialing' statuses
+      console.log('AdminLogin: Checking subscription for user:', userId);
+      
+      // Simplified query to avoid RLS recursion issues - get all subscriptions
       const { data: subscriptions, error } = await freshSupabase
         .from('subscriptions')
-        .select('status')
-        .eq('user_id', userId)
-        .in('status', ['active', 'trialing']);
+        .select('status, plan, trial_end')
+        .eq('user_id', userId);
 
       if (error && error.code !== 'PGRST116') { // PGRST116: No rows returned
-        console.error('Subscription check error:', error);
+        console.error('AdminLogin: Subscription check error:', error);
         return false;
       }
 
-      const hasValidSubscription = subscriptions && subscriptions.length > 0;
-      console.log('Subscription check result:', { subscriptions, hasValidSubscription });
+      // Check for active or trialing subscriptions in application logic
+      const hasValidSubscription = subscriptions && subscriptions.some(sub => 
+        sub.status === 'active' || sub.status === 'trialing'
+      );
+      
+      console.log('AdminLogin: Subscription check result:', { subscriptions, hasValidSubscription });
       return hasValidSubscription;
     } catch (error) {
-      console.error('Error checking subscription:', error);
+      console.error('AdminLogin: Error checking subscription:', error);
       return false;
     }
   };

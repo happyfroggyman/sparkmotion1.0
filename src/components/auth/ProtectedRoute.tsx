@@ -62,12 +62,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       if (userRole === 'admin') {
         try {
           console.log('ProtectedRoute: Checking subscription for admin user:', user.id);
-          // Updated to check for both 'active' and 'trialing' statuses
+          // Simplified query to avoid RLS recursion issues - no filtering by status
           const { data: subscriptions, error } = await supabase
             .from('subscriptions')
             .select('status, plan, trial_end')
-            .eq('user_id', user.id)
-            .in('status', ['active', 'trialing']); // Accept both active and trialing statuses
+            .eq('user_id', user.id);
 
           if (error) {
             console.error('ProtectedRoute: Subscription check error:', error);
@@ -93,20 +92,35 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
             setHasActiveSubscription(false); // Default to no subscription on error
             setSubscriptionInfo(null);
           } else {
-            // Check if any row has a valid status (active or trialing)
-            const hasSubscription = subscriptions && subscriptions.length > 0;
-            console.log('ProtectedRoute: Subscription status:', hasSubscription, subscriptions?.map(s => s.status));
-            setHasActiveSubscription(hasSubscription);
+            // Check if user has any active or trialing subscription
+            const hasValidSubscription = subscriptions && subscriptions.some(sub => 
+              sub.status === 'active' || sub.status === 'trialing'
+            );
+            
+            console.log('ProtectedRoute: Subscription check result:', { 
+              subscriptions, 
+              hasValidSubscription,
+              userId: user.id 
+            });
+            
+            setHasActiveSubscription(hasValidSubscription);
             
             // Store subscription info for display
-            if (hasSubscription && subscriptions.length > 0) {
+            if (hasValidSubscription && subscriptions.length > 0) {
+              const activeSub = subscriptions.find(sub => 
+                sub.status === 'active' || sub.status === 'trialing'
+              );
               setSubscriptionInfo({
-                status: subscriptions[0].status,
-                plan: subscriptions[0].plan,
-                trial_end: subscriptions[0].trial_end
+                status: activeSub!.status,
+                plan: activeSub!.plan,
+                trial_end: activeSub!.trial_end
               });
             } else {
               setSubscriptionInfo(null);
+            }
+            
+            if (!hasValidSubscription) {
+              console.log('ProtectedRoute: No active or trialing subscription found for admin user');
             }
           }
         } catch (error: any) {
