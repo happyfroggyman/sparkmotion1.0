@@ -337,7 +337,7 @@ export function MessageMenu() {
   };
 
   // Helper function to construct full avatar URL using Supabase storage API
-  const getAvatarUrl = (avatar_url?: string) => {
+  const getAvatarUrl = (avatar_url?: string): string | undefined => {
     if (!avatar_url) {
       console.log('[MessageMenu] No avatar_url provided');
       return undefined;
@@ -359,31 +359,39 @@ export function MessageMenu() {
       return data.publicUrl;
     } catch (error) {
       console.error('[MessageMenu] Error constructing avatar URL:', error);
-      // Fallback to manual construction if Supabase API fails
-      const fallbackUrl = `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/avatars/${avatar_url}`;
-      console.log('[MessageMenu] Using fallback URL:', fallbackUrl);
-      return fallbackUrl;
+      return undefined;
     }
   };
 
-  // Helper function to handle avatar loading errors
+  // Enhanced avatar error handling with fallback to UI Avatars
   const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const imgElement = e.currentTarget;
-    console.error('[MessageMenu] Avatar failed to load:', imgElement.src);
+    const originalSrc = imgElement.src;
     
-    // Try to determine if it's a 404 or other error
-    fetch(imgElement.src, { method: 'HEAD' })
-      .then(response => {
-        if (!response.ok) {
-          console.error('[MessageMenu] Avatar HTTP error:', response.status, response.statusText);
-        }
-      })
-      .catch(fetchError => {
-        console.error('[MessageMenu] Avatar fetch error:', fetchError);
-      });
+    console.error('[MessageMenu] Avatar failed to load:', originalSrc);
     
-    // Set a flag on the element to prevent infinite error loops
+    // Prevent infinite loops
+    if (imgElement.getAttribute('data-error') === 'true') {
+      console.log('[MessageMenu] Already attempted fallback, using initials');
+      return;
+    }
+    
+    // Set error flag and use fallback
     imgElement.setAttribute('data-error', 'true');
+    
+    // Try to get the user name from alt attribute for fallback
+    const userName = imgElement.alt || 'User';
+    const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=6366f1&color=ffffff&size=128`;
+    
+    console.log('[MessageMenu] Using UI Avatars fallback:', fallbackUrl);
+    imgElement.src = fallbackUrl;
+    
+    // Show toast notification
+    toast({
+      title: "Avatar Loading Error",
+      description: `Failed to load profile picture for ${userName}. Using fallback.`,
+      variant: "destructive",
+    });
   };
 
   // Helper function to get user avatar with enhanced debugging
