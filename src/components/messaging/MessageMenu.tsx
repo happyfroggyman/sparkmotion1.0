@@ -312,7 +312,7 @@ export function MessageMenu() {
   };
 
   return (
-    <>
+    <div>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" className="relative">
@@ -787,6 +787,6 @@ export function MessageMenu() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
