@@ -330,7 +330,7 @@ export function MessageMenu() {
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-80">
+        <DropdownMenuContent align="end" className="w-80 max-h-[500px]">
           <DropdownMenuLabel className="flex justify-between items-center">
             <span>Messages</span>
             {unreadCount > 0 && (
@@ -372,7 +372,7 @@ export function MessageMenu() {
           
           <DropdownMenuSeparator />
           
-          <ScrollArea className="max-h-[300px]">
+          <ScrollArea className="h-[400px] w-full">
             {loading || loadingUsers ? (
               <div className="py-6 text-center text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin mx-auto mb-2" />
