@@ -49,6 +49,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useMessages } from '@/contexts/MessageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 import data from '@emoji-mart/data';
 import Picker from '@emoji-mart/react';
 
@@ -335,31 +336,77 @@ export function MessageMenu() {
     }
   };
 
-  // Helper function to construct full avatar URL
+  // Helper function to construct full avatar URL using Supabase storage API
   const getAvatarUrl = (avatar_url?: string) => {
-    if (!avatar_url) return undefined;
+    if (!avatar_url) {
+      console.log('[MessageMenu] No avatar_url provided');
+      return undefined;
+    }
     
     // If it's already a full URL, return as is
-    if (avatar_url.startsWith('http')) return avatar_url;
+    if (avatar_url.startsWith('http')) {
+      console.log('[MessageMenu] Full URL provided:', avatar_url);
+      return avatar_url;
+    }
     
-    // Otherwise construct the full Supabase storage URL
-    const fullUrl = `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/avatars/${avatar_url}`;
-    console.log('[MessageMenu] Constructed avatar URL:', fullUrl);
-    return fullUrl;
+    try {
+      // Use Supabase storage API to get proper public URL
+      const { data } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(avatar_url);
+      
+      console.log('[MessageMenu] Constructed avatar URL via Supabase API:', data.publicUrl, 'for path:', avatar_url);
+      return data.publicUrl;
+    } catch (error) {
+      console.error('[MessageMenu] Error constructing avatar URL:', error);
+      // Fallback to manual construction if Supabase API fails
+      const fallbackUrl = `https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/avatars/${avatar_url}`;
+      console.log('[MessageMenu] Using fallback URL:', fallbackUrl);
+      return fallbackUrl;
+    }
   };
 
   // Helper function to handle avatar loading errors
   const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    console.error('[MessageMenu] Avatar failed to load:', e.currentTarget.src);
+    const imgElement = e.currentTarget;
+    console.error('[MessageMenu] Avatar failed to load:', imgElement.src);
+    
+    // Try to determine if it's a 404 or other error
+    fetch(imgElement.src, { method: 'HEAD' })
+      .then(response => {
+        if (!response.ok) {
+          console.error('[MessageMenu] Avatar HTTP error:', response.status, response.statusText);
+        }
+      })
+      .catch(fetchError => {
+        console.error('[MessageMenu] Avatar fetch error:', fetchError);
+      });
+    
+    // Set a flag on the element to prevent infinite error loops
+    imgElement.setAttribute('data-error', 'true');
   };
 
-  // Helper function to get user avatar
+  // Helper function to get user avatar with enhanced debugging
   const getUserAvatar = (userId: string): { avatarUrl?: string; name?: string } => {
     const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
     const foundUser = allUsers.find(u => u.id === userId);
+    
+    if (!foundUser) {
+      console.log('[MessageMenu] User not found for avatar:', userId);
+      return { avatarUrl: undefined, name: undefined };
+    }
+    
+    const avatarUrl = getAvatarUrl(foundUser.avatar_url);
+    console.log('[MessageMenu] getUserAvatar result:', {
+      userId,
+      userName: foundUser.name,
+      rawAvatarUrl: foundUser.avatar_url,
+      processedAvatarUrl: avatarUrl
+    });
+    
     return {
-      avatarUrl: getAvatarUrl(foundUser?.avatar_url),
-      name: foundUser?.name
+      avatarUrl,
+      name: foundUser.name
     };
   };
 
@@ -633,10 +680,11 @@ export function MessageMenu() {
                         ) : (
                           <div className="flex items-center gap-2">
                              <Avatar className="h-8 w-8">
-                               <AvatarImage 
-                                 src={'avatarUrl' in userInfo ? userInfo.avatarUrl : undefined} 
-                                 alt={userInfo.name || 'User'}
-                               />
+                              <AvatarImage 
+                                src={'avatarUrl' in userInfo ? userInfo.avatarUrl : undefined} 
+                                alt={userInfo.name || 'User'}
+                                onError={handleAvatarError}
+                              />
                                <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
                                  {getInitials(userInfo.name)}
                                </AvatarFallback>
@@ -795,10 +843,11 @@ export function MessageMenu() {
                       <div key={message.id} className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'} mb-3`}>
                         {!isOwnMessage && (
                           <Avatar className="h-8 w-8 mr-2 mt-1 flex-shrink-0">
-                            <AvatarImage 
-                              src={senderInfo.avatarUrl} 
-                              alt={senderInfo.name || message.sender_name || 'User'}
-                            />
+                             <AvatarImage 
+                               src={senderInfo.avatarUrl} 
+                               alt={senderInfo.name || message.sender_name || 'User'}
+                               onError={handleAvatarError}
+                             />
                             <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">
                               {getInitials(senderInfo.name || message.sender_name)}
                             </AvatarFallback>

@@ -428,7 +428,19 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ...data,
         name: `${data.first_name} ${data.last_name}`
       };
-      setCurrentUser(userData);
+      // Process current user data with proper avatar URL
+      let currentUserData = userData;
+      if (userData?.avatar_url && !userData.avatar_url.startsWith('http')) {
+        const { data } = supabase.storage
+          .from('avatars')
+          .getPublicUrl(userData.avatar_url);
+        currentUserData = {
+          ...userData,
+          avatar_url: data.publicUrl
+        };
+      }
+      
+      setCurrentUser(currentUserData);
       setIsAdmin(data.role === 'admin');
     } catch (err) {
       console.error('Error fetching current user:', err);
