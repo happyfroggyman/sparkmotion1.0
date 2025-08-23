@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { MessageProvider } from '@/contexts/MessageContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
@@ -66,26 +65,25 @@ export default function StaffPortal() {
   };
   
   return (
-    <MessageProvider>
-      <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-10 border-b bg-background">
-          <div className="container flex h-16 items-center justify-between py-4">
-            <div className="flex flex-col">
-              <div className="flex items-center gap-2">
-                <UserRound className="h-6 w-6 text-primary" />
-                <h1 className="text-xl font-bold">Staff Portal</h1>
-              </div>
-              <p className="text-sm text-gray-600 ml-8">
-                {getGymDisplayText()}
-              </p>
-            </div>
-            
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-10 border-b bg-background">
+        <div className="container flex h-16 items-center justify-between py-4">
+          <div className="flex flex-col">
             <div className="flex items-center gap-2">
-              <MessageMenu />
-              <UserMenu />
+              <UserRound className="h-6 w-6 text-primary" />
+              <h1 className="text-xl font-bold">Staff Portal</h1>
             </div>
+            <p className="text-sm text-gray-600 ml-8">
+              {getGymDisplayText()}
+            </p>
           </div>
-        </header>
+          
+          <div className="flex items-center gap-2">
+            <MessageMenu />
+            <UserMenu />
+          </div>
+        </div>
+      </header>
       
       <main className="flex-1 container py-6">
         <div className="grid gap-6">
@@ -149,8 +147,7 @@ export default function StaffPortal() {
       
       {/* Add floating chat button */}
       <FloatingChatButton />
-      </div>
-    </MessageProvider>
+    </div>
   );
 }
 
