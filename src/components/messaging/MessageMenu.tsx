@@ -75,7 +75,8 @@ export function MessageMenu() {
     findExistingThread,
     createGroup,
     addGroupMember,
-    removeGroupMember
+    removeGroupMember,
+    deleteGroup
   } = useMessages();
 
   
@@ -83,12 +84,15 @@ export function MessageMenu() {
   const [chatDialogOpen, setChatDialogOpen] = useState(false);
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [currentGroup, setCurrentGroup] = useState<string | null>(null);
+  const [groupToDelete, setGroupToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   // Create a function to open new message dialog that can be called externally
@@ -231,6 +235,35 @@ export function MessageMenu() {
         variant: 'destructive',
       });
     }
+  };
+
+  const handleDeleteGroup = async () => {
+    if (!groupToDelete) return;
+    
+    setDeletingGroup(true);
+    try {
+      await deleteGroup(groupToDelete.id);
+      toast({
+        title: 'Success',
+        description: `Group "${groupToDelete.name}" has been deleted.`,
+      });
+      setDeleteDialogOpen(false);
+      setGroupToDelete(null);
+    } catch (err) {
+      console.error('Failed to delete group:', err);
+      toast({
+        title: 'Error',
+        description: 'Failed to delete group. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setDeletingGroup(false);
+    }
+  };
+
+  const openDeleteDialog = (group: { id: string; name: string }) => {
+    setGroupToDelete(group);
+    setDeleteDialogOpen(true);
   };
 
   // Helper function to get user avatar
@@ -396,32 +429,53 @@ export function MessageMenu() {
                         Groups
                       </span>
                     </div>
-                    {groupsWithoutMessages.map((group) => (
-                      <DropdownMenuItem 
-                        key={group.id}
-                        className="flex flex-col items-start p-3 cursor-pointer space-y-1"
-                        onClick={() => openGroupChat(group.id)}
-                      >
-                        <div className="flex justify-between w-full">
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-8 w-8">
-                              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                                <Users className="h-4 w-4" />
-                              </AvatarFallback>
-                            </Avatar>
-                            <span className="font-medium text-sm">
-                              {group.name}
-                            </span>
-                          </div>
-                          <span className="text-xs text-muted-foreground">
-                            {formatMessageDate(group.created_at)}
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground line-clamp-1 w-full ml-10">
-                          No messages yet
-                        </p>
-                      </DropdownMenuItem>
-                    ))}
+                     {groupsWithoutMessages.map((group) => (
+                       <DropdownMenuItem 
+                         key={group.id}
+                         className="flex flex-col items-start p-3 cursor-pointer space-y-1 group"
+                         onClick={(e) => {
+                           // Don't open group chat if delete button was clicked
+                           if ((e.target as HTMLElement).closest('.delete-button')) {
+                             return;
+                           }
+                           openGroupChat(group.id);
+                         }}
+                       >
+                         <div className="flex justify-between w-full">
+                           <div className="flex items-center gap-2">
+                             <Avatar className="h-8 w-8">
+                               <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                                 <Users className="h-4 w-4" />
+                               </AvatarFallback>
+                             </Avatar>
+                             <span className="font-medium text-sm">
+                               {group.name}
+                             </span>
+                           </div>
+                           <div className="flex items-center gap-2">
+                             <span className="text-xs text-muted-foreground">
+                               {formatMessageDate(group.created_at)}
+                             </span>
+                             {isAdmin && group.creator_id === user?.id && (
+                               <Button
+                                 variant="ghost"
+                                 size="icon"
+                                 className="h-6 w-6 opacity-0 group-hover:opacity-100 delete-button text-destructive hover:text-destructive hover:bg-destructive/10"
+                                 onClick={(e) => {
+                                   e.stopPropagation();
+                                   openDeleteDialog({ id: group.id, name: group.name });
+                                 }}
+                               >
+                                 <Trash2 className="h-3 w-3" />
+                               </Button>
+                             )}
+                           </div>
+                         </div>
+                         <p className="text-sm text-muted-foreground line-clamp-1 w-full ml-10">
+                           No messages yet
+                         </p>
+                       </DropdownMenuItem>
+                     ))}
                     {allConversations.length > 0 && <DropdownMenuSeparator />}
                   </>
                 )}
@@ -445,8 +499,13 @@ export function MessageMenu() {
                 return (
                   <DropdownMenuItem 
                     key={conversation.threadId}
-                    className="flex flex-col items-start p-3 cursor-pointer space-y-1"
-                    onClick={() => {
+                    className="flex flex-col items-start p-3 cursor-pointer space-y-1 group"
+                    onClick={(e) => {
+                      // Don't handle click if delete button was clicked
+                      if ((e.target as HTMLElement).closest('.delete-button')) {
+                        return;
+                      }
+                      
                       if (conversation.type === 'group') {
                         openGroupChat(conversation.threadId);
                       } else {
@@ -509,6 +568,19 @@ export function MessageMenu() {
                           <Badge variant="secondary" className="h-5 text-xs">
                             {conversation.unreadCount}
                           </Badge>
+                        )}
+                        {conversation.type === 'group' && isAdmin && conversation.group?.creator_id === user?.id && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 opacity-0 group-hover:opacity-100 delete-button text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openDeleteDialog({ id: conversation.threadId, name: conversation.groupName });
+                            }}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -836,6 +908,49 @@ export function MessageMenu() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setGroupSettingsOpen(false)}>
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Group Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" />
+              Delete Group
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete the group "{groupToDelete?.name}"? 
+              This action cannot be undone and will permanently remove all group messages and member associations.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={deletingGroup}
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleDeleteGroup}
+              disabled={deletingGroup}
+            >
+              {deletingGroup ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete Group
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -73,6 +73,7 @@ interface MessageContextType {
   createGroup: (name: string, memberIds: string[]) => Promise<void>;
   addGroupMember: (groupId: string, userId: string) => Promise<void>;
   removeGroupMember: (groupId: string, userId: string) => Promise<void>;
+  deleteGroup: (groupId: string) => Promise<void>;
   refreshGroups: () => Promise<void>;
 }
 
@@ -921,6 +922,53 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  const deleteGroup = async (groupId: string) => {
+    try {
+      if (!user?.id) {
+        throw new Error('User not authenticated');
+      }
+
+      // First delete all group members
+      const { error: membersError } = await supabase
+        .from('group_members')
+        .delete()
+        .eq('group_id', groupId);
+
+      if (membersError) throw membersError;
+
+      // Then delete all messages in the group
+      const { error: messagesError } = await supabase
+        .from('messages')
+        .delete()
+        .eq('group_id', groupId);
+
+      if (messagesError) throw messagesError;
+
+      // Finally delete the group
+      const { error: groupError } = await supabase
+        .from('groups')
+        .delete()
+        .eq('id', groupId)
+        .eq('creator_id', user.id); // Only allow creator to delete
+
+      if (groupError) throw groupError;
+
+      // Remove from local state
+      setGroups(prev => prev.filter(g => g.id !== groupId));
+      setMessages(prev => prev.filter(msg => msg.group_id !== groupId));
+      
+      // Clear selection if this group was selected
+      if (selectedGroupId === groupId) {
+        setSelectedGroupId(null);
+      }
+      
+      await fetchGroups();
+    } catch (err) {
+      console.error('Error deleting group:', err);
+      throw err;
+    }
+  };
+
   const refreshGroups = async () => {
     await fetchGroups();
   };
@@ -1022,6 +1070,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createGroup,
       addGroupMember,
       removeGroupMember,
+      deleteGroup,
       refreshGroups
     }}>
       {children}
