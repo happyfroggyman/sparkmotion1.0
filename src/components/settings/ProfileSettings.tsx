@@ -9,11 +9,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { ChangeAvatarDialog } from "./ChangeAvatarDialog";
 
 export function ProfileSettings() {
   const { user, profile } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
     first_name: profile?.first_name || "",
     last_name: profile?.last_name || "",
@@ -70,6 +72,15 @@ export function ProfileSettings() {
     utilsHandleAvatarError(e, userName);
   };
 
+  const handleAvatarUpdated = () => {
+    // Force a re-render to show the new avatar
+    // The context will be updated automatically via real-time subscriptions
+    toast({
+      title: "Avatar Updated",
+      description: "Your profile picture will be updated shortly.",
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -91,7 +102,12 @@ export function ProfileSettings() {
               <AvatarFallback className="text-2xl">{getInitials()}</AvatarFallback>
             </Avatar>
             <div className="text-center">
-              <Button type="button" variant="outline" size="sm">
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm"
+                onClick={() => setAvatarDialogOpen(true)}
+              >
                 Change Avatar
               </Button>
             </div>
@@ -140,6 +156,12 @@ export function ProfileSettings() {
           </Button>
         </div>
       </form>
+      
+      <ChangeAvatarDialog
+        open={avatarDialogOpen}
+        onOpenChange={setAvatarDialogOpen}
+        onAvatarUpdated={handleAvatarUpdated}
+      />
     </div>
   );
 }
