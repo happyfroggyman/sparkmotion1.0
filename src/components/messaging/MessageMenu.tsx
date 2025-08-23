@@ -8,7 +8,8 @@ import {
   Plus,
   Settings,
   Loader2,
-  Trash2
+  Trash2,
+  Smile
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -33,6 +34,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { 
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -43,6 +49,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useMessages } from '@/contexts/MessageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import data from '@emoji-mart/data';
+import Picker from '@emoji-mart/react';
 
 export function MessageMenu() {
   const { user } = useAuth();
@@ -85,6 +93,7 @@ export function MessageMenu() {
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
@@ -94,6 +103,7 @@ export function MessageMenu() {
   const [groupToDelete, setGroupToDelete] = useState<{ id: string; name: string } | null>(null);
   const [deletingGroup, setDeletingGroup] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const messageInputRef = useRef<HTMLInputElement>(null);
 
   // Create a function to open new message dialog that can be called externally
   const openNewMessageDialog = () => {
@@ -264,6 +274,17 @@ export function MessageMenu() {
   const openDeleteDialog = (group: { id: string; name: string }) => {
     setGroupToDelete(group);
     setDeleteDialogOpen(true);
+  };
+
+  const handleEmojiSelect = (emoji: any) => {
+    const emojiNative = emoji.native || emoji.emoji || '😊';
+    setMessageInput(prev => prev + emojiNative);
+    setEmojiPickerOpen(false);
+    
+    // Focus back to input after emoji selection
+    if (messageInputRef.current) {
+      messageInputRef.current.focus();
+    }
   };
 
   // Helper function to get user avatar
@@ -755,6 +776,7 @@ export function MessageMenu() {
               
               <DialogFooter className="flex-row gap-2 p-0">
                 <Input
+                  ref={messageInputRef}
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
                   onKeyPress={handleKeyPress}
@@ -762,6 +784,37 @@ export function MessageMenu() {
                   className="flex-1"
                   disabled={sendingMessage}
                 />
+                <Popover open={emojiPickerOpen} onOpenChange={setEmojiPickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      type="button"
+                      disabled={sendingMessage}
+                    >
+                      <Smile className="h-4 w-4" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent 
+                    className="w-auto p-0 border-0" 
+                    side="top"
+                    align="end"
+                  >
+                    <Picker
+                      data={data}
+                      onEmojiSelect={handleEmojiSelect}
+                      theme="light"
+                      set="native"
+                      showPreview={false}
+                      showSkinTones={false}
+                      emojiButtonSize={28}
+                      emojiSize={18}
+                      maxFrequentRows={2}
+                      perLine={8}
+                      categories={['people', 'nature', 'foods', 'activity', 'places', 'objects']}
+                    />
+                  </PopoverContent>
+                </Popover>
                 <Button 
                   onClick={handleSendMessage} 
                   disabled={!messageInput.trim() || (!selectedUserId && !selectedGroupId) || sendingMessage}
