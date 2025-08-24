@@ -255,8 +255,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             gym_id: userData.gym_id
           };
           
+          console.log('DEBUG: About to set profile with gym_id:', userData.gym_id, 'type:', typeof userData.gym_id);
+          console.log('DEBUG: Full newProfile object:', JSON.stringify(newProfile, null, 2));
+          
           setProfile(newProfile);
           console.log('Profile state updated:', newProfile);
+          
+          // Additional debug log after setting profile
+          setTimeout(() => {
+            console.log('DEBUG: Profile state after setState (async check):', JSON.stringify(newProfile, null, 2));
+          }, 100);
 
           if (userData.gym_id && !gymData) {
             console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);

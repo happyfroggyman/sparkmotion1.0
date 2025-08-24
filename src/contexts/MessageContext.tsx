@@ -460,7 +460,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       console.log('DEBUG: Current user.id:', user.id);
       console.log('DEBUG: User metadata gym_id:', user?.user_metadata?.gym_id);
 
-      // Get current user's gym_id
+      // Get current user's gym_id with enhanced error handling
       const { data: currentUserData, error: currentUserError } = await supabase
         .from('users')
         .select('gym_id, role, first_name, last_name')
@@ -468,23 +468,52 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       console.log('DEBUG: Current user query result:', { currentUserData, currentUserError });
+      console.log('DEBUG: Current user gym_id type and value:', typeof currentUserData?.gym_id, currentUserData?.gym_id);
 
-      if (currentUserError || !currentUserData?.gym_id) {
-        console.error('Failed to get user gym_id:', currentUserError);
+      if (currentUserError) {
+        console.error('ERROR: Failed to get current user data:', currentUserError);
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
-        setErrorUsers(`No gym ID found for user: ${currentUserError?.message || 'No data returned'}`);
+        setErrorUsers(`Failed to get user data: ${currentUserError.message}`);
+        return;
+      }
+
+      if (!currentUserData?.gym_id) {
+        console.error('ERROR: No gym_id found in user data:', currentUserData);
+        setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
+        setErrorUsers('No gym ID found for current user');
         return;
       }
 
       console.log('DEBUG: Fetching users for gym_id:', currentUserData.gym_id);
+      console.log('DEBUG: Specifically looking for staff with role=staff and gym_id=', currentUserData.gym_id);
 
+      // Fetch all users in the gym
       const { data: usersData, error: usersError } = await supabase
         .from('users')
         .select('id, first_name, last_name, role, gym_id, email, avatar_url')
         .eq('gym_id', currentUserData.gym_id)
         .neq('id', user.id);
 
-      console.log('DEBUG: Users query result:', { usersData, usersError, count: usersData?.length || 0 });
+      console.log('DEBUG: Users query result:', { 
+        usersData, 
+        usersError, 
+        totalCount: usersData?.length || 0,
+        staffCount: usersData?.filter(u => u.role === 'staff')?.length || 0,
+        parentCount: usersData?.filter(u => u.role === 'parent')?.length || 0
+      });
+
+      // Also specifically test for staff members
+      const { data: staffData, error: staffError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, role, gym_id, email, avatar_url')
+        .eq('gym_id', currentUserData.gym_id)
+        .eq('role', 'staff');
+
+      console.log('DEBUG: Staff-specific query result:', { 
+        staffData, 
+        staffError, 
+        staffCount: staffData?.length || 0 
+      });
         
       if (usersError) {
         console.error('Users fetch error:', usersError);
