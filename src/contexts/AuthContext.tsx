@@ -217,22 +217,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
 
           console.log('User profile fetched successfully:', userData);
-          setProfile({
+          console.log('userData.gym_id type:', typeof userData.gym_id, 'value:', userData.gym_id);
+          
+          const newProfile = {
             id: userData.id,
             first_name: userData.first_name,
             last_name: userData.last_name,
             role: userData.role,
             avatar_url: null,
             gym_id: userData.gym_id
-          });
-          console.log('Profile state updated:', {
-            id: userData.id,
-            first_name: userData.first_name,
-            last_name: userData.last_name,
-            role: userData.role,
-            avatar_url: null,
-            gym_id: userData.gym_id
-          });
+          };
+          
+          console.log('About to set profile with gym_id:', newProfile.gym_id);
+          setProfile(newProfile);
+          console.log('Profile state updated:', newProfile);
 
           if (userData.gym_id && !gymData) {
             console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);

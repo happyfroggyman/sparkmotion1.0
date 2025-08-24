@@ -163,6 +163,12 @@ const StaffInvitationCodeWidget = () => {
 const TotalStudentsWidget = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
+  
+  console.log('[TotalStudentsWidget] Raw profile object:', profile);
+  console.log('[TotalStudentsWidget] Profile type:', typeof profile);
+  console.log('[TotalStudentsWidget] Profile gym_id property:', profile?.gym_id);
+  console.log('[TotalStudentsWidget] Profile gym_id type:', typeof profile?.gym_id);
+  
   const gymId = profile?.gym_id;
 
   console.log('[TotalStudentsWidget] Profile:', profile);
