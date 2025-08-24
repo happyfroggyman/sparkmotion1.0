@@ -98,6 +98,14 @@ export function StaffScheduling() {
         gym_id: profile.gym_id
       });
       
+      // Test if we can query users at all first
+      console.log("Testing basic user access...");
+      const { data: selfData, error: selfError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, role, gym_id')
+        .eq('id', authTest?.session?.user?.id);
+      console.log("Self query result:", { selfData, selfError });
+      
       const { data, error, status, count } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role, gym_id', { count: 'exact' })
@@ -118,6 +126,14 @@ export function StaffScheduling() {
         .select('id, first_name, last_name, role, gym_id', { count: 'exact' })
         .eq('gym_id', profile.gym_id);
       console.log("Test query (all users in gym):", { testData, testError, count: testData?.length });
+      
+      // Test without gym_id filter
+      console.log("Testing query without gym_id filter...");
+      const { data: noFilterData, error: noFilterError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, role, gym_id')
+        .eq('role', 'staff');
+      console.log("No filter query (all staff):", { noFilterData, noFilterError, count: noFilterData?.length });
       
       if (error) {
         console.error('Error fetching staff for scheduling:', {
