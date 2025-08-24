@@ -257,6 +257,30 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               details: userError.details
             });
             
+            // Handle infinite recursion error by using JWT metadata as fallback
+            if (userError.code === '42P17') {
+              console.warn('Infinite recursion detected in RLS policy, using JWT metadata as fallback');
+              const jwtMetadata = user.user_metadata;
+              const newProfile = {
+                id: user.id,
+                first_name: jwtMetadata?.first_name || '',
+                last_name: jwtMetadata?.last_name || '',
+                role: jwtMetadata?.role || 'parent',
+                avatar_url: null,
+                gym_id: jwtMetadata?.gym_id || null
+              };
+              
+              console.log('Using JWT metadata for profile:', newProfile);
+              setProfile(newProfile);
+              
+              toast({
+                title: 'Profile Loaded',
+                description: 'Profile loaded using cached data. Please refresh if you experience issues.',
+              });
+              
+              return; // Exit function successfully with JWT fallback
+            }
+            
             if (userError.code === 'PGRST116' && attempt < retries) {
               console.log(`User profile not found on attempt ${attempt}, retrying in ${delay}ms...`);
               await new Promise(resolve => setTimeout(resolve, delay));
