@@ -72,11 +72,26 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
   const prevShowEvents = useRef(showEvents);
   const [generatingInstances, setGeneratingInstances] = useState(false);
 
-  // Debug re-renders only when dependencies change
+  // Debug re-renders only when dependencies change  
   useEffect(() => {
     renderCount.current += 1;
-    console.log(`ClassCalendar rendered ${renderCount.current} times`, { showEvents });
-  });
+    const changed = {
+      filterInstructor: prevFilterInstructor.current !== filterInstructor,
+      viewDate: prevViewDate.current !== viewDate, 
+      view: prevView.current !== view,
+      showEvents: prevShowEvents.current !== showEvents
+    };
+    
+    if (Object.values(changed).some(Boolean)) {
+      console.log(`ClassCalendar rendered ${renderCount.current} times - Dependencies changed:`, changed);
+      
+      // Update refs
+      prevFilterInstructor.current = filterInstructor;
+      prevViewDate.current = viewDate;
+      prevView.current = view;
+      prevShowEvents.current = showEvents;
+    }
+  }, [filterInstructor, viewDate, view, showEvents]);
 
   // Memoize profile.gym_id to prevent re-renders
   const gymId = useMemo(() => profile?.gym_id, [profile?.gym_id]);

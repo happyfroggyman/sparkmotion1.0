@@ -1,6 +1,6 @@
 
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -52,99 +52,76 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   }, [loading, session, user]);
 
   // Check subscription status for admin users
+  // Memoized subscription check to prevent multiple calls
+  const checkSubscription = useCallback(async (userId: string) => {
+    if (!userId) {
+      console.warn('ProtectedRoute: No userId provided for subscription check');
+      return false;
+    }
+
+    try {
+      console.log('ProtectedRoute: Checking subscription for admin user:', userId);
+      const { data, error } = await supabase
+        .from('subscriptions')
+        .select('status, plan, trial_end')
+        .eq('user_id', userId)
+        .in('status', ['active', 'trialing'])
+        .single();
+
+      if (error) {
+        // Handle expected "no rows" error gracefully
+        if (error.code === 'PGRST116') {
+          console.log('ProtectedRoute: No subscription found for user:', userId);
+          return false;
+        }
+        
+        console.error('ProtectedRoute: Subscription check error:', error);
+        toast({ 
+          title: "Error", 
+          description: "Failed to verify subscription.", 
+          variant: "destructive" 
+        });
+        return false;
+      }
+
+      const isActive = data?.status === 'active' || data?.status === 'trialing';
+      console.log('ProtectedRoute: Subscription check result:', { 
+        subscription: data, 
+        isActive,
+        userId 
+      });
+      
+      if (isActive) {
+        setSubscriptionInfo({
+          status: data.status,
+          plan: data.plan,
+          trial_end: data.trial_end
+        });
+      }
+      
+      return isActive;
+    } catch (error) {
+      console.error('ProtectedRoute: Unexpected error in subscription check:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to verify subscription.", 
+        variant: "destructive" 
+      });
+      return false;
+    }
+  }, [toast]);
+
   useEffect(() => {
-    const checkSubscription = async () => {
+    const handleSubscriptionCheck = async () => {
       if (!user || !sessionConfirmed) return;
 
       const userRole = profile?.role || user?.user_metadata?.role;
       
       // Only check subscription for admin users
       if (userRole === 'admin') {
-        try {
-          console.log('ProtectedRoute: Checking subscription for admin user:', user.id);
-          // Simplified query to avoid RLS recursion issues - no filtering by status
-          const { data: subscriptions, error } = await supabase
-            .from('subscriptions')
-            .select('status, plan, trial_end')
-            .eq('user_id', user.id);
-
-          if (error) {
-            console.error('ProtectedRoute: Subscription check error:', error);
-            
-            // Check for specific RLS recursion or permission errors
-            if (error.message?.includes('infinite recursion') || 
-                error.message?.includes('permission denied') ||
-                error.code === 'PGRST116' ||
-                error.code === '42501') {
-              toast({
-                title: 'Subscription Check Failed',
-                description: 'Subscription check failed due to permission issue. Please contact support.',
-                variant: 'destructive',
-              });
-              console.error('ProtectedRoute: RLS recursion or permission error detected:', error);
-            } else {
-              toast({
-                title: 'Error',
-                description: 'Failed to check subscription status. Please try again.',
-                variant: 'destructive',
-              });
-            }
-            setHasActiveSubscription(false); // Default to no subscription on error
-            setSubscriptionInfo(null);
-          } else {
-            // Check if user has any active or trialing subscription
-            const hasValidSubscription = subscriptions && subscriptions.some(sub => 
-              sub.status === 'active' || sub.status === 'trialing'
-            );
-            
-            console.log('ProtectedRoute: Subscription check result:', { 
-              subscriptions, 
-              hasValidSubscription,
-              userId: user.id 
-            });
-            
-            setHasActiveSubscription(hasValidSubscription);
-            
-            // Store subscription info for display
-            if (hasValidSubscription && subscriptions.length > 0) {
-              const activeSub = subscriptions.find(sub => 
-                sub.status === 'active' || sub.status === 'trialing'
-              );
-              setSubscriptionInfo({
-                status: activeSub!.status,
-                plan: activeSub!.plan,
-                trial_end: activeSub!.trial_end
-              });
-            } else {
-              setSubscriptionInfo(null);
-            }
-            
-            if (!hasValidSubscription) {
-              console.log('ProtectedRoute: No active or trialing subscription found for admin user');
-            }
-          }
-        } catch (error: any) {
-          console.error('ProtectedRoute: Error checking subscription:', error);
-          
-          // Check for specific RLS recursion or permission errors in caught exceptions
-          if (error?.message?.includes('infinite recursion') || 
-              error?.message?.includes('permission denied') ||
-              error?.code === 'PGRST116' ||
-              error?.code === '42501') {
-            toast({
-              title: 'Subscription Check Failed',
-              description: 'Subscription check failed due to permission issue. Please contact support.',
-              variant: 'destructive',
-            });
-            console.error('ProtectedRoute: RLS recursion or permission error in catch block:', error);
-          } else {
-            toast({
-              title: 'Error',
-              description: 'Failed to check subscription status. Please try again.',
-              variant: 'destructive',
-            });
-          }
-          setHasActiveSubscription(false);
+        const hasActiveSubscription = await checkSubscription(user.id);
+        setHasActiveSubscription(hasActiveSubscription);
+        if (!hasActiveSubscription) {
           setSubscriptionInfo(null);
         }
       } else {
@@ -156,8 +133,8 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       setSubscriptionChecked(true);
     };
 
-    checkSubscription();
-  }, [user, sessionConfirmed, profile?.role]);
+    handleSubscriptionCheck();
+  }, [user, sessionConfirmed, profile?.role, checkSubscription]);
 
   // Add subscription info to context if needed
   useEffect(() => {

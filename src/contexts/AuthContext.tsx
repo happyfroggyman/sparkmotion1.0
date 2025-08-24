@@ -228,7 +228,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             gym_id: userData.gym_id
           };
           
-          console.log('About to set profile with gym_id:', newProfile.gym_id);
           setProfile(newProfile);
           console.log('Profile state updated:', newProfile);
 
