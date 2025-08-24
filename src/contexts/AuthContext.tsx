@@ -155,6 +155,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (!user.user_metadata) {
         console.error('No user metadata available for user:', user.id);
+        toast({
+          variant: 'destructive',
+          title: 'Profile Error',
+          description: 'No user metadata found. Please contact support.',
+        });
       } else if (!user.user_metadata.gym_id) {
         console.error('No gym_id found in user metadata for user:', user.id);
         console.log('Available user metadata:', JSON.stringify(user.user_metadata));
@@ -165,6 +170,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const { data: fixResult, error: fixError } = await supabase.functions.invoke('fix-user-metadata');
           if (fixError) {
             console.error('Error fixing user metadata:', fixError);
+            toast({
+              variant: 'destructive',
+              title: 'Profile Error', 
+              description: 'Failed to fix user metadata. Please try refreshing the page.',
+            });
           } else if (fixResult?.success) {
             console.log('Successfully fixed user metadata:', fixResult);
             // Refresh the session to get updated metadata
@@ -176,14 +186,28 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               if (gymError) {
                 console.error('Failed to fetch gym data after metadata fix:', gymError);
                 setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+                toast({
+                  variant: 'destructive',
+                  title: 'Gym Data Error',
+                  description: 'Failed to fetch gym information.',
+                });
               } else if (gymData) {
                 console.log('Gym data fetched successfully after metadata fix:', gymData);
                 setGymData(gymData);
+                toast({
+                  title: 'Profile Updated',
+                  description: 'Successfully loaded gym information.',
+                });
               }
             }
           }
         } catch (fixError) {
           console.error('Failed to fix user metadata:', fixError);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to update user profile. Please try again.',
+          });
         }
       } else {
         const gymId = user.user_metadata.gym_id;
@@ -194,6 +218,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.error('Failed to fetch gym data from metadata after all retries:', gymError);
           setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
           console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
+          toast({
+            variant: 'destructive',
+            title: 'Gym Data Error', 
+            description: 'Failed to fetch gym data after all retries.',
+          });
         } else if (gymData) {
           console.log('Gym data fetched successfully from metadata:', gymData);
           setGymData(gymData);
@@ -411,6 +440,40 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setIsSigningUp(true);
       console.log('Starting signup process, isSigningUp set to true');
       
+      // Generate gym_id if gymName is provided
+      let gymId = null;
+      if (userData.gymName) {
+        console.log('Creating gym with name:', userData.gymName);
+        try {
+          const { data: gymData, error: gymError } = await supabase
+            .from('gyms')
+            .insert({
+              name: userData.gymName,
+              signup_code: generateRandomCode(6),
+              parent_signup_code: generateRandomCode(8),
+            })
+            .select()
+            .single();
+          
+          if (gymError) {
+            console.error('Error creating gym:', gymError);
+            throw new Error('Failed to create gym');
+          }
+          
+          gymId = gymData.id;
+          console.log('Gym created successfully:', gymData);
+        } catch (gymError) {
+          console.error('Failed to create gym:', gymError);
+          toast({
+            variant: 'destructive',
+            title: 'Gym Creation Failed',
+            description: 'Failed to create gym. Please try again.',
+          });
+          setIsSigningUp(false);
+          return { success: false, error: 'Failed to create gym' };
+        }
+      }
+      
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -418,7 +481,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           data: {
             ...userData,
             role: 'admin',
+            gym_id: gymId, // Ensure gym_id is set in metadata
           },
+          emailRedirectTo: `${window.location.origin}/`,
         },
       });
 
