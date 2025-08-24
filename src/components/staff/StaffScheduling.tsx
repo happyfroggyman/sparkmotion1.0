@@ -71,6 +71,7 @@ export function StaffScheduling() {
       console.log("=== STAFF FETCH DEBUG START ===");
       console.log("Profile object:", profile);
       console.log("Profile gym_id:", profile?.gym_id);
+      console.log("Profile role:", profile?.role);
       
       if (!profile?.gym_id) {
         console.error("ERROR: Gym ID not found in profile");
@@ -81,8 +82,15 @@ export function StaffScheduling() {
       const { data: authTest, error: authError } = await supabase.auth.getSession();
       console.log("Current auth session:", authTest?.session?.user?.id);
       console.log("Auth session metadata:", authTest?.session?.user?.user_metadata);
+      console.log("JWT gym_id:", authTest?.session?.user?.user_metadata?.gym_id);
+      console.log("JWT role:", authTest?.session?.user?.user_metadata?.role);
       
       console.log("Fetching staff for scheduling from users table with gym_id:", profile.gym_id);
+      
+      // Test with a simpler query first to debug RLS
+      console.log("Testing basic auth query...");
+      const { data: authCheck, error: authCheckError } = await supabase.auth.getUser();
+      console.log("Auth check result:", authCheck, authCheckError);
       
       // Direct staff query with better error handling
       const { data, error, status } = await supabase
@@ -95,6 +103,7 @@ export function StaffScheduling() {
       console.log("Staff query result:", data);
       console.log("Staff query error:", error);
       console.log("Staff query status:", status);
+      console.log("Staff query response details:", { data, error, status });
       
       if (error) {
         console.error('Error fetching staff for scheduling:', {
