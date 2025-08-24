@@ -84,16 +84,8 @@ export function StaffScheduling() {
       
       console.log("Fetching staff for scheduling from users table with gym_id:", profile.gym_id);
       
-      // First, let's try to get all users to see what's visible
-      const { data: allUsers, error: allUsersError } = await supabase
-        .from('users')
-        .select('id, first_name, last_name, email, role, gym_id');
-      
-      console.log("All visible users:", allUsers);
-      console.log("All users error:", allUsersError);
-      
-      // Now try the specific staff query
-      const { data, error } = await supabase
+      // Direct staff query with better error handling
+      const { data, error, status } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role, gym_id')
         .eq('role', 'staff')
@@ -102,25 +94,40 @@ export function StaffScheduling() {
         
       console.log("Staff query result:", data);
       console.log("Staff query error:", error);
+      console.log("Staff query status:", status);
       
       if (error) {
-        console.error('Error fetching staff for scheduling:', error);
+        console.error('Error fetching staff for scheduling:', {
+          error,
+          status,
+          code: error.code,
+          message: error.message,
+          details: error.details
+        });
+        
+        if (status === 406) {
+          console.warn('406 Not Acceptable: Possible RLS policy issue or content negotiation problem');
+        }
+        
         toast({
           title: "Database Error",
-          description: `Failed to fetch staff: ${error.message}`,
+          description: `Failed to fetch staff (${status}): ${error.message}`,
           variant: "destructive"
         });
         throw error;
       }
       
-      console.log("Final staff data:", data);
+      console.log("Final staff data count:", data?.length || 0);
+      console.log("Staff members found:", data?.map(s => `${s.first_name} ${s.last_name} (${s.email})`));
       console.log("=== STAFF FETCH DEBUG END ===");
       
-      return data as Staff[];
+      return (data || []) as Staff[];
     },
     enabled: !!profile?.gym_id,
-    retry: (failureCount, error) => {
+    retry: (failureCount, error: any) => {
       console.log(`Staff query retry ${failureCount}:`, error);
+      // Don't retry on 406 errors as they're usually permission issues
+      if (error?.status === 406) return false;
       return failureCount < 2; // Retry up to 2 times
     },
   });
@@ -535,10 +542,37 @@ export function StaffScheduling() {
                 })}
               </div>
             ))
+          ) : staffLoading ? (
+            // Show skeleton loaders while loading
+            Array(3).fill(0).map((_, i) => (
+              <div key={i} className="grid grid-cols-8 gap-2 mb-2">
+                <Skeleton className="h-12 col-span-1" />
+                {Array(7).fill(0).map((_, j) => (
+                  <Skeleton key={j} className="h-12 col-span-1" />
+                ))}
+              </div>
+            ))
           ) : (
             <Card>
               <CardContent className="p-8 text-center">
-                <p>No staff members found. Add staff to create schedules.</p>
+                <div className="space-y-3">
+                  <p className="text-lg font-medium">No staff members found. Add staff to create schedules.</p>
+                  {staffError && (
+                    <div className="text-sm text-destructive space-y-1">
+                      <p><strong>Error:</strong> {staffError.message}</p>
+                      <p><strong>Code:</strong> {(staffError as any)?.code || 'Unknown'}</p>
+                      <p><strong>Status:</strong> {(staffError as any)?.status || 'Unknown'}</p>
+                    </div>
+                  )}
+                  <div className="text-xs text-muted-foreground space-y-1 border-t pt-3">
+                    <p><strong>Debug Information:</strong></p>
+                    <p>Profile loaded: {profile ? '✅ Yes' : '❌ No'}</p>
+                    <p>Gym ID: {profile?.gym_id || '❌ Not found'}</p>
+                    <p>Staff loading: {staffLoading ? '⏳ Yes' : '✅ No'}</p>
+                    <p>Staff count: {staff?.length || 0}</p>
+                    <p>Has staff error: {staffError ? '❌ Yes' : '✅ No'}</p>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           )}
