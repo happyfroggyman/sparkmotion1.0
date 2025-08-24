@@ -2059,6 +2059,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      test_staff_access: {
+        Args: { test_gym_id: string; test_role: string }
+        Returns: {
+          access_allowed: boolean
+          first_name: string
+          gym_id: string
+          last_name: string
+          role: string
+          user_id: string
+        }[]
+      }
       user_id_is_group_member: {
         Args: { group_uuid: string; user_uuid: string }
         Returns: boolean
