@@ -68,7 +68,7 @@ export function StaffScheduling() {
   const { data: staff, isLoading: staffLoading, error: staffError } = useQuery({
     queryKey: ['staff-members', profile?.gym_id],
     queryFn: async (): Promise<Staff[]> => {
-      console.log("=== STAFF FETCH DEBUG START ===");
+      console.log("=== COMPREHENSIVE STAFF QUERY DEBUG ===");
       console.log("Profile object:", profile);
       console.log("Profile gym_id:", profile?.gym_id);
       console.log("Profile role:", profile?.role);
@@ -85,12 +85,9 @@ export function StaffScheduling() {
       console.log("JWT gym_id:", authTest?.session?.user?.user_metadata?.gym_id);
       console.log("JWT role:", authTest?.session?.user?.user_metadata?.role);
       
-      console.log("Fetching staff for scheduling from users table with gym_id:", profile.gym_id);
-      
-      // Test with a simpler query first to debug RLS
-      console.log("Testing basic auth query...");
-      const { data: authCheck, error: authCheckError } = await supabase.auth.getUser();
-      console.log("Auth check result:", authCheck, authCheckError);
+      // Fetch staff - main query
+      console.log("=== EXECUTING MAIN STAFF QUERY ===");
+      console.log('Query params:', { role: 'staff', gym_id: profile.gym_id });
       
       // Direct staff query with comprehensive debugging
       console.log("About to execute staff query with params:", {
