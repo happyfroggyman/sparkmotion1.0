@@ -92,10 +92,15 @@ export function StaffScheduling() {
       const { data: authCheck, error: authCheckError } = await supabase.auth.getUser();
       console.log("Auth check result:", authCheck, authCheckError);
       
-      // Direct staff query with better error handling
-      const { data, error, status } = await supabase
+      // Direct staff query with comprehensive debugging
+      console.log("About to execute staff query with params:", {
+        role: 'staff',
+        gym_id: profile.gym_id
+      });
+      
+      const { data, error, status, count } = await supabase
         .from('users')
-        .select('id, first_name, last_name, email, role, gym_id')
+        .select('id, first_name, last_name, email, role, gym_id', { count: 'exact' })
         .eq('role', 'staff')
         .eq('gym_id', profile.gym_id)
         .order('last_name');
@@ -103,7 +108,16 @@ export function StaffScheduling() {
       console.log("Staff query result:", data);
       console.log("Staff query error:", error);
       console.log("Staff query status:", status);
-      console.log("Staff query response details:", { data, error, status });
+      console.log("Staff query count:", count);
+      console.log("Staff query response details:", { data, error, status, count });
+      
+      // Test a simpler query to see if RLS is blocking
+      console.log("Testing simpler query for debugging...");
+      const { data: testData, error: testError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, role, gym_id', { count: 'exact' })
+        .eq('gym_id', profile.gym_id);
+      console.log("Test query (all users in gym):", { testData, testError, count: testData?.length });
       
       if (error) {
         console.error('Error fetching staff for scheduling:', {
