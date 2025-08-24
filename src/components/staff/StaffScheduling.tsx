@@ -121,7 +121,22 @@ export function StaffScheduling() {
       console.log("Staff members found:", data?.map(s => `${s.first_name} ${s.last_name} (${s.email})`));
       console.log("=== STAFF FETCH DEBUG END ===");
       
-      return (data || []) as Staff[];
+      if (!data || data.length === 0) {
+        console.warn("No staff members returned from database");
+        return [];
+      }
+      
+      // Return data in the correct Staff interface format
+      const staffData = data.map(user => ({
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email || '',
+        role: user.role as UserRole
+      }));
+      
+      console.log("Final staff data for component:", staffData);
+      return staffData;
     },
     enabled: !!profile?.gym_id,
     retry: (failureCount, error: any) => {
