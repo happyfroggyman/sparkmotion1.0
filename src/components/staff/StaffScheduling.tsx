@@ -68,50 +68,17 @@ export function StaffScheduling() {
   const { data: staff, isLoading: staffLoading, error: staffError } = useQuery({
     queryKey: ['staff-members', profile?.gym_id],
     queryFn: async (): Promise<Staff[]> => {
-      console.log("=== COMPREHENSIVE STAFF QUERY DEBUG ===");
-      console.log("Profile object:", profile);
+      console.log("=== STAFF QUERY DEBUG ===");
       console.log("Profile gym_id:", profile?.gym_id);
-      console.log("Profile role:", profile?.role);
       
       if (!profile?.gym_id) {
         console.error("ERROR: Gym ID not found in profile");
         throw new Error('Gym ID not found in profile');
       }
 
-      // Test authentication context
-      const { data: authTest, error: authError } = await supabase.auth.getSession();
-      console.log("Current auth session:", authTest?.session?.user?.id);
-      console.log("Auth session metadata:", authTest?.session?.user?.user_metadata);
-      console.log("JWT gym_id:", authTest?.session?.user?.user_metadata?.gym_id);
-      console.log("JWT role:", authTest?.session?.user?.user_metadata?.role);
+      console.log("Fetching staff for gym_id:", profile.gym_id);
       
-      // Fetch staff - main query
-      console.log("=== EXECUTING MAIN STAFF QUERY ===");
-      console.log('Query params:', { role: 'staff', gym_id: profile.gym_id });
-      
-      // Direct staff query with comprehensive debugging
-      console.log("About to execute staff query with params:", {
-        role: 'staff',
-        gym_id: profile.gym_id,
-        profile_role: profile.role,
-        session_user: authTest?.session?.user?.id
-      });
-      
-      // Test if we can query users at all first
-      console.log("Testing basic user access...");
-      const { data: selfData, error: selfError } = await supabase
-        .from('users')
-        .select('id, first_name, last_name, role, gym_id')
-        .eq('id', authTest?.session?.user?.id);
-      console.log("Self query result:", { selfData, selfError });
-      
-      console.log('Executing staff query with exact parameters:', { 
-        table: 'users',
-        filters: { role: 'staff', gym_id: profile.gym_id },
-        select: 'id, first_name, last_name, email, role, gym_id'
-      });
-      
-      const { data, error, status, count } = await supabase
+      const { data, error, count } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role, gym_id', { count: 'exact' })
         .eq('role', 'staff')
@@ -121,9 +88,8 @@ export function StaffScheduling() {
       console.log("=== STAFF QUERY FULL RESPONSE ===");
       console.log("Staff query result data:", data);
       console.log("Staff query error:", error);
-      console.log("Staff query status:", status);
       console.log("Staff query count:", count);
-      console.log("Raw response object:", { data, error, status, count });
+      console.log("Raw response object:", { data, error, count });
       console.log("===================================");
       
       if (error) {
@@ -163,19 +129,14 @@ export function StaffScheduling() {
       if (error) {
         console.error('Error fetching staff for scheduling:', {
           error,
-          status,
           code: error.code,
           message: error.message,
           details: error.details
         });
         
-        if (status === 406) {
-          console.warn('406 Not Acceptable: Possible RLS policy issue or content negotiation problem');
-        }
-        
         toast({
           title: "Database Error",
-          description: `Failed to fetch staff (${status}): ${error.message}`,
+          description: `Failed to fetch staff: ${error.message}`,
           variant: "destructive"
         });
         throw error;
@@ -205,8 +166,6 @@ export function StaffScheduling() {
     enabled: !!profile?.gym_id,
     retry: (failureCount, error: any) => {
       console.log(`Staff query retry ${failureCount}:`, error);
-      // Don't retry on 406 errors as they're usually permission issues
-      if (error?.status === 406) return false;
       return failureCount < 2; // Retry up to 2 times
     },
   });
