@@ -227,11 +227,24 @@ export function MessageMenu() {
         title: 'Success',
         description: 'Group created successfully!',
       });
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to create group:', err);
+      
+      // Provide specific error messages for different error types
+      let errorMessage = 'Failed to create group. Please try again.';
+      
+      if (err?.message?.includes('permission issue') || 
+          err?.message?.includes('infinite recursion')) {
+        errorMessage = err.message;
+      } else if (err?.code === '42P17') {
+        errorMessage = 'Failed to create group due to a system issue. Please contact support.';
+      } else if (err?.message?.includes('gym information')) {
+        errorMessage = 'Unable to determine your gym. Please refresh and try again.';
+      }
+      
       toast({
         title: 'Error',
-        description: 'Failed to create group. Please try again.',
+        description: errorMessage,
         variant: 'destructive',
       });
     }
