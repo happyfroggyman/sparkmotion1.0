@@ -65,31 +65,64 @@ export function StaffScheduling() {
   const days = eachDayOfInterval({ start: startDate, end: addDays(startDate, 6) });
   
   // Staff query - Fetch from users table with role='staff' and matching gym_id
-  const { data: staff, isLoading: staffLoading } = useQuery({
+  const { data: staff, isLoading: staffLoading, error: staffError } = useQuery({
     queryKey: ['staff-members', profile?.gym_id],
     queryFn: async (): Promise<Staff[]> => {
+      console.log("=== STAFF FETCH DEBUG START ===");
+      console.log("Profile object:", profile);
+      console.log("Profile gym_id:", profile?.gym_id);
+      
       if (!profile?.gym_id) {
-        throw new Error('Gym ID not found');
+        console.error("ERROR: Gym ID not found in profile");
+        throw new Error('Gym ID not found in profile');
       }
 
+      // Test authentication context
+      const { data: authTest, error: authError } = await supabase.auth.getSession();
+      console.log("Current auth session:", authTest?.session?.user?.id);
+      console.log("Auth session metadata:", authTest?.session?.user?.user_metadata);
+      
       console.log("Fetching staff for scheduling from users table with gym_id:", profile.gym_id);
       
+      // First, let's try to get all users to see what's visible
+      const { data: allUsers, error: allUsersError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, email, role, gym_id');
+      
+      console.log("All visible users:", allUsers);
+      console.log("All users error:", allUsersError);
+      
+      // Now try the specific staff query
       const { data, error } = await supabase
         .from('users')
-        .select('id, first_name, last_name, email, role')
+        .select('id, first_name, last_name, email, role, gym_id')
         .eq('role', 'staff')
         .eq('gym_id', profile.gym_id)
         .order('last_name');
         
+      console.log("Staff query result:", data);
+      console.log("Staff query error:", error);
+      
       if (error) {
         console.error('Error fetching staff for scheduling:', error);
+        toast({
+          title: "Database Error",
+          description: `Failed to fetch staff: ${error.message}`,
+          variant: "destructive"
+        });
         throw error;
       }
       
-      console.log("Fetched staff data for scheduling:", data);
+      console.log("Final staff data:", data);
+      console.log("=== STAFF FETCH DEBUG END ===");
+      
       return data as Staff[];
     },
     enabled: !!profile?.gym_id,
+    retry: (failureCount, error) => {
+      console.log(`Staff query retry ${failureCount}:`, error);
+      return failureCount < 2; // Retry up to 2 times
+    },
   });
   
   // Schedules query with instructor information - Extended date range to capture 4 weeks of schedules
