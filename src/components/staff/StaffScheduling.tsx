@@ -95,7 +95,9 @@ export function StaffScheduling() {
       // Direct staff query with comprehensive debugging
       console.log("About to execute staff query with params:", {
         role: 'staff',
-        gym_id: profile.gym_id
+        gym_id: profile.gym_id,
+        profile_role: profile.role,
+        session_user: authTest?.session?.user?.id
       });
       
       // Test if we can query users at all first
@@ -106,6 +108,12 @@ export function StaffScheduling() {
         .eq('id', authTest?.session?.user?.id);
       console.log("Self query result:", { selfData, selfError });
       
+      console.log('Executing staff query with exact parameters:', { 
+        table: 'users',
+        filters: { role: 'staff', gym_id: profile.gym_id },
+        select: 'id, first_name, last_name, email, role, gym_id'
+      });
+      
       const { data, error, status, count } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role, gym_id', { count: 'exact' })
@@ -113,14 +121,34 @@ export function StaffScheduling() {
         .eq('gym_id', profile.gym_id)
         .order('last_name');
         
-      console.log("Staff query result:", data);
+      console.log("=== STAFF QUERY FULL RESPONSE ===");
+      console.log("Staff query result data:", data);
       console.log("Staff query error:", error);
       console.log("Staff query status:", status);
       console.log("Staff query count:", count);
-      console.log("Staff query response details:", { data, error, status, count });
+      console.log("Raw response object:", { data, error, status, count });
+      console.log("===================================");
+      
+      if (error) {
+        console.error('Staff Query Error Details:', {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint
+        });
+      }
+      
+      if (data) {
+        console.log('Staff Data Details:', data.map(user => ({
+          id: user.id,
+          name: `${user.first_name} ${user.last_name}`,
+          role: user.role,
+          gym_id: user.gym_id
+        })));
+      }
       
       // Test a simpler query to see if RLS is blocking
-      console.log("Testing simpler query for debugging...");
+      console.log("Testing broader gym query for debugging...");
       const { data: testData, error: testError } = await supabase
         .from('users')
         .select('id, first_name, last_name, role, gym_id', { count: 'exact' })

@@ -223,7 +223,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     .from('users')
                     .select('first_name, last_name')
                     .eq('id', newMessageData.sender_id)
-                    .single();
+                    .maybeSingle();
                   
                   if (senderResponse.data && senderResponse.data.first_name && senderResponse.data.last_name) {
                     senderData = senderResponse.data;
@@ -239,7 +239,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                       .from('users')
                       .select('first_name, last_name')
                       .eq('id', newMessageData.recipient_id)
-                      .single();
+                      .maybeSingle();
                     
                     if (recipientResponse.data && recipientResponse.data.first_name && recipientResponse.data.last_name) {
                       recipientData = recipientResponse.data;
@@ -418,7 +418,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .from('users')
         .select('*')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
 
       if (error) {
         throw error;
@@ -465,7 +465,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .from('users')
         .select('gym_id, role, first_name, last_name')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
 
       console.log('DEBUG: Current user query result:', { currentUserData, currentUserError });
       console.log('DEBUG: Current user gym_id type and value:', typeof currentUserData?.gym_id, currentUserData?.gym_id);
