@@ -158,6 +158,33 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } else if (!user.user_metadata.gym_id) {
         console.error('No gym_id found in user metadata for user:', user.id);
         console.log('Available user metadata:', JSON.stringify(user.user_metadata));
+        
+        // Try to fix missing gym_id in metadata by fetching from users table
+        console.log('Attempting to fix user metadata with missing gym_id...');
+        try {
+          const { data: fixResult, error: fixError } = await supabase.functions.invoke('fix-user-metadata');
+          if (fixError) {
+            console.error('Error fixing user metadata:', fixError);
+          } else if (fixResult?.success) {
+            console.log('Successfully fixed user metadata:', fixResult);
+            // Refresh the session to get updated metadata
+            const { data: refreshedSession } = await supabase.auth.refreshSession();
+            if (refreshedSession.user?.user_metadata?.gym_id) {
+              console.log('Updated metadata now includes gym_id:', refreshedSession.user.user_metadata.gym_id);
+              const gymId = refreshedSession.user.user_metadata.gym_id;
+              const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
+              if (gymError) {
+                console.error('Failed to fetch gym data after metadata fix:', gymError);
+                setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+              } else if (gymData) {
+                console.log('Gym data fetched successfully after metadata fix:', gymData);
+                setGymData(gymData);
+              }
+            }
+          }
+        } catch (fixError) {
+          console.error('Failed to fix user metadata:', fixError);
+        }
       } else {
         const gymId = user.user_metadata.gym_id;
         console.log(`Trying to fetch gym data directly using metadata gym_id: ${gymId}`);
