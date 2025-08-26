@@ -68,72 +68,18 @@ export function StaffScheduling() {
   const { data: staff, isLoading: staffLoading, error: staffError } = useQuery({
     queryKey: ['staff-members', profile?.gym_id],
     queryFn: async (): Promise<Staff[]> => {
-      console.log("=== STAFF QUERY DEBUG ===");
-      console.log("Profile gym_id:", profile?.gym_id);
-      
       if (!profile?.gym_id) {
-        console.error("ERROR: Gym ID not found in profile");
         throw new Error('Gym ID not found in profile');
       }
 
-      console.log("Fetching staff for gym_id:", profile.gym_id);
-      
-      const { data, error, count } = await supabase
+      const { data, error } = await supabase
         .from('users')
-        .select('id, first_name, last_name, email, role, gym_id', { count: 'exact' })
+        .select('id, first_name, last_name, email, role, gym_id')
         .eq('role', 'staff')
         .eq('gym_id', profile.gym_id)
         .order('last_name');
-        
-      console.log("=== STAFF QUERY FULL RESPONSE ===");
-      console.log("Staff query result data:", data);
-      console.log("Staff query error:", error);
-      console.log("Staff query count:", count);
-      console.log("Raw response object:", { data, error, count });
-      console.log("===================================");
       
       if (error) {
-        console.error('Staff Query Error Details:', {
-          code: error.code,
-          message: error.message,
-          details: error.details,
-          hint: error.hint
-        });
-      }
-      
-      if (data) {
-        console.log('Staff Data Details:', data.map(user => ({
-          id: user.id,
-          name: `${user.first_name} ${user.last_name}`,
-          role: user.role,
-          gym_id: user.gym_id
-        })));
-      }
-      
-      // Test a simpler query to see if RLS is blocking
-      console.log("Testing broader gym query for debugging...");
-      const { data: testData, error: testError } = await supabase
-        .from('users')
-        .select('id, first_name, last_name, role, gym_id', { count: 'exact' })
-        .eq('gym_id', profile.gym_id);
-      console.log("Test query (all users in gym):", { testData, testError, count: testData?.length });
-      
-      // Test without gym_id filter
-      console.log("Testing query without gym_id filter...");
-      const { data: noFilterData, error: noFilterError } = await supabase
-        .from('users')
-        .select('id, first_name, last_name, role, gym_id')
-        .eq('role', 'staff');
-      console.log("No filter query (all staff):", { noFilterData, noFilterError, count: noFilterData?.length });
-      
-      if (error) {
-        console.error('Error fetching staff for scheduling:', {
-          error,
-          code: error.code,
-          message: error.message,
-          details: error.details
-        });
-        
         toast({
           title: "Database Error",
           description: `Failed to fetch staff: ${error.message}`,
@@ -142,12 +88,7 @@ export function StaffScheduling() {
         throw error;
       }
       
-      console.log("Final staff data count:", data?.length || 0);
-      console.log("Staff members found:", data?.map(s => `${s.first_name} ${s.last_name} (${s.email})`));
-      console.log("=== STAFF FETCH DEBUG END ===");
-      
       if (!data || data.length === 0) {
-        console.warn("No staff members returned from database");
         return [];
       }
       
@@ -160,12 +101,10 @@ export function StaffScheduling() {
         role: user.role as UserRole
       }));
       
-      console.log("Final staff data for component:", staffData);
       return staffData;
     },
     enabled: !!profile?.gym_id,
     retry: (failureCount, error: any) => {
-      console.log(`Staff query retry ${failureCount}:`, error);
       return failureCount < 2; // Retry up to 2 times
     },
   });
@@ -174,8 +113,6 @@ export function StaffScheduling() {
   const { data: schedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useQuery({
     queryKey: ['staff-schedules-with-instructors', format(startDate, 'yyyy-MM-dd'), format(endDate, 'yyyy-MM-dd')],
     queryFn: async (): Promise<ScheduleWithInstructor[]> => {
-      console.log('Fetching schedules with instructor info for date range:', format(startDate, 'yyyy-MM-dd'), 'to', format(endDate, 'yyyy-MM-dd'));
-      
       // Fetch all schedules that could potentially be in this 4-week period
       const { data: schedulesData, error: schedulesError } = await supabase
         .from('staff_schedules')
@@ -184,11 +121,8 @@ export function StaffScheduling() {
         .lte('date', format(endDate, 'yyyy-MM-dd'));
         
       if (schedulesError) {
-        console.error('Error fetching schedules:', schedulesError);
         throw schedulesError;
       }
-      
-      console.log('Schedules fetched successfully:', schedulesData);
       
       // For each schedule with a class_id, fetch class and instructor information
       const schedulesWithInstructors = await Promise.all(
@@ -203,7 +137,6 @@ export function StaffScheduling() {
                 .maybeSingle();
               
               if (classError) {
-                console.error('Error fetching class data for schedule', schedule.id, ':', classError);
                 return {
                   ...schedule,
                   class_name: undefined,
@@ -234,7 +167,7 @@ export function StaffScheduling() {
                 } as ScheduleWithInstructor;
               }
             } catch (error) {
-              console.error('Error fetching instructor for schedule', schedule.id, ':', error);
+              // Silently handle error and continue
             }
           }
           
@@ -246,10 +179,6 @@ export function StaffScheduling() {
         })
       );
       
-      // Add debug logging for day_of_week values
-      schedulesWithInstructors?.forEach(schedule => {
-        console.log(`Schedule ${schedule.id}: day_of_week=${schedule.day_of_week}, date=${schedule.date}, instructor=${schedule.instructor_name || 'None'}`);
-      });
       
       return schedulesWithInstructors as ScheduleWithInstructor[];
     },
@@ -371,8 +300,6 @@ export function StaffScheduling() {
 
     try {
       if (deleteAll) {
-        console.log('Deleting all recurring instances for:', scheduleToDelete);
-        
         // Set date range based on the schedule's start_date
         const firstDate = new Date(scheduleToDelete.start_date);
         const lastDate = new Date(firstDate);
@@ -391,14 +318,11 @@ export function StaffScheduling() {
 
         if (error) throw error;
         
-        console.log('All recurring instances deleted successfully');
         toast({
           title: "Schedules deleted",
           description: "All recurring schedule instances have been deleted successfully."
         });
       } else {
-        console.log('Deleting single instance:', scheduleToDelete.id);
-        
         const { error } = await supabase
           .from('staff_schedules')
           .delete()
@@ -406,7 +330,6 @@ export function StaffScheduling() {
           
         if (error) throw error;
         
-        console.log('Single instance deleted successfully');
         toast({
           title: "Schedule deleted",
           description: "Schedule has been deleted successfully."
@@ -429,7 +352,6 @@ export function StaffScheduling() {
 
   // Handle schedule form completion
   const handleScheduleCreated = () => {
-    console.log('Schedule created, triggering refresh...');
     setShowScheduleForm(false);
     refetchSchedules();
   };
