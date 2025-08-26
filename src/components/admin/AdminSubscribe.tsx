@@ -220,11 +220,11 @@ const AdminSubscribe = () => {
             </p>
           </div>
           
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="flex justify-center">
             {/* Trial Plan */}
-            <Card className="relative">
+            <Card className="relative max-w-md w-full">
               <CardHeader>
-                <CardTitle className="text-2xl">7-Day Free Trial</CardTitle>
+                <CardTitle className="text-2xl">Beta Tester</CardTitle>
                 <div className="text-3xl font-bold">
                   $0<span className="text-base font-normal text-muted-foreground">/week</span>
                 </div>
@@ -261,50 +261,6 @@ const AdminSubscribe = () => {
                 </Button>
                 <p className="text-sm text-muted-foreground text-center">
                   No credit card required
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Monthly Plan */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-2xl">Monthly Plan</CardTitle>
-                <div className="text-3xl font-bold">
-                  $250<span className="text-base font-normal text-muted-foreground">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Everything in Free Trial</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Unlimited students & classes</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Advanced reporting & analytics</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>Priority customer support</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-blue-500" />
-                    <span>API access & integrations</span>
-                  </div>
-                </div>
-                <Button 
-                  onClick={handleSubscribeMonthly} 
-                  disabled={loadingMonthly}
-                  className="w-full"
-                >
-                  {loadingMonthly ? 'Processing...' : 'Subscribe Monthly'}
-                </Button>
-                <p className="text-sm text-muted-foreground text-center">
-                  Billed monthly
                 </p>
               </CardContent>
             </Card>
