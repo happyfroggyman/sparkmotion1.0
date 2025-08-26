@@ -515,24 +515,16 @@ export function StaffScheduling() {
           ) : (
             <Card>
               <CardContent className="p-8 text-center">
-                <div className="space-y-3">
-                  <p className="text-lg font-medium">No staff members found. Add staff to create schedules.</p>
-                  {staffError && (
-                    <div className="text-sm text-destructive space-y-1">
-                      <p><strong>Error:</strong> {staffError.message}</p>
-                      <p><strong>Code:</strong> {(staffError as any)?.code || 'Unknown'}</p>
-                      <p><strong>Status:</strong> {(staffError as any)?.status || 'Unknown'}</p>
-                    </div>
-                  )}
-                  <div className="text-xs text-muted-foreground space-y-1 border-t pt-3">
-                    <p><strong>Debug Information:</strong></p>
-                    <p>Profile loaded: {profile ? '✅ Yes' : '❌ No'}</p>
-                    <p>Gym ID: {profile?.gym_id || '❌ Not found'}</p>
-                    <p>Staff loading: {staffLoading ? '⏳ Yes' : '✅ No'}</p>
-                    <p>Staff count: {staff?.length || 0}</p>
-                    <p>Has staff error: {staffError ? '❌ Yes' : '✅ No'}</p>
+                  <div className="space-y-3">
+                    <p className="text-lg font-medium">No staff members found. Add staff to create schedules.</p>
+                    {staffError && (
+                      <div className="text-sm text-destructive space-y-1">
+                        <p><strong>Error:</strong> {staffError.message}</p>
+                        <p><strong>Code:</strong> {(staffError as any)?.code || 'Unknown'}</p>
+                        <p><strong>Status:</strong> {(staffError as any)?.status || 'Unknown'}</p>
+                      </div>
+                    )}
                   </div>
-                </div>
               </CardContent>
             </Card>
           )}
