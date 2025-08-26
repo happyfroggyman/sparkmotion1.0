@@ -37,10 +37,7 @@ export function StaffList() {
   const { toast } = useToast();
   const { profile } = useAuth();
   const queryClient = useQueryClient();
-  const [debugMode, setDebugMode] = useState(false);
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
-  
-  console.log("Current profile in StaffList:", profile);
   
   // Query the users table for staff members
   const { data: staffMembers, isLoading, refetch } = useQuery({
@@ -52,25 +49,12 @@ export function StaffList() {
       
       console.log("Fetching staff from users table with gym_id:", profile.gym_id);
       
-      // First try to fetch all users for debugging
-      if (debugMode) {
-        const { data: allUsers, error: allUsersError } = await supabase
-          .from('users')
-          .select('*');
-        
-        if (allUsersError) {
-          console.error("Error fetching all users:", allUsersError);
-        } else {
-          console.log("All users in the database:", allUsers);
-        }
-      }
-      
-      // Now fetch only staff members with the correct gym_id
+      // Fetch only staff members with the correct gym_id
       const { data, error } = await supabase
         .from('users')
-        .select('*')
-        .eq('role', 'staff')  // Filter by staff role
-        .eq('gym_id', profile.gym_id)  // Filter by the admin's gym_id
+        .select('id, first_name, last_name, email, role, gym_id, created_at, hourly_rate')
+        .eq('role', 'staff')
+        .eq('gym_id', profile.gym_id)
         .order('last_name');
       
       if (error) {
@@ -84,16 +68,7 @@ export function StaffList() {
       }
       
       console.log("Fetched staff data:", data);
-      return (data || []).map(item => ({
-        id: item.id,
-        first_name: item.first_name,
-        last_name: item.last_name,
-        email: item.email,
-        role: item.role,
-        gym_id: item.gym_id,
-        created_at: item.created_at,
-        hourly_rate: (item as any).hourly_rate || 0
-      })) as User[];
+      return data || [];
     },
     enabled: !!profile?.gym_id,
   });
@@ -137,16 +112,6 @@ export function StaffList() {
     },
   });
 
-  // Function to check RLS policies on the users table
-  const handleCheckRLS = async () => {
-    if (profile?.gym_id) {
-      await checkRLSPolicy(supabase, 'users');
-      toast({
-        title: 'RLS Check Complete',
-        description: 'Check the console for RLS policy test results.',
-      });
-    }
-  };
 
   const handleEditWage = (member: User) => {
     setEditingStaff(member);
@@ -172,45 +137,8 @@ export function StaffList() {
 
   return (
     <div className="space-y-4">
-      {debugMode && (
-        <div className="mb-4 p-4 border rounded-md bg-muted">
-          <div className="flex flex-col gap-2">
-            <div>
-              <p className="text-sm font-medium mb-2">Debugging Tools</p>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleCheckRLS}
-                className="mr-2"
-              >
-                Check RLS Policies
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={() => refetch()}
-              >
-                Refetch Data
-              </Button>
-            </div>
-            <div className="text-xs text-muted-foreground mt-2">
-              <p>Admin ID: {profile?.id}</p>
-              <p>Gym ID: {profile?.gym_id}</p>
-              <p>Role: {profile?.role}</p>
-            </div>
-          </div>
-        </div>
-      )}
-      
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-lg font-medium">Staff Directory</h3>
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={() => setDebugMode(!debugMode)}
-        >
-          {debugMode ? "Hide Debug" : "Debug"}
-        </Button>
       </div>
 
       <div className="rounded-md border">
