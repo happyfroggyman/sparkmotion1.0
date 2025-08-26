@@ -134,6 +134,9 @@ const Index = () => {
             <h2 className="text-3xl md:text-4xl font-bold text-white font-inter italic">
               Intelligent Gym Management
             </h2>
+            <p className="text-lg text-slate-300 font-medium">
+              (Beta)
+            </p>
             <div className="pt-8">
               <Button 
                 size="lg" 
