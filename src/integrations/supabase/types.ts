@@ -326,6 +326,13 @@ export type Database = {
             foreignKeyName: "fk_classes_instructor_id"
             columns: ["instructor"]
             isOneToOne: false
+            referencedRelation: "gym_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_classes_instructor_id"
+            columns: ["instructor"]
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -614,6 +621,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "fk_group_members_user"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "gym_members"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "fk_group_members_user"
             columns: ["user_id"]
@@ -1568,6 +1582,13 @@ export type Database = {
             foreignKeyName: "staff_reviews_staff_id_fkey"
             columns: ["staff_id"]
             isOneToOne: false
+            referencedRelation: "gym_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_reviews_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -1972,7 +1993,47 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      gym_members: {
+        Row: {
+          created_at: string | null
+          email: string | null
+          first_name: string | null
+          gym_id: string | null
+          hourly_rate: number | null
+          id: string | null
+          last_name: string | null
+          role: Database["public"]["Enums"]["user_role"] | null
+        }
+        Insert: {
+          created_at?: string | null
+          email?: string | null
+          first_name?: string | null
+          gym_id?: string | null
+          hourly_rate?: number | null
+          id?: string | null
+          last_name?: string | null
+          role?: Database["public"]["Enums"]["user_role"] | null
+        }
+        Update: {
+          created_at?: string | null
+          email?: string | null
+          first_name?: string | null
+          gym_id?: string | null
+          hourly_rate?: number | null
+          id?: string | null
+          last_name?: string | null
+          role?: Database["public"]["Enums"]["user_role"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "users_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       delete_event_registration: {
@@ -2018,6 +2079,19 @@ export type Database = {
           name: string
           parent_signup_code: string
           signup_code: string
+        }[]
+      }
+      get_gym_members: {
+        Args: { gym_id_param: string }
+        Returns: {
+          created_at: string
+          email: string
+          first_name: string
+          gym_id: string
+          hourly_rate: number
+          id: string
+          last_name: string
+          role: Database["public"]["Enums"]["user_role"]
         }[]
       }
       get_public_gym_list: {
@@ -2076,6 +2150,10 @@ export type Database = {
       }
       user_is_admin: {
         Args: { user_id: string }
+        Returns: boolean
+      }
+      users_in_same_gym: {
+        Args: { user1_id: string; user2_id: string }
         Returns: boolean
       }
     }
