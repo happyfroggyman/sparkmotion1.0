@@ -57,13 +57,14 @@ const defaultWidgetIds = [
 ];
 
 const Dashboard = () => {
-  const { profile } = useAuth();
+  const { profile, loading: authLoading, gymData } = useAuth();
   const { toast } = useToast();
   const { subscriptionInfo, loading: subscriptionLoading } = useSubscriptionInfo();
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
   
   // Grid layout configuration constants
   const rowHeight = 100;
@@ -198,10 +199,32 @@ const Dashboard = () => {
     return adjustedWidgets;
   };
 
+  // Check for profile errors and gym_id availability
+  useEffect(() => {
+    if (!authLoading && profile) {
+      if (!profile.gym_id) {
+        const errorMsg = 'No gym ID found for current user. Please contact support.';
+        console.error(errorMsg, 'Profile:', profile);
+        setProfileError(errorMsg);
+        toast({
+          variant: 'destructive',
+          title: 'Profile Error',
+          description: errorMsg,
+        });
+      } else {
+        setProfileError(null);
+      }
+    }
+  }, [profile, authLoading, toast]);
+
   // Fetch widget configuration from Supabase
   useEffect(() => {
     const fetchConfig = async () => {
-      if (!profile?.id) return;
+      // Wait for auth to finish loading and ensure we have profile with gym_id
+      if (authLoading || !profile?.id || !profile?.gym_id) {
+        console.log('Waiting for auth/profile data...', { authLoading, profileId: profile?.id, gymId: profile?.gym_id });
+        return;
+      }
       
       try {
         const { data, error } = await supabase
@@ -288,7 +311,7 @@ const Dashboard = () => {
     };
     
     fetchConfig();
-  }, [profile?.id]);
+  }, [profile?.id, profile?.gym_id, authLoading]);
 
   // Save widget configuration to Supabase
   const saveConfig = async () => {
@@ -489,6 +512,51 @@ const Dashboard = () => {
       );
     });
   };
+
+  // Show loading spinner while auth is loading
+  if (authLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="flex items-center gap-2">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <span>Loading your dashboard...</span>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // Show error if profile has issues
+  if (profileError) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center space-y-4">
+            <div className="text-red-500 text-lg font-semibold">Profile Error</div>
+            <p className="text-muted-foreground">{profileError}</p>
+            <Button onClick={() => window.location.reload()}>
+              Refresh Page
+            </Button>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // Show loading if we don't have the required profile data yet
+  if (!profile?.id || !profile?.gym_id) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="flex items-center gap-2">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <span>Setting up your profile...</span>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout>

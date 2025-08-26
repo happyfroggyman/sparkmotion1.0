@@ -150,83 +150,37 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       isFetchingRef.current = true;
-      console.log('Adding initial delay before fetching user profile...');
-      await new Promise(resolve => setTimeout(resolve, 250));
+      console.log('Starting user profile fetch for user:', user.id);
+      
+      // First, try to get gym_id from user metadata
+      let gymId = user.user_metadata?.gym_id;
+      console.log('Initial gym_id from metadata:', gymId);
 
-      if (!user.user_metadata) {
-        console.error('No user metadata available for user:', user.id);
-        toast({
-          variant: 'destructive',
-          title: 'Profile Error',
-          description: 'No user metadata found. Please contact support.',
-        });
-      } else if (!user.user_metadata.gym_id) {
-        console.error('No gym_id found in user metadata for user:', user.id);
-        console.log('Available user metadata:', JSON.stringify(user.user_metadata));
-        
-        // Try to fix missing gym_id in metadata by fetching from users table
-        console.log('Attempting to fix user metadata with missing gym_id...');
+      if (!gymId) {
+        console.log('No gym_id in metadata, attempting to fix...');
         try {
           const { data: fixResult, error: fixError } = await supabase.functions.invoke('fix-user-metadata');
-          if (fixError) {
-            console.error('Error fixing user metadata:', fixError);
-            toast({
-              variant: 'destructive',
-              title: 'Profile Error', 
-              description: 'Failed to fix user metadata. Please try refreshing the page.',
-            });
-          } else if (fixResult?.success) {
+          if (!fixError && fixResult?.success) {
             console.log('Successfully fixed user metadata:', fixResult);
-            // Refresh the session to get updated metadata
             const { data: refreshedSession } = await supabase.auth.refreshSession();
-            if (refreshedSession.user?.user_metadata?.gym_id) {
-              console.log('Updated metadata now includes gym_id:', refreshedSession.user.user_metadata.gym_id);
-              const gymId = refreshedSession.user.user_metadata.gym_id;
-              const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
-              if (gymError) {
-                console.error('Failed to fetch gym data after metadata fix:', gymError);
-                setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
-                toast({
-                  variant: 'destructive',
-                  title: 'Gym Data Error',
-                  description: 'Failed to fetch gym information.',
-                });
-              } else if (gymData) {
-                console.log('Gym data fetched successfully after metadata fix:', gymData);
-                setGymData(gymData);
-                toast({
-                  title: 'Profile Updated',
-                  description: 'Successfully loaded gym information.',
-                });
-              }
-            }
+            gymId = refreshedSession.user?.user_metadata?.gym_id;
+            console.log('Updated gym_id after metadata fix:', gymId);
           }
         } catch (fixError) {
           console.error('Failed to fix user metadata:', fixError);
-          toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Failed to update user profile. Please try again.',
-          });
         }
-      } else {
-        const gymId = user.user_metadata.gym_id;
-        console.log(`Trying to fetch gym data directly using metadata gym_id: ${gymId}`);
-        
+      }
+
+      // If we have gym_id from metadata, fetch gym data first
+      if (gymId) {
+        console.log(`Fetching gym data for gym_id: ${gymId}`);
         const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
         if (gymError) {
-          console.error('Failed to fetch gym data from metadata after all retries:', gymError);
+          console.error('Failed to fetch gym data:', gymError);
           setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
-          console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
-          toast({
-            variant: 'destructive',
-            title: 'Gym Data Error', 
-            description: 'Failed to fetch gym data after all retries.',
-          });
         } else if (gymData) {
-          console.log('Gym data fetched successfully from metadata:', gymData);
+          console.log('Gym data fetched successfully:', gymData);
           setGymData(gymData);
-          console.log('Gym data state updated:', gymData);
         }
       }
 
@@ -297,7 +251,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
 
           console.log('User profile fetched successfully:', userData);
-          console.log('userData.gym_id type:', typeof userData.gym_id, 'value:', userData.gym_id);
+          
+          // Ensure gym_id is available - use from profile or fallback to metadata
+          const finalGymId = userData.gym_id || gymId;
           
           const newProfile = {
             id: userData.id,
@@ -305,50 +261,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             last_name: userData.last_name,
             role: userData.role,
             avatar_url: null,
-            gym_id: userData.gym_id
+            gym_id: finalGymId
           };
           
-          console.log('DEBUG: About to set profile with gym_id:', userData.gym_id, 'type:', typeof userData.gym_id);
-          console.log('DEBUG: Full newProfile object:', JSON.stringify(newProfile, null, 2));
-          
+          console.log('Setting profile with gym_id:', finalGymId);
           setProfile(newProfile);
-          console.log('Profile state updated:', newProfile);
-          
-          // Additional debug log after setting profile
-          setTimeout(() => {
-            console.log('DEBUG: Profile state after setState (async check):', JSON.stringify(newProfile, null, 2));
-          }, 100);
 
-          if (userData.gym_id && !gymData) {
-            console.log(`Fetching gym data for gym_id: ${userData.gym_id}`);
-            const { data: gymData, error: gymError } = await fetchGymDataWithRetry(userData.gym_id);
+          // If we have gym_id but no gym data yet, fetch it
+          if (finalGymId && !gymData) {
+            console.log(`Fetching gym data for gym_id: ${finalGymId}`);
+            const { data: fetchedGymData, error: gymError } = await fetchGymDataWithRetry(finalGymId);
             if (gymError) {
-              console.error('Failed to fetch gym data after all retries:', gymError);
-              setGymData({ id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
-              console.log('Set fallback gym data:', { id: userData.gym_id, name: 'Unknown Gym', code: 'N/A' });
-            } else if (gymData) {
-              console.log('Gym data fetched successfully:', gymData);
-              setGymData(gymData);
-              console.log('Gym data state updated:', gymData);
-            }
-          } else if (!gymData) {
-            console.log('No gym_id associated with user, checking user metadata...');
-            if (user.user_metadata?.gym_id) {
-              const gymId = user.user_metadata.gym_id;
-              console.log(`Falling back to user metadata gym_id: ${gymId}`);
-              
-              const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
-              if (gymError) {
-                console.error('Failed to fetch gym data from metadata after all retries:', gymError);
-                setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
-                console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
-              } else if (gymData) {
-                console.log('Gym data fetched successfully from metadata:', gymData);
-                setGymData(gymData);
-                console.log('Gym data state updated:', gymData);
-              }
-            } else {
-              console.error('No gym_id found in either user profile or user metadata');
+              console.error('Failed to fetch gym data:', gymError);
+              setGymData({ id: finalGymId, name: 'Unknown Gym', code: 'N/A' });
+            } else if (fetchedGymData) {
+              console.log('Gym data fetched successfully:', fetchedGymData);
+              setGymData(fetchedGymData);
             }
           }
          
@@ -358,44 +286,40 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
           if (attempt === retries) {
             console.error('All retries exhausted for user profile fetch, falling back to user metadata...');
+            const fallbackGymId = gymId || user.user_metadata?.gym_id;
+            
             if (user.user_metadata) {
-              setProfile({
+              const fallbackProfile = {
                 id: user.id,
                 first_name: user.user_metadata.first_name || 'Unknown',
                 last_name: user.user_metadata.last_name || 'User',
                 role: user.user_metadata.role || null,
                 avatar_url: null,
-                gym_id: user.user_metadata.gym_id
-              });
-              console.log('Set fallback profile from user metadata:', {
-                id: user.id,
-                first_name: user.user_metadata.first_name || 'Unknown',
-                last_name: user.user_metadata.last_name || 'User',
-                role: user.user_metadata.role || null,
-                avatar_url: null,
-                gym_id: user.user_metadata.gym_id
-              });
+                gym_id: fallbackGymId
+              };
+              
+              console.log('Setting fallback profile:', fallbackProfile);
+              setProfile(fallbackProfile);
+              
+              // Ensure gym data is available for fallback profile
+              if (fallbackGymId && !gymData) {
+                const { data: fallbackGymData, error: gymError } = await fetchGymDataWithRetry(fallbackGymId);
+                if (gymError) {
+                  console.error('Failed to fetch gym data for fallback:', gymError);
+                  setGymData({ id: fallbackGymId, name: 'Unknown Gym', code: 'N/A' });
+                } else if (fallbackGymData) {
+                  console.log('Gym data fetched for fallback:', fallbackGymData);
+                  setGymData(fallbackGymData);
+                }
+              }
             } else {
               console.error('No user metadata available for fallback');
               setProfile(null);
-            }
-            
-            if (user.user_metadata?.gym_id && !gymData) {
-              const gymId = user.user_metadata.gym_id;
-              console.log(`Final fallback to user metadata gym_id: ${gymId}`);
-              
-              const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
-              if (gymError) {
-                console.error('Failed to fetch gym data from metadata fallback after all retries:', gymError);
-                setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
-                console.log('Set fallback gym data:', { id: gymId, name: 'Unknown Gym', code: 'N/A' });
-              } else if (gymData) {
-                console.log('Gym data fetched successfully from metadata fallback:', gymData);
-                setGymData(gymData);
-                console.log('Gym data state updated:', gymData);
-              }
-            } else {
-              console.error('No gym_id found in user metadata for final fallback');
+              toast({
+                variant: 'destructive',
+                title: 'Profile Error',
+                description: 'Unable to load user profile. Please try refreshing the page.',
+              });
             }
             
             lastFetchedUserIdRef.current = user.id;
