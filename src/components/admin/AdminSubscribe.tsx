@@ -84,7 +84,7 @@ const AdminSubscribe = () => {
       }
 
       // Create trial subscription directly in Supabase
-      const trialEndDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const trialEndDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
       
       const subscriptionData = {
         user_id: userId,
@@ -110,7 +110,7 @@ const AdminSubscribe = () => {
       
       toast({
         title: 'Trial Started!',
-        description: 'Your 7-day free trial has been activated.',
+        description: 'Your 14-day free trial has been activated.',
       });
 
       // Redirect to dashboard after trial activation
@@ -226,7 +226,7 @@ const AdminSubscribe = () => {
               <CardHeader>
                 <CardTitle className="text-2xl">Beta Tester</CardTitle>
                 <div className="text-3xl font-bold">
-                  $0<span className="text-base font-normal text-muted-foreground">/week</span>
+                  $0<span className="text-base font-normal text-muted-foreground"> for 14 days</span>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
