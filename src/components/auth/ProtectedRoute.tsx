@@ -17,6 +17,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const [sessionConfirmed, setSessionConfirmed] = useState(false);
   const [subscriptionChecked, setSubscriptionChecked] = useState(false);
   const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
+  const [isTrialExpired, setIsTrialExpired] = useState(false);
   const [subscriptionInfo, setSubscriptionInfo] = useState<{
     status: string;
     plan: string;
@@ -56,7 +57,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const checkSubscription = useCallback(async (userId: string) => {
     if (!userId) {
       console.warn('ProtectedRoute: No userId provided for subscription check');
-      return false;
+      return { isActive: false, isTrialExpired: false };
     }
 
     try {
@@ -72,7 +73,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         // Handle expected "no rows" error gracefully
         if (error.code === 'PGRST116') {
           console.log('ProtectedRoute: No subscription found for user:', userId);
-          return false;
+          return { isActive: false, isTrialExpired: false };
         }
         
         console.error('ProtectedRoute: Subscription check error:', error);
@@ -81,17 +82,23 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
           description: "Failed to verify subscription.", 
           variant: "destructive" 
         });
-        return false;
+        return { isActive: false, isTrialExpired: false };
       }
 
-      const isActive = data?.status === 'active' || data?.status === 'trialing';
+      // Check if trial is expired
+      const isTrialExpired = data?.status === 'trialing' && data?.trial_end && new Date(data.trial_end) < new Date();
+      const isActive = (data?.status === 'active' || data?.status === 'trialing') && !isTrialExpired;
+      
       console.log('ProtectedRoute: Subscription check result:', { 
         subscription: data, 
         isActive,
+        isTrialExpired,
+        currentDate: new Date().toISOString(),
+        trialEnd: data?.trial_end,
         userId 
       });
       
-      if (isActive) {
+      if (data) {
         setSubscriptionInfo({
           status: data.status,
           plan: data.plan,
@@ -99,7 +106,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         });
       }
       
-      return isActive;
+      return { isActive, isTrialExpired };
     } catch (error) {
       console.error('ProtectedRoute: Unexpected error in subscription check:', error);
       toast({ 
@@ -107,7 +114,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         description: "Failed to verify subscription.", 
         variant: "destructive" 
       });
-      return false;
+      return { isActive: false, isTrialExpired: false };
     }
   }, [toast]);
 
@@ -119,14 +126,16 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       
       // Only check subscription for admin users
       if (userRole === 'admin') {
-        const hasActiveSubscription = await checkSubscription(user.id);
-        setHasActiveSubscription(hasActiveSubscription);
-        if (!hasActiveSubscription) {
+        const { isActive, isTrialExpired } = await checkSubscription(user.id);
+        setHasActiveSubscription(isActive);
+        setIsTrialExpired(isTrialExpired);
+        if (!isActive) {
           setSubscriptionInfo(null);
         }
       } else {
         // Non-admin users don't need subscription check
         setHasActiveSubscription(true);
+        setIsTrialExpired(false);
         setSubscriptionInfo(null);
       }
       
@@ -158,7 +167,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   }
 
   // Allow access to subscription page regardless of subscription status
-  if (location.pathname === '/admin/subscribe' || location.pathname === '/admin/success' || location.pathname === '/admin/cancel') {
+  if (location.pathname === '/admin/subscribe' || location.pathname === '/admin/success' || location.pathname === '/admin/cancel' || location.pathname === '/trial-expired') {
     console.log('ProtectedRoute: On subscription-related page, allowing access');
     return <Outlet />;
   }
@@ -203,8 +212,14 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     );
   }
 
+  // If admin user has expired trial, redirect to trial expired page
+  if (userRole === 'admin' && subscriptionChecked && isTrialExpired) {
+    console.log('ProtectedRoute: Admin user with expired trial, redirecting to /trial-expired');
+    return <Navigate to="/trial-expired" replace />;
+  }
+
   // If admin user doesn't have active or trialing subscription, redirect to subscribe page
-  if (userRole === 'admin' && subscriptionChecked && !hasActiveSubscription) {
+  if (userRole === 'admin' && subscriptionChecked && !hasActiveSubscription && !isTrialExpired) {
     console.log('ProtectedRoute: Admin user without active/trialing subscription, redirecting to /admin/subscribe');
     return <Navigate to="/admin/subscribe" replace />;
   }

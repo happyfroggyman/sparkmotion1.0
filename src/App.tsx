@@ -22,6 +22,7 @@ import AdminSubscribe from '@/components/admin/AdminSubscribe';
 import ConfirmCheckout from '@/components/admin/ConfirmCheckout';
 import SubscriptionSuccess from '@/pages/admin/SubscriptionSuccess';
 import SubscriptionCancel from '@/pages/admin/SubscriptionCancel';
+import TrialExpired from '@/pages/TrialExpired';
 import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
@@ -55,6 +56,7 @@ function App() {
             <Route path="/admin/confirm" element={<ConfirmCheckout />} />
             <Route path="/admin/success" element={<SubscriptionSuccess />} />
             <Route path="/admin/cancel" element={<SubscriptionCancel />} />
+            <Route path="/trial-expired" element={<TrialExpired />} />
             <Route path="/parent/auth" element={<ParentAuth />} />  
             <Route path="/staff/auth" element={<StaffAuth />} />
             
