@@ -16,6 +16,7 @@ interface SubscriptionInfo {
   plan?: string;
   current_period_end?: number;
   cancel_at_period_end?: boolean;
+  trial_end?: string;
 }
 
 export function SubscriptionManager() {
@@ -35,7 +36,7 @@ export function SubscriptionManager() {
     try {
       const { data, error } = await supabase
         .from('subscriptions')
-        .select('stripe_subscription_id, status, plan')
+        .select('stripe_subscription_id, status, plan, trial_end')
         .eq('gym_id', profile.gym_id)
         .eq('user_id', user?.id)
         .in('status', ['active', 'trialing'])
@@ -45,12 +46,13 @@ export function SubscriptionManager() {
         throw error;
       }
 
-      if (data?.stripe_subscription_id) {
+      if (data && (data.status === 'active' || data.status === 'trialing')) {
         setHasSubscription(true);
         setSubscriptionInfo({
           subscription_id: data.stripe_subscription_id,
           status: data.status,
           plan: data.plan || "SparkMotion Pro",
+          trial_end: data.trial_end,
         });
       } else {
         setHasSubscription(false);
@@ -170,132 +172,33 @@ export function SubscriptionManager() {
         <CardContent className="space-y-6">
           {hasSubscription && subscriptionInfo ? (
             <div className="space-y-4">
-              <Alert className="bg-green-50 border-green-200">
-                <CheckCircle className="h-4 w-4" />
-                <AlertTitle className="text-green-800">Subscription Active</AlertTitle>
-                <AlertDescription className="text-green-700">
-                  Your SparkMotion subscription is active and ready to use.
-                </AlertDescription>
-              </Alert>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <h4 className="font-medium">Current Plan</h4>
-                  <p className="text-lg font-semibold">{subscriptionInfo.plan}</p>
+              {subscriptionInfo.status === 'trialing' ? (
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <CheckCircle className="h-4 w-4 text-orange-600" />
+                    <h4 className="font-medium">Active Beta Trial</h4>
+                  </div>
+                  {subscriptionInfo.trial_end && (
+                    <p className="text-sm text-muted-foreground">
+                      Trial ends: {new Date(subscriptionInfo.trial_end).toLocaleDateString()}
+                    </p>
+                  )}
                 </div>
-                
-                <div className="space-y-2">
-                  <h4 className="font-medium">Status</h4>
-                  {getStatusBadge(subscriptionInfo.status)}
-                </div>
-              </div>
-
-              {subscriptionInfo.current_period_end && (
-                <div className="space-y-2">
-                  <h4 className="font-medium">Next Billing Date</h4>
-                  <p className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4" />
-                    {formatDate(subscriptionInfo.current_period_end)}
+              ) : (
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                    <h4 className="font-medium">Premium Subscription Active</h4>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    You have full access to all features
                   </p>
                 </div>
               )}
-
-              {subscriptionInfo.cancel_at_period_end && (
-                <Alert className="bg-yellow-50 border-yellow-200">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertTitle className="text-yellow-800">Subscription Ending</AlertTitle>
-                  <AlertDescription className="text-yellow-700">
-                    Your subscription will end on {subscriptionInfo.current_period_end ? formatDate(subscriptionInfo.current_period_end) : 'the current period end'}.
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              <Separator />
-
-              <div className="flex gap-4">
-                <Button onClick={handleManageSubscription} variant="outline">
-                  Manage Subscription
-                </Button>
-                <Button onClick={checkSubscriptionStatus} variant="ghost">
-                  Refresh Status
-                </Button>
-              </div>
             </div>
           ) : (
-            <div className="space-y-6">
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>No Active Subscription</AlertTitle>
-                <AlertDescription>
-                  Subscribe to SparkMotion Pro to unlock premium features and manage your gym operations efficiently.
-                </AlertDescription>
-              </Alert>
-
-              <div className="space-y-4">
-                <h3 className="font-semibold text-lg">SparkMotion Pro Features</h3>
-                <ul className="space-y-2 text-sm">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    Unlimited student enrollment
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    Advanced reporting and analytics
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    Payment processing with Stripe Connect
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    Parent portal and communication tools
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    Inventory management and POS system
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    24/7 customer support
-                  </li>
-                </ul>
-              </div>
-
-              <Separator />
-
-              <div className="space-y-4">
-                <h3 className="font-semibold text-lg">Choose Your Plan</h3>
-                
-                <Card className="border-primary">
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle>SparkMotion Pro</CardTitle>
-                        <CardDescription>Perfect for growing gymnastics schools</CardDescription>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-2xl font-bold flex items-baseline">
-                          <DollarSign className="h-5 w-5" />
-                          29
-                          <span className="text-sm font-normal text-muted-foreground">/month</span>
-                        </div>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <Button 
-                      onClick={() => handleSubscribe('price_1234567890')} // Replace with actual price ID
-                      disabled={isLoading}
-                      className="w-full"
-                    >
-                      {isLoading ? "Setting up..." : "Start Free Trial"}
-                    </Button>
-                    <p className="text-xs text-muted-foreground mt-2 text-center">
-                      14-day free trial, then $29/month. Cancel anytime.
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
+            <div>
+              <p className="text-muted-foreground">No active subscription found</p>
             </div>
           )}
         </CardContent>
