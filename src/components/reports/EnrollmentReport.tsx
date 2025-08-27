@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { cn } from '@/lib/utils';
 import { MetricsCard } from "./enrollment/MetricsCard";
 import { DropRatesReport } from "./DropRatesReport";
+import { useToast } from "@/hooks/use-toast";
 
 // Default colors for the pie chart
 const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088fe', '#00c49f', '#ffbb28', '#ff6f61'];
@@ -54,6 +55,7 @@ interface EnrollmentTrend {
 
 export function EnrollmentReport() {
   const { profile, loading: authLoading } = useAuth();
+  const { toast } = useToast();
   const [totalActiveStudents, setTotalActiveStudents] = useState<number | null>(null);
   const [currentMonthActiveCount, setCurrentMonthActiveCount] = useState<number | null>(null);
   const [previousMonthActiveCount, setPreviousMonthActiveCount] = useState<number | null>(null);
@@ -80,36 +82,24 @@ export function EnrollmentReport() {
           .eq('gym_id', profile.gym_id)
           .order('name', { ascending: true });
 
-        if (classTypesError) {
-          console.error('Error fetching class types:', classTypesError);
-          return;
-        }
-
-        // If no class types exist yet, use default data
-        if (!classTypesData || classTypesData.length === 0) {
-          setClassDistribution([
-            { name: 'Yoga', value: 35, color: '#8884d8' },
-            { name: 'Cardio', value: 25, color: '#82ca9d' },
-            { name: 'Strength', value: 20, color: '#ffc658' },
-            { name: 'Dance', value: 15, color: '#ff8042' },
-            { name: 'Martial Arts', value: 5, color: '#0088fe' }
-          ]);
-          return;
-        }
-
         // Step 2: Get all classes for this gym
         const { data: classesData, error: classesError } = await supabase
           .from('classes')
           .select('id, class_type_id')
           .eq('gym_id', profile.gym_id);
 
-        if (classesError) {
-          console.error('Error fetching classes:', classesError);
-          return;
+        if (classTypesError || classesError) {
+          throw classTypesError || classesError;
         }
 
         // Calculate total number of classes
         const totalClasses = classesData?.length || 0;
+        
+        // If no class types or classes exist, set empty array
+        if (!classTypesData || classTypesData.length === 0 || totalClasses === 0) {
+          setClassDistribution([]);
+          return;
+        }
 
         // Count classes by class type
         const classCountsByType: Record<string, number> = {};
@@ -135,31 +125,25 @@ export function EnrollmentReport() {
           };
         });
 
-        // Filter out any class types with 0 classes if needed
+        // Filter out any class types with 0 classes
         const filteredDistribution = distributionData.filter(item => item.value > 0);
+        setClassDistribution(filteredDistribution);
 
-        // If we have data, update the state
-        if (filteredDistribution.length > 0) {
-          setClassDistribution(filteredDistribution);
-        } else {
-          // Use default data if no classes found
-          setClassDistribution([
-            { name: 'Yoga', value: 35, color: '#8884d8' },
-            { name: 'Cardio', value: 25, color: '#82ca9d' },
-            { name: 'Strength', value: 20, color: '#ffc658' },
-            { name: 'Dance', value: 15, color: '#ff8042' },
-            { name: 'Martial Arts', value: 5, color: '#0088fe' }
-          ]);
-        }
       } catch (error) {
         console.error('Error fetching class distribution:', error);
+        toast({ 
+          title: "Error", 
+          description: "Failed to load class distribution.", 
+          variant: "destructive" 
+        });
+        setClassDistribution([]);
       }
     };
 
     if (!authLoading && profile?.gym_id) {
       fetchClassDistribution();
     }
-  }, [authLoading, profile?.gym_id]);
+  }, [authLoading, profile?.gym_id, toast]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -517,30 +501,36 @@ export function EnrollmentReport() {
             <CardDescription>Distribution by class type</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={classDistribution}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                    label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {classDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => {
-                    // Check if value is a number before using toFixed
-                    return typeof value === 'number' ? `${value.toFixed(1)}%` : `${value}%`;
-                  }} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
+            {classDistribution.length === 0 ? (
+              <div className="h-64 flex items-center justify-center">
+                <p className="text-center text-muted-foreground">No class data available.</p>
+              </div>
+            ) : (
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={classDistribution}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {classDistribution.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => {
+                      // Check if value is a number before using toFixed
+                      return typeof value === 'number' ? `${value.toFixed(1)}%` : `${value}%`;
+                    }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
