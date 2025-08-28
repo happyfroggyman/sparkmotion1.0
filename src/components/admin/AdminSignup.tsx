@@ -429,7 +429,7 @@ const AdminSignup = () => {
       {/* Footer */}
       <footer className="border-t py-6">
         <div className="container mx-auto text-center text-sm text-muted-foreground">
-          © 2023 SparkMotion. All rights reserved.
+          © 2025 SparkMotion. All rights reserved.
         </div>
       </footer>
     </div>
