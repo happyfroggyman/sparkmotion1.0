@@ -168,6 +168,7 @@ serve(async (req) => {
               class_id,
               gym_id,
               start_date: new Date().toISOString().split('T')[0], // Today's date
+              active: true
             });
 
           if (enrollmentError) {
@@ -224,6 +225,7 @@ serve(async (req) => {
                   class_id: classId,
                   gym_id: gymId,
                   start_date: new Date().toISOString().split('T')[0], // Today's date
+                  active: true
                 });
 
               if (enrollmentError) {

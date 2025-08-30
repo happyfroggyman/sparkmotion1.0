@@ -47,6 +47,21 @@ const CheckoutPage = () => {
       });
     }
     
+    // Check for successful payment
+    if (searchParams.get('success') === 'true') {
+      // Clear cart after successful payment
+      clearCart();
+      toast({
+        title: "Payment Successful!",
+        description: "Your payment has been processed and enrollment is complete. Redirecting to parent portal...",
+      });
+      
+      // Redirect to parent portal after short delay
+      setTimeout(() => {
+        navigate('/parent-portal');
+      }, 3000);
+    }
+    
     // Use items from CartContext if available, otherwise use from location state
     if (items.length > 0) {
       setCartItems(items);
@@ -55,7 +70,7 @@ const CheckoutPage = () => {
     } else {
       setCartItems([]);
     }
-  }, [items, location.state, searchParams, toast]);
+  }, [items, location.state, searchParams, toast, clearCart, navigate]);
 
   // Fetch the parent's children
   useEffect(() => {

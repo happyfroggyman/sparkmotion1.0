@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatTime, formatDate } from "@/utils/enrollment";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface Enrollment {
   id: string;
@@ -18,22 +19,16 @@ interface Enrollment {
 }
 
 export function EnrollmentManager() {
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [loading, setLoading] = useState(true);
   const { profile } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    if (profile?.id) {
-      fetchEnrollments();
-    }
-  }, [profile?.id]);
+  // Use React Query for better data management and automatic refetching
+  const { data: enrollments = [], isLoading: loading, error } = useQuery({
+    queryKey: ['enrollments', profile?.id],
+    queryFn: async () => {
+      if (!profile?.id) return [];
 
-  const fetchEnrollments = async () => {
-    if (!profile?.id) return;
-
-    setLoading(true);
-    try {
       // First, get all students associated with this parent
       const { data: students, error: studentError } = await supabase
         .from('students')
@@ -42,86 +37,89 @@ export function EnrollmentManager() {
         
       if (studentError) throw studentError;
       
-      if (students && students.length > 0) {
-        // Now get all enrollments for these students
-        const studentIds = students.map(student => student.id);
+      if (!students || students.length === 0) return [];
+
+      // Now get all enrollments for these students
+      const studentIds = students.map(student => student.id);
+      
+      const { data: enrollmentData, error: enrollmentError } = await supabase
+        .from('enrollments')
+        .select(`
+          id, 
+          start_date,
+          end_date,
+          student_id,
+          class_id,
+          active
+        `)
+        .in('student_id', studentIds)
+        .eq('active', true);
         
-        const { data: enrollmentData, error: enrollmentError } = await supabase
-          .from('enrollments')
-          .select(`
-            id, 
-            start_date,
-            end_date,
-            student_id,
-            class_id
-          `)
-          .in('student_id', studentIds);
-          
-        if (enrollmentError) throw enrollmentError;
+      if (enrollmentError) throw enrollmentError;
+      
+      if (!enrollmentData || enrollmentData.length === 0) return [];
+
+      // Fetch class details separately
+      const classIds = enrollmentData.map(enrollment => enrollment.class_id);
+      
+      const { data: classesData, error: classesError } = await supabase
+        .from('classes')
+        .select(`
+          id,
+          name,
+          day_of_week,
+          start_time,
+          end_time
+        `)
+        .in('id', classIds);
         
-        // Fetch class details separately
-        const classIds = enrollmentData.map(enrollment => enrollment.class_id);
+      if (classesError) throw classesError;
+      
+      // Create a map of class details for easy lookup
+      const classMap = {};
+      classesData.forEach(cls => {
+        classMap[cls.id] = cls;
+      });
+      
+      // Transform the data into the format we need
+      return enrollmentData.map(enrollment => {
+        // Find the student for this enrollment
+        const student = students.find(s => s.id === enrollment.student_id);
+        const studentName = student ? `${student.first_name} ${student.last_name}` : 'Unknown Student';
         
-        const { data: classesData, error: classesError } = await supabase
-          .from('classes')
-          .select(`
-            id,
-            name,
-            day_of_week,
-            start_time,
-            end_time
-          `)
-          .in('id', classIds);
-          
-        if (classesError) throw classesError;
+        // Find the class details
+        const classDetails = classMap[enrollment.class_id];
         
-        // Create a map of class details for easy lookup
-        const classMap = {};
-        classesData.forEach(cls => {
-          classMap[cls.id] = cls;
-        });
+        // Format the class schedule
+        const schedule = classDetails?.day_of_week ? 
+          `${classDetails.day_of_week}s, ${formatTime(classDetails.start_time)} - ${formatTime(classDetails.end_time)}` : 
+          'Schedule not available';
         
-        // Transform the data into the format we need
-        const formattedEnrollments = enrollmentData.map(enrollment => {
-          // Find the student for this enrollment
-          const student = students.find(s => s.id === enrollment.student_id);
-          const studentName = student ? `${student.first_name} ${student.last_name}` : 'Unknown Student';
-          
-          // Find the class details
-          const classDetails = classMap[enrollment.class_id];
-          
-          // Format the class schedule
-          const schedule = classDetails?.day_of_week ? 
-            `${classDetails.day_of_week}s, ${formatTime(classDetails.start_time)} - ${formatTime(classDetails.end_time)}` : 
-            'Schedule not available';
-          
-          return {
-            id: enrollment.id,
-            className: classDetails?.name || 'Unknown Class',
-            student: studentName,
-            schedule,
-            startDate: formatDate(enrollment.start_date),
-            endDate: enrollment.end_date ? formatDate(enrollment.end_date) : 'Ongoing',
-            status: isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive'
-          };
-        });
-        
-        setEnrollments(formattedEnrollments);
-      } else {
-        setEnrollments([]);
-      }
-    } catch (error: any) {
+        return {
+          id: enrollment.id,
+          className: classDetails?.name || 'Unknown Class',
+          student: studentName,
+          schedule,
+          startDate: formatDate(enrollment.start_date),
+          endDate: enrollment.end_date ? formatDate(enrollment.end_date) : 'Ongoing',
+          status: isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive'
+        };
+      });
+    },
+    enabled: !!profile?.id,
+    staleTime: 0, // Always refetch to ensure fresh data after payments
+  });
+
+  useEffect(() => {
+    if (error) {
       console.error('Error fetching enrollments:', error.message);
       toast({
         title: "Error",
         description: "Failed to fetch enrollments. Please try again.",
         variant: "destructive"
       });
-      setEnrollments([]);
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [error, toast]);
 
   // Helper function to check if enrollment is active based on end date
   const isEnrollmentActive = (endDate: string | null) => {
