@@ -265,7 +265,7 @@ const Index = () => {
         </div>
       </motion.section>
 
-      {/* Testimonial Section */}
+      {/* Coming Soon Section */}
       <motion.section 
         className="py-20 px-6 bg-slate-900"
         initial="hidden"
@@ -282,19 +282,23 @@ const Index = () => {
                 className="rounded-lg shadow-2xl w-full h-96 object-cover"
               />
             </motion.div>
-            <motion.div className="bg-gradient-to-br from-purple-600 to-blue-600 p-8 rounded-lg" variants={fadeInUp}>
-              <div className="flex space-x-1 mb-4">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="h-5 w-5 fill-yellow-400 text-yellow-400" />
-                ))}
-              </div>
-              <blockquote className="text-xl text-white mb-6">
-                "Spark Motion transformed our gym management, making class 
-                scheduling effortless and customer interactions seamless!"
-              </blockquote>
-              <div className="text-white">
-                <div className="font-semibold">Maria S.</div>
-              </div>
+            <motion.div className="bg-gradient-to-br from-purple-600 to-blue-600 p-8 rounded-lg text-center" variants={fadeInUp}>
+              <h3 className="text-3xl font-bold text-white mb-4">
+                Coming Soon
+              </h3>
+              <p className="text-xl text-white/90 mb-6">
+                Revolutionary gym management software designed specifically for gymnastics, cheer, and child activity centers.
+              </p>
+              <p className="text-lg text-white/80 mb-8">
+                Be among the first to experience the future of gym management. Join our early access program and help shape the platform.
+              </p>
+              <Button 
+                size="lg" 
+                onClick={handleGetStarted}
+                className="bg-white text-purple-600 hover:bg-slate-100 font-semibold px-8 py-3"
+              >
+                Join Early Access
+              </Button>
             </motion.div>
           </div>
         </div>
