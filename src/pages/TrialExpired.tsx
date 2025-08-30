@@ -2,10 +2,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { Clock, Mail } from "lucide-react";
+import { Clock, Mail, LogOut } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 
 const TrialExpired = () => {
   const { toast } = useToast();
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
 
   const handleContactSupport = () => {
     toast({ 
@@ -13,6 +19,28 @@ const TrialExpired = () => {
       description: "Please reach out to our support team to discuss your subscription options.", 
       variant: "default" 
     });
+  };
+
+  const handleLogout = async () => {
+    setLoading(true);
+    try {
+      await signOut();
+      toast({ 
+        title: "Success", 
+        description: "Logged out successfully.", 
+        variant: "default" 
+      });
+      navigate('/login');
+    } catch (error) {
+      console.error('Logout error:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to log out. Please try again.", 
+        variant: "destructive" 
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -49,6 +77,17 @@ const TrialExpired = () => {
                   size="lg"
                 >
                   Contact Support
+                </Button>
+                
+                <Button 
+                  onClick={handleLogout}
+                  variant="outline"
+                  className="w-full"
+                  size="lg"
+                  disabled={loading}
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  {loading ? "Logging out..." : "Log Out"}
                 </Button>
                 
                 <p className="text-xs text-muted-foreground">
