@@ -329,10 +329,10 @@ const Index = () => {
             </div>
             
             <div>
-              <p className="text-slate-400 text-sm mb-4">
+              <p className="text-slate-400 text-lg mb-4">
                 Contact us for more information
               </p>
-              <p className="text-slate-300 text-sm">
+              <p className="text-slate-300 text-lg">
                 support@sparkmotion.io
               </p>
             </div>
