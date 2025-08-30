@@ -92,25 +92,28 @@ export default function StaffPortal() {
               title="Time Clock"
               icon={<ClockIcon className="h-6 w-6" />}
               description="Clock in/out and view time records"
-              href="#time-clock"
+              onClick={() => setSearchParams({ tab: 'time-clock' })}
             />
             <QuickAccessCard 
               title="Attendance"
               icon={<CheckSquare className="h-6 w-6" />}
               description="Track student attendance"
-              href="#attendance"
+              onClick={() => setSearchParams({ tab: 'attendance' })}
             />
             <QuickAccessCard 
               title="Skill Tracking"
               icon={<Award className="h-6 w-6" />}
               description="Evaluate student skills"
-              href="#skill-tracking"
+              onClick={() => setSearchParams({ tab: 'skills' })}
             />
             <QuickAccessCard 
               title="Student Search"
               icon={<Search className="h-6 w-6" />}
               description="Find students and classes"
-              href="#search"
+              onClick={() => {
+                const searchSection = document.getElementById('search');
+                searchSection?.scrollIntoView({ behavior: 'smooth' });
+              }}
             />
           </div>
           
@@ -151,14 +154,14 @@ export default function StaffPortal() {
   );
 }
 
-function QuickAccessCard({ title, icon, description, href }: { 
+function QuickAccessCard({ title, icon, description, onClick }: { 
   title: string; 
   icon: React.ReactNode; 
   description: string;
-  href: string;
+  onClick: () => void;
 }) {
   return (
-    <a href={href}>
+    <div onClick={onClick}>
       <Card className="hover:bg-accent transition-colors cursor-pointer h-full">
         <CardContent className="p-4 flex flex-col justify-between h-full">
           <div className="flex items-center gap-3 mb-2">
@@ -168,6 +171,6 @@ function QuickAccessCard({ title, icon, description, href }: {
           <p className="text-sm text-muted-foreground">{description}</p>
         </CardContent>
       </Card>
-    </a>
+    </div>
   );
 }
