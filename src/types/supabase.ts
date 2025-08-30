@@ -1,3 +1,4 @@
+// ZNE - 08/30/2025
 export type UserRole = 'admin' | 'staff' | 'parent';
 
 export interface Gym {
