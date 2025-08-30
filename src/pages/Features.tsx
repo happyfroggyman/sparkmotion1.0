@@ -207,21 +207,13 @@ const Features = () => {
             Join hundreds of gyms already using SparkMotion to streamline operations 
             and deliver exceptional experiences to their members.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex justify-center">
             <Button 
               size="lg" 
               onClick={() => navigate('/admin/signup')}
               className="text-lg font-medium bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white px-8 py-4 rounded-full"
             >
               Start Free Trial
-            </Button>
-            <Button 
-              size="lg" 
-              variant="outline"
-              onClick={() => navigate('/auth')}
-              className="text-lg font-medium border-2 border-purple-500 text-purple-400 hover:bg-purple-500 hover:text-white px-8 py-4 rounded-full"
-            >
-              View Demo
             </Button>
           </div>
         </div>
