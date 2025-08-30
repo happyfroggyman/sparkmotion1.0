@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
-import { Users, Target, Shield, MessageCircle, Calendar, BarChart3, Crown, Mail, Phone, MapPin } from 'lucide-react';
+import { Users, Target, Shield, MessageCircle, Calendar, BarChart3, Crown, Mail } from 'lucide-react';
 
 export default function About() {
   const navigate = useNavigate();
@@ -35,17 +35,7 @@ export default function About() {
     {
       icon: <Mail className="h-5 w-5 text-primary" />,
       label: "Email",
-      value: "info@sparkmotion.com"
-    },
-    {
-      icon: <Phone className="h-5 w-5 text-primary" />,
-      label: "Phone",
-      value: "(555) 123-4567"
-    },
-    {
-      icon: <MapPin className="h-5 w-5 text-primary" />,
-      label: "Address",
-      value: "123 Innovation Drive, Tech Valley, CA 94000"
+      value: "support@sparkmotion.io"
     }
   ];
 
