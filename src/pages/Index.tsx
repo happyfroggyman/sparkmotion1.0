@@ -330,18 +330,14 @@ const Index = () => {
             
             <div>
               <p className="text-slate-400 text-sm mb-4">
-                Get our latest gym management news:
+                Ready to transform your gym?
               </p>
-              <div className="flex">
-                <input 
-                  type="email" 
-                  placeholder="Enter your email" 
-                  className="bg-slate-700 border border-slate-600 px-3 py-2 rounded-l text-white text-sm flex-1"
-                />
-                <Button className="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-r text-sm">
-                  Subscribe
-                </Button>
-              </div>
+              <Button 
+                onClick={handleGetStarted}
+                className="bg-purple-600 hover:bg-purple-700 px-6 py-2 rounded text-sm w-full"
+              >
+                Join Early Access
+              </Button>
             </div>
           </div>
           
