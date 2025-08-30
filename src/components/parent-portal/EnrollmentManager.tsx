@@ -108,6 +108,8 @@ export function EnrollmentManager() {
     },
     enabled: !!profile?.id,
     staleTime: 0, // Always refetch to ensure fresh data after payments
+    refetchOnWindowFocus: true, // Refetch when tab becomes active
+    refetchOnMount: true, // Always refetch when component mounts
   });
 
   useEffect(() => {
