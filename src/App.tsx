@@ -28,6 +28,7 @@ import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
 import Index from '@/pages/Index';
 import Features from '@/pages/Features';
+import About from '@/pages/About';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { CartProvider } from '@/contexts/CartContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
@@ -47,6 +48,7 @@ function App() {
             {/* Public routes */}
             <Route path="/" element={<Index />} />
             <Route path="/features" element={<Features />} />
+            <Route path="/about" element={<About />} />
             <Route path="/auth" element={<AuthSelection />} />
             <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
             <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />
