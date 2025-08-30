@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, CheckCircle, Twitter, Facebook, Instagram, Star, Menu } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -352,8 +352,8 @@ const Index = () => {
             </div>
             <div className="flex gap-6 text-sm text-slate-400">
               <a href="#" className="hover:text-white">Privacy Policy</a>
-              <a href="#" className="hover:text-white">Terms of Service</a>
-              <a href="#" className="hover:text-white">Contact Us</a>
+              <Link to="/terms-of-service" className="hover:text-white">Terms of Service</Link>
+              <Link to="/contact" className="hover:text-white">Contact Us</Link>
             </div>
           </div>
           
