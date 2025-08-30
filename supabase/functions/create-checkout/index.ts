@@ -146,7 +146,7 @@ serve(async (req) => {
       customer_email: customerId ? undefined : user.email,
       line_items: lineItems,
       mode: "payment",
-      success_url: `${req.headers.get("origin")}/parent-portal?success=true`,
+      success_url: `${req.headers.get("origin")}/parent-portal?success=true&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${req.headers.get("origin")}/checkout?canceled=true`,
       metadata: {
         user_id: user.id,

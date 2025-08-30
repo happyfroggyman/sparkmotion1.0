@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCart, CartItem } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface Student {
   id: string;
@@ -23,6 +24,7 @@ const CheckoutPage = () => {
   const [searchParams] = useSearchParams();
   const { profile } = useAuth();
   const { items, clearCart } = useCart();
+  const queryClient = useQueryClient();
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentCanceled, setPaymentCanceled] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
@@ -48,18 +50,18 @@ const CheckoutPage = () => {
     }
     
     // Check for successful payment
-    if (searchParams.get('success') === 'true') {
-      // Clear cart after successful payment
-      clearCart();
+    const isSuccess = searchParams.get('success') === 'true';
+    const sessionId = searchParams.get('session_id');
+    
+    if (isSuccess && sessionId) {
+      handlePaymentSuccess();
+    } else if (isSuccess && !sessionId) {
+      console.error('Payment success detected but no session ID found');
       toast({
-        title: "Payment Successful!",
-        description: "Your payment has been processed and enrollment is complete. Redirecting to parent portal...",
+        title: "Payment Successful",
+        description: "Payment completed but enrollment status unclear. Please check your enrollments.",
+        variant: "default"
       });
-      
-      // Redirect to parent portal after short delay
-      setTimeout(() => {
-        navigate('/parent-portal');
-      }, 3000);
     }
     
     // Use items from CartContext if available, otherwise use from location state
@@ -106,6 +108,68 @@ const CheckoutPage = () => {
   useEffect(() => {
     console.log("Current cart items:", cartItems);
   }, [cartItems]);
+
+  const handlePaymentSuccess = async () => {
+    console.log('Payment success detected, processing enrollment...');
+    
+    try {
+      const sessionId = searchParams.get('session_id');
+      if (!sessionId) {
+        throw new Error('No session ID found');
+      }
+
+      console.log('Processing successful payment for session:', sessionId);
+
+      // Verify the payment and process pending enrollments
+      const { data, error } = await supabase.functions.invoke('verify-payment', {
+        body: { 
+          type: 'checkout.session.completed',
+          data: { 
+            object: { 
+              id: sessionId,
+              payment_status: 'paid'
+            } 
+          } 
+        }
+      });
+
+      if (error) {
+        console.error('Enrollment processing failed:', error);
+        throw error;
+      }
+
+      console.log('Enrollment processing successful:', data);
+
+      // Invalidate enrollment cache to refresh the UI
+      queryClient.invalidateQueries({ queryKey: ['enrollments'] });
+      
+      // Clear cart after successful payment and enrollment
+      clearCart();
+      
+      toast({
+        title: "Payment & Enrollment Successful!",
+        description: "Your payment has been processed and enrollment is complete. Redirecting to parent portal...",
+      });
+      
+      // Redirect to parent portal after short delay
+      setTimeout(() => {
+        navigate('/parent-portal');
+      }, 3000);
+
+    } catch (error: any) {
+      console.error('Error processing enrollment after payment:', error);
+      toast({
+        title: "Payment Successful, Enrollment Issue",
+        description: "Your payment was processed but there was an issue with enrollment. Please contact support.",
+        variant: "destructive"
+      });
+      
+      // Still redirect but with different message
+      setTimeout(() => {
+        navigate('/parent-portal');
+      }, 5000);
+    }
+  };
 
   const totalAmount = cartItems.reduce((sum, item) => sum + (item.price || 0), 0);
 
