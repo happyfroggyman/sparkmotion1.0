@@ -1,3 +1,4 @@
+// ZNE - 08/30/2025
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,11 +67,45 @@ export function PaymentManager() {
     enabled: !!user?.id,
   });
 
-  // Mock upcoming payments data
-  const upcomingPayments = [
-    { id: '1', description: 'Monthly Tuition - January', amount: 15000, dueDate: '2025-01-15' },
-    { id: '2', description: 'Competition Entry Fee', amount: 5000, dueDate: '2025-01-20' },
-  ];
+  // Fetch upcoming payments for parent's children
+  const { data: upcomingPayments = [], isLoading: loadingUpcomingPayments, error: upcomingPaymentsError } = useQuery({
+    queryKey: ['upcomingPayments', user?.id, profile?.gym_id],
+    queryFn: async () => {
+      if (!user?.id || !profile?.gym_id) return [];
+      
+      // First get all students for this parent
+      const { data: students, error: studentsError } = await supabase
+        .from('students')
+        .select('id')
+        .eq('parent_id', user.id)
+        .eq('gym_id', profile.gym_id);
+      
+      if (studentsError) throw studentsError;
+      if (!students || students.length === 0) return [];
+      
+      const studentIds = students.map(student => student.id);
+      const today = new Date().toISOString().split('T')[0];
+      
+      // Get upcoming payments for these students
+      const { data: payments, error: paymentsError } = await supabase
+        .from('payments')
+        .select('id, description, amount, due_date')
+        .in('student_id', studentIds)
+        .gte('due_date', today)
+        .eq('paid', false)
+        .order('due_date', { ascending: true });
+      
+      if (paymentsError) throw paymentsError;
+      
+      return (payments || []).map(payment => ({
+        id: payment.id,
+        description: payment.description || 'Payment',
+        amount: Math.round(payment.amount * 100), // Convert to cents for formatCurrency
+        dueDate: payment.due_date.split('T')[0] // Extract date part
+      }));
+    },
+    enabled: !!user?.id && !!profile?.gym_id,
+  });
 
   const validateAmount = (value: string): boolean => {
     const num = parseFloat(value);
@@ -222,7 +257,11 @@ export function PaymentManager() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {upcomingPayments.length > 0 ? (
+                {loadingUpcomingPayments ? (
+                  <p className="text-center py-4 text-muted-foreground">Loading upcoming payments...</p>
+                ) : upcomingPaymentsError ? (
+                  <p className="text-center py-4 text-red-500">Failed to load upcoming payments</p>
+                ) : upcomingPayments.length > 0 ? (
                   <div className="space-y-3">
                     {upcomingPayments.map((payment) => (
                       <div key={payment.id} className="flex justify-between items-center p-3 border rounded-lg">
