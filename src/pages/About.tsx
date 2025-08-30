@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
-import { Users, Target, Shield, MessageCircle, Calendar, BarChart3, Crown, Mail } from 'lucide-react';
+import { Users, Target, Shield, MessageCircle, Calendar, BarChart3, Crown, Mail, ArrowLeft } from 'lucide-react';
 
 export default function About() {
   const navigate = useNavigate();
@@ -45,6 +45,18 @@ export default function About() {
         <title>About SparkMotion | Comprehensive Gym Management Software</title>
         <meta name="description" content="Learn about SparkMotion's mission to empower gymnastics gym owners with streamlined management solutions, real-time communication, and advanced analytics." />
       </Helmet>
+
+      {/* Back Button */}
+      <div className="container mx-auto px-4 pt-6">
+        <Button 
+          variant="ghost" 
+          onClick={() => navigate('/')}
+          className="flex items-center space-x-2 text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Home</span>
+        </Button>
+      </div>
 
       {/* Hero Section */}
       <section className="relative py-20 px-4">
