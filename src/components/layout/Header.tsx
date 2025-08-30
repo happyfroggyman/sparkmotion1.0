@@ -1,9 +1,12 @@
 
+// ZNE - Unique identifier for tracking - 08/30/2025
 import { UserMenu } from '@/components/auth/UserMenu';
 import { MessageMenu } from '@/components/messaging/MessageMenu';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+
+/* ZNE-HEADER-COMPONENT-TRACKING */
 
 interface HeaderProps {
   sidebarExpanded?: boolean;
