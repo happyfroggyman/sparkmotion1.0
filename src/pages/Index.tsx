@@ -50,7 +50,7 @@ const Index = () => {
           <div className="flex items-center space-x-6">
             <nav className="hidden md:flex space-x-6">
               <button onClick={() => navigate('/features')} className="text-slate-300 hover:text-white transition-colors">Features</button>
-              <a href="#about" className="text-slate-300 hover:text-white transition-colors">About</a>
+              <button onClick={() => navigate('/about')} className="text-slate-300 hover:text-white transition-colors">About</button>
               <a href="#contact" className="text-slate-300 hover:text-white transition-colors">Contact</a>
             </nav>
             
@@ -71,10 +71,10 @@ const Index = () => {
                     Features
                   </span>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href="#about" className="text-slate-300 hover:text-white transition-colors cursor-pointer">
+                <DropdownMenuItem onClick={() => navigate('/about')}>
+                  <span className="text-slate-300 hover:text-white transition-colors cursor-pointer">
                     About
-                  </a>
+                  </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <a href="#contact" className="text-slate-300 hover:text-white transition-colors cursor-pointer">
