@@ -73,6 +73,7 @@ export function StaffTimeClock() {
   const [isFetchingLocation, setIsFetchingLocation] = useState(false);
   const [notes, setNotes] = useState('');
   const [currentWeekOffset, setCurrentWeekOffset] = useState(0);
+  const [currentTime, setCurrentTime] = useState(new Date());
   
   const { user, profile, gymData } = useAuth();
   const { toast } = useToast();
@@ -84,6 +85,15 @@ export function StaffTimeClock() {
     } else {
       setLocationEnabled(false);
     }
+  }, []);
+
+  // Live time updates - update currentTime every second
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 1000);
+    
+    return () => clearInterval(timer); // Cleanup on unmount
   }, []);
 
   // Function to fetch location asynchronously
@@ -501,7 +511,7 @@ export function StaffTimeClock() {
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center py-6">
             <div className="text-4xl font-bold mb-2">
-              {format(new Date(), 'h:mm a')}
+              {format(currentTime, 'h:mm a')}
             </div>
             <Badge 
               variant="outline" 
