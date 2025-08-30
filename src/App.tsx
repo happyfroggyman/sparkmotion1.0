@@ -32,6 +32,7 @@ import Features from '@/pages/Features';
 import About from '@/pages/About';
 import Contact from '@/pages/Contact';
 import TermsOfService from '@/pages/TermsOfService';
+import PrivacyPolicy from '@/pages/PrivacyPolicy';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { CartProvider } from '@/contexts/CartContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
@@ -54,6 +55,7 @@ function App() {
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/terms-of-service" element={<TermsOfService />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/auth" element={<AuthSelection />} />
             <Route path="/parent-signup/:gymCode" element={<ParentSignup />} />
             <Route path="/parent-signup-success" element={<ParentSignupSuccess />} />

@@ -352,7 +352,7 @@ const Index = () => {
               </a>
             </div>
             <div className="flex gap-6 text-sm text-slate-400">
-              <a href="#" className="hover:text-white">Privacy Policy</a>
+              <Link to="/privacy-policy" className="hover:text-white">Privacy Policy</Link>
               <Link to="/terms-of-service" className="hover:text-white">Terms of Service</Link>
               <Link to="/contact" className="hover:text-white">Contact Us</Link>
             </div>
