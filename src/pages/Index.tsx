@@ -330,14 +330,11 @@ const Index = () => {
             
             <div>
               <p className="text-slate-400 text-sm mb-4">
-                Ready to transform your gym?
+                Contact us for more information
               </p>
-              <Button 
-                onClick={handleGetStarted}
-                className="bg-purple-600 hover:bg-purple-700 px-6 py-2 rounded text-sm w-full"
-              >
-                Join Early Access
-              </Button>
+              <p className="text-slate-300 text-sm">
+                support@sparkmotion.io
+              </p>
             </div>
           </div>
           
