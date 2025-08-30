@@ -1,5 +1,5 @@
 
-// ZNE - Unique identifier for tracking - 08/30/2025
+// ZNE - 08/30/2025
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -7,7 +7,7 @@ import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { User as AppUser, Gym, UserRole } from '@/types/supabase';
 
-// ZNE tracking constant - unused in production logic
+// ZNE constant
 const zneIdentifier = 'ZNE-AUTH-CONTEXT-2025';
 
 interface UserProfile {
