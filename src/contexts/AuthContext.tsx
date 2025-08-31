@@ -263,6 +263,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Ensure gym_id is available - use from profile or fallback to metadata
           const finalGymId = userData.gym_id || gymId;
           
+          if (!finalGymId) {
+            console.error('Critical error: No gym_id found in profile or metadata', {
+              userData,
+              gymIdFromMetadata: gymId,
+              userMetadata: user.user_metadata
+            });
+            
+            toast({
+              variant: 'destructive',
+              title: 'Profile Error',
+              description: 'No gym ID found. Please contact support or try signing in again.',
+            });
+          }
+          
           const newProfile = {
             id: userData.id,
             first_name: userData.first_name,
@@ -690,55 +704,72 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
+    let isMounted = true;
+    
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        if (!isMounted) return;
+        
         console.log('Auth state changed:', event, session?.user?.id || 'No session');
         if (session?.user?.user_metadata) {
           console.log('User metadata in auth state change:', JSON.stringify(session.user.user_metadata));
         }
         
-        // Only update session on non-null sessions or SIGNED_OUT events
-        if (session) {
+        // Handle authenticated sessions
+        if (session?.user) {
+          hasAuthenticatedSession = true;
           setSession(session);
           setUser(session.user);
           hasSignedInRef.current = true;
-          hasAuthenticatedSession = true;
-        } else if (event === 'SIGNED_OUT') {
-          setSession(null);
-          setUser(null);
-          setProfile(null);
-          hasSignedInRef.current = false;
+          
+          // Keep loading true while we fetch profile data
+          if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+            setLoading(true);
+            
+            if (isSigningUp) {
+              console.log(`Signup in progress for user ${session.user.id}, delaying profile fetch.`);
+              return;
+            }
+            
+            if (lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
+              console.log('Fetching profile for authenticated user...');
+              await fetchUserProfile(session.user);
+            }
+            
+            // Only set loading to false after profile fetch is complete
+            if (isMounted) {
+              setLoading(false);
+            }
+          } else {
+            // For token refresh events, don't fetch profile again
+            console.log('Token refresh event, not fetching profile again');
+          }
+        } 
+        // Handle sign out
+        else if (event === 'SIGNED_OUT') {
           hasAuthenticatedSession = false;
-        } else if (event === 'INITIAL_SESSION' && !session && !hasSignedInRef.current && !hasAuthenticatedSession) {
-          // Only set null on INITIAL_SESSION if we haven't previously signed in and we don't have a global authenticated state
-          setSession(null);
-          setUser(null);
-          setProfile(null);
-        }
-
-        setLoading(false);
-
-        if (session?.user) {
-          if (isSigningUp) {
-            console.log(`Signup in progress for user ${session.user.id}, delaying profile fetch.`);
-            return;
+          hasSignedInRef.current = false;
+          
+          if (isMounted) {
+            setSession(null);
+            setUser(null);
+            setProfile(null);
+            setGymData(null);
+            setLoading(false);
           }
           
-          if (lastFetchedUserIdRef.current === session.user.id || isFetchingRef.current) {
-            console.log(`Profile already fetched or fetch in progress for user ${session.user.id}, skipping fetch.`);
-            return;
-          }
-
-          setTimeout(() => {
-            if (!isSigningUp) {
-              fetchUserProfile(session.user);
-            }
-          }, 0);
-        } else if (event === 'SIGNED_OUT') {
-          setProfile(null);
-          setGymData(null);
           lastFetchedUserIdRef.current = null;
           isFetchingRef.current = false;
+        } 
+        // Handle initial session check with no session
+        else if (event === 'INITIAL_SESSION' && !session) {
+          if (!hasAuthenticatedSession && isMounted) {
+            setSession(null);
+            setUser(null);
+            setProfile(null);
+            setGymData(null);
+            setLoading(false);
+          }
         }
       }
     );
@@ -747,41 +778,42 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       try {
         if (initialized) return;
         
+        console.log('Initializing auth...');
         const { data: { session } } = await supabase.auth.getSession();
         console.log('Initial session check:', session?.user?.id || 'No session');
+        
         if (session?.user?.user_metadata) {
           console.log('User metadata in initial session:', JSON.stringify(session.user.user_metadata));
         }
         
-        if (session) {
-          setSession(session);
-          setUser(session.user);
-          hasSignedInRef.current = true;
+        if (session?.user) {
+          console.log('Found existing session, will trigger auth state change');
           hasAuthenticatedSession = true;
-        }
-        
-        setLoading(false);
-        
-        if (session?.user && !isSigningUp && lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
-          setTimeout(() => {
-            if (!isSigningUp) {
-              fetchUserProfile(session.user);
-            }
-          }, 0);
+        } else {
+          console.log('No existing session found');
+          if (isMounted) {
+            setLoading(false);
+          }
         }
       } catch (error) {
         console.error('Error initializing auth:', error);
+        if (isMounted) {
+          setLoading(false);
+        }
       } finally {
-        setInitialized(true);
+        if (isMounted) {
+          setInitialized(true);
+        }
       }
     };
 
     initializeAuth();
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
     };
-  }, [isSigningUp]);
+  }, [isSigningUp, initialized]);
 
   return (
     <AuthContext.Provider

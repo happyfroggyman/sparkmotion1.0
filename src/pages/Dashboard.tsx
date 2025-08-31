@@ -221,9 +221,17 @@ const Dashboard = () => {
 
   // Check for profile errors and gym_id availability
   useEffect(() => {
+    // Only check for gym_id after auth is fully loaded and we have a profile
     if (!authLoading && profile) {
+      console.log('Dashboard checking profile:', { 
+        authLoading, 
+        profileId: profile.id, 
+        gymId: profile.gym_id,
+        role: profile.role 
+      });
+      
       if (!profile.gym_id) {
-        const errorMsg = 'No gym ID found for current user. Please contact support.';
+        const errorMsg = 'No gym ID found for current user. Please contact support or try refreshing the page.';
         console.error(errorMsg, 'Profile:', profile);
         setProfileError(errorMsg);
         toast({
@@ -232,8 +240,12 @@ const Dashboard = () => {
           description: errorMsg,
         });
       } else {
+        console.log('Profile validated successfully with gym_id:', profile.gym_id);
         setProfileError(null);
       }
+    } else if (!authLoading && !profile) {
+      console.log('Dashboard: No profile found after auth loading completed');
+      setProfileError('Profile not found. Please try signing in again.');
     }
   }, [profile, authLoading, toast]);
 
@@ -242,9 +254,20 @@ const Dashboard = () => {
     const fetchConfig = async () => {
       // Wait for auth to finish loading and ensure we have profile with gym_id
       if (authLoading || !profile?.id || !profile?.gym_id) {
-        console.log('Waiting for auth/profile data...', { authLoading, profileId: profile?.id, gymId: profile?.gym_id });
+        console.log('Dashboard fetchConfig waiting for auth/profile data...', { 
+          authLoading, 
+          profileId: profile?.id, 
+          gymId: profile?.gym_id 
+        });
+        
+        // Don't set loading to false yet if we're still waiting for profile data
+        if (!authLoading && profile?.id && !profile?.gym_id) {
+          console.warn('Profile loaded but missing gym_id, keeping loading state');
+        }
         return;
       }
+      
+      console.log('Dashboard fetchConfig proceeding with profile:', profile);
       
       try {
         const { data, error } = await supabase
