@@ -276,27 +276,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.log('Setting profile with gym_id:', finalGymId);
           setProfile(newProfile);
 
-          // Check if user is new and should see tutorial
-          if (userData.is_new_user && userData.role === 'admin') {
-            console.log('New admin user detected, checking tutorial eligibility');
-            setShowTutorial(true);
-            
-            // Mark user as no longer new after showing tutorial
-            try {
-              const { error: updateError } = await supabase
-                .from('users')
-                .update({ is_new_user: false })
-                .eq('id', userData.id);
-              
-              if (updateError) {
-                console.error('Error updating is_new_user flag:', updateError);
-              } else {
-                console.log('Successfully updated is_new_user flag to false');
-              }
-            } catch (error) {
-              console.error('Failed to update is_new_user flag:', error);
-            }
-          }
+          // Tutorial dialog disabled
+          // if (userData.is_new_user && userData.role === 'admin') {
+          //   console.log('New admin user detected, checking tutorial eligibility');
+          //   setShowTutorial(true);
+          //   
+          //   // Mark user as no longer new after showing tutorial
+          //   try {
+          //     const { error: updateError } = await supabase
+          //       .from('users')
+          //       .update({ is_new_user: false })
+          //       .eq('id', userData.id);
+          //     
+          //     if (updateError) {
+          //       console.error('Error updating is_new_user flag:', updateError);
+          //     } else {
+          //       console.log('Successfully updated is_new_user flag to false');
+          //     }
+          //   } catch (error) {
+          //     console.error('Failed to update is_new_user flag:', error);
+          //   }
+          // }
 
           // If we have gym_id but no gym data yet, fetch it
           if (finalGymId && !gymData) {
