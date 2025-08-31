@@ -1,10 +1,10 @@
-// ZNE - 08/30/2025
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Pencil, Save, Plus } from 'lucide-react';
 import { availableWidgets, WidgetDefinition } from '@/components/dashboard/WidgetTypes';
 import { AddWidgetDialog } from '@/components/dashboard/AddWidgetDialog';
@@ -58,7 +58,7 @@ const defaultWidgetIds = [
 ];
 
 const Dashboard = () => {
-  const { profile, loading: authLoading, gymData } = useAuth();
+  const { profile, loading: authLoading, gymData, showTutorial, setShowTutorial } = useAuth();
   const { toast } = useToast();
   const { subscriptionInfo, loading: subscriptionLoading } = useSubscriptionInfo();
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
@@ -66,6 +66,25 @@ const Dashboard = () => {
   const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
+  
+  // Tutorial functions
+  const startTutorial = () => {
+    setShowTutorial(false);
+    // Placeholder for tutorial route navigation
+    console.log('Tutorial would start here');
+    toast({
+      title: "Tutorial Starting",
+      description: "Tutorial functionality will be implemented soon!"
+    });
+  };
+
+  const skipTutorial = () => {
+    setShowTutorial(false);
+    toast({
+      title: "Tutorial Skipped",
+      description: "You can always access help from the support section."
+    });
+  };
   
   // Grid layout configuration constants
   const rowHeight = 100;
@@ -625,6 +644,37 @@ const Dashboard = () => {
         availableWidgets={availableWidgets}
         onAddWidget={addWidget}
       />
+      
+      {/* Tutorial Dialog */}
+      <Dialog open={showTutorial} onOpenChange={setShowTutorial}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-primary">
+              Welcome to SparkMotion! 🎯
+            </DialogTitle>
+            <DialogDescription className="space-y-2">
+              <div className="text-center py-2">
+                I'm your AI assistant Sparky. Since you're new, I can walk you through how to use SparkMotion.
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0">
+            <Button 
+              variant="outline" 
+              onClick={skipTutorial}
+              className="w-full sm:w-auto"
+            >
+              Skip
+            </Button>
+            <Button 
+              onClick={startTutorial}
+              className="w-full sm:w-auto"
+            >
+              Start Tutorial
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

@@ -1926,6 +1926,7 @@ export type Database = {
           gym_id: string | null
           hourly_rate: number | null
           id: string
+          is_new_user: boolean | null
           last_name: string
           notification_preferences: Json | null
           phone_number: string | null
@@ -1940,6 +1941,7 @@ export type Database = {
           gym_id?: string | null
           hourly_rate?: number | null
           id: string
+          is_new_user?: boolean | null
           last_name: string
           notification_preferences?: Json | null
           phone_number?: string | null
@@ -1954,6 +1956,7 @@ export type Database = {
           gym_id?: string | null
           hourly_rate?: number | null
           id?: string
+          is_new_user?: boolean | null
           last_name?: string
           notification_preferences?: Json | null
           phone_number?: string | null

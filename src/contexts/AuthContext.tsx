@@ -17,6 +17,7 @@ interface UserProfile {
   role: UserRole | null;
   avatar_url: string | null;
   gym_id?: string;
+  is_new_user?: boolean;
 }
 
 interface GymData {
@@ -32,6 +33,8 @@ interface AuthContextType {
   session: Session | null;
   gymData: GymData | null;
   loading: boolean;
+  showTutorial: boolean;
+  setShowTutorial: (show: boolean) => void;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signUp: (email: string, password: string, userData: { first_name: string; last_name: string; gymName?: string }) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
@@ -62,6 +65,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
   const [isSigningUp, setIsSigningUp] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   
@@ -197,7 +201,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           
           const fetchPromise = supabase
             .from('users')
-            .select('*')
+            .select('*, is_new_user')
             .eq('id', user.id)
             .maybeSingle();
 
@@ -265,11 +269,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             last_name: userData.last_name,
             role: userData.role,
             avatar_url: null,
-            gym_id: finalGymId
+            gym_id: finalGymId,
+            is_new_user: userData.is_new_user
           };
           
           console.log('Setting profile with gym_id:', finalGymId);
           setProfile(newProfile);
+
+          // Check if user is new and should see tutorial
+          if (userData.is_new_user && userData.role === 'admin') {
+            console.log('New admin user detected, checking tutorial eligibility');
+            setShowTutorial(true);
+            
+            // Mark user as no longer new after showing tutorial
+            try {
+              const { error: updateError } = await supabase
+                .from('users')
+                .update({ is_new_user: false })
+                .eq('id', userData.id);
+              
+              if (updateError) {
+                console.error('Error updating is_new_user flag:', updateError);
+              } else {
+                console.log('Successfully updated is_new_user flag to false');
+              }
+            } catch (error) {
+              console.error('Failed to update is_new_user flag:', error);
+            }
+          }
 
           // If we have gym_id but no gym data yet, fetch it
           if (finalGymId && !gymData) {
@@ -764,6 +791,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         session,
         gymData,
         loading,
+        showTutorial,
+        setShowTutorial,
         signIn,
         signUp,
         signOut,
