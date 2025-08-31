@@ -160,10 +160,41 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       isFetchingRef.current = true;
       console.log('Starting user profile fetch for user:', user.id);
       
-      // First, try to get gym_id from user metadata
+      // PRIORITY: First, try to get gym_id from user metadata and set profile immediately
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
 
+      // If we have metadata, set profile immediately to prevent dashboard errors
+      if (gymId && user.user_metadata) {
+        console.log('Setting profile immediately from user metadata to prevent loading errors');
+        const metadataProfile = {
+          id: user.id,
+          first_name: user.user_metadata.first_name || '',
+          last_name: user.user_metadata.last_name || '',
+          role: user.user_metadata.role || 'parent',
+          avatar_url: null,
+          gym_id: gymId,
+          is_new_user: false
+        };
+        
+        console.log('Initial profile set from metadata:', metadataProfile);
+        setProfile(metadataProfile);
+        
+        // Fetch gym data in parallel
+        console.log(`Fetching gym data for gym_id: ${gymId}`);
+        const gymPromise = fetchGymDataWithRetry(gymId);
+        gymPromise.then(({ data: gymData, error: gymError }) => {
+          if (gymError) {
+            console.error('Failed to fetch gym data:', gymError);
+            setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+          } else if (gymData) {
+            console.log('Gym data fetched successfully:', gymData);
+            setGymData(gymData);
+          }
+        });
+      }
+
+      // If no gym_id in metadata, try to fix it
       if (!gymId) {
         console.log('No gym_id in metadata, attempting to fix...');
         try {
@@ -179,25 +210,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
       }
 
-      // If we have gym_id from metadata, fetch gym data first
-      if (gymId) {
-        console.log(`Fetching gym data for gym_id: ${gymId}`);
-        const { data: gymData, error: gymError } = await fetchGymDataWithRetry(gymId);
-        if (gymError) {
-          console.error('Failed to fetch gym data:', gymError);
-          setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
-        } else if (gymData) {
-          console.log('Gym data fetched successfully:', gymData);
-          setGymData(gymData);
-        }
-      }
-
       console.log('Adding delay before fetching user profile to avoid rate limiting...');
       await new Promise(resolve => setTimeout(resolve, 250));
 
+      // Now try to enhance the profile with database data (with retries)
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
-          console.log(`Fetching user profile, attempt ${attempt} of ${retries} for user ID: ${user.id}`);
+          console.log(`Fetching user profile from database, attempt ${attempt} of ${retries} for user ID: ${user.id}`);
           
           const fetchPromise = supabase
             .from('users')
@@ -219,28 +238,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               details: userError.details
             });
             
-            // Handle infinite recursion error by using JWT metadata as fallback
+            // Handle infinite recursion error by keeping the metadata profile
             if (userError.code === '42P17') {
-              console.warn('Infinite recursion detected in RLS policy, using JWT metadata as fallback');
-              const jwtMetadata = user.user_metadata;
-              const newProfile = {
-                id: user.id,
-                first_name: jwtMetadata?.first_name || '',
-                last_name: jwtMetadata?.last_name || '',
-                role: jwtMetadata?.role || 'parent',
-                avatar_url: null,
-                gym_id: jwtMetadata?.gym_id || null
-              };
-              
-              console.log('Using JWT metadata for profile:', newProfile);
-              setProfile(newProfile);
-              
-              toast({
-                title: 'Profile Loaded',
-                description: 'Profile loaded using cached data. Please refresh if you experience issues.',
-              });
-              
-              return; // Exit function successfully with JWT fallback
+              console.warn('Infinite recursion detected in RLS policy, keeping metadata profile');
+              if (gymId) {
+                toast({
+                  title: 'Profile Loaded',
+                  description: 'Profile loaded using cached data. Please refresh if you experience issues.',
+                });
+                return; // Keep the metadata-based profile
+              }
             }
             
             if (userError.code === 'PGRST116' && attempt < retries) {
@@ -258,9 +265,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             continue;
           }
 
-          console.log('User profile fetched successfully:', userData);
+          console.log('User profile fetched successfully from database:', userData);
           
-          // Ensure gym_id is available - use from profile or fallback to metadata
+          // Merge database data with existing profile, keeping gym_id from metadata if database doesn't have it
           const finalGymId = userData.gym_id || gymId;
           
           if (!finalGymId) {
@@ -277,7 +284,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             });
           }
           
-          const newProfile = {
+          const enhancedProfile = {
             id: userData.id,
             first_name: userData.first_name,
             last_name: userData.last_name,
@@ -287,30 +294,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             is_new_user: userData.is_new_user
           };
           
-          console.log('Setting profile with gym_id:', finalGymId);
-          setProfile(newProfile);
-
-          // Tutorial dialog disabled
-          // if (userData.is_new_user && userData.role === 'admin') {
-          //   console.log('New admin user detected, checking tutorial eligibility');
-          //   setShowTutorial(true);
-          //   
-          //   // Mark user as no longer new after showing tutorial
-          //   try {
-          //     const { error: updateError } = await supabase
-          //       .from('users')
-          //       .update({ is_new_user: false })
-          //       .eq('id', userData.id);
-          //     
-          //     if (updateError) {
-          //       console.error('Error updating is_new_user flag:', updateError);
-          //     } else {
-          //       console.log('Successfully updated is_new_user flag to false');
-          //     }
-          //   } catch (error) {
-          //     console.error('Failed to update is_new_user flag:', error);
-          //   }
-          // }
+          console.log('Updating profile with database data:', enhancedProfile);
+          setProfile(enhancedProfile);
 
           // If we have gym_id but no gym data yet, fetch it
           if (finalGymId && !gymData) {
@@ -330,10 +315,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } catch (error) {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
           if (attempt === retries) {
-            console.error('All retries exhausted for user profile fetch, falling back to user metadata...');
-            const fallbackGymId = gymId || user.user_metadata?.gym_id;
+            console.error('All retries exhausted for user profile fetch, using metadata profile if available...');
             
-            if (user.user_metadata) {
+            // If we already have a profile from metadata, keep it
+            if (gymId && user.user_metadata) {
+              console.log('Keeping metadata-based profile after database fetch failed');
+              const fallbackGymId = gymId || user.user_metadata?.gym_id;
+              
               const fallbackProfile = {
                 id: user.id,
                 first_name: user.user_metadata.first_name || 'Unknown',
@@ -343,7 +331,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 gym_id: fallbackGymId
               };
               
-              console.log('Setting fallback profile:', fallbackProfile);
+              console.log('Confirming fallback profile:', fallbackProfile);
               setProfile(fallbackProfile);
               
               // Ensure gym data is available for fallback profile

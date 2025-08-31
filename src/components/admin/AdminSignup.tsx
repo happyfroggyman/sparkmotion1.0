@@ -197,27 +197,96 @@ const AdminSignup = () => {
       
       console.log("Calling edge function to create gym and handle user insertion...");
       
-      const { data: gymData, error: functionError } = await Promise.race([
-        freshSupabase.functions.invoke('create_gym_on_admin_signup', {
-          body: { 
-            user_id: authData.user.id, 
-            email: values.email,
-            first_name: values.first_name,
-            last_name: values.last_name,
-            gym_name: values.gym_name,
-            staff_signup_code: staffSignupCode,
-            parent_signup_code: parentSignupCode
-          },
-        }),
-        new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Create gym function timed out after 20 seconds")), 20000)
-        )
-      ]);
+      let gymData: any = null;
+      let functionError: any = null;
+      let gymCreated = false;
       
-      if (functionError || !gymData || !gymData.success) {
-        const errorMessage = functionError?.message || gymData?.error || "Failed to create gym";
-        console.error("Edge function error:", errorMessage);
-        throw new Error(errorMessage);
+      // Retry logic for edge function with exponential backoff
+      const maxRetries = 3;
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        console.log(`Gym creation attempt ${attempt}/${maxRetries}`);
+        
+        try {
+          const result = await Promise.race([
+            freshSupabase.functions.invoke('create_gym_on_admin_signup', {
+              body: { 
+                user_id: authData.user.id, 
+                email: values.email,
+                first_name: values.first_name,
+                last_name: values.last_name,
+                gym_name: values.gym_name,
+                staff_signup_code: staffSignupCode,
+                parent_signup_code: parentSignupCode
+              },
+            }),
+            new Promise<never>((_, reject) => 
+              setTimeout(() => reject(new Error(`Create gym function timed out after 20 seconds (attempt ${attempt})`)), 20000)
+            )
+          ]);
+          
+          gymData = result.data;
+          functionError = result.error;
+          
+          if (!functionError && gymData && gymData.success) {
+            gymCreated = true;
+            console.log(`Gym creation succeeded on attempt ${attempt}`);
+            break;
+          } else {
+            console.error(`Gym creation failed on attempt ${attempt}:`, functionError?.message || gymData?.error);
+            if (attempt < maxRetries) {
+              const delay = Math.pow(2, attempt) * 1000; // Exponential backoff: 2s, 4s, 8s
+              console.log(`Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+            }
+          }
+        } catch (error: any) {
+          console.error(`Gym creation attempt ${attempt} error:`, error.message);
+          functionError = error;
+          if (attempt < maxRetries) {
+            const delay = Math.pow(2, attempt) * 1000;
+            console.log(`Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+          }
+        }
+      }
+      
+      if (!gymCreated || !gymData || !gymData.success) {
+        const errorMessage = functionError?.message || gymData?.error || "Failed to create gym after multiple attempts";
+        console.error("All gym creation attempts failed:", errorMessage);
+        
+        // Fallback: Try to create gym_id in user metadata even if edge function failed
+        console.log("Attempting fallback: setting gym_id in user metadata...");
+        const fallbackGymId = crypto.randomUUID();
+        
+        try {
+          const { error: metadataError } = await freshSupabase.auth.updateUser({
+            data: { 
+              gym_id: fallbackGymId,
+              first_name: values.first_name,
+              last_name: values.last_name,
+              role: 'admin',
+              gym_name: values.gym_name
+            }
+          });
+          
+          if (!metadataError) {
+            console.log("Fallback metadata update successful, continuing with partial setup");
+            gymData = { gym_id: fallbackGymId, success: true };
+            
+            toast({ 
+              title: 'Partial setup completed', 
+              description: 'Account created but some features may be limited. Please contact support to complete setup.',
+              variant: 'destructive'
+            });
+          }
+        } catch (fallbackError: any) {
+          console.error("Fallback metadata update failed:", fallbackError);
+          throw new Error(`Gym creation failed and fallback failed: ${errorMessage}`);
+        }
+        
+        if (!gymData || !gymData.success) {
+          throw new Error(errorMessage);
+        }
       }
       
       console.log("Gym created successfully with ID:", gymData.gym_id);
