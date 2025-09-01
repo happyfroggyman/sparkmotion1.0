@@ -1,15 +1,13 @@
 
 import React, { useState, useEffect } from 'react';
-import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Copy, ExternalLink, Settings } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import * as QRCode from 'qrcode.react';
-
-const supabase = getSupabase();
 
 interface Gym {
   id: string;

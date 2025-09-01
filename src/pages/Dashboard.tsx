@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getSupabase } from '@/lib/supabaseClient';
-
-const supabase = getSupabase();
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -248,9 +246,6 @@ const Dashboard = () => {
     } else if (!authLoading && !profile) {
       console.log('Dashboard: No profile found after auth loading completed');
       setProfileError('Profile not found. Please try signing in again.');
-    } else {
-      // Still loading, clear any previous errors
-      setProfileError(null);
     }
   }, [profile, authLoading, toast]);
 

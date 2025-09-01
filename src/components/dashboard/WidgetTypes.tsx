@@ -1,20 +1,18 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { QuickActions } from './QuickActions';
+import { StatCard } from './StatCard';
+import { ParentSignupLinkWidget } from './ParentSignupLinkWidget';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Copy, Settings } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import { useClassCapacity } from '@/hooks/useClassCapacity';
 import { useEnrollmentTrends } from '@/hooks/useEnrollmentTrends';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
-import { QuickActions } from './QuickActions';
-import { StatCard } from './StatCard';
-import { ParentSignupLinkWidget } from './ParentSignupLinkWidget';
-
-const supabase = getSupabase();
 
 export interface WidgetDefinition {
   id: string;
@@ -161,11 +159,14 @@ const StaffInvitationCodeWidget = () => {
   );
 };
 
-// Total Students Widget - Optimized to prevent excessive re-renders
-const TotalStudentsWidget = React.memo(() => {
+// Total Students Widget
+const TotalStudentsWidget = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const gymId = profile?.gym_id;
+
+  console.log('[TotalStudentsWidget] Profile:', profile);
+  console.log('[TotalStudentsWidget] GymId:', gymId);
 
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],
@@ -177,13 +178,12 @@ const TotalStudentsWidget = React.memo(() => {
     },
     enabled: !!gymId,
     retry: 1,
-    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    staleTime: 1000 * 60 * 60, // Cache for 1 hour
   });
 
   React.useEffect(() => {
     if (error) {
+      console.error('[TotalStudentsWidget] Error:', error);
       toast({
         title: 'Error',
         description: 'Failed to load student data. Please try again.',
@@ -191,6 +191,8 @@ const TotalStudentsWidget = React.memo(() => {
       });
     }
   }, [error, toast]);
+
+  console.log('[TotalStudentsWidget] Query result:', { studentData, isLoading, error });
 
   if (isLoading) {
     return (
@@ -203,15 +205,18 @@ const TotalStudentsWidget = React.memo(() => {
   }
 
   if (error || !studentData) {
+    console.error('[TotalStudentsWidget] Final error state:', { error, studentData });
     return (
       <StatCard
         title="Total Students"
         value="Error"
-        trend={{ value: "Unable to load", isPositive: false }}
+        trend={{ value: "Check console logs", isPositive: false }}
         icon="👥"
       />
     );
   }
+
+  console.log('[TotalStudentsWidget] Rendering with data:', studentData);
 
   return (
     <StatCard
@@ -221,7 +226,7 @@ const TotalStudentsWidget = React.memo(() => {
       icon="👥"
     />
   );
-});
+};
 
 // Classes This Week Widget
 const ClassesThisWeekWidget = () => {
