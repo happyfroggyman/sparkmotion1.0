@@ -159,14 +159,11 @@ const StaffInvitationCodeWidget = () => {
   );
 };
 
-// Total Students Widget
+// Total Students Widget - Optimized to prevent console flooding
 const TotalStudentsWidget = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const gymId = profile?.gym_id;
-
-  console.log('[TotalStudentsWidget] Profile:', profile);
-  console.log('[TotalStudentsWidget] GymId:', gymId);
 
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],
@@ -183,7 +180,7 @@ const TotalStudentsWidget = () => {
 
   React.useEffect(() => {
     if (error) {
-      console.error('[TotalStudentsWidget] Error:', error);
+      console.error('[TotalStudentsWidget] Error loading student data:', error.message);
       toast({
         title: 'Error',
         description: 'Failed to load student data. Please try again.',
@@ -191,8 +188,6 @@ const TotalStudentsWidget = () => {
       });
     }
   }, [error, toast]);
-
-  console.log('[TotalStudentsWidget] Query result:', { studentData, isLoading, error });
 
   if (isLoading) {
     return (
@@ -205,18 +200,15 @@ const TotalStudentsWidget = () => {
   }
 
   if (error || !studentData) {
-    console.error('[TotalStudentsWidget] Final error state:', { error, studentData });
     return (
       <StatCard
         title="Total Students"
         value="Error"
-        trend={{ value: "Check console logs", isPositive: false }}
+        trend={{ value: "Please refresh", isPositive: false }}
         icon="👥"
       />
     );
   }
-
-  console.log('[TotalStudentsWidget] Rendering with data:', studentData);
 
   return (
     <StatCard

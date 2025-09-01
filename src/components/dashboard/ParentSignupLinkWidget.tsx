@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Copy, ExternalLink, Settings } from 'lucide-react';
@@ -120,8 +120,15 @@ export function ParentSignupLinkWidget() {
     );
   }
 
-  const signupUrl = `${window.location.origin}/parent-signup/${gym.parent_signup_code}`;
-  console.log('Rendering QR code with link:', signupUrl);
+  const signupUrl = useMemo(() => 
+    `${window.location.origin}/parent-signup/${gym.parent_signup_code}`, 
+    [gym.parent_signup_code]
+  );
+
+  const qrCodeComponent = useMemo(() => 
+    <QRCode.QRCodeSVG value={signupUrl} size={100} />, 
+    [signupUrl]
+  );
 
   return (
     <Card>
@@ -161,7 +168,7 @@ export function ParentSignupLinkWidget() {
 
         <div className="flex flex-col items-center space-y-2">
           <p className="text-xs text-muted-foreground">QR Code</p>
-          <QRCode.QRCodeSVG value={signupUrl} size={100} />
+          {qrCodeComponent}
         </div>
       </CardContent>
     </Card>
