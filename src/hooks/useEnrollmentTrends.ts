@@ -34,12 +34,6 @@ export function useEnrollmentTrends(gymId: string | undefined) {
           .lte('start_date', endDate.toISOString());
 
         if (enrollmentsError) throw enrollmentsError;
-        if (!allEnrollments) {
-          setData([]);
-          setError(null);
-          setLoading(false);
-          return;
-        }
 
         // Group enrollments by student
         const enrollmentsByStudent = allEnrollments.reduce((acc, enrollment) => {
@@ -48,7 +42,7 @@ export function useEnrollmentTrends(gymId: string | undefined) {
           }
           acc[enrollment.student_id].push(enrollment);
           return acc;
-        }, {} as Record<string, Array<typeof allEnrollments[0]>>);
+        }, {} as Record<string, typeof allEnrollments[0][]>);
 
         // Initialize trends data
         const trends: EnrollmentTrend[] = [];
@@ -67,8 +61,6 @@ export function useEnrollmentTrends(gymId: string | undefined) {
           // Get active students for the month
           const activeInMonth = new Set<string>();
           for (const [studentId, enrollments] of Object.entries(enrollmentsByStudent)) {
-            if (!Array.isArray(enrollments) || enrollments.length === 0) continue;
-            
             const isActive = enrollments.some(enrollment => {
               const startDate = new Date(enrollment.start_date);
               const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
@@ -79,13 +71,11 @@ export function useEnrollmentTrends(gymId: string | undefined) {
 
           // Count new students
           for (const [studentId, enrollments] of Object.entries(enrollmentsByStudent)) {
-            if (!Array.isArray(enrollments) || enrollments.length === 0) continue;
-            
             const firstEnrollment = enrollments.reduce((earliest, current) => {
               const currentStart = new Date(current.start_date);
               const earliestStart = earliest ? new Date(earliest.start_date) : null;
               return !earliestStart || currentStart < earliestStart ? current : earliest;
-            }, enrollments[0]);
+            }, null as typeof enrollments[0] | null);
 
             if (firstEnrollment) {
               const firstStartDate = new Date(firstEnrollment.start_date);
@@ -102,8 +92,6 @@ export function useEnrollmentTrends(gymId: string | undefined) {
 
             const activeInPreviousMonth = new Set<string>();
             for (const [studentId, enrollments] of Object.entries(enrollmentsByStudent)) {
-              if (!Array.isArray(enrollments) || enrollments.length === 0) continue;
-              
               const isActive = enrollments.some(enrollment => {
                 const startDate = new Date(enrollment.start_date);
                 const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;

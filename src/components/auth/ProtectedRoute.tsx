@@ -3,10 +3,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
 
-
+const supabase = getSupabase();
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
