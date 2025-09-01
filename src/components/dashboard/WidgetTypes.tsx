@@ -185,7 +185,6 @@ const TotalStudentsWidget = React.memo(() => {
 
   React.useEffect(() => {
     if (error) {
-      console.error('[TotalStudentsWidget] Error:', error);
       toast({
         title: 'Error',
         description: 'Failed to load student data. Please try again.',

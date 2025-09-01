@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useOutletContext } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StudentForm } from '@/components/students/StudentForm';
 import { StudentList } from '@/components/students/StudentList';
@@ -8,7 +9,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { UserPlus, Search } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -16,25 +16,21 @@ const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
-  const { user, profile } = useAuth();
+  const context = useOutletContext<{ gymId?: string }>();
+  const gymId = context?.gymId;
 
-  // Fetch students from Supabase - RLS policies will filter by gym_id, 
-  // but we also add an explicit filter as a fallback
+  // Fetch students from Supabase using gym_id from outlet context
   const { data: students, isLoading, refetch } = useQuery({
-    queryKey: ['students', user?.id, profile?.gym_id],
+    queryKey: ['students', gymId],
     queryFn: async () => {
-      // Check if user is authenticated and has a gym_id
-      if (!user || !profile?.gym_id) {
-        console.log('User not authenticated or missing gym_id:', { userId: user?.id, gymId: profile?.gym_id });
-        return [];
+      if (!gymId) {
+        throw new Error('No gym ID found for current user');
       }
-      
-      console.log('Fetching students for gym:', profile.gym_id);
       
       const { data, error } = await supabase
         .from('students')
         .select('*')
-        .eq('gym_id', profile.gym_id) // Explicit filter as a fallback
+        .eq('gym_id', gymId)
         .order('last_name', { ascending: true });
 
       if (error) {
@@ -47,11 +43,10 @@ const Students = () => {
         throw error;
       }
       
-      console.log(`Found ${data?.length || 0} students for gym ${profile.gym_id}`);
       return data || [];
     },
-    // Only run the query if the user is authenticated and has a gym_id
-    enabled: !!user && !!profile?.gym_id,
+    enabled: !!gymId,
+    refetchOnWindowFocus: false,
   });
 
   const handleAddStudent = () => {

@@ -37,19 +37,7 @@ export const getAvatarUrlWithFallback = (
   // Always use UI Avatars as primary strategy to avoid CORS blocking
   const fallbackUrl = generateFallbackAvatarUrl(userName || 'User', size);
   
-  if (!avatarUrl) {
-    console.log('[AvatarUtils] No avatar_url provided, using UI Avatars:', fallbackUrl);
-    return fallbackUrl;
-  }
-  
-  // Even if we have a Supabase URL, use UI Avatars to prevent CORS issues
-  if (!avatarUrl.startsWith('http')) {
-    console.log('[AvatarUtils] Supabase path detected, using UI Avatars instead to avoid CORS:', avatarUrl);
-    return fallbackUrl;
-  }
-  
-  // For external URLs, we could try them, but UI Avatars is more reliable
-  console.log('[AvatarUtils] External URL detected, using UI Avatars for consistency:', avatarUrl);
+  // Always return UI Avatars for consistency - no excessive logging needed
   return fallbackUrl;
 };
 
@@ -95,16 +83,12 @@ export const getInitialsFromFullName = (fullName?: string): string => {
  */
 export const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>, userName: string = 'User') => {
   const imgElement = e.currentTarget;
-  const originalSrc = imgElement.src;
-  
-  console.log(`[AvatarUtils] Avatar failed to load for ${userName}:`, originalSrc);
   
   // Prevent infinite loops
   if (imgElement.getAttribute('data-error') === 'true') {
-    console.log(`[AvatarUtils] Error already handled for ${userName}, will show fallback component`);
     return;
   }
   
   imgElement.setAttribute('data-error', 'true');
-  console.log(`[AvatarUtils] Will rely on AvatarFallback component for ${userName}`);
+  // Will rely on AvatarFallback component - no excessive logging needed
 };
