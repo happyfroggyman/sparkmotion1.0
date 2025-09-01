@@ -234,6 +234,27 @@ const AdminSignup = () => {
           if (!functionError && gymData && gymData.success) {
             gymCreated = true;
             console.log(`Gym creation succeeded on attempt ${attempt}`);
+            
+            // IMMEDIATELY update user metadata with gym_id after successful creation
+            const finalGymId = gymData.gym_id || fallbackGymId;
+            console.log(`Immediately updating user metadata with gym_id: ${finalGymId}`);
+            
+            const { error: immediateMetadataError } = await supabase.auth.updateUser({
+              data: { 
+                gym_id: finalGymId,
+                first_name: values.first_name,
+                last_name: values.last_name,
+                role: 'admin',
+                gym_name: values.gym_name
+              }
+            });
+            
+            if (immediateMetadataError) {
+              console.error("Immediate metadata update failed:", immediateMetadataError);
+            } else {
+              console.log("Immediate metadata update successful:", finalGymId);
+            }
+            
             break;
           } else {
             console.error(`Gym creation failed on attempt ${attempt}:`, functionError?.message || gymData?.error);
@@ -344,10 +365,10 @@ const AdminSignup = () => {
         throw loginError;
       }
       
-      console.log("Login successful, updating user metadata with gym_id...");
+      console.log("Login successful, ensuring user metadata is current...");
       
-      // Update user metadata with gym_id (always use finalGymId)
-      const { error: updateError } = await supabase.auth.updateUser({
+      // Ensure user metadata with gym_id is set (double-check after login)
+      const { error: finalUpdateError } = await supabase.auth.updateUser({
         data: { 
           gym_id: finalGymId,
           first_name: values.first_name,
@@ -357,15 +378,15 @@ const AdminSignup = () => {
         }
       });
       
-      if (updateError) {
-        console.error("Error updating user metadata:", updateError);
+      if (finalUpdateError) {
+        console.error("Final metadata update error:", finalUpdateError);
         toast({ 
           title: 'Warning', 
           description: 'Account created but metadata update failed. You may need to refresh.',
           variant: 'destructive'
         });
       } else {
-        console.log("User metadata updated with gym_id:", finalGymId);
+        console.log("Final user metadata confirmed with gym_id:", finalGymId);
       }
       
       console.log("Login successful, checking subscription status...");

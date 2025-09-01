@@ -390,10 +390,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.log('Setting final fallback profile:', fallbackProfile);
         setProfile(fallbackProfile);
       }
-    } finally {
-      isFetchingRef.current = false;
-      console.log('fetchUserProfile: Completed, isFetching set to false');
-    }
+      } finally {
+        isFetchingRef.current = false;
+        // Ensure loading is always set to false after profile fetch completes
+        setLoading(false);
+        console.log('fetchUserProfile: Completed, loading set to false');
+      }
   };
 
   const refreshProfile = useCallback(async () => {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { QuickActions } from './QuickActions';
 import { StatCard } from './StatCard';
@@ -159,7 +159,7 @@ const StaffInvitationCodeWidget = () => {
   );
 };
 
-// Total Students Widget - Optimized to prevent console flooding
+// Total Students Widget - Optimized to prevent console flooding and React error #310
 const TotalStudentsWidget = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
@@ -176,18 +176,26 @@ const TotalStudentsWidget = () => {
     enabled: !!gymId,
     retry: 1,
     staleTime: 1000 * 60 * 60, // Cache for 1 hour
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   });
 
-  React.useEffect(() => {
-    if (error) {
-      console.error('[TotalStudentsWidget] Error loading student data:', error.message);
+  // Stable error handling to prevent re-render loops
+  const errorMessage = useMemo(() => {
+    if (!error) return null;
+    return error.message || 'Failed to load student data';
+  }, [error?.message]);
+
+  useEffect(() => {
+    if (errorMessage) {
+      console.error('[TotalStudentsWidget] Error loading student data:', errorMessage);
       toast({
         title: 'Error',
         description: 'Failed to load student data. Please try again.',
         variant: 'destructive',
       });
     }
-  }, [error, toast]);
+  }, [errorMessage, toast]);
 
   if (isLoading) {
     return (
