@@ -1,10 +1,12 @@
 // ZNE - 08/30/2025
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { User as AppUser, Gym, UserRole } from '@/types/supabase';
+
+const supabase = getSupabase();
 
 // ZNE constant
 const zneIdentifier = 'ZNE-AUTH-CONTEXT-2025';
@@ -149,7 +151,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: new Error('Failed to fetch gym data after all retries') };
   };
 
-  const fetchUserProfile = async (user: User, retries = 2, delay = 3000) => {
+  const fetchUserProfile = async (user: User, retries = 3, delay = 2000) => {
     try {
       if (isFetchingRef.current) {
         console.log(`Profile fetch already in progress for user ${user.id}, waiting for it to complete.`);
@@ -229,7 +231,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const { data: userData, error: userError } = await Promise.race([
             fetchPromise,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Fetch user profile timed out after 60 seconds')), 60000)
+              setTimeout(() => reject(new Error('Fetch user profile timed out after 30 seconds')), 30000)
             ),
           ]);
 
@@ -261,7 +263,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             throw userError;
           }
 
-          if (userData.gym_id === null && attempt < retries && isSigningUp) {
+          if (userData?.gym_id === null && attempt < retries && isSigningUp) {
             console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
             continue;
@@ -270,7 +272,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.log('User profile fetched successfully from database:', userData);
           
           // Merge database data with existing profile, keeping gym_id from metadata if database doesn't have it
-          const finalGymId = userData.gym_id || gymId;
+          const finalGymId = userData?.gym_id || gymId;
           
           if (!finalGymId) {
             console.error('Critical error: No gym_id found in profile or metadata', {
@@ -286,29 +288,31 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             });
           }
           
-          const enhancedProfile = {
-            id: userData.id,
-            first_name: userData.first_name,
-            last_name: userData.last_name,
-            role: userData.role,
-            avatar_url: null,
-            gym_id: finalGymId,
-            is_new_user: userData.is_new_user
-          };
-          
-          console.log('Updating profile with database data:', enhancedProfile);
-          setProfile(enhancedProfile);
+          if (userData) {
+            const enhancedProfile = {
+              id: userData.id,
+              first_name: userData.first_name,
+              last_name: userData.last_name,
+              role: userData.role,
+              avatar_url: null,
+              gym_id: finalGymId,
+              is_new_user: userData.is_new_user
+            };
+            
+            console.log('Updating profile with database data:', enhancedProfile);
+            setProfile(enhancedProfile);
 
-          // If we have gym_id but no gym data yet, fetch it
-          if (finalGymId && !gymData) {
-            console.log(`Fetching gym data for gym_id: ${finalGymId}`);
-            const { data: fetchedGymData, error: gymError } = await fetchGymDataWithRetry(finalGymId);
-            if (gymError) {
-              console.error('Failed to fetch gym data:', gymError);
-              setGymData({ id: finalGymId, name: 'Unknown Gym', code: 'N/A' });
-            } else if (fetchedGymData) {
-              console.log('Gym data fetched successfully:', fetchedGymData);
-              setGymData(fetchedGymData);
+            // If we have gym_id but no gym data yet, fetch it
+            if (finalGymId && !gymData) {
+              console.log(`Fetching gym data for gym_id: ${finalGymId}`);
+              const { data: fetchedGymData, error: gymError } = await fetchGymDataWithRetry(finalGymId);
+              if (gymError) {
+                console.error('Failed to fetch gym data:', gymError);
+                setGymData({ id: finalGymId, name: 'Unknown Gym', code: 'N/A' });
+              } else if (fetchedGymData) {
+                console.log('Gym data fetched successfully:', fetchedGymData);
+                setGymData(fetchedGymData);
+              }
             }
           }
          

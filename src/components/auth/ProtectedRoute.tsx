@@ -3,8 +3,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
+
+const supabase = getSupabase();
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
@@ -53,8 +55,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     confirmSession();
   }, [loading, session, user]);
 
-  // Check subscription status for admin users
-  // Memoized subscription check to prevent multiple calls
+  // Check subscription status for admin users with timeout
   const checkSubscription = useCallback(async (userId: string) => {
     if (!userId) {
       console.warn('ProtectedRoute: No userId provided for subscription check');
@@ -63,12 +64,20 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
     try {
       console.log('ProtectedRoute: Checking subscription for admin user:', userId);
-      const { data, error } = await supabase
+      
+      // Add timeout to prevent stuck loading
+      const fetchPromise = supabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId)
         .in('status', ['active', 'trialing'])
         .single();
+
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Subscription check timed out')), 10000)
+      );
+
+      const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);
 
       if (error) {
         // Handle expected "no rows" error gracefully
@@ -78,11 +87,6 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         }
         
         console.error('ProtectedRoute: Subscription check error:', error);
-        toast({ 
-          title: "Error", 
-          description: "Failed to verify subscription.", 
-          variant: "destructive" 
-        });
         return { isActive: false, isTrialExpired: false };
       }
 
@@ -109,15 +113,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       
       return { isActive, isTrialExpired };
     } catch (error) {
-      console.error('ProtectedRoute: Unexpected error in subscription check:', error);
-      toast({ 
-        title: "Error", 
-        description: "Failed to verify subscription.", 
-        variant: "destructive" 
-      });
+      console.error('ProtectedRoute: Subscription check error or timeout:', error);
+      // Return false on timeout to avoid stuck loading state
       return { isActive: false, isTrialExpired: false };
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     const handleSubscriptionCheck = async () => {
