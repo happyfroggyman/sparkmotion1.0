@@ -364,8 +364,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     } catch (error) {
       console.error('Error fetching user profile after all retries:', error);
+      // Set a basic fallback profile if we have user metadata
+      if (user.user_metadata) {
+        const fallbackProfile = {
+          id: user.id,
+          first_name: user.user_metadata.first_name || 'Unknown',
+          last_name: user.user_metadata.last_name || 'User',
+          role: user.user_metadata.role || null,
+          avatar_url: null,
+          gym_id: user.user_metadata.gym_id || null
+        };
+        console.log('Setting final fallback profile:', fallbackProfile);
+        setProfile(fallbackProfile);
+      }
     } finally {
       isFetchingRef.current = false;
+      console.log('fetchUserProfile: Completed, isFetching set to false');
     }
   };
 
@@ -691,175 +705,133 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  // Add a safety timeout to ensure loading never stays true indefinitely
+  useEffect(() => {
+    const loadingTimeout = setTimeout(() => {
+      if (loading) {
+        console.warn('AuthProvider: Loading timeout reached, forcing loading to false');
+        setLoading(false);
+        toast({
+          title: 'Loading Timeout',
+          description: 'Authentication took too long. Please refresh the page if you experience issues.',
+          variant: 'destructive'
+        });
+      }
+    }, 30000); // 30 second timeout
+
+    return () => clearTimeout(loadingTimeout);
+  }, [loading, toast]);
+
   useEffect(() => {
     let isMounted = true;
     
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (!isMounted) return;
-        
-        console.log('Auth state changed:', event, session?.user?.id || 'No session');
-        if (session?.user?.user_metadata) {
-          console.log('User metadata in auth state change:', JSON.stringify(session.user.user_metadata));
-        }
-        
-        // Handle authenticated sessions
-        if (session?.user) {
-          hasAuthenticatedSession = true;
-          setSession(session);
-          setUser(session.user);
-          hasSignedInRef.current = true;
-          
-          // Keep loading true while we fetch profile data and ensure gym_id is available
-          if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
-            setLoading(true);
-            
-            if (isSigningUp) {
-              console.log(`Signup in progress for user ${session.user.id}, delaying profile fetch.`);
-              return;
-            }
-            
-            if (lastFetchedUserIdRef.current !== session.user.id && !isFetchingRef.current) {
-              console.log('Fetching profile for authenticated user...');
-              await fetchUserProfile(session.user);
-              
-              // CRITICAL: Wait for profile to have gym_id before allowing dashboard to render
-              console.log('Ensuring gym_id is available before proceeding...');
-              let retryCount = 0;
-              const maxRetries = 15; // Increased retries
-              const retryDelay = 300; // 300ms between retries
-              
-              while (retryCount < maxRetries) {
-                // Check current profile state
-                const { data: currentUserData } = await supabase
-                  .from('users')
-                  .select('gym_id')
-                  .eq('id', session.user.id)
-                  .maybeSingle();
-                
-                const metadataGymId = session.user.user_metadata?.gym_id;
-                const profileGymId = currentUserData?.gym_id || metadataGymId;
-                
-                console.log(`Profile gym_id check attempt ${retryCount + 1}:`, {
-                  currentUserDataGymId: currentUserData?.gym_id,
-                  metadataGymId,
-                  finalGymId: profileGymId,
-                  userId: session.user.id
-                });
-                
-                if (profileGymId) {
-                  console.log('gym_id is available, updating profile and allowing dashboard to load');
-                  
-                  // Ensure profile has the gym_id
-                  if (profile && !profile.gym_id) {
-                    setProfile(prev => prev ? { ...prev, gym_id: profileGymId } : null);
-                  }
-                  
-                  break;
-                }
-                
-                // If no gym_id, wait and retry
-                console.log(`No gym_id found, retrying in ${retryDelay}ms... (attempt ${retryCount + 1}/${maxRetries})`);
-                await new Promise(resolve => setTimeout(resolve, retryDelay));
-                retryCount++;
-                
-                // Try to refresh profile every few attempts
-                if (retryCount % 3 === 0) {
-                  console.log('Attempting to refresh profile...');
-                  await fetchUserProfile(session.user);
-                }
-              }
-              
-              // Final check - log error if still no gym_id after retries
-              if (retryCount >= maxRetries) {
-                console.error('CRITICAL: No gym_id found after all retries, user may need to contact support');
-                toast({
-                  variant: 'destructive',
-                  title: 'Profile Error',
-                  description: 'No gym ID found for your account. Please contact support or try refreshing the page.',
-                });
-              }
-            }
-            
-            // Only set loading to false after profile fetch is complete and gym_id checks are done
-            if (isMounted) {
-              console.log('Setting loading to false, dashboard can now render');
-              setLoading(false);
-            }
-          } else {
-            // For token refresh events, don't fetch profile again
-            console.log('Token refresh event, not fetching profile again');
-          }
-        }
-        // Handle sign out
-        else if (event === 'SIGNED_OUT') {
-          hasAuthenticatedSession = false;
-          hasSignedInRef.current = false;
-          
-          if (isMounted) {
-            setSession(null);
-            setUser(null);
-            setProfile(null);
-            setGymData(null);
-            setLoading(false);
-          }
-          
-          lastFetchedUserIdRef.current = null;
-          isFetchingRef.current = false;
-        } 
-        // Handle initial session check with no session
-        else if (event === 'INITIAL_SESSION' && !session) {
-          if (!hasAuthenticatedSession && isMounted) {
-            setSession(null);
-            setUser(null);
-            setProfile(null);
-            setGymData(null);
-            setLoading(false);
-          }
-        }
+    console.log('AuthProvider: Setting up auth listener');
+    
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!isMounted) {
+        console.log('AuthProvider: Component unmounted, ignoring auth event');
+        return;
       }
-    );
 
-    const initializeAuth = async () => {
-      try {
-        if (initialized) return;
-        
-        console.log('Initializing auth...');
-        const { data: { session } } = await supabase.auth.getSession();
-        console.log('Initial session check:', session?.user?.id || 'No session');
-        
-        if (session?.user?.user_metadata) {
-          console.log('User metadata in initial session:', JSON.stringify(session.user.user_metadata));
-        }
-        
-        if (session?.user) {
-          console.log('Found existing session, will trigger auth state change');
-          hasAuthenticatedSession = true;
-        } else {
-          console.log('No existing session found');
-          if (isMounted) {
+      console.log(`AuthProvider: Auth event: ${event}`, {
+        sessionExists: !!session,
+        userId: session?.user?.id,
+        hasUserMetadata: !!session?.user?.user_metadata
+      });
+
+      if (event === 'SIGNED_OUT' || !session) {
+        console.log('AuthProvider: User signed out or no session');
+        setUser(null);
+        setProfile(null);
+        setSession(null);
+        setGymData(null);
+        setLoading(false);
+        setIsSigningUp(false);
+        hasSignedInRef.current = false;
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        console.log('AuthProvider: User signed in or token refreshed');
+        hasAuthenticatedSession = true;
+        setUser(session.user);
+        setSession(session);
+        hasSignedInRef.current = true;
+
+        // Fetch user profile and set loading to false regardless of success
+        if (lastFetchedUserIdRef.current !== session.user.id || event === 'SIGNED_IN') {
+          console.log('AuthProvider: Fetching profile for user:', session.user.id);
+          
+          try {
+            await fetchUserProfile(session.user);
+          } catch (error) {
+            console.error('AuthProvider: Profile fetch failed, but continuing with auth:', error);
+          } finally {
+            // Always set loading to false after profile fetch attempt
+            console.log('AuthProvider: Setting loading to false after profile fetch');
             setLoading(false);
           }
-        }
-      } catch (error) {
-        console.error('Error initializing auth:', error);
-        if (isMounted) {
+        } else {
+          console.log('AuthProvider: Profile already fetched for this user');
           setLoading(false);
         }
-      } finally {
-        if (isMounted) {
-          setInitialized(true);
+      }
+    });
+
+    // Check for existing session
+    const checkInitialSession = async () => {
+      try {
+        console.log('AuthProvider: Checking for existing session');
+        const {
+          data: { session: currentSession },
+        } = await supabase.auth.getSession();
+        
+        console.log('AuthProvider: Initial session check:', !!currentSession);
+        
+        if (currentSession) {
+          console.log('AuthProvider: Found existing session');
+          setUser(currentSession.user);
+          setSession(currentSession);
+          hasAuthenticatedSession = true;
+          hasSignedInRef.current = true;
+          
+          // Fetch user profile with timeout
+          try {
+            await Promise.race([
+              fetchUserProfile(currentSession.user),
+              new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('Profile fetch timeout')), 15000)
+              )
+            ]);
+          } catch (error) {
+            console.error('AuthProvider: Profile fetch failed or timed out:', error);
+          } finally {
+            // Always set loading to false
+            console.log('AuthProvider: Setting loading to false after initial profile fetch');
+            setLoading(false);
+          }
+        } else {
+          console.log('AuthProvider: No existing session found');
+          setLoading(false);
         }
+      } catch (error) {
+        console.error('Error checking initial session:', error);
+        setLoading(false);
+      } finally {
+        setInitialized(true);
+        console.log('AuthProvider: Initialization complete');
       }
     };
 
-    initializeAuth();
+    checkInitialSession();
 
     return () => {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [isSigningUp, initialized]);
+  }, []); // Remove initialized dependency to prevent multiple auth setup
 
   return (
     <AuthContext.Provider
