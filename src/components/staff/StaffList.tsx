@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useOutletContext } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -17,7 +18,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types/supabase';
 import { checkRLSPolicy, formatWage } from './StaffListUtils';
 
@@ -35,26 +35,27 @@ type User = {
 
 export function StaffList() {
   const { toast } = useToast();
-  const { profile } = useAuth();
+  const context = useOutletContext<{ gymId?: string }>();
+  const gymId = context?.gymId;
   const queryClient = useQueryClient();
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
   
   // Query the users table for staff members
   const { data: staffMembers, isLoading, refetch } = useQuery({
-    queryKey: ['staff_members', profile?.gym_id],
+    queryKey: ['staff_members', gymId],
     queryFn: async (): Promise<User[]> => {
-      if (!profile?.gym_id) {
+      if (!gymId) {
         throw new Error('Gym ID not found');
       }
       
-      console.log("Fetching staff from users table with gym_id:", profile.gym_id);
+      console.log("Fetching staff from users table with gym_id:", gymId);
       
       // Fetch only staff members with the correct gym_id
       const { data, error } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role, gym_id, created_at, hourly_rate')
         .eq('role', 'staff')
-        .eq('gym_id', profile.gym_id)
+        .eq('gym_id', gymId)
         .order('last_name');
       
       if (error) {
@@ -70,7 +71,7 @@ export function StaffList() {
       console.log("Fetched staff data:", data);
       return data || [];
     },
-    enabled: !!profile?.gym_id,
+    enabled: !!gymId,
   });
   
   // Mutation to update staff wage
@@ -95,7 +96,7 @@ export function StaffList() {
     onSuccess: (data) => {
       console.log('Mutation success, invalidating cache and refetching...');
       // Invalidate and refetch the staff members query
-      queryClient.invalidateQueries({ queryKey: ['staff_members', profile?.gym_id] });
+      queryClient.invalidateQueries({ queryKey: ['staff_members', gymId] });
       setEditingStaff(null);
       toast({
         title: 'Success',

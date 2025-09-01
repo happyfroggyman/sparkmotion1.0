@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useOutletContext } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -25,7 +26,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DollarSign, Calendar, Download, Edit, Plus } from 'lucide-react';
 import { format } from 'date-fns';
-import { useAuth } from '@/contexts/AuthContext';
 
 // Simplified type for editing payroll to avoid TypeScript recursion
 type EditPayroll = {
@@ -64,8 +64,8 @@ export function PayrollManagement() {
   const [selectedPeriod, setSelectedPeriod] = useState('current');
   const [isProcessing, setIsProcessing] = useState(false);
   const { toast } = useToast();
-  const { profile } = useAuth();
-  const gymId = profile?.gym_id;
+  const context = useOutletContext<{ gymId?: string }>();
+  const gymId = context?.gymId;
   const [editingPayroll, setEditingPayroll] = useState<EditPayroll | null>(null);
 
   const staffQuery = useQuery({

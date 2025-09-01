@@ -6,11 +6,11 @@ import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Calendar, Clock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { useOutletContext } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types/supabase';
 import { StaffScheduleEditor } from './StaffScheduleEditor';
 import { StaffScheduleForm } from './StaffScheduleForm';
@@ -56,7 +56,8 @@ export function StaffScheduling() {
   const [scheduleToDelete, setScheduleToDelete] = useState<Schedule | null>(null);
   const [deleteAll, setDeleteAll] = useState(false);
   const { toast } = useToast();
-  const { profile } = useAuth();
+  const context = useOutletContext<{ gymId?: string }>();
+  const gymId = context?.gymId;
   
   const startDate = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday
   const endDate = addDays(startDate, 27); // 4 weeks coverage
@@ -66,17 +67,17 @@ export function StaffScheduling() {
   
   // Staff query - Fetch from users table with role='staff' and matching gym_id
   const { data: staff, isLoading: staffLoading, error: staffError } = useQuery({
-    queryKey: ['staff-members', profile?.gym_id],
+    queryKey: ['staff-members', gymId],
     queryFn: async (): Promise<Staff[]> => {
-      if (!profile?.gym_id) {
-        throw new Error('Gym ID not found in profile');
+      if (!gymId) {
+        throw new Error('Gym ID not found');
       }
 
       const { data, error } = await supabase
         .from('users')
         .select('id, first_name, last_name, email, role, gym_id')
         .eq('role', 'staff')
-        .eq('gym_id', profile.gym_id)
+        .eq('gym_id', gymId)
         .order('last_name');
       
       if (error) {
@@ -103,7 +104,7 @@ export function StaffScheduling() {
       
       return staffData;
     },
-    enabled: !!profile?.gym_id,
+    enabled: !!gymId,
     retry: (failureCount, error: any) => {
       return failureCount < 2; // Retry up to 2 times
     },
@@ -224,7 +225,7 @@ export function StaffScheduling() {
       start_time: '09:00:00',
       end_time: '10:00:00',
       class_id: undefined,
-      gym_id: profile?.gym_id
+      gym_id: gymId
     };
     setEditingSchedule(newSchedule);
   };
@@ -269,7 +270,7 @@ export function StaffScheduling() {
             day_of_week: schedule.day_of_week,
             start_time: schedule.start_time,
             end_time: schedule.end_time,
-            gym_id: profile?.gym_id,
+            gym_id: gymId,
             class_id: schedule.class_id || null
           });
           
