@@ -248,6 +248,9 @@ const Dashboard = () => {
     } else if (!authLoading && !profile) {
       console.log('Dashboard: No profile found after auth loading completed');
       setProfileError('Profile not found. Please try signing in again.');
+    } else {
+      // Still loading, clear any previous errors
+      setProfileError(null);
     }
   }, [profile, authLoading, toast]);
 

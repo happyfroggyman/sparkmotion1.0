@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getSupabase } from '@/lib/supabaseClient';
 import { Session, User } from '@supabase/supabase-js';
@@ -57,6 +57,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [showTutorial, setShowTutorial] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  
+  // Use refs to prevent duplicate profile fetches
+  const isFetchingProfile = useRef(false);
+  const lastUserId = useRef<string | null>(null);
 
   const signIn = async (email: string, password: string) => {
     try {
@@ -120,6 +124,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setSession(null);
       setGymData(null);
       setLoading(false);
+      isFetchingProfile.current = false;
+      lastUserId.current = null;
       
       const { error } = await supabase.auth.signOut();
       
@@ -140,25 +146,33 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const refreshProfile = async () => {
-    if (!user) return;
+    if (!user || isFetchingProfile.current) return;
     
+    isFetchingProfile.current = true;
     try {
       const { data, error } = await supabase
         .from('users')
         .select('*')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
         
       if (!error && data) {
-        setProfile(data);
+        setProfile({
+          ...data,
+          gym_id: data.gym_id || user.user_metadata?.gym_id
+        });
       }
     } catch (error) {
       console.error('Error refreshing profile:', error);
+    } finally {
+      isFetchingProfile.current = false;
     }
   };
 
   // Initialize auth state listener
   useEffect(() => {
+    console.log('[AuthContext] Setting up auth state listener...');
+    
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log('[AuthContext] Auth state changed:', event, 'user_id:', session?.user?.id);
       
@@ -168,17 +182,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const user = session.user;
         setUser(user);
         
+        // Prevent duplicate profile fetches
+        if (lastUserId.current === user.id) {
+          console.log('[AuthContext] Profile already loaded for user:', user.id);
+          setLoading(false);
+          return;
+        }
+        
+        lastUserId.current = user.id;
+        
         // Check for gym_id in metadata first
         const gymId = user.user_metadata?.gym_id;
         console.log('[AuthContext] gym_id from metadata:', gymId);
         
         if (gymId) {
           // Create immediate profile from metadata to prevent "No gym ID" errors
-          const metadataProfile = {
+          const metadataProfile: UserProfile = {
             id: user.id,
             first_name: user.user_metadata.first_name || '',
             last_name: user.user_metadata.last_name || '',
-            role: user.user_metadata.role || 'parent',
+            role: (user.user_metadata.role as UserRole) || 'parent',
             avatar_url: null,
             gym_id: gymId,
             is_new_user: false
@@ -198,52 +221,74 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               
             if (!error && gymData) {
               setGymData(gymData);
+            } else {
+              console.error('[AuthContext] Error fetching gym data:', error);
+              setGymData({
+                id: gymId,
+                name: 'Unknown Gym',
+                code: 'N/A'
+              });
             }
           } catch (gymError) {
             console.error('[AuthContext] Error fetching gym data:', gymError);
           }
           
           // Try to enhance with database profile in background
-          try {
-            const { data: userData, error } = await supabase
-              .from('users')
-              .select('*')
-              .eq('id', user.id)
-              .maybeSingle();
-              
-            if (!error && userData && userData.gym_id) {
-              setProfile({
-                ...userData,
-                gym_id: userData.gym_id || gymId // Fallback to metadata if db doesn't have it
-              });
+          if (!isFetchingProfile.current) {
+            isFetchingProfile.current = true;
+            try {
+              const { data: userData, error } = await supabase
+                .from('users')
+                .select('*')
+                .eq('id', user.id)
+                .maybeSingle();
+                
+              if (!error && userData) {
+                setProfile({
+                  ...userData,
+                  gym_id: userData.gym_id || gymId // Fallback to metadata if db doesn't have it
+                });
+              }
+            } catch (profileError) {
+              console.error('[AuthContext] Error fetching enhanced profile:', profileError);
+            } finally {
+              isFetchingProfile.current = false;
             }
-          } catch (profileError) {
-            console.error('[AuthContext] Error fetching enhanced profile:', profileError);
           }
         } else {
           // No gym_id in metadata - try to get from database
           console.warn('[AuthContext] No gym_id in metadata, checking database...');
           
-          try {
-            const { data: userData, error } = await supabase
-              .from('users')
-              .select('*')
-              .eq('id', user.id)
-              .maybeSingle();
-              
-            if (!error && userData) {
-              setProfile(userData);
-              if (userData.gym_id) {
-                // Update metadata with gym_id
-                await supabase.auth.updateUser({
-                  data: { gym_id: userData.gym_id }
+          if (!isFetchingProfile.current) {
+            isFetchingProfile.current = true;
+            try {
+              const { data: userData, error } = await supabase
+                .from('users')
+                .select('*')
+                .eq('id', user.id)
+                .maybeSingle();
+                
+              if (!error && userData) {
+                setProfile(userData);
+                if (userData.gym_id) {
+                  // Update metadata with gym_id
+                  await supabase.auth.updateUser({
+                    data: { gym_id: userData.gym_id }
+                  });
+                }
+              } else {
+                console.error('[AuthContext] No profile found in database');
+                toast({
+                  variant: 'destructive',
+                  title: 'Profile Error',
+                  description: 'No gym ID found. Please contact support.',
                 });
               }
-            } else {
-              console.error('[AuthContext] No profile found in database');
+            } catch (profileError) {
+              console.error('[AuthContext] Error fetching profile from database:', profileError);
+            } finally {
+              isFetchingProfile.current = false;
             }
-          } catch (profileError) {
-            console.error('[AuthContext] Error fetching profile from database:', profileError);
           }
           
           setLoading(false);
@@ -254,6 +299,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setProfile(null);
         setGymData(null);
         setLoading(false);
+        isFetchingProfile.current = false;
+        lastUserId.current = null;
       } else if (event === 'TOKEN_REFRESHED' && session?.user) {
         console.log('[AuthContext] Token refreshed');
         setUser(session.user);
@@ -275,7 +322,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [toast, navigate]);
 
   return (
     <AuthContext.Provider

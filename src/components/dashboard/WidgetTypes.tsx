@@ -1,20 +1,20 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { QuickActions } from './QuickActions';
-import { StatCard } from './StatCard';
-import { ParentSignupLinkWidget } from './ParentSignupLinkWidget';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Copy, Settings } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getSupabase } from '@/lib/supabaseClient';
-
-const supabase = getSupabase();
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import { useClassCapacity } from '@/hooks/useClassCapacity';
 import { useEnrollmentTrends } from '@/hooks/useEnrollmentTrends';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import { QuickActions } from './QuickActions';
+import { StatCard } from './StatCard';
+import { ParentSignupLinkWidget } from './ParentSignupLinkWidget';
+
+const supabase = getSupabase();
 
 export interface WidgetDefinition {
   id: string;
@@ -161,8 +161,8 @@ const StaffInvitationCodeWidget = () => {
   );
 };
 
-// Total Students Widget
-const TotalStudentsWidget = () => {
+// Total Students Widget - Optimized to prevent excessive re-renders
+const TotalStudentsWidget = React.memo(() => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const gymId = profile?.gym_id;
@@ -179,6 +179,7 @@ const TotalStudentsWidget = () => {
     retry: 1,
     staleTime: 1000 * 60 * 5, // Cache for 5 minutes
     refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   React.useEffect(() => {
@@ -220,7 +221,7 @@ const TotalStudentsWidget = () => {
       icon="👥"
     />
   );
-};
+});
 
 // Classes This Week Widget
 const ClassesThisWeekWidget = () => {
