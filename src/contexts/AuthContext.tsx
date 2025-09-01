@@ -163,8 +163,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
 
-      // If we have metadata, set profile immediately to prevent dashboard errors
-      if (gymId && user.user_metadata) {
+      // Always set profile immediately with metadata to prevent "No gym ID" errors
+      if (user.user_metadata) {
         console.log('Setting profile immediately from user metadata to prevent loading errors');
         const metadataProfile = {
           id: user.id,
@@ -180,18 +180,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setProfile(metadataProfile);
         setLoading(false); // Set loading to false immediately when we have metadata
         
-        // Fetch gym data in parallel
-        console.log(`Fetching gym data for gym_id: ${gymId}`);
-        const gymPromise = fetchGymDataWithRetry(gymId);
-        gymPromise.then(({ data: gymData, error: gymError }) => {
-          if (gymError) {
-            console.error('Failed to fetch gym data:', gymError);
-            setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
-          } else if (gymData) {
-            console.log('Gym data fetched successfully:', gymData);
-            setGymData(gymData);
-          }
-        });
+        // Fetch gym data in parallel if we have gym_id
+        if (gymId) {
+          console.log(`Fetching gym data for gym_id: ${gymId}`);
+          const gymPromise = fetchGymDataWithRetry(gymId);
+          gymPromise.then(({ data: gymData, error: gymError }) => {
+            if (gymError) {
+              console.error('Failed to fetch gym data:', gymError);
+              setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+            } else if (gymData) {
+              console.log('Gym data fetched successfully:', gymData);
+              setGymData(gymData);
+            }
+          });
+        }
       }
 
       // If no gym_id in metadata, try to fix it

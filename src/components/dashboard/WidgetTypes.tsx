@@ -1,5 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useOutletContext } from 'react-router-dom';
 import { QuickActions } from './QuickActions';
 import { StatCard } from './StatCard';
 import { ParentSignupLinkWidget } from './ParentSignupLinkWidget';
@@ -161,9 +162,11 @@ const StaffInvitationCodeWidget = () => {
 
 // Total Students Widget - Optimized to prevent excessive re-renders
 const TotalStudentsWidget = React.memo(() => {
-  const { profile } = useAuth();
   const { toast } = useToast();
-  const gymId = profile?.gym_id;
+  
+  // Get gym_id from ProtectedRoute context to prevent "No gym ID" errors
+  const context = useOutletContext<{ gymId?: string }>();
+  const gymId = context?.gymId;
 
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],

@@ -245,6 +245,26 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     return <Navigate to="/dashboard" replace />;
   }
 
-  // If authenticated, show the protected route
-  return <Outlet />;
+  // If authenticated, show the protected route with gym_id context
+  const gymId = profile?.gym_id;
+  
+  if (!gymId) {
+    console.log('ProtectedRoute: No gym_id found in profile, showing error');
+    toast({
+      title: "Error",
+      description: "No gym ID found for current user. Please contact support.",
+      variant: "destructive",
+    });
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <p className="text-lg font-semibold">Dashboard unavailable</p>
+          <p className="text-muted-foreground">No gym ID found for current user.</p>
+        </div>
+      </div>
+    );
+  }
+
+  console.log('ProtectedRoute: Providing gym_id to children:', gymId);
+  return <Outlet context={{ gymId }} />;
 };
