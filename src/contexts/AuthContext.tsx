@@ -2,10 +2,12 @@
 // ZNE - 08/30/2025
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { User as AppUser, Gym, UserRole } from '@/types/supabase';
+
+const supabase = getSupabase();
 
 // ZNE constant
 const zneIdentifier = 'ZNE-AUTH-CONTEXT-2025';
@@ -87,7 +89,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.log('AuthProvider unmounted');
       isAuthProviderMounted = false;
     };
-  }, [loading]);
+  }, []);
 
   const generateRandomCode = (length: number): string => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -179,11 +181,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         console.log('Initial profile set from metadata:', metadataProfile);
         setProfile(metadataProfile);
+        setLoading(false); // Set loading false immediately when we have metadata
         
-        // Fetch gym data in parallel
+        // Fetch gym data in parallel without blocking
         console.log(`Fetching gym data for gym_id: ${gymId}`);
-        const gymPromise = fetchGymDataWithRetry(gymId);
-        gymPromise.then(({ data: gymData, error: gymError }) => {
+        fetchGymDataWithRetry(gymId).then(({ data: gymData, error: gymError }) => {
           if (gymError) {
             console.error('Failed to fetch gym data:', gymError);
             setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
@@ -192,6 +194,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setGymData(gymData);
           }
         });
+        
+        // Continue with database fetch in background to enhance profile
+        setTimeout(() => {
+          console.log('Enhancing profile with database data in background');
+          fetchUserProfile(user, 1, 2000); // Single retry with shorter delay
+        }, 500);
+        
+        // Ensure loading state is set to false
+        setLoading(false);
+        
+        return; // Exit early with metadata-based profile
       }
 
       // If no gym_id in metadata, try to fix it

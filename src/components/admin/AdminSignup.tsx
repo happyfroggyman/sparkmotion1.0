@@ -4,7 +4,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createClient } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,10 +11,9 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { getSupabase } from '@/lib/supabaseClient';
 
-const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
-const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabase = getSupabase();
 
 const signupFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -57,7 +55,7 @@ const AdminSignup = () => {
       console.log(`Checking if user exists: ${email}`);
 
       const { data: publicCheckData, error: publicCheckError } = await Promise.race([
-        freshSupabase.functions.invoke('check_user_in_public_users', {
+        supabase.functions.invoke('check_user_in_public_users', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -73,7 +71,7 @@ const AdminSignup = () => {
       if (existsInPublicUsers) return true;
 
       const { data: authCheckData, error: authCheckError } = await Promise.race([
-        freshSupabase.functions.invoke('check_user_in_auth', {
+        supabase.functions.invoke('check_user_in_auth', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -98,7 +96,7 @@ const AdminSignup = () => {
       console.log('AdminSignup: Checking subscription status for user:', userId);
       
       // Simplified query to avoid RLS recursion issues - get all subscriptions
-      const { data: subscriptions, error } = await freshSupabase
+      const { data: subscriptions, error } = await supabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId);
@@ -150,7 +148,7 @@ const AdminSignup = () => {
       
       try {
         const result = await Promise.race([
-          freshSupabase.auth.signUp({
+          supabase.auth.signUp({
             email: values.email,
             password: values.password,
             options: {
@@ -158,7 +156,8 @@ const AdminSignup = () => {
                 first_name: values.first_name,
                 last_name: values.last_name,
                 role: 'admin'
-              }
+              },
+              emailRedirectTo: `${window.location.origin}/dashboard`
             },
           }),
           new Promise<never>((_, reject) => 
@@ -212,7 +211,7 @@ const AdminSignup = () => {
         
         try {
           const result = await Promise.race([
-            freshSupabase.functions.invoke('create_gym_on_admin_signup', {
+            supabase.functions.invoke('create_gym_on_admin_signup', {
               body: { 
                 user_id: authData.user.id, 
                 email: values.email,
@@ -225,7 +224,7 @@ const AdminSignup = () => {
               },
             }),
             new Promise<never>((_, reject) => 
-              setTimeout(() => reject(new Error(`Create gym function timed out after 20 seconds (attempt ${attempt})`)), 20000)
+              setTimeout(() => reject(new Error(`Create gym function timed out after 30 seconds (attempt ${attempt})`)), 30000)
             )
           ]);
           
@@ -263,7 +262,7 @@ const AdminSignup = () => {
         console.log("Attempting fallback: setting gym_id in user metadata with fallback ID...");
         
         try {
-          const { error: metadataError } = await freshSupabase.auth.updateUser({
+          const { error: metadataError } = await supabase.auth.updateUser({
             data: { 
               gym_id: fallbackGymId,
               first_name: values.first_name,
@@ -279,7 +278,7 @@ const AdminSignup = () => {
             
             // Try to create a basic gym record as fallback
             try {
-              const { error: gymInsertError } = await freshSupabase
+              const { error: gymInsertError } = await supabase
                 .from('gyms')
                 .insert({
                   id: fallbackGymId,
@@ -331,12 +330,12 @@ const AdminSignup = () => {
 
       console.log("Signing in with new account...");
       const { data: loginData, error: loginError } = await Promise.race([
-        freshSupabase.auth.signInWithPassword({
+        supabase.auth.signInWithPassword({
           email: values.email,
           password: values.password,
         }),
         new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Login after signup timed out after 10 seconds")), 10000)
+          setTimeout(() => reject(new Error("Login after signup timed out after 15 seconds")), 15000)
         )
       ]);
       
@@ -348,7 +347,7 @@ const AdminSignup = () => {
       console.log("Login successful, updating user metadata with gym_id...");
       
       // Update user metadata with gym_id (always use finalGymId)
-      const { error: updateError } = await freshSupabase.auth.updateUser({
+      const { error: updateError } = await supabase.auth.updateUser({
         data: { 
           gym_id: finalGymId,
           first_name: values.first_name,
