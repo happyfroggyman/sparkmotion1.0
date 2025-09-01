@@ -227,7 +227,8 @@ const Dashboard = () => {
         authLoading, 
         profileId: profile.id, 
         gymId: profile.gym_id,
-        role: profile.role 
+        role: profile.role,
+        gymName: gymData?.name 
       });
       
       if (!profile.gym_id) {
@@ -247,7 +248,7 @@ const Dashboard = () => {
       console.log('Dashboard: No profile found after auth loading completed');
       setProfileError('Profile not found. Please try signing in again.');
     }
-  }, [profile, authLoading, toast]);
+  }, [profile, authLoading, gymData, toast]);
 
   // Fetch widget configuration from Supabase
   useEffect(() => {

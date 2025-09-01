@@ -15,7 +15,7 @@ interface Gym {
   name: string;
 }
 
-export function ParentSignupLinkWidget() {
+export const ParentSignupLinkWidget = React.memo(() => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -50,7 +50,6 @@ export function ParentSignupLinkWidget() {
         if (gymError) {
           console.error('Error fetching gym:', gymError);
         } else {
-          console.log('Gym data fetched:', gymData);
           setGym(gymData);
         }
       } catch (error) {
@@ -121,7 +120,6 @@ export function ParentSignupLinkWidget() {
   }
 
   const signupUrl = `${window.location.origin}/parent-signup/${gym.parent_signup_code}`;
-  console.log('Rendering QR code with link:', signupUrl);
 
   return (
     <Card>
@@ -166,4 +164,4 @@ export function ParentSignupLinkWidget() {
       </CardContent>
     </Card>
   );
-}
+});

@@ -1,4 +1,3 @@
-
 // ZNE - 08/30/2025
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -150,7 +149,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: new Error('Failed to fetch gym data after all retries') };
   };
 
-  const fetchUserProfile = async (user: User, retries = 3, delay = 5000) => {
+  const fetchUserProfile = async (user: User, retries = 2, delay = 3000) => {
     try {
       if (isFetchingRef.current) {
         console.log(`Profile fetch already in progress for user ${user.id}, waiting for it to complete.`);
@@ -179,6 +178,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         console.log('Initial profile set from metadata:', metadataProfile);
         setProfile(metadataProfile);
+        setLoading(false); // Set loading to false immediately when we have metadata
         
         // Fetch gym data in parallel
         console.log(`Fetching gym data for gym_id: ${gymId}`);
@@ -712,7 +712,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           
           // Keep loading true while we fetch profile data and ensure gym_id is available
           if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
-            setLoading(true);
+            // Check if we already have gym_id in metadata before setting loading
+            const hasGymId = session.user.user_metadata?.gym_id;
+            if (!hasGymId) {
+              setLoading(true);
+            }
             
             if (isSigningUp) {
               console.log(`Signup in progress for user ${session.user.id}, delaying profile fetch.`);
@@ -723,72 +727,74 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               console.log('Fetching profile for authenticated user...');
               await fetchUserProfile(session.user);
               
-              // CRITICAL: Wait for profile to have gym_id before allowing dashboard to render
-              console.log('Ensuring gym_id is available before proceeding...');
-              let retryCount = 0;
-              const maxRetries = 15; // Increased retries
-              const retryDelay = 300; // 300ms between retries
-              
-              while (retryCount < maxRetries) {
-                // Check current profile state
-                const { data: currentUserData } = await supabase
-                  .from('users')
-                  .select('gym_id')
-                  .eq('id', session.user.id)
-                  .maybeSingle();
+              // Only wait for gym_id if we don't already have it from metadata
+              if (!hasGymId) {
+                console.log('Ensuring gym_id is available before proceeding...');
+                let retryCount = 0;
+                const maxRetries = 10; // Reduced retries since we already have metadata
+                const retryDelay = 300; // 300ms between retries
                 
-                const metadataGymId = session.user.user_metadata?.gym_id;
-                const profileGymId = currentUserData?.gym_id || metadataGymId;
-                
-                console.log(`Profile gym_id check attempt ${retryCount + 1}:`, {
-                  currentUserDataGymId: currentUserData?.gym_id,
-                  metadataGymId,
-                  finalGymId: profileGymId,
-                  userId: session.user.id
-                });
-                
-                if (profileGymId) {
-                  console.log('gym_id is available, updating profile and allowing dashboard to load');
+                while (retryCount < maxRetries) {
+                  // Check current profile state
+                  const { data: currentUserData } = await supabase
+                    .from('users')
+                    .select('gym_id')
+                    .eq('id', session.user.id)
+                    .maybeSingle();
                   
-                  // Ensure profile has the gym_id
-                  if (profile && !profile.gym_id) {
-                    setProfile(prev => prev ? { ...prev, gym_id: profileGymId } : null);
+                  const metadataGymId = session.user.user_metadata?.gym_id;
+                  const profileGymId = currentUserData?.gym_id || metadataGymId;
+                  
+                  console.log(`Profile gym_id check attempt ${retryCount + 1}:`, {
+                    currentUserDataGymId: currentUserData?.gym_id,
+                    metadataGymId,
+                    finalGymId: profileGymId,
+                    userId: session.user.id
+                  });
+                  
+                  if (profileGymId) {
+                    console.log('gym_id is available, updating profile and allowing dashboard to load');
+                    
+                    // Ensure profile has the gym_id
+                    if (profile && !profile.gym_id) {
+                      setProfile(prev => prev ? { ...prev, gym_id: profileGymId } : null);
+                    }
+                    
+                    break;
                   }
                   
-                  break;
+                  // If no gym_id, wait and retry
+                  console.log(`No gym_id found, retrying in ${retryDelay}ms... (attempt ${retryCount + 1}/${maxRetries})`);
+                  await new Promise(resolve => setTimeout(resolve, retryDelay));
+                  retryCount++;
+                  
+                  // Try to refresh profile every few attempts
+                  if (retryCount % 3 === 0) {
+                    console.log('Attempting to refresh profile...');
+                    await fetchUserProfile(session.user);
+                  }
                 }
                 
-                // If no gym_id, wait and retry
-                console.log(`No gym_id found, retrying in ${retryDelay}ms... (attempt ${retryCount + 1}/${maxRetries})`);
-                await new Promise(resolve => setTimeout(resolve, retryDelay));
-                retryCount++;
-                
-                // Try to refresh profile every few attempts
-                if (retryCount % 3 === 0) {
-                  console.log('Attempting to refresh profile...');
-                  await fetchUserProfile(session.user);
+                // Final check - log error if still no gym_id after retries
+                if (retryCount >= maxRetries) {
+                  console.error('CRITICAL: No gym_id found after all retries, user may need to contact support');
+                  toast({
+                    variant: 'destructive',
+                    title: 'Profile Error',
+                    description: 'No gym ID found for your account. Please contact support or try refreshing the page.',
+                  });
                 }
               }
               
-              // Final check - log error if still no gym_id after retries
-              if (retryCount >= maxRetries) {
-                console.error('CRITICAL: No gym_id found after all retries, user may need to contact support');
-                toast({
-                  variant: 'destructive',
-                  title: 'Profile Error',
-                  description: 'No gym ID found for your account. Please contact support or try refreshing the page.',
-                });
+              // Only set loading to false after profile fetch is complete and gym_id checks are done
+              if (isMounted) {
+                console.log('Setting loading to false, dashboard can now render');
+                setLoading(false);
               }
+            } else {
+              // For token refresh events, don't fetch profile again
+              console.log('Token refresh event, not fetching profile again');
             }
-            
-            // Only set loading to false after profile fetch is complete and gym_id checks are done
-            if (isMounted) {
-              console.log('Setting loading to false, dashboard can now render');
-              setLoading(false);
-            }
-          } else {
-            // For token refresh events, don't fetch profile again
-            console.log('Token refresh event, not fetching profile again');
           }
         }
         // Handle sign out

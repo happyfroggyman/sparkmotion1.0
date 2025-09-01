@@ -159,14 +159,11 @@ const StaffInvitationCodeWidget = () => {
   );
 };
 
-// Total Students Widget
-const TotalStudentsWidget = () => {
+// Total Students Widget - Optimized to prevent excessive re-renders
+const TotalStudentsWidget = React.memo(() => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const gymId = profile?.gym_id;
-
-  console.log('[TotalStudentsWidget] Profile:', profile);
-  console.log('[TotalStudentsWidget] GymId:', gymId);
 
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],
@@ -179,6 +176,8 @@ const TotalStudentsWidget = () => {
     enabled: !!gymId,
     retry: 1,
     staleTime: 1000 * 60 * 60, // Cache for 1 hour
+    refetchOnMount: false, // Prevent refetch on mount
+    refetchOnWindowFocus: false, // Prevent refetch on window focus
   });
 
   React.useEffect(() => {
@@ -192,8 +191,6 @@ const TotalStudentsWidget = () => {
     }
   }, [error, toast]);
 
-  console.log('[TotalStudentsWidget] Query result:', { studentData, isLoading, error });
-
   if (isLoading) {
     return (
       <StatCard
@@ -205,18 +202,15 @@ const TotalStudentsWidget = () => {
   }
 
   if (error || !studentData) {
-    console.error('[TotalStudentsWidget] Final error state:', { error, studentData });
     return (
       <StatCard
         title="Total Students"
         value="Error"
-        trend={{ value: "Check console logs", isPositive: false }}
+        trend={{ value: "Unable to load", isPositive: false }}
         icon="👥"
       />
     );
   }
-
-  console.log('[TotalStudentsWidget] Rendering with data:', studentData);
 
   return (
     <StatCard
@@ -226,7 +220,7 @@ const TotalStudentsWidget = () => {
       icon="👥"
     />
   );
-};
+});
 
 // Classes This Week Widget
 const ClassesThisWeekWidget = () => {
