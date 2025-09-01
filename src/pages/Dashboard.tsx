@@ -588,7 +588,7 @@ const Dashboard = () => {
   }
 
   // Show loading if we don't have the required profile data yet
-  if (!profile?.id || (!profile?.gym_id && !profileError)) {
+  if (!profile?.id || !profile?.gym_id) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center min-h-[400px]">

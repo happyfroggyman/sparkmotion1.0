@@ -93,7 +93,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
     }
   }, [filterInstructor, viewDate, view, showEvents]);
 
-  // Memoize profile.gym_id to prevent re-renders and React error #310
+  // Memoize profile.gym_id to prevent re-renders
   const gymId = useMemo(() => profile?.gym_id, [profile?.gym_id]);
 
   // Ensure event instances are generated when first loading the calendar

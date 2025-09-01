@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from 'react';
+import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { QuickActions } from './QuickActions';
 import { StatCard } from './StatCard';
@@ -159,11 +159,14 @@ const StaffInvitationCodeWidget = () => {
   );
 };
 
-// Total Students Widget - Optimized to prevent console flooding and React error #310
+// Total Students Widget
 const TotalStudentsWidget = () => {
   const { profile } = useAuth();
   const { toast } = useToast();
   const gymId = profile?.gym_id;
+
+  console.log('[TotalStudentsWidget] Profile:', profile);
+  console.log('[TotalStudentsWidget] GymId:', gymId);
 
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],
@@ -176,26 +179,20 @@ const TotalStudentsWidget = () => {
     enabled: !!gymId,
     retry: 1,
     staleTime: 1000 * 60 * 60, // Cache for 1 hour
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
   });
 
-  // Stable error handling to prevent re-render loops
-  const errorMessage = useMemo(() => {
-    if (!error) return null;
-    return error.message || 'Failed to load student data';
-  }, [error?.message]);
-
-  useEffect(() => {
-    if (errorMessage) {
-      console.error('[TotalStudentsWidget] Error loading student data:', errorMessage);
+  React.useEffect(() => {
+    if (error) {
+      console.error('[TotalStudentsWidget] Error:', error);
       toast({
         title: 'Error',
         description: 'Failed to load student data. Please try again.',
         variant: 'destructive',
       });
     }
-  }, [errorMessage, toast]);
+  }, [error, toast]);
+
+  console.log('[TotalStudentsWidget] Query result:', { studentData, isLoading, error });
 
   if (isLoading) {
     return (
@@ -208,15 +205,18 @@ const TotalStudentsWidget = () => {
   }
 
   if (error || !studentData) {
+    console.error('[TotalStudentsWidget] Final error state:', { error, studentData });
     return (
       <StatCard
         title="Total Students"
         value="Error"
-        trend={{ value: "Please refresh", isPositive: false }}
+        trend={{ value: "Check console logs", isPositive: false }}
         icon="👥"
       />
     );
   }
+
+  console.log('[TotalStudentsWidget] Rendering with data:', studentData);
 
   return (
     <StatCard

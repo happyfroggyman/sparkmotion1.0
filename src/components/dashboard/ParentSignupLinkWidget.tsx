@@ -1,15 +1,13 @@
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Copy, ExternalLink, Settings } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import * as QRCode from 'qrcode.react';
-
-const supabase = getSupabase();
 
 interface Gym {
   id: string;
@@ -122,16 +120,8 @@ export function ParentSignupLinkWidget() {
     );
   }
 
-  // Stable memoized values to prevent React error #310
-  const signupUrl = useMemo(() => {
-    if (!gym?.parent_signup_code) return '';
-    return `${window.location.origin}/parent-signup/${gym.parent_signup_code}`;
-  }, [gym?.parent_signup_code]);
-
-  const qrCodeComponent = useMemo(() => {
-    if (!signupUrl) return null;
-    return <QRCode.QRCodeSVG value={signupUrl} size={100} />;
-  }, [signupUrl]);
+  const signupUrl = `${window.location.origin}/parent-signup/${gym.parent_signup_code}`;
+  console.log('Rendering QR code with link:', signupUrl);
 
   return (
     <Card>
@@ -171,7 +161,7 @@ export function ParentSignupLinkWidget() {
 
         <div className="flex flex-col items-center space-y-2">
           <p className="text-xs text-muted-foreground">QR Code</p>
-          {qrCodeComponent || <div className="w-[100px] h-[100px] bg-muted rounded flex items-center justify-center text-xs">No QR</div>}
+          <QRCode.QRCodeSVG value={signupUrl} size={100} />
         </div>
       </CardContent>
     </Card>
