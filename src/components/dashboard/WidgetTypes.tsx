@@ -7,7 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Copy, Settings } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
+
+const supabase = getSupabase();
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import { useClassCapacity } from '@/hooks/useClassCapacity';
@@ -165,9 +167,6 @@ const TotalStudentsWidget = () => {
   const { toast } = useToast();
   const gymId = profile?.gym_id;
 
-  console.log('[TotalStudentsWidget] Profile:', profile);
-  console.log('[TotalStudentsWidget] GymId:', gymId);
-
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],
     queryFn: async () => {
@@ -178,12 +177,12 @@ const TotalStudentsWidget = () => {
     },
     enabled: !!gymId,
     retry: 1,
-    staleTime: 1000 * 60 * 60, // Cache for 1 hour
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
+    refetchOnWindowFocus: false,
   });
 
   React.useEffect(() => {
     if (error) {
-      console.error('[TotalStudentsWidget] Error:', error);
       toast({
         title: 'Error',
         description: 'Failed to load student data. Please try again.',
@@ -191,8 +190,6 @@ const TotalStudentsWidget = () => {
       });
     }
   }, [error, toast]);
-
-  console.log('[TotalStudentsWidget] Query result:', { studentData, isLoading, error });
 
   if (isLoading) {
     return (
@@ -205,18 +202,15 @@ const TotalStudentsWidget = () => {
   }
 
   if (error || !studentData) {
-    console.error('[TotalStudentsWidget] Final error state:', { error, studentData });
     return (
       <StatCard
         title="Total Students"
         value="Error"
-        trend={{ value: "Check console logs", isPositive: false }}
+        trend={{ value: "Unable to load", isPositive: false }}
         icon="👥"
       />
     );
   }
-
-  console.log('[TotalStudentsWidget] Rendering with data:', studentData);
 
   return (
     <StatCard
