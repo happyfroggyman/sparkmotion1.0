@@ -129,17 +129,17 @@ export function MessageMenu() {
     };
   }, []);
 
-  // Show error if users fail to load
-  useEffect(() => {
-    if (errorUsers) {
-      console.error('Error loading users:', errorUsers);
-      toast({
-        title: 'Error loading users',
-        description: errorUsers,
-        variant: 'destructive',
-      });
-    }
-  }, [errorUsers, toast]);
+  // Show error if users fail to load - DISABLED
+  // useEffect(() => {
+  //   if (errorUsers) {
+  //     console.error('Error loading users:', errorUsers);
+  //     toast({
+  //       title: 'Error loading users',
+  //       description: errorUsers,
+  //       variant: 'destructive',
+  //     });
+  //   }
+  // }, [errorUsers, toast]);
 
   const selectedThreadMessages = selectedThreadId ? getThreadMessages(selectedThreadId) : [];
   const selectedGroupMessages = selectedGroupId ? getGroupMessages(selectedGroupId) : [];
