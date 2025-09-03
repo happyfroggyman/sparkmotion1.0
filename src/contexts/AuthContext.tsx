@@ -175,21 +175,47 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             break;
           }
           
-          const delay = 1000 * Math.pow(2, Math.floor(attempt / 2)); // Exponential backoff
+          const delay = 2000 * Math.pow(2, Math.floor(attempt / 2)); // Increased delay with exponential backoff
           console.log(`Gym_id not found, retrying in ${delay}ms...`);
           await new Promise(resolve => setTimeout(resolve, delay));
         }
         
         if (!gymId) {
-          console.error('Failed to poll for gym_id after 10 attempts');
-          isFetchingRef.current = false;
-          setLoading(false); // Clear loading state on failure
-          toast({
-            variant: 'destructive',
-            title: 'Profile Error',
-            description: 'Failed to load gym information. Please refresh the page or contact support.',
-          });
-          return;
+          console.warn('Session metadata polling failed, attempting database fallback...');
+          
+          // Fallback: Query database directly for gym_id
+          try {
+            const { data: dbUser, error: dbError } = await supabase
+              .from('users')
+              .select('gym_id')
+              .eq('id', user.id)
+              .single();
+            
+            if (dbError || !dbUser?.gym_id) {
+              console.error('Database fallback failed:', dbError);
+              isFetchingRef.current = false;
+              setLoading(false);
+              toast({
+                variant: 'destructive',
+                title: 'Profile Loading Error',
+                description: 'Failed to load gym information. Please refresh the page or try logging in again.',
+              });
+              return;
+            }
+            
+            console.log('Database fallback successful, gym_id found:', dbUser.gym_id);
+            gymId = dbUser.gym_id;
+          } catch (fallbackError) {
+            console.error('Complete fallback failed:', fallbackError);
+            isFetchingRef.current = false;
+            setLoading(false);
+            toast({
+              variant: 'destructive',
+              title: 'Profile Loading Error',
+              description: 'Failed to load gym information. Please refresh the page or try logging in again.',
+            });
+            return;
+          }
         }
       }
 

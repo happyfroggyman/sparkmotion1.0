@@ -374,8 +374,35 @@ const AdminSignup = () => {
       }
       
       if (!confirmed) {
-        console.error("Metadata confirmation polling failed after all attempts");
-        throw new Error('Failed to confirm metadata update after 10 attempts. Please try again.');
+        console.warn("Metadata polling failed, attempting database fallback...");
+        
+        // Fallback: Insert gym_id into users table directly
+        try {
+          const { error: insertError } = await supabase
+            .from('users')
+            .upsert({ 
+              id: authData.user.id, 
+              gym_id: finalGymId,
+              email: values.email,
+              first_name: values.first_name,
+              last_name: values.last_name,
+              role: 'admin'
+            });
+          
+          if (insertError) {
+            console.error("Database fallback failed:", insertError);
+            throw new Error('Failed to confirm metadata and database fallback failed. Please try again.');
+          }
+          
+          console.log("Database fallback successful, gym_id inserted into users table");
+          toast({ 
+            title: 'Account Created', 
+            description: 'Account created successfully using fallback method.',
+          });
+        } catch (fallbackError) {
+          console.error("Complete fallback failed:", fallbackError);
+          throw new Error('Failed to confirm metadata update after 10 attempts. Please try again.');
+        }
       }
       
       console.log("Login successful, checking subscription status...");
