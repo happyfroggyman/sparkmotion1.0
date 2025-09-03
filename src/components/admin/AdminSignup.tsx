@@ -54,14 +54,9 @@ const AdminSignup = () => {
     try {
       console.log(`Checking if user exists: ${email}`);
 
-      const { data: publicCheckData, error: publicCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_public_users', {
-          body: { email },
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Check public.users timed out after 5 seconds')), 5000)
-        ),
-      ]);
+      const { data: publicCheckData, error: publicCheckError } = await supabase.functions.invoke('check_user_in_public_users', {
+        body: { email },
+      });
       if (publicCheckError) {
         console.error("Error checking public.users:", publicCheckError);
         return false;
@@ -70,14 +65,9 @@ const AdminSignup = () => {
       console.log(`User exists in public.users: ${existsInPublicUsers}`);
       if (existsInPublicUsers) return true;
 
-      const { data: authCheckData, error: authCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_auth', {
-          body: { email },
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Check auth.users timed out after 5 seconds')), 5000)
-        ),
-      ]);
+      const { data: authCheckData, error: authCheckError } = await supabase.functions.invoke('check_user_in_auth', {
+        body: { email },
+      });
       if (authCheckError) {
         console.error("Error checking auth.users:", authCheckError);
         return false;
