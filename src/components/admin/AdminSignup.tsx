@@ -374,12 +374,8 @@ const AdminSignup = () => {
       }
       
       if (!confirmed) {
-        console.warn("Metadata confirmation polling timed out, but proceeding anyway");
-        toast({ 
-          title: 'Warning', 
-          description: 'Account created but confirmation pending. Please refresh if you experience issues.',
-          variant: 'destructive'
-        });
+        console.error("Metadata confirmation polling failed after all attempts");
+        throw new Error('Failed to confirm metadata update after 10 attempts. Please try again.');
       }
       
       console.log("Login successful, checking subscription status...");

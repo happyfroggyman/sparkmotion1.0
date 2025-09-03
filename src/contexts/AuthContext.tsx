@@ -182,6 +182,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         if (!gymId) {
           console.error('Failed to poll for gym_id after 10 attempts');
+          isFetchingRef.current = false;
           setLoading(false); // Clear loading state on failure
           toast({
             variant: 'destructive',
@@ -207,7 +208,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         console.log('Initial profile set from metadata:', metadataProfile);
         setProfile(metadataProfile);
-        setLoading(false); // Set loading to false immediately when we have metadata
+        // Don't set loading to false yet - wait for database profile fetch to complete
         
         // Fetch gym data in parallel if we have gym_id
         if (gymId) {
@@ -270,16 +271,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             });
             
             // Handle infinite recursion error by keeping the metadata profile
-            if (userError.code === '42P17') {
-              console.warn('Infinite recursion detected in RLS policy, keeping metadata profile');
-              if (gymId) {
-                toast({
-                  title: 'Profile Loaded',
-                  description: 'Profile loaded using cached data. Please refresh if you experience issues.',
-                });
-                return; // Keep the metadata-based profile
+              if (userError.code === '42P17') {
+                console.warn('Infinite recursion detected in RLS policy, keeping metadata profile');
+                if (gymId) {
+                  toast({
+                    title: 'Profile Loaded',
+                    description: 'Profile loaded using cached data. Please refresh if you experience issues.',
+                  });
+                  setLoading(false); // Clear loading state
+                  return; // Keep the metadata-based profile
+                }
               }
-            }
             
             if (userError.code === 'PGRST116' && attempt < retries) {
               console.log(`User profile not found on attempt ${attempt}, retrying in ${delay * attempt}ms...`);
@@ -346,6 +348,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
          
           lastFetchedUserIdRef.current = user.id;
+          setLoading(false); // Set loading to false when profile fetch completes successfully
           return;
         } catch (error) {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
@@ -392,6 +395,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
             
             lastFetchedUserIdRef.current = user.id;
+            setLoading(false); // Set loading to false when fallback completes
           } else {
             console.log(`Retrying after ${delay * attempt}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
