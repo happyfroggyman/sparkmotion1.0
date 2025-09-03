@@ -323,15 +323,10 @@ const AdminSignup = () => {
       console.log("Stored gym_id in localStorage:", finalGymId);
 
       console.log("Signing in with new account...");
-      const { data: loginData, error: loginError } = await Promise.race([
-        supabase.auth.signInWithPassword({
-          email: values.email,
-          password: values.password,
-        }),
-        new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error("Login after signup timed out after 10 seconds")), 10000)
-        )
-      ]);
+      const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
+        email: values.email,
+        password: values.password,
+      });
       
       if (loginError) {
         console.error("Login error:", loginError);
@@ -340,46 +335,49 @@ const AdminSignup = () => {
       
       console.log("Login successful, updating user metadata with gym_id...");
       
-      // Update user metadata with gym_id and await confirmation (enhanced retry mechanism)
-      let metadataUpdateSuccess = false;
-      let metadataAttempts = 0;
-      const maxMetadataAttempts = 5;
+      // Update user metadata with gym_id
+      const { error: updateError } = await supabase.auth.updateUser({
+        data: { 
+          gym_id: finalGymId,
+          first_name: values.first_name,
+          last_name: values.last_name,
+          role: 'admin',
+          gym_name: values.gym_name
+        }
+      });
       
-      while (metadataAttempts < maxMetadataAttempts && !metadataUpdateSuccess) {
-        metadataAttempts++;
-        console.log(`Metadata update attempt ${metadataAttempts}/${maxMetadataAttempts} for gym_id: ${finalGymId}`);
+      if (updateError) {
+        console.error("Metadata update failed:", updateError);
+        throw updateError;
+      }
+
+      console.log("Metadata update initiated, polling for confirmation...");
+      
+      // Poll for metadata confirmation
+      let confirmed = false;
+      let attempts = 0;
+      const maxAttempts = 10;
+      
+      while (attempts < maxAttempts && !confirmed) {
+        console.log(`Polling for metadata confirmation, attempt ${attempts + 1}/${maxAttempts}`);
         
-        const { error: updateError } = await supabase.auth.updateUser({
-          data: { 
-            gym_id: finalGymId,
-            first_name: values.first_name,
-            last_name: values.last_name,
-            role: 'admin',
-            gym_name: values.gym_name
-          }
-        });
-        
-        if (!updateError) {
-          console.log(`Metadata update successful on attempt ${metadataAttempts}`);
-          metadataUpdateSuccess = true;
-          
-          // Wait for metadata to propagate
-          await new Promise(resolve => setTimeout(resolve, 1500));
+        const { data: refreshedSession } = await supabase.auth.getSession();
+        if (refreshedSession?.session?.user?.user_metadata?.gym_id === finalGymId) {
+          confirmed = true;
+          console.log(`Metadata confirmed after ${attempts + 1} attempts`);
         } else {
-          console.error(`Metadata update failed (attempt ${metadataAttempts}):`, updateError);
-          if (metadataAttempts < maxMetadataAttempts) {
-            const delay = 1000 * Math.pow(2, metadataAttempts); // Exponential backoff: 2s, 4s, 8s, 16s
-            console.log(`Retrying metadata update in ${delay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay));
-          }
+          attempts++;
+          const delay = 1000 * Math.pow(2, Math.floor(attempts / 2)); // Exponential backoff
+          console.log(`Metadata not confirmed yet, retrying in ${delay}ms...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
         }
       }
       
-      if (!metadataUpdateSuccess) {
-        console.error("Failed to update metadata after all attempts");
+      if (!confirmed) {
+        console.warn("Metadata confirmation polling timed out, but proceeding anyway");
         toast({ 
           title: 'Warning', 
-          description: 'Account created but metadata update failed. You may need to refresh.',
+          description: 'Account created but confirmation pending. Please refresh if you experience issues.',
           variant: 'destructive'
         });
       }
@@ -415,6 +413,7 @@ const AdminSignup = () => {
         description: error.message || 'There was a problem creating your account.', 
         variant: 'destructive' 
       });
+    } finally {
       setIsLoading(false);
     }
   };

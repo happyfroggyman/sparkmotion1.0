@@ -74,21 +74,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const isFetchingRef = useRef(false);
   const hasSignedInRef = useRef(false);
 
-  // Log instance mounting to detect multiple instances
+  // Handle AuthProvider unmounts to prevent state resets
   useEffect(() => {
-    console.log('AuthProvider mounted, loading state:', loading);
-    
-    if (isAuthProviderMounted) {
-      console.error('WARNING: Multiple AuthProvider instances detected!');
-    } else {
-      isAuthProviderMounted = true;
-    }
-    
     return () => {
-      console.log('AuthProvider unmounted');
-      isAuthProviderMounted = false;
+      // Prevent resetting state on unmount during refresh
+      if (isAuthProviderMounted) {
+        console.log('AuthProvider unmounting - preserving authenticated state');
+        // Don't clear hasAuthenticatedSession on unmount to prevent reset during refresh
+      }
     };
-  }, [loading]);
+  }, []);
 
   const generateRandomCode = (length: number): string => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -165,22 +160,35 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
       
-      // If no gym_id in metadata, implement enhanced retry mechanism to wait for it
+      // If no gym_id in metadata, implement enhanced polling mechanism to wait for it
       if (!gymId) {
-        console.log('No gym_id in metadata, implementing enhanced retry mechanism...');
-        for (let attempt = 1; attempt <= 5; attempt++) {
-          console.log(`Profile fetch attempt ${attempt}/5: Waiting for gym_id in metadata`);
-          const delay = 1000 * Math.pow(2, attempt - 1); // Exponential backoff: 1s, 2s, 4s, 8s, 16s
-          await new Promise(resolve => setTimeout(resolve, delay));
+        console.log('No gym_id in metadata, implementing enhanced polling mechanism...');
+        for (let attempt = 1; attempt <= 10; attempt++) {
+          console.log(`Polling for gym_id in metadata, attempt ${attempt}/10`);
           
           // Refresh session to get updated metadata
           console.log(`Refreshing session to check for updated metadata (attempt ${attempt})`);
-          const { data: refreshedSession } = await supabase.auth.refreshSession();
-          if (refreshedSession?.user?.user_metadata?.gym_id) {
-            gymId = refreshedSession.user.user_metadata.gym_id;
-            console.log(`Found gym_id in metadata after retry ${attempt}:`, gymId);
+          const { data: refreshedSession } = await supabase.auth.getSession();
+          if (refreshedSession?.session?.user?.user_metadata?.gym_id) {
+            gymId = refreshedSession.session.user.user_metadata.gym_id;
+            console.log(`Found gym_id in metadata after polling attempt ${attempt}:`, gymId);
             break;
           }
+          
+          const delay = 1000 * Math.pow(2, Math.floor(attempt / 2)); // Exponential backoff
+          console.log(`Gym_id not found, retrying in ${delay}ms...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+        
+        if (!gymId) {
+          console.error('Failed to poll for gym_id after 10 attempts');
+          setLoading(false); // Clear loading state on failure
+          toast({
+            variant: 'destructive',
+            title: 'Profile Error',
+            description: 'Failed to load gym information. Please refresh the page or contact support.',
+          });
+          return;
         }
       }
 
@@ -300,11 +308,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               userMetadata: user.user_metadata
             });
             
+            setLoading(false); // Clear loading state on critical error
             toast({
               variant: 'destructive',
               title: 'Profile Error',
               description: 'No gym ID found. Please contact support or try signing in again.',
             });
+            return;
           }
           
           if (userData) {
@@ -373,6 +383,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
               console.error('No user metadata available for fallback');
               setProfile(null);
+              setLoading(false); // Clear loading state on failure
               toast({
                 variant: 'destructive',
                 title: 'Profile Error',
@@ -389,6 +400,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     } catch (error) {
       console.error('Error fetching user profile after all retries:', error);
+      setLoading(false); // Clear loading state on exception
+      toast({
+        variant: 'destructive',
+        title: 'Profile Error',
+        description: 'Failed to load user profile. Please refresh the page.',
+      });
     } finally {
       isFetchingRef.current = false;
     }
