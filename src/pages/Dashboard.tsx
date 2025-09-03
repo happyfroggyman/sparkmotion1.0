@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -61,6 +61,7 @@ const Dashboard = () => {
   const { profile, loading: authLoading, gymData, showTutorial, setShowTutorial } = useAuth();
   const { toast } = useToast();
   const { subscriptionInfo, loading: subscriptionLoading } = useSubscriptionInfo();
+  const firstLoad = useRef(true); // Track first load to suppress initial error
   const [widgetInstances, setWidgetInstances] = useState<WidgetInstance[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingWidget, setIsAddingWidget] = useState(false);
@@ -228,18 +229,23 @@ const Dashboard = () => {
         profileId: profile.id, 
         gymId: profile.gym_id,
         role: profile.role,
-        gymName: gymData?.name 
+        gymName: gymData?.name,
+        firstLoad: firstLoad.current
       });
       
       if (!profile.gym_id) {
-        const errorMsg = 'No gym ID found for current user. Please contact support or try refreshing the page.';
-        console.error(errorMsg, 'Profile:', profile);
+        const errorMsg = 'No gym ID found for current user. Please refresh the page.';
+        console.error(errorMsg, 'Profile:', profile, 'firstLoad:', firstLoad.current);
         setProfileError(errorMsg);
-        toast({
-          variant: 'destructive',
-          title: 'Profile Error',
-          description: errorMsg,
-        });
+        
+        // Only show error toast if not on first load
+        if (!firstLoad.current) {
+          toast({
+            variant: 'destructive',
+            title: 'Profile Error',
+            description: errorMsg,
+          });
+        }
       } else {
         console.log('Profile validated successfully with gym_id:', profile.gym_id);
         setProfileError(null);
@@ -247,6 +253,11 @@ const Dashboard = () => {
     } else if (!authLoading && !profile) {
       console.log('Dashboard: No profile found after auth loading completed');
       setProfileError('Profile not found. Please try signing in again.');
+    }
+    
+    // Set firstLoad to false after first effect run
+    if (firstLoad.current) {
+      firstLoad.current = false;
     }
   }, [profile, authLoading, gymData, toast]);
 

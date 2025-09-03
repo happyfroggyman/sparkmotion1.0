@@ -1,7 +1,7 @@
 
 // ZNE - 08/30/2025
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
@@ -16,6 +16,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const { user, session, profile, loading } = useAuth();
   const location = useLocation();
   const { toast } = useToast();
+  const firstLoad = useRef(true); // Track first load to suppress initial error
   const [sessionChecked, setSessionChecked] = useState(false);
   const [sessionConfirmed, setSessionConfirmed] = useState(false);
   const [subscriptionChecked, setSubscriptionChecked] = useState(false);
@@ -249,20 +250,37 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const gymId = profile?.gym_id;
   
   if (!gymId) {
-    console.log('ProtectedRoute: No gym_id found in profile, showing error');
-    toast({
-      title: "Error",
-      description: "No gym ID found for current user. Please contact support.",
-      variant: "destructive",
-    });
+    console.log('ProtectedRoute: No gym_id found in profile, firstLoad:', firstLoad.current);
+    
+    // Only show error if not on first load
+    if (!firstLoad.current) {
+      toast({
+        title: "Error",
+        description: "No gym ID found. Please refresh the page.",
+        variant: "destructive",
+      });
+    }
+    
+    // Set firstLoad to false after first check
+    if (firstLoad.current) {
+      firstLoad.current = false;
+    }
+    
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <p className="text-lg font-semibold">Dashboard unavailable</p>
-          <p className="text-muted-foreground">No gym ID found for current user.</p>
+          <p className="text-muted-foreground">
+            {firstLoad.current ? "Loading..." : "No gym ID found. Please refresh the page."}
+          </p>
         </div>
       </div>
     );
+  }
+
+  // Set firstLoad to false once we have gymId
+  if (firstLoad.current) {
+    firstLoad.current = false;
   }
 
   console.log('ProtectedRoute: Providing gym_id to children:', gymId);
