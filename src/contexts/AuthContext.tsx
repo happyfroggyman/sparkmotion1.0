@@ -1,7 +1,7 @@
 // ZNE - 08/30/2025
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getSupabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { User as AppUser, Gym, UserRole } from '@/types/supabase';
@@ -74,16 +74,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const isFetchingRef = useRef(false);
   const hasSignedInRef = useRef(false);
 
-  // Handle AuthProvider unmounts to prevent state resets
+  // Log instance mounting to detect multiple instances
   useEffect(() => {
+    console.log('AuthProvider mounted, loading state:', loading);
+    
+    if (isAuthProviderMounted) {
+      console.error('WARNING: Multiple AuthProvider instances detected!');
+    } else {
+      isAuthProviderMounted = true;
+    }
+    
     return () => {
-      // Prevent resetting state on unmount during refresh
-      if (isAuthProviderMounted) {
-        console.log('AuthProvider unmounting - preserving authenticated state');
-        // Don't clear hasAuthenticatedSession on unmount to prevent reset during refresh
-      }
+      console.log('AuthProvider unmounted');
+      isAuthProviderMounted = false;
     };
-  }, []);
+  }, [loading]);
 
   const generateRandomCode = (length: number): string => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -146,7 +151,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: new Error('Failed to fetch gym data after all retries') };
   };
 
-  const fetchUserProfile = async (user: User, retries = 5, delay = 1000) => {
+  const fetchUserProfile = async (user: User, retries = 3, delay = 2000) => {
     try {
       if (isFetchingRef.current) {
         console.log(`Profile fetch already in progress for user ${user.id}, waiting for it to complete.`);
@@ -159,65 +164,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // PRIORITY: First, try to get gym_id from user metadata and set profile immediately
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
-      
-      // If no gym_id in metadata, implement enhanced polling mechanism to wait for it
-      if (!gymId) {
-        console.log('No gym_id in metadata, implementing enhanced polling mechanism...');
-        for (let attempt = 1; attempt <= 10; attempt++) {
-          console.log(`Polling for gym_id in metadata, attempt ${attempt}/10`);
-          
-          // Refresh session to get updated metadata
-          console.log(`Refreshing session to check for updated metadata (attempt ${attempt})`);
-          const { data: refreshedSession } = await supabase.auth.getSession();
-          if (refreshedSession?.session?.user?.user_metadata?.gym_id) {
-            gymId = refreshedSession.session.user.user_metadata.gym_id;
-            console.log(`Found gym_id in metadata after polling attempt ${attempt}:`, gymId);
-            break;
-          }
-          
-          const delay = 2000 * Math.pow(2, Math.floor(attempt / 2)); // Increased delay with exponential backoff
-          console.log(`Gym_id not found, retrying in ${delay}ms...`);
-          await new Promise(resolve => setTimeout(resolve, delay));
-        }
-        
-        if (!gymId) {
-          console.warn('Session metadata polling failed, attempting database fallback...');
-          
-          // Fallback: Query database directly for gym_id
-          try {
-            const { data: dbUser, error: dbError } = await supabase
-              .from('users')
-              .select('gym_id')
-              .eq('id', user.id)
-              .single();
-            
-            if (dbError || !dbUser?.gym_id) {
-              console.error('Database fallback failed:', dbError);
-              isFetchingRef.current = false;
-              setLoading(false);
-              toast({
-                variant: 'destructive',
-                title: 'Profile Loading Error',
-                description: 'Failed to load gym information. Please refresh the page or try logging in again.',
-              });
-              return;
-            }
-            
-            console.log('Database fallback successful, gym_id found:', dbUser.gym_id);
-            gymId = dbUser.gym_id;
-          } catch (fallbackError) {
-            console.error('Complete fallback failed:', fallbackError);
-            isFetchingRef.current = false;
-            setLoading(false);
-            toast({
-              variant: 'destructive',
-              title: 'Profile Loading Error',
-              description: 'Failed to load gym information. Please refresh the page or try logging in again.',
-            });
-            return;
-          }
-        }
-      }
 
       // Always set profile immediately with metadata to prevent "No gym ID" errors
       if (user.user_metadata) {
@@ -234,7 +180,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         console.log('Initial profile set from metadata:', metadataProfile);
         setProfile(metadataProfile);
-        // Don't set loading to false yet - wait for database profile fetch to complete
+        setLoading(false); // Set loading to false immediately when we have metadata
         
         // Fetch gym data in parallel if we have gym_id
         if (gymId) {
@@ -269,7 +215,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       console.log('Adding delay before fetching user profile to avoid rate limiting...');
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => setTimeout(resolve, 250));
 
       // Now try to enhance the profile with database data (with retries)
       for (let attempt = 1; attempt <= retries; attempt++) {
@@ -297,30 +243,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             });
             
             // Handle infinite recursion error by keeping the metadata profile
-              if (userError.code === '42P17') {
-                console.warn('Infinite recursion detected in RLS policy, keeping metadata profile');
-                if (gymId) {
-                  toast({
-                    title: 'Profile Loaded',
-                    description: 'Profile loaded using cached data. Please refresh if you experience issues.',
-                  });
-                  setLoading(false); // Clear loading state
-                  return; // Keep the metadata-based profile
-                }
+            if (userError.code === '42P17') {
+              console.warn('Infinite recursion detected in RLS policy, keeping metadata profile');
+              if (gymId) {
+                toast({
+                  title: 'Profile Loaded',
+                  description: 'Profile loaded using cached data. Please refresh if you experience issues.',
+                });
+                return; // Keep the metadata-based profile
               }
+            }
             
             if (userError.code === 'PGRST116' && attempt < retries) {
-              console.log(`User profile not found on attempt ${attempt}, retrying in ${delay * attempt}ms...`);
-              await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
+              console.log(`User profile not found on attempt ${attempt}, retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
               continue;
             }
            
             throw userError;
           }
 
-          if (userData?.gym_id === null && attempt < retries) {
-            console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay * attempt}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
+          if (userData?.gym_id === null && attempt < retries && isSigningUp) {
+            console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
             continue;
           }
 
@@ -336,13 +281,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               userMetadata: user.user_metadata
             });
             
-            setLoading(false); // Clear loading state on critical error
             toast({
               variant: 'destructive',
               title: 'Profile Error',
               description: 'No gym ID found. Please contact support or try signing in again.',
             });
-            return;
           }
           
           if (userData) {
@@ -374,7 +317,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
          
           lastFetchedUserIdRef.current = user.id;
-          setLoading(false); // Set loading to false when profile fetch completes successfully
           return;
         } catch (error) {
           console.error(`Error fetching user profile on attempt ${attempt}:`, error);
@@ -412,7 +354,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
               console.error('No user metadata available for fallback');
               setProfile(null);
-              setLoading(false); // Clear loading state on failure
               toast({
                 variant: 'destructive',
                 title: 'Profile Error',
@@ -421,21 +362,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
             
             lastFetchedUserIdRef.current = user.id;
-            setLoading(false); // Set loading to false when fallback completes
           } else {
-            console.log(`Retrying after ${delay * attempt}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
+            console.log(`Retrying after ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
           }
         }
       }
     } catch (error) {
       console.error('Error fetching user profile after all retries:', error);
-      setLoading(false); // Clear loading state on exception
-      toast({
-        variant: 'destructive',
-        title: 'Profile Error',
-        description: 'Failed to load user profile. Please refresh the page.',
-      });
     } finally {
       isFetchingRef.current = false;
     }
