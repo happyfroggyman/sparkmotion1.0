@@ -151,7 +151,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: new Error('Failed to fetch gym data after all retries') };
   };
 
-  const fetchUserProfile = async (user: User, retries = 3, delay = 2000) => {
+  const fetchUserProfile = async (user: User, retries = 5, delay = 1000) => {
     try {
       if (isFetchingRef.current) {
         console.log(`Profile fetch already in progress for user ${user.id}, waiting for it to complete.`);
@@ -164,6 +164,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // PRIORITY: First, try to get gym_id from user metadata and set profile immediately
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
+      
+      // If no gym_id in metadata, implement retry mechanism to wait for it
+      if (!gymId) {
+        console.log('No gym_id in metadata, implementing retry mechanism...');
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          console.log(`Waiting for gym_id in metadata, attempt ${attempt}/3`);
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempt)); // Exponential backoff
+          
+          // Refresh session to get updated metadata
+          const { data: refreshedSession } = await supabase.auth.refreshSession();
+          if (refreshedSession?.user?.user_metadata?.gym_id) {
+            gymId = refreshedSession.user.user_metadata.gym_id;
+            console.log(`Found gym_id in metadata after retry ${attempt}:`, gymId);
+            break;
+          }
+        }
+      }
 
       // Always set profile immediately with metadata to prevent "No gym ID" errors
       if (user.user_metadata) {
@@ -215,7 +232,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       console.log('Adding delay before fetching user profile to avoid rate limiting...');
-      await new Promise(resolve => setTimeout(resolve, 250));
+      await new Promise(resolve => setTimeout(resolve, 500));
 
       // Now try to enhance the profile with database data (with retries)
       for (let attempt = 1; attempt <= retries; attempt++) {
@@ -255,17 +272,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
             
             if (userError.code === 'PGRST116' && attempt < retries) {
-              console.log(`User profile not found on attempt ${attempt}, retrying in ${delay}ms...`);
-              await new Promise(resolve => setTimeout(resolve, delay));
+              console.log(`User profile not found on attempt ${attempt}, retrying in ${delay * attempt}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
               continue;
             }
            
             throw userError;
           }
 
-          if (userData?.gym_id === null && attempt < retries && isSigningUp) {
-            console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay));
+          if (userData?.gym_id === null && attempt < retries) {
+            console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay * attempt}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
             continue;
           }
 
@@ -363,8 +380,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             
             lastFetchedUserIdRef.current = user.id;
           } else {
-            console.log(`Retrying after ${delay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay));
+            console.log(`Retrying after ${delay * attempt}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
           }
         }
       }
