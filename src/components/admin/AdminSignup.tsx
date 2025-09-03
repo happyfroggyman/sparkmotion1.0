@@ -4,7 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { getSupabase } from '@/lib/supabaseClient';
+import { getSupabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -147,22 +147,17 @@ const AdminSignup = () => {
       let authError: any = null;
       
       try {
-        const result = await Promise.race([
-          supabase.auth.signUp({
-            email: values.email,
-            password: values.password,
-            options: {
-              data: {
-                first_name: values.first_name,
-                last_name: values.last_name,
-                role: 'admin'
-              }
-            },
-          }),
-          new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error("Auth signup timed out after 15 seconds")), 15000)
-          )
-        ]);
+        const result = await supabase.auth.signUp({
+          email: values.email,
+          password: values.password,
+          options: {
+            data: {
+              first_name: values.first_name,
+              last_name: values.last_name,
+              role: 'admin'
+            }
+          },
+        });
         
         authData = result.data;
         authError = result.error;
@@ -345,14 +340,14 @@ const AdminSignup = () => {
       
       console.log("Login successful, updating user metadata with gym_id...");
       
-      // Update user metadata with gym_id and await confirmation (retry mechanism)
+      // Update user metadata with gym_id and await confirmation (enhanced retry mechanism)
       let metadataUpdateSuccess = false;
       let metadataAttempts = 0;
-      const maxMetadataAttempts = 3;
+      const maxMetadataAttempts = 5;
       
       while (metadataAttempts < maxMetadataAttempts && !metadataUpdateSuccess) {
         metadataAttempts++;
-        console.log(`Updating user metadata attempt ${metadataAttempts}/${maxMetadataAttempts}`);
+        console.log(`Metadata update attempt ${metadataAttempts}/${maxMetadataAttempts} for gym_id: ${finalGymId}`);
         
         const { error: updateError } = await supabase.auth.updateUser({
           data: { 
@@ -365,15 +360,15 @@ const AdminSignup = () => {
         });
         
         if (!updateError) {
-          console.log("User metadata updated successfully with gym_id:", finalGymId);
+          console.log(`Metadata update successful on attempt ${metadataAttempts}`);
           metadataUpdateSuccess = true;
           
-          // Wait a moment for metadata to propagate
-          await new Promise(resolve => setTimeout(resolve, 1000));
+          // Wait for metadata to propagate
+          await new Promise(resolve => setTimeout(resolve, 1500));
         } else {
-          console.error(`Error updating user metadata (attempt ${metadataAttempts}):`, updateError);
+          console.error(`Metadata update failed (attempt ${metadataAttempts}):`, updateError);
           if (metadataAttempts < maxMetadataAttempts) {
-            const delay = 2000 * metadataAttempts; // Exponential backoff
+            const delay = 1000 * Math.pow(2, metadataAttempts); // Exponential backoff: 2s, 4s, 8s, 16s
             console.log(`Retrying metadata update in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
           }

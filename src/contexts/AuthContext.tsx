@@ -1,7 +1,7 @@
 // ZNE - 08/30/2025
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getSupabase } from '@/lib/supabaseClient';
+import { getSupabase } from '@/integrations/supabase/client';
 import { Session, User } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { User as AppUser, Gym, UserRole } from '@/types/supabase';
@@ -165,14 +165,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
       
-      // If no gym_id in metadata, implement retry mechanism to wait for it
+      // If no gym_id in metadata, implement enhanced retry mechanism to wait for it
       if (!gymId) {
-        console.log('No gym_id in metadata, implementing retry mechanism...');
-        for (let attempt = 1; attempt <= 3; attempt++) {
-          console.log(`Waiting for gym_id in metadata, attempt ${attempt}/3`);
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempt)); // Exponential backoff
+        console.log('No gym_id in metadata, implementing enhanced retry mechanism...');
+        for (let attempt = 1; attempt <= 5; attempt++) {
+          console.log(`Profile fetch attempt ${attempt}/5: Waiting for gym_id in metadata`);
+          const delay = 1000 * Math.pow(2, attempt - 1); // Exponential backoff: 1s, 2s, 4s, 8s, 16s
+          await new Promise(resolve => setTimeout(resolve, delay));
           
           // Refresh session to get updated metadata
+          console.log(`Refreshing session to check for updated metadata (attempt ${attempt})`);
           const { data: refreshedSession } = await supabase.auth.refreshSession();
           if (refreshedSession?.user?.user_metadata?.gym_id) {
             gymId = refreshedSession.user.user_metadata.gym_id;

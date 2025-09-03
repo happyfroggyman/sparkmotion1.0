@@ -456,5 +456,11 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
   }
 });
 
-// Export a function that always returns the same instance
+// Singleton function to prevent multiple GoTrueClient instances
+export const getSupabase = () => {
+  console.log('Returning singleton Supabase client');
+  return supabase;
+};
+
+// Export a function that always returns the same instance (backward compatibility)
 export const getSupabaseClient = () => supabase;
