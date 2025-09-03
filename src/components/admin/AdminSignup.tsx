@@ -360,15 +360,24 @@ const AdminSignup = () => {
         });
         
         if (!updateError) {
-          console.log(`Metadata update successful on attempt ${metadataAttempts}`);
-          metadataUpdateSuccess = true;
-          
-          // Wait for metadata to propagate
-          await new Promise(resolve => setTimeout(resolve, 1500));
+          // Confirm update by refreshing session and checking metadata
+          const { data: refreshedSession } = await supabase.auth.refreshSession();
+          if (refreshedSession?.user?.user_metadata?.gym_id === finalGymId) {
+            console.log(`Metadata update confirmed on attempt ${metadataAttempts}`);
+            metadataUpdateSuccess = true;
+          } else {
+            console.log(`Metadata update not confirmed on attempt ${metadataAttempts}, retrying...`);
+            metadataAttempts++;
+            if (metadataAttempts < maxMetadataAttempts) {
+              const delay = 2000 * Math.pow(2, metadataAttempts - 1); // Exponential backoff: 2s, 4s, 8s, 16s, 32s
+              console.log(`Retrying metadata update in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+            }
+          }
         } else {
           console.error(`Metadata update failed (attempt ${metadataAttempts}):`, updateError);
           if (metadataAttempts < maxMetadataAttempts) {
-            const delay = 1000 * Math.pow(2, metadataAttempts); // Exponential backoff: 2s, 4s, 8s, 16s
+            const delay = 2000 * Math.pow(2, metadataAttempts - 1); // Exponential backoff: 2s, 4s, 8s, 16s, 32s
             console.log(`Retrying metadata update in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
           }

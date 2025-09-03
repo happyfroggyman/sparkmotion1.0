@@ -165,21 +165,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
       
-      // If no gym_id in metadata, implement enhanced retry mechanism to wait for it
+      // If no gym_id in metadata, implement enhanced polling mechanism to wait for it
       if (!gymId) {
-        console.log('No gym_id in metadata, implementing enhanced retry mechanism...');
-        for (let attempt = 1; attempt <= 5; attempt++) {
-          console.log(`Profile fetch attempt ${attempt}/5: Waiting for gym_id in metadata`);
-          const delay = 1000 * Math.pow(2, attempt - 1); // Exponential backoff: 1s, 2s, 4s, 8s, 16s
-          await new Promise(resolve => setTimeout(resolve, delay));
+        console.log('No gym_id in metadata, implementing enhanced polling mechanism...');
+        for (let attempt = 1; attempt <= 10; attempt++) {
+          console.log(`Polling for gym_id attempt ${attempt}/10: Waiting for gym_id in metadata`);
+          await new Promise(resolve => setTimeout(resolve, 1000)); // Poll every 1000ms
           
           // Refresh session to get updated metadata
           console.log(`Refreshing session to check for updated metadata (attempt ${attempt})`);
           const { data: refreshedSession } = await supabase.auth.refreshSession();
           if (refreshedSession?.user?.user_metadata?.gym_id) {
             gymId = refreshedSession.user.user_metadata.gym_id;
-            console.log(`Found gym_id in metadata after retry ${attempt}:`, gymId);
+            console.log(`Found gym_id in metadata after polling attempt ${attempt}:`, gymId);
             break;
+          }
+          
+          if (attempt === 10) {
+            console.error('Failed to find gym_id after 10 polling attempts');
           }
         }
       }
@@ -236,7 +239,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.log('Adding delay before fetching user profile to avoid rate limiting...');
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      // Now try to enhance the profile with database data (with retries)
+      // Now try to enhance the profile with database data (with retries and extended delays)
       for (let attempt = 1; attempt <= retries; attempt++) {
         try {
           console.log(`Fetching user profile from database, attempt ${attempt} of ${retries} for user ID: ${user.id}`);
@@ -247,12 +250,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             .eq('id', user.id)
             .maybeSingle();
 
-          const { data: userData, error: userError } = await Promise.race([
-            fetchPromise,
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Fetch user profile timed out after 30 seconds')), 30000)
-            ),
-          ]);
+          const { data: userData, error: userError } = await fetchPromise;
 
           if (userError) {
             console.log(`User fetch error on attempt ${attempt}:`, {
@@ -274,8 +272,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
             
             if (userError.code === 'PGRST116' && attempt < retries) {
-              console.log(`User profile not found on attempt ${attempt}, retrying in ${delay * attempt}ms...`);
-              await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
+              console.log(`User profile not found on attempt ${attempt}, retrying in ${2000 * Math.pow(2, attempt - 1)}ms...`);
+              await new Promise(resolve => setTimeout(resolve, 2000 * Math.pow(2, attempt - 1))); // Exponential backoff: 2s, 4s, 8s, 16s, 32s
               continue;
             }
            
@@ -283,8 +281,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
 
           if (userData?.gym_id === null && attempt < retries) {
-            console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${delay * attempt}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay * attempt)); // Exponential backoff
+            console.log(`User profile found but gym_id is null on attempt ${attempt}, retrying in ${2000 * Math.pow(2, attempt - 1)}ms...`);
+            await new Promise(resolve => setTimeout(resolve, 2000 * Math.pow(2, attempt - 1))); // Exponential backoff: 2s, 4s, 8s, 16s, 32s
             continue;
           }
 
