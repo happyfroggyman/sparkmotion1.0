@@ -12,7 +12,7 @@ interface CreateStaffRequest {
   password: string;
   first_name: string;
   last_name: string;
-  gym_code: string;
+  gym_id: string;
 }
 
 serve(async (req) => {
@@ -33,12 +33,12 @@ serve(async (req) => {
     const body = await req.json();
     console.log("Request body:", body);
     
-    const { email, password, first_name, last_name, gym_code } = body as CreateStaffRequest;
+    const { email, password, first_name, last_name, gym_id } = body as CreateStaffRequest;
     
-    if (!email || !password || !first_name || !last_name || !gym_code) {
+    if (!email || !password || !first_name || !last_name || !gym_id) {
       return new Response(
         JSON.stringify({ 
-          error: "Missing required fields. Please provide email, password, first_name, last_name, and gym_code." 
+          error: "Missing required fields. Please provide email, password, first_name, last_name, and gym_id." 
         }),
         { 
           headers: { ...corsHeaders, "Content-Type": "application/json" }, 
@@ -47,18 +47,18 @@ serve(async (req) => {
       );
     }
     
-    // Validate gym_code exists - check signup_code column for staff invitations
-    console.log(`Looking up gym with signup code: ${gym_code}`);
+    // Validate gym_id exists
+    console.log(`Looking up gym with id: ${gym_id}`);
     const { data: gymData, error: gymError } = await supabase
       .from("gyms")
       .select("id, name")
-      .eq("signup_code", gym_code)
+      .eq("id", gym_id)
       .single();
       
     if (gymError || !gymData) {
-      console.error("Error finding gym with provided code:", gymError || "No gym found");
+      console.error("Error finding gym with provided id:", gymError || "No gym found");
       return new Response(
-        JSON.stringify({ error: "Invalid gym code. The specified gym does not exist." }),
+        JSON.stringify({ error: "Invalid gym id. The specified gym does not exist." }),
         { 
           headers: { ...corsHeaders, "Content-Type": "application/json" }, 
           status: 400 
@@ -66,7 +66,7 @@ serve(async (req) => {
       );
     }
     
-    console.log(`Found gym: ${gymData.name} (${gymData.id}) for code: ${gym_code}`);
+    console.log(`Found gym: ${gymData.name} (${gymData.id}) for gym_id: ${gym_id}`);
     
     // Create user with Supabase Auth
     console.log("Creating auth user...");
