@@ -43,7 +43,9 @@ export function SkillTracker() {
   const [ratings, setRatings] = useState<{ [skillId: string]: number }>({});
   const [showAddSkillDialog, setShowAddSkillDialog] = useState(false);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [selectedSkill, setSelectedSkill] = useState<any>(null);
+  const [skillToDelete, setSkillToDelete] = useState<any>(null);
   const [skillFormData, setSkillFormData] = useState({ name: '', description: '', level: 'beginner' });
   const { toast } = useToast();
   const { profile } = useAuth();
@@ -240,8 +242,17 @@ export function SkillTracker() {
     setShowDetailsDialog(true);
   };
 
-  const handleDeleteSkill = (skillId: string) => {
-    deleteSkillMutation.mutate(skillId);
+  const handleDeleteSkill = (skill: any) => {
+    setSkillToDelete(skill);
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDeleteSkill = () => {
+    if (skillToDelete) {
+      deleteSkillMutation.mutate(skillToDelete.id);
+      setShowDeleteDialog(false);
+      setSkillToDelete(null);
+    }
   };
   
   if (studentsLoading) {
@@ -403,7 +414,7 @@ export function SkillTracker() {
                           <Button variant="outline" size="sm" onClick={() => handleShowDetails(skill)}>
                             <Info className="h-4 w-4 mr-1" /> Details
                           </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleDeleteSkill(skill.id)}>
+                          <Button variant="outline" size="sm" onClick={() => handleDeleteSkill(skill)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -449,7 +460,7 @@ export function SkillTracker() {
                         <Button variant="outline" size="sm" onClick={() => handleShowDetails(skill)} className="flex-1">
                           <Info className="h-3 w-3" />
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => handleDeleteSkill(skill.id)}>
+                        <Button variant="outline" size="sm" onClick={() => handleDeleteSkill(skill)}>
                           <Trash2 className="h-3 w-3" />
                         </Button>
                       </div>
@@ -619,6 +630,36 @@ export function SkillTracker() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Skill</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete the skill "{skillToDelete?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowDeleteDialog(false);
+                setSkillToDelete(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmDeleteSkill}
+              disabled={deleteSkillMutation.isPending}
+            >
+              {deleteSkillMutation.isPending ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
