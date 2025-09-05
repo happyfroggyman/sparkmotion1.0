@@ -30,7 +30,8 @@ import {
   Award,
   Users,
   Target,
-  Plus
+  Plus,
+  Trash2
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -41,6 +42,8 @@ export function SkillTracker() {
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [ratings, setRatings] = useState<{ [skillId: string]: number }>({});
   const [showAddSkillDialog, setShowAddSkillDialog] = useState(false);
+  const [showDetailsDialog, setShowDetailsDialog] = useState(false);
+  const [selectedSkill, setSelectedSkill] = useState<any>(null);
   const [skillFormData, setSkillFormData] = useState({ name: '', description: '', level: 'beginner' });
   const { toast } = useToast();
   const { profile } = useAuth();
@@ -168,6 +171,34 @@ export function SkillTracker() {
     },
   });
 
+  // Delete skill mutation
+  const deleteSkillMutation = useMutation({
+    mutationFn: async (skillId: string) => {
+      const { error } = await supabase
+        .from('skills')
+        .delete()
+        .eq('id', skillId)
+        .eq('gym_id', gymId);
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({
+        title: 'Success',
+        description: 'Skill deleted successfully.',
+      });
+      queryClient.invalidateQueries({ queryKey: ['skills', selectedSkillSet, gymId] });
+    },
+    onError: (error) => {
+      console.error('Error deleting skill:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to delete skill. Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
   // Skill sets
   const skillSets = [
     { id: 'beginner', name: 'Beginner Level' },
@@ -202,6 +233,15 @@ export function SkillTracker() {
 
   const handleSkillInputChange = (field: string, value: string) => {
     setSkillFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleShowDetails = (skill: any) => {
+    setSelectedSkill(skill);
+    setShowDetailsDialog(true);
+  };
+
+  const handleDeleteSkill = (skillId: string) => {
+    deleteSkillMutation.mutate(skillId);
   };
   
   if (studentsLoading) {
@@ -359,9 +399,12 @@ export function SkillTracker() {
                             ))}
                           </div>
                         </CardContent>
-                        <div className="w-full sm:w-32 bg-accent flex items-center justify-center p-4">
-                          <Button variant="outline" size="sm">
+                        <div className="w-full sm:w-40 bg-accent flex items-center justify-center p-4 gap-2">
+                          <Button variant="outline" size="sm" onClick={() => handleShowDetails(skill)}>
                             <Info className="h-4 w-4 mr-1" /> Details
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => handleDeleteSkill(skill.id)}>
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </div>
@@ -390,7 +433,7 @@ export function SkillTracker() {
                           </Button>
                         ))}
                       </div>
-                      <div className="flex gap-1 mt-1">
+                      <div className="flex gap-1 mt-1 mb-2">
                         {skill.has_video && (
                           <Badge variant="outline" className="text-xs px-1 py-0">
                             <Video className="h-2 w-2 mr-1" /> Video
@@ -401,6 +444,14 @@ export function SkillTracker() {
                             <Image className="h-2 w-2 mr-1" /> Image
                           </Badge>
                         )}
+                      </div>
+                      <div className="flex gap-1 mt-2">
+                        <Button variant="outline" size="sm" onClick={() => handleShowDetails(skill)} className="flex-1">
+                          <Info className="h-3 w-3" />
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => handleDeleteSkill(skill.id)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -487,6 +538,50 @@ export function SkillTracker() {
               disabled={!skillFormData.name || addSkillMutation.isPending}
             >
               {addSkillMutation.isPending ? 'Adding...' : 'Add Skill'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Skill Details Dialog */}
+      <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Skill Details</DialogTitle>
+            <DialogDescription>
+              View detailed information about this skill.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedSkill && (
+            <div className="space-y-4 py-4">
+              <div className="grid gap-2">
+                <Label className="text-sm font-medium">Name</Label>
+                <p className="text-sm text-muted-foreground">{selectedSkill.name}</p>
+              </div>
+              
+              <div className="grid gap-2">
+                <Label className="text-sm font-medium">Category</Label>
+                <p className="text-sm text-muted-foreground">{selectedSkill.level === 'beginner' ? 'Beginner Level' : selectedSkill.level === 'intermediate' ? 'Intermediate Level' : 'Advanced Level'}</p>
+              </div>
+              
+              {selectedSkill.description && (
+                <div className="grid gap-2">
+                  <Label className="text-sm font-medium">Description</Label>
+                  <p className="text-sm text-muted-foreground">{selectedSkill.description}</p>
+                </div>
+              )}
+              
+              <div className="grid gap-2">
+                <Label className="text-sm font-medium">Gym ID</Label>
+                <p className="text-sm text-muted-foreground font-mono">{selectedSkill.gym_id}</p>
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button onClick={() => setShowDetailsDialog(false)}>
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
