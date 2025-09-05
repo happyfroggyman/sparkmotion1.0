@@ -303,6 +303,40 @@ const ClassStudents = () => {
     }
   };
 
+  // Handle removing student from class
+  const handleRemoveStudent = async (studentId: string) => {
+    if (!studentId || !classId) return;
+
+    try {
+      // Delete enrollment record
+      const { error } = await supabase
+        .from('enrollments')
+        .delete()
+        .eq('student_id', studentId)
+        .eq('class_id', classId)
+        .eq('active', true);
+
+      if (error) {
+        throw error;
+      }
+
+      toast({
+        title: 'Success',
+        description: 'Student removed from class successfully',
+      });
+
+      // Refresh the data
+      window.location.reload();
+    } catch (error) {
+      console.error('Error removing student:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to remove student from class',
+        variant: 'destructive',
+      });
+    }
+  };
+
   // Handle opening add student dialog
   const handleOpenAddStudentDialog = () => {
     setAddStudentDialogOpen(true);
@@ -428,6 +462,7 @@ const ClassStudents = () => {
                     <TableHead>Student</TableHead>
                     <TableHead>Date of Birth</TableHead>
                     <TableHead>Skill Level</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -456,6 +491,18 @@ const ClassStudents = () => {
                       </TableCell>
                       <TableCell>{student.date_of_birth || 'N/A'}</TableCell>
                       <TableCell>{student.skill_level || 'N/A'}</TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="destructive" 
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevent row click
+                            handleRemoveStudent(student.id);
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
