@@ -571,11 +571,6 @@ export function SkillTracker() {
                   <p className="text-sm text-muted-foreground">{selectedSkill.description}</p>
                 </div>
               )}
-              
-              <div className="grid gap-2">
-                <Label className="text-sm font-medium">Gym ID</Label>
-                <p className="text-sm text-muted-foreground font-mono">{selectedSkill.gym_id}</p>
-              </div>
             </div>
           )}
           
