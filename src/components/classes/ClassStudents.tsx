@@ -4,13 +4,16 @@ import { supabase } from '@/integrations/supabase/client';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, Edit } from 'lucide-react';
+import { ChevronLeft, Edit, UserPlus } from 'lucide-react';
 import { EditClassDialog } from './EditClassDialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { Class } from '@/types/Class';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { formatTimeTo12Hour } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Student {
   id: string;
@@ -34,7 +37,12 @@ const ClassStudents = () => {
   const [instructor, setInstructor] = useState<Instructor | null>(null);
   const [loading, setLoading] = useState(true);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [addStudentDialogOpen, setAddStudentDialogOpen] = useState(false);
+  const [availableStudents, setAvailableStudents] = useState<Student[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [enrolling, setEnrolling] = useState(false);
   const { toast } = useToast();
+  const { profile } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -114,6 +122,9 @@ const ClassStudents = () => {
         } else {
           setStudents([]);
         }
+
+        // Fetch available students for enrollment
+        await fetchAvailableStudents();
       } catch (error) {
         console.error('Unexpected error:', error);
         toast({
@@ -130,6 +141,47 @@ const ClassStudents = () => {
       fetchClassDetails();
     }
   }, [classId, toast]);
+
+  // Fetch students available for enrollment (not already enrolled in this class)
+  const fetchAvailableStudents = async () => {
+    if (!profile?.gym_id || !classId) return;
+
+    try {
+      // First get all students in the gym
+      const { data: allStudents, error: studentsError } = await supabase
+        .from('students')
+        .select('id, first_name, last_name')
+        .eq('gym_id', profile.gym_id);
+
+      if (studentsError) {
+        console.error('Error fetching students:', studentsError);
+        return;
+      }
+
+      // Get currently enrolled student IDs
+      const { data: enrollments, error: enrollmentsError } = await supabase
+        .from('enrollments')
+        .select('student_id')
+        .eq('class_id', classId)
+        .eq('active', true);
+
+      if (enrollmentsError) {
+        console.error('Error fetching enrollments:', enrollmentsError);
+        return;
+      }
+
+      const enrolledStudentIds = enrollments?.map(e => e.student_id) || [];
+      
+      // Filter out already enrolled students
+      const available = allStudents?.filter(
+        student => !enrolledStudentIds.includes(student.id)
+      ) || [];
+
+      setAvailableStudents(available);
+    } catch (error) {
+      console.error('Error fetching available students:', error);
+    }
+  };
 
   // Format date for display
   const formatDate = (dateString: string) => {
@@ -208,6 +260,53 @@ const ClassStudents = () => {
 
       fetchClassDetails();
     }
+  };
+
+  // Handle adding student to class
+  const handleAddStudent = async () => {
+    if (!selectedStudentId || !classId || !profile?.gym_id) return;
+
+    setEnrolling(true);
+    try {
+      // Create enrollment record
+      const { error } = await supabase
+        .from('enrollments')
+        .insert({
+          student_id: selectedStudentId,
+          class_id: classId,
+          gym_id: profile.gym_id,
+          active: true
+        });
+
+      if (error) {
+        throw error;
+      }
+
+      toast({
+        title: 'Success',
+        description: 'Student enrolled in class successfully',
+      });
+
+      // Refresh the data
+      window.location.reload();
+    } catch (error) {
+      console.error('Error enrolling student:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to enroll student in class',
+        variant: 'destructive',
+      });
+    } finally {
+      setEnrolling(false);
+      setAddStudentDialogOpen(false);
+      setSelectedStudentId('');
+    }
+  };
+
+  // Handle opening add student dialog
+  const handleOpenAddStudentDialog = () => {
+    setAddStudentDialogOpen(true);
+    fetchAvailableStudents();
   };
 
   if (loading) {
@@ -308,8 +407,16 @@ const ClassStudents = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle>Enrolled Students</CardTitle>
-            <CardDescription>Students currently enrolled in this class</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Enrolled Students</CardTitle>
+                <CardDescription>Students currently enrolled in this class</CardDescription>
+              </div>
+              <Button onClick={handleOpenAddStudentDialog}>
+                <UserPlus className="h-4 w-4 mr-2" />
+                Add Student
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {students.length === 0 ? (
@@ -365,6 +472,46 @@ const ClassStudents = () => {
         classData={classDetails}
         onSuccess={handleEditSuccess}
       />
+
+      {/* Add Student Dialog */}
+      <Dialog open={addStudentDialogOpen} onOpenChange={setAddStudentDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Student to Class</DialogTitle>
+            <DialogDescription>
+              Select a student to enroll in {classDetails?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Select Student</label>
+              <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a student" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableStudents.map((student) => (
+                    <SelectItem key={student.id} value={student.id}>
+                      {student.first_name} {student.last_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end space-x-2">
+              <Button variant="outline" onClick={() => setAddStudentDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleAddStudent}
+                disabled={!selectedStudentId || enrolling}
+              >
+                {enrolling ? 'Enrolling...' : 'Enroll Student'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
