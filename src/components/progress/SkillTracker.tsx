@@ -17,6 +17,9 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { 
   Search, 
   Star, 
@@ -26,7 +29,8 @@ import {
   Info,
   Award,
   Users,
-  Target
+  Target,
+  Plus
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -36,6 +40,8 @@ export function SkillTracker() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [ratings, setRatings] = useState<{ [skillId: string]: number }>({});
+  const [showAddSkillDialog, setShowAddSkillDialog] = useState(false);
+  const [skillFormData, setSkillFormData] = useState({ name: '', description: '', level: 'beginner' });
   const { toast } = useToast();
   const { profile } = useAuth();
   const queryClient = useQueryClient();
@@ -123,6 +129,45 @@ export function SkillTracker() {
     },
   });
 
+  // Add skill mutation
+  const addSkillMutation = useMutation({
+    mutationFn: async () => {
+      if (!skillFormData.name || !skillFormData.level || !gymId) {
+        throw new Error('Missing required fields');
+      }
+      
+      const { error } = await supabase
+        .from('skills')
+        .insert({
+          name: skillFormData.name,
+          description: skillFormData.description || null,
+          level: skillFormData.level,
+          gym_id: gymId,
+          has_video: false,
+          has_image: false
+        });
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({
+        title: 'Success',
+        description: 'Skill added to evaluation system.',
+      });
+      queryClient.invalidateQueries({ queryKey: ['skills', selectedSkillSet, gymId] });
+      setShowAddSkillDialog(false);
+      setSkillFormData({ name: '', description: '', level: 'beginner' });
+    },
+    onError: (error) => {
+      console.error('Error adding skill:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to add skill. Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
   // Skill sets
   const skillSets = [
     { id: 'beginner', name: 'Beginner Level' },
@@ -149,6 +194,14 @@ export function SkillTracker() {
   
   const handleRateSkill = (skillId: string, rating: number) => {
     setRatings(prev => ({ ...prev, [skillId]: rating }));
+  };
+
+  const handleAddSkill = () => {
+    addSkillMutation.mutate();
+  };
+
+  const handleSkillInputChange = (field: string, value: string) => {
+    setSkillFormData(prev => ({ ...prev, [field]: value }));
   };
   
   if (studentsLoading) {
@@ -218,6 +271,16 @@ export function SkillTracker() {
             <div className="flex items-center justify-between">
               <CardTitle>Skill Evaluation</CardTitle>
               <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setShowAddSkillDialog(true)}
+                  className="flex items-center gap-1"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Skill
+                </Button>
+                
                 <Select value={selectedSkillSet} onValueChange={setSelectedSkillSet}>
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select skill level" />
@@ -359,6 +422,75 @@ export function SkillTracker() {
           </CardFooter>
         </Card>
       </div>
+
+      {/* Add Skill Dialog */}
+      <Dialog open={showAddSkillDialog} onOpenChange={setShowAddSkillDialog}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Add New Skill</DialogTitle>
+            <DialogDescription>
+              Create a new skill for the evaluation system.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="skill-name">Skill Name</Label>
+              <Input 
+                id="skill-name" 
+                placeholder="Enter skill name" 
+                value={skillFormData.name}
+                onChange={(e) => handleSkillInputChange('name', e.target.value)}
+                required
+              />
+            </div>
+            
+            <div className="grid gap-2">
+              <Label htmlFor="skill-description">Description (Optional)</Label>
+              <Textarea
+                id="skill-description"
+                placeholder="Brief description of this skill"
+                value={skillFormData.description}
+                onChange={(e) => handleSkillInputChange('description', e.target.value)}
+                className="resize-none"
+              />
+            </div>
+            
+            <div className="grid gap-2">
+              <Label htmlFor="skill-level">Category</Label>
+              <Select 
+                value={skillFormData.level} 
+                onValueChange={(value) => handleSkillInputChange('level', value)}
+              >
+                <SelectTrigger id="skill-level">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="beginner">Beginner Level</SelectItem>
+                  <SelectItem value="intermediate">Intermediate Level</SelectItem>
+                  <SelectItem value="advanced">Advanced Level</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => setShowAddSkillDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleAddSkill}
+              disabled={!skillFormData.name || addSkillMutation.isPending}
+            >
+              {addSkillMutation.isPending ? 'Adding...' : 'Add Skill'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       
       <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-l-4 border-l-green-500">
