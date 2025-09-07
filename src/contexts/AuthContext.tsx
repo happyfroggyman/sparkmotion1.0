@@ -189,7 +189,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           gymPromise.then(({ data: gymData, error: gymError }) => {
             if (gymError) {
               console.error('Failed to fetch gym data:', gymError);
-              setGymData({ id: gymId, name: 'Unknown Gym', code: 'N/A' });
+              const fallbackGymName = user?.user_metadata?.gym_name || 'Unknown Gym';
+              console.log('Using fallback gym name from metadata:', fallbackGymName);
+              setGymData({ id: gymId, name: fallbackGymName, code: 'N/A' });
             } else if (gymData) {
               console.log('Gym data fetched successfully:', gymData);
               setGymData(gymData);
@@ -306,10 +308,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (finalGymId && !gymData) {
               console.log(`Fetching gym data for gym_id: ${finalGymId}`);
               const { data: fetchedGymData, error: gymError } = await fetchGymDataWithRetry(finalGymId);
-              if (gymError) {
-                console.error('Failed to fetch gym data:', gymError);
-                setGymData({ id: finalGymId, name: 'Unknown Gym', code: 'N/A' });
-              } else if (fetchedGymData) {
+               if (gymError) {
+                 console.error('Failed to fetch gym data:', gymError);
+                 const fallbackGymName = user?.user_metadata?.gym_name || 'Unknown Gym';
+                 console.log('Using fallback gym name from metadata:', fallbackGymName);
+                 setGymData({ id: finalGymId, name: fallbackGymName, code: 'N/A' });
+               } else if (fetchedGymData) {
                 console.log('Gym data fetched successfully:', fetchedGymData);
                 setGymData(fetchedGymData);
               }
@@ -343,10 +347,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               // Ensure gym data is available for fallback profile
               if (fallbackGymId && !gymData) {
                 const { data: fallbackGymData, error: gymError } = await fetchGymDataWithRetry(fallbackGymId);
-                if (gymError) {
-                  console.error('Failed to fetch gym data for fallback:', gymError);
-                  setGymData({ id: fallbackGymId, name: 'Unknown Gym', code: 'N/A' });
-                } else if (fallbackGymData) {
+                 if (gymError) {
+                   console.error('Failed to fetch gym data for fallback:', gymError);
+                   const fallbackGymName = user?.user_metadata?.gym_name || 'Unknown Gym';
+                   console.log('Using fallback gym name from metadata for fallback profile:', fallbackGymName);
+                   setGymData({ id: fallbackGymId, name: fallbackGymName, code: 'N/A' });
+                 } else if (fallbackGymData) {
                   console.log('Gym data fetched for fallback:', fallbackGymData);
                   setGymData(fallbackGymData);
                 }
