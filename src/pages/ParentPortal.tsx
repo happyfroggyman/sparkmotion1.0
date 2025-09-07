@@ -54,7 +54,7 @@ export default function ParentPortal() {
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
-  // Fetch gym name from database with fallback to metadata
+  // Fetch gym name with metadata as primary source
   useEffect(() => {
     const fetchGymData = async () => {
       if (!profile?.gym_id && !user?.user_metadata?.gym_id) {
@@ -62,8 +62,17 @@ export default function ParentPortal() {
         return;
       }
 
+      // Start with metadata gym_name as primary source
+      const metadataGymName = user?.user_metadata?.gym_name;
+      if (metadataGymName) {
+        console.log('Using gym_name from metadata:', metadataGymName);
+        setGymName(metadataGymName);
+        return; // Use metadata and exit early
+      }
+
+      // Only attempt database fetch if no metadata gym_name
       const gymId = profile?.gym_id || user?.user_metadata?.gym_id;
-      console.log('Fetching gym data for gym_id:', gymId);
+      console.log('No metadata gym_name found, attempting database fetch for gym_id:', gymId);
 
       let attempts = 0;
       const maxAttempts = 3;
@@ -83,7 +92,7 @@ export default function ParentPortal() {
               continue;
             }
           } else if (data?.name) {
-            console.log('Gym data fetched successfully:', data);
+            console.log('Gym data fetched successfully from database:', data);
             setGymName(data.name);
             return;
           }
@@ -97,10 +106,9 @@ export default function ParentPortal() {
         }
       }
       
-      // Fallback to metadata gym_name
-      const metadataGymName = user?.user_metadata?.gym_name || 'Unknown Gym';
-      console.log('Falling back to metadata gym name:', metadataGymName);
-      setGymName(metadataGymName);
+      // Final fallback if both metadata and database fail
+      console.warn('No gym name found in metadata or database, using fallback');
+      setGymName('Unknown Gym');
     };
 
     fetchGymData();
@@ -300,21 +308,32 @@ export default function ParentPortal() {
           <title>Parent Portal | SparkMotion</title>
         </Helmet>
         
-          <div className="space-y-6">
-            <div className="flex justify-between items-start">
-              <div className="flex flex-col">
-                <div className="flex items-center gap-4">
-                  <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
-                  <span className="text-xl font-medium text-muted-foreground">- {gymName}</span>
-                </div>
-                <p className="text-muted-foreground mt-2">
-                  Manage enrollments, track progress, and handle payments for your children.
+        <div className="space-y-6">
+          {/* Hero Section */}
+          <div className="bg-gradient-to-r from-primary/10 to-secondary/10 rounded-lg p-6">
+            <div className="flex items-center justify-between">
+              <div className="flex-1">
+                <h2 className="text-2xl font-bold text-primary mb-2">{gymName}</h2>
+                <p className="text-muted-foreground">
+                  Welcome to your parent dashboard. Manage your children's activities and track their progress.
                 </p>
               </div>
-            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2 mt-1">
-              <LogOut size={16} />
-              <span>Logout</span>
-            </Button>
+              <div className="flex-shrink-0">
+                <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
+                  <LogOut size={16} />
+                  <span>Logout</span>
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-between items-start">
+            <div className="flex flex-col">
+              <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
+              <p className="text-muted-foreground mt-2">
+                Manage enrollments, track progress, and handle payments for your children.
+              </p>
+            </div>
           </div>
 
           {paymentSuccessRef.current && (
