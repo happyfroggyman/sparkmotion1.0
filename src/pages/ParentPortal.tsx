@@ -17,8 +17,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { getSupabase } from "@/lib/supabaseClient";
 import { useToast } from "@/hooks/use-toast";
+
+const supabase = getSupabase();
 import { CartProvider } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CheckCircle } from "lucide-react";
@@ -40,6 +42,7 @@ export default function ParentPortal() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
+  const [gymName, setGymName] = useState<string>('Unknown Gym');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -50,6 +53,58 @@ export default function ParentPortal() {
   
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
+
+  // Fetch gym name from database with fallback to metadata
+  useEffect(() => {
+    const fetchGymData = async () => {
+      if (!profile?.gym_id && !user?.user_metadata?.gym_id) {
+        console.log('No gym_id found in profile or user metadata');
+        return;
+      }
+
+      const gymId = profile?.gym_id || user?.user_metadata?.gym_id;
+      console.log('Fetching gym data for gym_id:', gymId);
+
+      let attempts = 0;
+      const maxAttempts = 3;
+      while (attempts < maxAttempts) {
+        try {
+          const { data, error } = await supabase
+            .from('gyms')
+            .select('name')
+            .eq('id', gymId)
+            .single();
+          
+          if (error) {
+            console.error(`Error fetching gym data (attempt ${attempts + 1}):`, error);
+            if (error.code === 'PGRST116' && attempts < maxAttempts - 1) {
+              attempts++;
+              await new Promise(resolve => setTimeout(resolve, 2000 * attempts));
+              continue;
+            }
+          } else if (data?.name) {
+            console.log('Gym data fetched successfully:', data);
+            setGymName(data.name);
+            return;
+          }
+          break;
+        } catch (error) {
+          console.error(`Unexpected error fetching gym data (attempt ${attempts + 1}):`, error);
+          attempts++;
+          if (attempts < maxAttempts) {
+            await new Promise(resolve => setTimeout(resolve, 2000 * attempts));
+          }
+        }
+      }
+      
+      // Fallback to metadata gym_name
+      const metadataGymName = user?.user_metadata?.gym_name || 'Unknown Gym';
+      console.log('Falling back to metadata gym name:', metadataGymName);
+      setGymName(metadataGymName);
+    };
+
+    fetchGymData();
+  }, [profile?.gym_id, user?.user_metadata]);
 
   // Handle tab navigation from URL parameters
   useEffect(() => {
@@ -245,14 +300,17 @@ export default function ParentPortal() {
           <title>Parent Portal | SparkMotion</title>
         </Helmet>
         
-        <div className="space-y-6">
-          <div className="flex justify-between items-start">
-            <div className="flex flex-col">
-              <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
-              <p className="text-muted-foreground mt-2">
-                Manage enrollments, track progress, and handle payments for your children.
-              </p>
-            </div>
+          <div className="space-y-6">
+            <div className="flex justify-between items-start">
+              <div className="flex flex-col">
+                <div className="flex items-center gap-4">
+                  <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
+                  <span className="text-xl font-medium text-muted-foreground">- {gymName}</span>
+                </div>
+                <p className="text-muted-foreground mt-2">
+                  Manage enrollments, track progress, and handle payments for your children.
+                </p>
+              </div>
             <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2 mt-1">
               <LogOut size={16} />
               <span>Logout</span>
