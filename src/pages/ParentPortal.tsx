@@ -58,17 +58,24 @@ export default function ParentPortal() {
 
   // Use gym name from metadata only (skip database fetch due to consistent failures)
   useEffect(() => {
-    // Primary and only source: Use metadata gym_name directly
+    if (!profile?.gym_id) {
+      console.warn('No gym_id found in profile, using default gym name');
+      setGymName('Gym Name Unavailable');
+      return;
+    }
+
+    // Log gym_id for debugging
+    console.log('User gym_id:', profile.gym_id);
     const metadataGymName = user?.user_metadata?.gym_name;
     if (metadataGymName) {
       console.log('Using gym_name from user metadata:', metadataGymName);
       setGymName(metadataGymName);
     } else {
-      console.warn('No gym_name found in user metadata, using fallback "Unknown Gym"');
+      console.warn('No gym_name found in metadata for gym_id:', profile.gym_id);
       console.log('User metadata available:', user?.user_metadata);
-      setGymName('Unknown Gym');
+      setGymName('Gym Name Unavailable');
     }
-  }, [user?.user_metadata]);
+  }, [profile?.gym_id, user?.user_metadata]);
 
   // Handle tab navigation from URL parameters
   useEffect(() => {
