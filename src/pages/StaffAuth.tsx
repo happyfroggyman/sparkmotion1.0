@@ -129,19 +129,51 @@ const StaffAuth = () => {
     try {
       console.log("Starting staff signup process with values:", { ...values, password: '[REDACTED]' });
 
-      // Validate gym code first
-      const { data: gymData, error: gymError } = await supabase
-        .from('gyms')
-        .select('id, name')
-        .eq('signup_code', values.gym_code)
-        .single();
+      // Validate gym code using edge function with retries
+      let gymData;
+      let gymAttempts = 0;
+      const gymMaxAttempts = 3;
+      
+      while (gymAttempts < gymMaxAttempts) {
+        gymAttempts++;
+        console.log(`Gym code validation attempt ${gymAttempts}/${gymMaxAttempts}`);
+        
+        try {
+          const { data, error } = await supabase.functions.invoke('validate_gym_code', {
+            body: { code: values.gym_code.toUpperCase() }
+          });
 
-      if (gymError || !gymData?.id) {
-        console.error("Gym lookup error:", gymError);
-        throw new Error('Invalid gym code. Please check and try again.');
+          if (error) {
+            console.error(`Gym code validation error (attempt ${gymAttempts}):`, error);
+            if (gymAttempts === gymMaxAttempts) {
+              throw new Error('Invalid gym code. Please check your code and try again.');
+            }
+            // Wait before retry with exponential backoff
+            await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
+            continue;
+          }
+
+          if (!data.success || !data.gym_id) {
+            console.error(`Invalid gym code response (attempt ${gymAttempts}):`, data);
+            if (gymAttempts === gymMaxAttempts) {
+              throw new Error('Invalid gym code. Please check your code and try again.');
+            }
+            await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
+            continue;
+          }
+
+          gymData = { id: data.gym_id, name: data.gym_name };
+          console.log(`Found gym: ${gymData.name} (${gymData.id})`);
+          break;
+
+        } catch (error: any) {
+          console.error(`Gym code validation attempt ${gymAttempts} failed:`, error);
+          if (gymAttempts === gymMaxAttempts) {
+            throw new Error('Invalid gym code. Please check your code and try again.');
+          }
+          await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
+        }
       }
-
-      console.log(`Found gym: ${gymData.name} (${gymData.id})`);
 
       // Retry edge function with exponential backoff
       let edgeSuccess = false;
