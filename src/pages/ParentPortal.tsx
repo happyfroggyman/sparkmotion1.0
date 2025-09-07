@@ -44,7 +44,7 @@ export default function ParentPortal() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
-  const [gymName, setGymName] = useState<string>('Unknown Gym');
+  const [gymName, setGymName] = useState<string>('Gym Name Not Found');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -60,20 +60,22 @@ export default function ParentPortal() {
   useEffect(() => {
     if (!profile?.gym_id) {
       console.warn('No gym_id found in profile, using default gym name');
-      setGymName('Gym Name Unavailable');
+      setGymName('Gym Name Not Found');
       return;
     }
 
-    // Log gym_id for debugging
+    // Log gym_id and full metadata for debugging
     console.log('User gym_id:', profile.gym_id);
+    console.log('Full user metadata available:', JSON.stringify(user?.user_metadata, null, 2));
+    
     const metadataGymName = user?.user_metadata?.gym_name;
     if (metadataGymName) {
       console.log('Using gym_name from user metadata:', metadataGymName);
       setGymName(metadataGymName);
     } else {
       console.warn('No gym_name found in metadata for gym_id:', profile.gym_id);
-      console.log('User metadata available:', user?.user_metadata);
-      setGymName('Gym Name Unavailable');
+      console.log('Available metadata keys:', Object.keys(user?.user_metadata || {}));
+      setGymName('Gym Name Not Found');
     }
   }, [profile?.gym_id, user?.user_metadata]);
 
