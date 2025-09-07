@@ -85,6 +85,7 @@ export default function ParentSignup() {
             last_name: lastName,
             role: 'parent',
             gym_id: gym.id,
+            gym_name: gym.name, // Add gym_name to metadata
           },
         },
       });

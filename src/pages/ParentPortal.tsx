@@ -44,7 +44,7 @@ export default function ParentPortal() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
-  const [gymName, setGymName] = useState<string>('Gym Name Not Found');
+  const [gymName, setGymName] = useState<string>('Gym Name Missing');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -75,7 +75,8 @@ export default function ParentPortal() {
     } else {
       console.warn('No gym_name found in metadata for gym_id:', profile.gym_id);
       console.log('Available metadata keys:', Object.keys(user?.user_metadata || {}));
-      setGymName('Gym Name Not Found');
+      console.warn('SUGGESTION: Update parent signup logic to include gym_name in user metadata');
+      setGymName('Gym Name Missing');
     }
   }, [profile?.gym_id, user?.user_metadata]);
 
