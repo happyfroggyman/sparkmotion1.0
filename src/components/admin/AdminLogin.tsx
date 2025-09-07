@@ -4,7 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,9 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
-const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
-const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabase = getSupabase();
 
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -48,7 +46,7 @@ const AdminLogin = () => {
       console.log('AdminLogin: Checking subscription for user:', userId);
       
       // Simplified query to avoid RLS recursion issues - get all subscriptions
-      const { data: subscriptions, error } = await freshSupabase
+      const { data: subscriptions, error } = await supabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId);
@@ -78,7 +76,7 @@ const AdminLogin = () => {
     
     try {
       console.log("Starting login process...");
-      const { data, error } = await freshSupabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -89,12 +87,12 @@ const AdminLogin = () => {
       }
 
       console.log("Login successful, checking user role...");
-      const { data: { session } } = await freshSupabase.auth.getSession();
+      const { data: { session } } = await supabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
       
       if (userRole !== 'admin') {
         console.log("User is not an admin, signing out...");
-        await freshSupabase.auth.signOut();
+        await supabase.auth.signOut();
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 

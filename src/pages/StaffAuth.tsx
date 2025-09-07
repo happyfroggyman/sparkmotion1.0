@@ -4,8 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
+
+const supabase = getSupabase();
 
 // UI Components
 import {
@@ -121,44 +123,123 @@ const StaffAuth = () => {
     }
   };
 
-  // Handle staff signup
+  // Handle staff signup with retries and proper error handling
   const handleSignup = async (values: SignupFormValues) => {
     setIsLoading(true);
     try {
-      console.log("Starting staff signup process with values:", values);
+      console.log("Starting staff signup process with values:", { ...values, password: '[REDACTED]' });
 
-      // Call the Supabase Edge Function to create the staff user with the gym code
-      const { data, error } = await supabase.functions.invoke('create_staff_user', {
-        body: {
-          email: values.email,
-          password: values.password,
-          first_name: values.first_name,
-          last_name: values.last_name,
-          gym_code: values.gym_code
-        },
-      });
+      // Validate gym code first
+      const { data: gymData, error: gymError } = await supabase
+        .from('gyms')
+        .select('id, name')
+        .eq('signup_code', values.gym_code)
+        .single();
 
-      if (error) {
-        console.error("Edge function error:", error);
-        throw new Error(error.message || 'Failed to create staff account');
+      if (gymError || !gymData?.id) {
+        console.error("Gym lookup error:", gymError);
+        throw new Error('Invalid gym code. Please check and try again.');
       }
 
-      if (!data || data.error) {
-        console.error("Data error:", data?.error);
-        throw new Error(data?.error || 'Failed to create staff account');
+      console.log(`Found gym: ${gymData.name} (${gymData.id})`);
+
+      // Retry edge function with exponential backoff
+      let edgeSuccess = false;
+      let attempts = 0;
+      const maxAttempts = 3;
+      let lastError = null;
+
+      while (!edgeSuccess && attempts < maxAttempts) {
+        attempts++;
+        console.log(`Edge function attempt ${attempts}/${maxAttempts}`);
+
+        try {
+          const { data, error } = await supabase.functions.invoke('create_staff_user', {
+            body: {
+              email: values.email,
+              password: values.password,
+              first_name: values.first_name,
+              last_name: values.last_name,
+              gym_id: gymData.id
+            },
+          });
+
+          if (error) {
+            console.error(`Edge function error (attempt ${attempts}):`, error);
+            lastError = error;
+            
+            if (attempts < maxAttempts) {
+              const delay = 1000 * Math.pow(2, attempts - 1); // Exponential backoff
+              console.log(`Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            throw error;
+          }
+
+          if (!data || data.error) {
+            console.error(`Data error (attempt ${attempts}):`, data?.error);
+            lastError = new Error(data?.error || 'Failed to create staff account');
+            
+            if (attempts < maxAttempts) {
+              const delay = 1000 * Math.pow(2, attempts - 1);
+              console.log(`Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            throw lastError;
+          }
+
+          console.log("Staff account created successfully:", data);
+          edgeSuccess = true;
+        } catch (error: any) {
+          console.error(`Edge function attempt ${attempts} failed:`, error);
+          lastError = error;
+          
+          if (attempts < maxAttempts) {
+            const delay = 1000 * Math.pow(2, attempts - 1);
+            console.log(`Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+          }
+        }
       }
 
-      console.log("Staff account created successfully:", data);
+      if (!edgeSuccess) {
+        throw lastError || new Error('Failed to create staff account after multiple attempts');
+      }
 
       // Login with the newly created account
-      const { error: loginError } = await supabase.auth.signInWithPassword({
+      console.log("Attempting to log in with new account...");
+      const { data: authData, error: loginError } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
 
       if (loginError) {
         console.error("Login error after signup:", loginError);
-        throw loginError;
+        throw new Error(`Account created but login failed: ${loginError.message}`);
+      }
+
+      // Refresh session to ensure metadata is properly loaded
+      console.log("Refreshing session to load metadata...");
+      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+      
+      if (refreshError) {
+        console.warn("Session refresh warning:", refreshError);
+        // Continue anyway as the login was successful
+      } else {
+        console.log("Session refreshed successfully");
+      }
+
+      // Verify user role and metadata
+      const { data: { session } } = await supabase.auth.getSession();
+      const userRole = session?.user?.user_metadata?.role;
+      const gymId = session?.user?.user_metadata?.gym_id;
+
+      console.log("Final session check - Role:", userRole, "Gym ID:", gymId);
+
+      if (userRole !== 'staff') {
+        console.warn("User role not set correctly, but continuing...");
       }
 
       toast({
@@ -166,13 +247,16 @@ const StaffAuth = () => {
         description: 'Welcome to the staff portal!',
       });
 
-      // Immediate redirect to staff portal
-      navigate('/staff-portal');
+      // Small delay to ensure session is fully established
+      setTimeout(() => {
+        navigate('/staff-portal');
+      }, 500);
+
     } catch (error: any) {
-      console.error("Signup error:", error);
+      console.error("Signup process failed:", error);
       toast({
         title: 'Registration failed',
-        description: error.message,
+        description: error.message || 'An unexpected error occurred during signup',
         variant: 'destructive',
       });
       setIsLoading(false);
