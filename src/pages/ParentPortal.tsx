@@ -24,6 +24,8 @@ const supabase = getSupabase();
 import { CartProvider } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CheckCircle } from "lucide-react";
+import { MessageMenu } from "@/components/messaging/MessageMenu";
+import { UserMenu } from "@/components/auth/UserMenu";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 // Define the enrollment type
@@ -54,66 +56,19 @@ export default function ParentPortal() {
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
-  // Fetch gym name with metadata as primary source (no database fetch unless metadata missing)
+  // Use gym name from metadata only (skip database fetch due to consistent failures)
   useEffect(() => {
-    // Primary source: Use metadata gym_name directly
+    // Primary and only source: Use metadata gym_name directly
     const metadataGymName = user?.user_metadata?.gym_name;
     if (metadataGymName) {
       console.log('Using gym_name from user metadata:', metadataGymName);
       setGymName(metadataGymName);
-      return;
-    }
-
-    // Only attempt database fetch if metadata gym_name is missing
-    const fetchGymDataFromDatabase = async () => {
-      if (!profile?.gym_id && !user?.user_metadata?.gym_id) {
-        console.log('No gym_id found in profile or user metadata');
-        setGymName('Unknown Gym');
-        return;
-      }
-
-      const gymId = profile?.gym_id || user?.user_metadata?.gym_id;
-      console.log('No metadata gym_name found, attempting database fetch for gym_id:', gymId);
-
-      let attempts = 0;
-      const maxAttempts = 3;
-      while (attempts < maxAttempts) {
-        try {
-          const { data, error } = await supabase
-            .from('gyms')
-            .select('name')
-            .eq('id', gymId)
-            .single();
-          
-          if (error) {
-            console.error(`Error fetching gym data (attempt ${attempts + 1}):`, error);
-            if (error.code === 'PGRST116' && attempts < maxAttempts - 1) {
-              attempts++;
-              await new Promise(resolve => setTimeout(resolve, 2000 * attempts));
-              continue;
-            }
-          } else if (data?.name) {
-            console.log('Gym data fetched successfully from database:', data);
-            setGymName(data.name);
-            return;
-          }
-          break;
-        } catch (error) {
-          console.error(`Unexpected error fetching gym data (attempt ${attempts + 1}):`, error);
-          attempts++;
-          if (attempts < maxAttempts) {
-            await new Promise(resolve => setTimeout(resolve, 2000 * attempts));
-          }
-        }
-      }
-      
-      // Final fallback
-      console.warn('No gym name found in metadata or database, using fallback');
+    } else {
+      console.warn('No gym_name found in user metadata, using fallback "Unknown Gym"');
+      console.log('User metadata available:', user?.user_metadata);
       setGymName('Unknown Gym');
-    };
-
-    fetchGymDataFromDatabase();
-  }, [profile?.gym_id, user?.user_metadata]);
+    }
+  }, [user?.user_metadata]);
 
   // Handle tab navigation from URL parameters
   useEffect(() => {
@@ -304,35 +259,35 @@ export default function ParentPortal() {
 
   return (
     <CartProvider>
-      <DashboardLayout>
-        <Helmet>
-          <title>Parent Portal | SparkMotion</title>
-        </Helmet>
-        
-        <div className="space-y-6">
-          <div className="flex justify-between items-start">
-            <div className="flex flex-col">
-              <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
-              <h2 className="text-lg font-semibold text-primary">{gymName}</h2>
-              <p className="text-muted-foreground mt-2">
-                Manage enrollments, track progress, and handle payments for your children.
-              </p>
-            </div>
-            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2 mt-1">
-              <LogOut size={16} />
-              <span>Logout</span>
-            </Button>
+      <div className="min-h-screen bg-background">
+        {/* Header with gym name on left and user controls on right */}
+        <header className="flex items-center justify-between h-16 px-6 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="flex flex-col">
+            <h1 className="text-xl font-bold tracking-tight">Parent Portal</h1>
+            <h2 className="text-sm font-semibold text-primary">{gymName}</h2>
           </div>
+          <div className="flex items-center space-x-2">
+            <MessageMenu />
+            <UserMenu />
+          </div>
+        </header>
 
-          {paymentSuccessRef.current && (
-            <Alert className="bg-green-50 border-green-200">
-              <CheckCircle className="h-4 w-4 text-green-600" />
-              <AlertTitle className="text-green-800">Payment Successful</AlertTitle>
-              <AlertDescription className="text-green-700">
-                Thank you for your payment! Your enrollment has been processed successfully.
-              </AlertDescription>
-            </Alert>
-          )}
+        {/* Main Content */}
+        <div className="p-6">
+          <Helmet>
+            <title>Parent Portal | SparkMotion</title>
+          </Helmet>
+        
+          <div className="space-y-6">
+            {paymentSuccessRef.current && (
+              <Alert className="bg-green-50 border-green-200">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <AlertTitle className="text-green-800">Payment Successful</AlertTitle>
+                <AlertDescription className="text-green-700">
+                  Thank you for your payment! Your enrollment has been processed successfully.
+                </AlertDescription>
+              </Alert>
+            )}
 
           <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className={`${isMobile ? 'flex flex-col h-auto space-x-0 space-y-1 p-1' : 'grid grid-cols-8'} md:w-fit w-full`}>
@@ -381,8 +336,9 @@ export default function ParentPortal() {
               </TabsContent>
             </Card>
           </Tabs>
+          </div>
         </div>
-      </DashboardLayout>
+      </div>
     </CartProvider>
   );
 }
