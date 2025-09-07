@@ -54,23 +54,24 @@ export default function ParentPortal() {
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
-  // Fetch gym name with metadata as primary source
+  // Fetch gym name with metadata as primary source (no database fetch unless metadata missing)
   useEffect(() => {
-    const fetchGymData = async () => {
+    // Primary source: Use metadata gym_name directly
+    const metadataGymName = user?.user_metadata?.gym_name;
+    if (metadataGymName) {
+      console.log('Using gym_name from user metadata:', metadataGymName);
+      setGymName(metadataGymName);
+      return;
+    }
+
+    // Only attempt database fetch if metadata gym_name is missing
+    const fetchGymDataFromDatabase = async () => {
       if (!profile?.gym_id && !user?.user_metadata?.gym_id) {
         console.log('No gym_id found in profile or user metadata');
+        setGymName('Unknown Gym');
         return;
       }
 
-      // Start with metadata gym_name as primary source
-      const metadataGymName = user?.user_metadata?.gym_name;
-      if (metadataGymName) {
-        console.log('Using gym_name from metadata:', metadataGymName);
-        setGymName(metadataGymName);
-        return; // Use metadata and exit early
-      }
-
-      // Only attempt database fetch if no metadata gym_name
       const gymId = profile?.gym_id || user?.user_metadata?.gym_id;
       console.log('No metadata gym_name found, attempting database fetch for gym_id:', gymId);
 
@@ -106,12 +107,12 @@ export default function ParentPortal() {
         }
       }
       
-      // Final fallback if both metadata and database fail
+      // Final fallback
       console.warn('No gym name found in metadata or database, using fallback');
       setGymName('Unknown Gym');
     };
 
-    fetchGymData();
+    fetchGymDataFromDatabase();
   }, [profile?.gym_id, user?.user_metadata]);
 
   // Handle tab navigation from URL parameters
@@ -309,31 +310,18 @@ export default function ParentPortal() {
         </Helmet>
         
         <div className="space-y-6">
-          {/* Hero Section */}
-          <div className="bg-gradient-to-r from-primary/10 to-secondary/10 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold text-primary mb-2">{gymName}</h2>
-                <p className="text-muted-foreground">
-                  Welcome to your parent dashboard. Manage your children's activities and track their progress.
-                </p>
-              </div>
-              <div className="flex-shrink-0">
-                <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
-                  <LogOut size={16} />
-                  <span>Logout</span>
-                </Button>
-              </div>
-            </div>
-          </div>
-
           <div className="flex justify-between items-start">
             <div className="flex flex-col">
               <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
+              <h2 className="text-lg font-semibold text-primary">{gymName}</h2>
               <p className="text-muted-foreground mt-2">
                 Manage enrollments, track progress, and handle payments for your children.
               </p>
             </div>
+            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2 mt-1">
+              <LogOut size={16} />
+              <span>Logout</span>
+            </Button>
           </div>
 
           {paymentSuccessRef.current && (
