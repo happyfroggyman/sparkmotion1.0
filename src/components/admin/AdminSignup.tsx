@@ -30,7 +30,7 @@ const AdminSignup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, profile } = useAuth();
+  const { user, profile, setProfile, setLoading: setAuthLoading } = useAuth();
 
   const signupForm = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
@@ -362,7 +362,8 @@ const AdminSignup = () => {
       }
       console.log("Metadata update initiated, polling for confirmation...");
 
-      // Poll for metadata confirmation to handle race condition
+      // Delay profile initialization until metadata is confirmed
+      setAuthLoading(true);
       let confirmed = false;
       let attempts = 0;
       const maxAttempts = 10;
@@ -374,6 +375,15 @@ const AdminSignup = () => {
         if (refreshedSession?.session?.user?.user_metadata?.gym_id === finalGymId) {
           confirmed = true;
           console.log(`Metadata confirmed after ${attempts + 1} attempts`);
+          // Immediately set profile with confirmed metadata
+          setProfile({ 
+            id: authData.user.id,
+            first_name: refreshedSession.session.user.user_metadata.first_name || '',
+            last_name: refreshedSession.session.user.user_metadata.last_name || '',
+            role: refreshedSession.session.user.user_metadata.role || 'admin',
+            avatar_url: null,
+            gym_id: finalGymId
+          });
         } else {
           attempts++;
           const delay = 1000 * Math.pow(2, Math.floor(attempts / 2));
@@ -382,30 +392,26 @@ const AdminSignup = () => {
         }
       }
 
+      setAuthLoading(false);
       if (!confirmed) {
         console.warn("Metadata polling failed, attempting database fallback...");
-
         try {
-          const { error: insertError } = await supabase
+          const { data: dbProfile, error: insertError } = await supabase
             .from('users')
-            .upsert({ 
-              id: authData.user.id, 
-              gym_id: finalGymId,
-              email: values.email,
-              first_name: values.first_name,
-              last_name: values.last_name,
-              role: 'admin'
-            });
+            .select('*')
+            .eq('id', authData.user.id)
+            .single();
 
           if (insertError) {
             console.error("Database fallback failed:", insertError);
-            throw new Error('Failed to confirm metadata and database fallback failed. Please try again.');
+            throw new Error('Failed to confirm metadata and database fetch failed. Please try again.');
           }
 
-          console.log("Database fallback successful, gym_id inserted into users table");
+          setProfile(dbProfile);
+          console.log("Database fallback successful, profile set:", dbProfile);
           toast({ 
             title: 'Account Created', 
-            description: 'Account created successfully using fallback method.',
+            description: 'Account created successfully using database fallback.',
           });
         } catch (fallbackError) {
           console.error("Complete fallback failed:", fallbackError);
@@ -439,11 +445,13 @@ const AdminSignup = () => {
       
     } catch (error: any) {
       console.error("Signup error:", error);
+      setAuthLoading(false); // Ensure loading is cleared on error
       toast({ 
         title: 'Registration failed', 
         description: error.message || 'There was a problem creating your account.', 
         variant: 'destructive' 
       });
+    } finally {
       setIsLoading(false);
     }
   };

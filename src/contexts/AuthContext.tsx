@@ -36,6 +36,8 @@ interface AuthContextType {
   loading: boolean;
   showTutorial: boolean;
   setShowTutorial: (show: boolean) => void;
+  setProfile: (profile: UserProfile | null) => void;
+  setLoading: (loading: boolean) => void;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signUp: (email: string, password: string, userData: { first_name: string; last_name: string; gymName?: string }) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
@@ -154,7 +156,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const pollForMetadataUpdate = async (user: User, expectedGymId?: string) => {
     console.log('Polling for metadata update, expectedGymId:', expectedGymId);
     let attempts = 0;
-    const maxAttempts = 10;
+    const maxAttempts = 15; // Increased from 10
     
     while (attempts < maxAttempts) {
       console.log(`Profile gym_id check attempt ${attempts + 1}: polling for metadata confirmation`);
@@ -186,6 +188,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
     
     console.error('CRITICAL: No gym_id found after all retries, user may need to contact support');
+    console.log('Setting loading to false, dashboard can now render');
     return null;
   };
 
@@ -952,6 +955,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         loading,
         showTutorial,
         setShowTutorial,
+        setProfile,
+        setLoading,
         signIn,
         signUp,
         signOut,
