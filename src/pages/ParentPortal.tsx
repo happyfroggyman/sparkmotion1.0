@@ -17,15 +17,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { getSupabase } from "@/lib/supabaseClient";
+import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-
-const supabase = getSupabase();
 import { CartProvider } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CheckCircle } from "lucide-react";
-import { MessageMenu } from "@/components/messaging/MessageMenu";
-import { UserMenu } from "@/components/auth/UserMenu";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 // Define the enrollment type
@@ -44,7 +40,6 @@ export default function ParentPortal() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
-  const [gymName, setGymName] = useState<string>('Gym Name Not Configured');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -55,30 +50,6 @@ export default function ParentPortal() {
   
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
-
-  // Use gym name from metadata only (skip database fetch due to consistent failures)
-  useEffect(() => {
-    if (!profile?.gym_id) {
-      console.warn('No gym_id found in profile, using default gym name');
-      setGymName('Gym Name Not Found');
-      return;
-    }
-
-    // Log gym_id and full metadata for debugging
-    console.log('User gym_id:', profile.gym_id);
-    console.log('Full user metadata available:', JSON.stringify(user?.user_metadata, null, 2));
-    
-    const metadataGymName = user?.user_metadata?.gym_name;
-    if (metadataGymName) {
-      console.log('Using gym_name from user metadata:', metadataGymName);
-      setGymName(metadataGymName);
-    } else {
-      console.warn('No gym_name found in metadata for gym_id:', profile.gym_id);
-      console.log('Available metadata keys:', Object.keys(user?.user_metadata || {}));
-      console.warn('SUGGESTION: Update parent signup logic to include gym_name in user metadata');
-      setGymName('Gym Name Not Configured');
-    }
-  }, [profile?.gym_id, user?.user_metadata]);
 
   // Handle tab navigation from URL parameters
   useEffect(() => {
@@ -269,35 +240,34 @@ export default function ParentPortal() {
 
   return (
     <CartProvider>
-      <div className="min-h-screen bg-background">
-        {/* Header with gym name on left and user controls on right */}
-        <header className="flex items-center justify-between h-16 px-6 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="flex flex-col">
-            <h1 className="text-xl font-bold tracking-tight">Parent Portal</h1>
-            <h2 className="text-sm font-semibold text-primary">{gymName}</h2>
-          </div>
-          <div className="flex items-center space-x-2">
-            <MessageMenu />
-            <UserMenu />
-          </div>
-        </header>
-
-        {/* Main Content */}
-        <div className="p-6">
-          <Helmet>
-            <title>Parent Portal | SparkMotion</title>
-          </Helmet>
+      <DashboardLayout>
+        <Helmet>
+          <title>Parent Portal | SparkMotion</title>
+        </Helmet>
         
-          <div className="space-y-6">
-            {paymentSuccessRef.current && (
-              <Alert className="bg-green-50 border-green-200">
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                <AlertTitle className="text-green-800">Payment Successful</AlertTitle>
-                <AlertDescription className="text-green-700">
-                  Thank you for your payment! Your enrollment has been processed successfully.
-                </AlertDescription>
-              </Alert>
-            )}
+        <div className="space-y-6">
+          <div className="flex justify-between items-start">
+            <div className="flex flex-col">
+              <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
+              <p className="text-muted-foreground mt-2">
+                Manage enrollments, track progress, and handle payments for your children.
+              </p>
+            </div>
+            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2 mt-1">
+              <LogOut size={16} />
+              <span>Logout</span>
+            </Button>
+          </div>
+
+          {paymentSuccessRef.current && (
+            <Alert className="bg-green-50 border-green-200">
+              <CheckCircle className="h-4 w-4 text-green-600" />
+              <AlertTitle className="text-green-800">Payment Successful</AlertTitle>
+              <AlertDescription className="text-green-700">
+                Thank you for your payment! Your enrollment has been processed successfully.
+              </AlertDescription>
+            </Alert>
+          )}
 
           <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className={`${isMobile ? 'flex flex-col h-auto space-x-0 space-y-1 p-1' : 'grid grid-cols-8'} md:w-fit w-full`}>
@@ -346,9 +316,8 @@ export default function ParentPortal() {
               </TabsContent>
             </Card>
           </Tabs>
-          </div>
         </div>
-      </div>
+      </DashboardLayout>
     </CartProvider>
   );
 }

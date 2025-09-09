@@ -13,7 +13,6 @@ import { StaffTimeClock } from '@/components/staff-portal/StaffTimeClock';
 import { StaffAccount } from '@/components/staff-portal/StaffAccount';
 import { StaffSearch } from '@/components/staff-portal/StaffSearch';
 import { UserMenu } from '@/components/auth/UserMenu';
-import { supabase } from '@/lib/supabaseClient';
 import { 
   UserRound, 
   ClockIcon, 
@@ -27,7 +26,6 @@ export default function StaffPortal() {
   const { user, profile, gymData, loading } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [gymName, setGymName] = useState<string>('Loading gym...');
   
   // Get the active tab from URL parameters, default to "attendance"
   const activeTab = searchParams.get('tab') || 'attendance';
@@ -55,73 +53,17 @@ export default function StaffPortal() {
     console.log("StaffPortal loading state:", loading);
     if (user && user.user_metadata) {
       console.log("User metadata gym_id:", user.user_metadata.gym_id);
-      console.log("User metadata gym_name:", user.user_metadata.gym_name);
     }
     if (profile) {
       console.log("User profile gym_id:", profile.gym_id);
     }
   }, [gymData, loading, user, profile]);
-
-  // Fetch gym data with priority on metadata gym_name
-  useEffect(() => {
-    const fetchGymName = async () => {
-      if (!profile?.gym_id) {
-        setGymName('No gym data available');
-        return;
-      }
-
-      // First priority: Check user metadata for gym_name
-      if (user?.user_metadata?.gym_name) {
-        console.log('Using gym name from metadata:', user.user_metadata.gym_name);
-        setGymName(user.user_metadata.gym_name);
-        return;
-      }
-
-      // Second priority: Check gymData from context
-      if (gymData?.name && gymData.name !== 'Unknown Gym') {
-        console.log('Using gym name from gymData:', gymData.name);
-        setGymName(gymData.name);
-        return;
-      }
-
-      // Third priority: Retry fetching from database
-      console.log('Attempting to fetch gym name from database...');
-      let attempts = 0;
-      const maxAttempts = 3;
-      
-      while (attempts < maxAttempts) {
-        try {
-          const { data, error } = await supabase
-            .from('gyms')
-            .select('name')
-            .eq('id', profile.gym_id)
-            .single();
-
-          if (error) {
-            console.error(`Error fetching gym data (attempt ${attempts + 1}):`, error);
-            if (error.code === 'PGRST116' && attempts < maxAttempts - 1) {
-              attempts++;
-              await new Promise(resolve => setTimeout(resolve, 2000 * attempts));
-              continue;
-            }
-          } else if (data?.name) {
-            console.log('Gym data fetched successfully from retry:', data);
-            setGymName(data.name);
-            return;
-          }
-        } catch (error) {
-          console.error(`Unexpected error fetching gym data (attempt ${attempts + 1}):`, error);
-        }
-        attempts++;
-      }
-
-      // Final fallback
-      console.log('All gym name fetch attempts failed, using fallback');
-      setGymName(gymData?.name || 'Unknown Gym');
-    };
-
-    fetchGymName();
-  }, [profile?.gym_id, user?.user_metadata?.gym_name, gymData?.name]);
+  
+  const getGymDisplayText = () => {
+    if (loading) return 'Loading gym...';
+    if (gymData?.name) return gymData.name;
+    return 'No gym data available';
+  };
   
   return (
     <div className="flex min-h-screen flex-col">
@@ -133,7 +75,7 @@ export default function StaffPortal() {
               <h1 className="text-xl font-bold">Staff Portal</h1>
             </div>
             <p className="text-sm text-gray-600 ml-8">
-              {gymName}
+              {getGymDisplayText()}
             </p>
           </div>
           

@@ -4,7 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { getSupabase } from '@/lib/supabaseClient';
+import { createClient } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
-const supabase = getSupabase();
+const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
+const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const signupFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -30,7 +32,7 @@ const AdminSignup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, profile, setProfile, setLoading: setAuthLoading } = useAuth();
+  const { user, profile } = useAuth();
 
   const signupForm = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
@@ -55,7 +57,7 @@ const AdminSignup = () => {
       console.log(`Checking if user exists: ${email}`);
 
       const { data: publicCheckData, error: publicCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_public_users', {
+        freshSupabase.functions.invoke('check_user_in_public_users', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -71,7 +73,7 @@ const AdminSignup = () => {
       if (existsInPublicUsers) return true;
 
       const { data: authCheckData, error: authCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_auth', {
+        freshSupabase.functions.invoke('check_user_in_auth', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -96,7 +98,7 @@ const AdminSignup = () => {
       console.log('AdminSignup: Checking subscription status for user:', userId);
       
       // Simplified query to avoid RLS recursion issues - get all subscriptions
-      const { data: subscriptions, error } = await supabase
+      const { data: subscriptions, error } = await freshSupabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId);
@@ -148,7 +150,7 @@ const AdminSignup = () => {
       
       try {
         const result = await Promise.race([
-          supabase.auth.signUp({
+          freshSupabase.auth.signUp({
             email: values.email,
             password: values.password,
             options: {
@@ -210,7 +212,7 @@ const AdminSignup = () => {
         
         try {
           const result = await Promise.race([
-            supabase.functions.invoke('create_gym_on_admin_signup', {
+            freshSupabase.functions.invoke('create_gym_on_admin_signup', {
               body: { 
                 user_id: authData.user.id, 
                 email: values.email,
@@ -261,7 +263,7 @@ const AdminSignup = () => {
         console.log("Attempting fallback: setting gym_id in user metadata with fallback ID...");
         
         try {
-          const { error: metadataError } = await supabase.auth.updateUser({
+          const { error: metadataError } = await freshSupabase.auth.updateUser({
             data: { 
               gym_id: fallbackGymId,
               first_name: values.first_name,
@@ -277,7 +279,7 @@ const AdminSignup = () => {
             
             // Try to create a basic gym record as fallback
             try {
-              const { error: gymInsertError } = await supabase
+              const { error: gymInsertError } = await freshSupabase
                 .from('gyms')
                 .insert({
                   id: fallbackGymId,
@@ -329,7 +331,7 @@ const AdminSignup = () => {
 
       console.log("Signing in with new account...");
       const { data: loginData, error: loginError } = await Promise.race([
-        supabase.auth.signInWithPassword({
+        freshSupabase.auth.signInWithPassword({
           email: values.email,
           password: values.password,
         }),
@@ -346,7 +348,7 @@ const AdminSignup = () => {
       console.log("Login successful, updating user metadata with gym_id...");
       
       // Update user metadata with gym_id (always use finalGymId)
-      const { error: updateError } = await supabase.auth.updateUser({
+      const { error: updateError } = await freshSupabase.auth.updateUser({
         data: { 
           gym_id: finalGymId,
           first_name: values.first_name,
@@ -357,66 +359,14 @@ const AdminSignup = () => {
       });
       
       if (updateError) {
-        console.error("Metadata update failed:", updateError);
-        throw updateError;
-      }
-      console.log("Metadata update initiated, polling for confirmation...");
-
-      // Delay profile initialization until metadata is confirmed
-      setAuthLoading(true);
-      let confirmed = false;
-      let attempts = 0;
-      const maxAttempts = 10;
-
-      while (attempts < maxAttempts && !confirmed) {
-        console.log(`Polling for metadata confirmation, attempt ${attempts + 1}/${maxAttempts}`);
-
-        const { data: refreshedSession } = await supabase.auth.getSession();
-        if (refreshedSession?.session?.user?.user_metadata?.gym_id === finalGymId) {
-          confirmed = true;
-          console.log(`Metadata confirmed after ${attempts + 1} attempts`);
-          // Immediately set profile with confirmed metadata
-          setProfile({ 
-            id: authData.user.id,
-            first_name: refreshedSession.session.user.user_metadata.first_name || '',
-            last_name: refreshedSession.session.user.user_metadata.last_name || '',
-            role: refreshedSession.session.user.user_metadata.role || 'admin',
-            avatar_url: null,
-            gym_id: finalGymId
-          });
-        } else {
-          attempts++;
-          const delay = 1000 * Math.pow(2, Math.floor(attempts / 2));
-          console.log(`Metadata not confirmed yet, retrying in ${delay}ms...`);
-          await new Promise(resolve => setTimeout(resolve, delay));
-        }
-      }
-
-      setAuthLoading(false);
-      if (!confirmed) {
-        console.warn("Metadata polling failed, attempting database fallback...");
-        try {
-          const { data: dbProfile, error: insertError } = await supabase
-            .from('users')
-            .select('*')
-            .eq('id', authData.user.id)
-            .single();
-
-          if (insertError) {
-            console.error("Database fallback failed:", insertError);
-            throw new Error('Failed to confirm metadata and database fetch failed. Please try again.');
-          }
-
-          setProfile(dbProfile);
-          console.log("Database fallback successful, profile set:", dbProfile);
-          toast({ 
-            title: 'Account Created', 
-            description: 'Account created successfully using database fallback.',
-          });
-        } catch (fallbackError) {
-          console.error("Complete fallback failed:", fallbackError);
-          throw new Error('Failed to confirm metadata update after 10 attempts. Please try again.');
-        }
+        console.error("Error updating user metadata:", updateError);
+        toast({ 
+          title: 'Warning', 
+          description: 'Account created but metadata update failed. You may need to refresh.',
+          variant: 'destructive'
+        });
+      } else {
+        console.log("User metadata updated with gym_id:", finalGymId);
       }
       
       console.log("Login successful, checking subscription status...");
@@ -445,13 +395,11 @@ const AdminSignup = () => {
       
     } catch (error: any) {
       console.error("Signup error:", error);
-      setAuthLoading(false); // Ensure loading is cleared on error
       toast({ 
         title: 'Registration failed', 
         description: error.message || 'There was a problem creating your account.', 
         variant: 'destructive' 
       });
-    } finally {
       setIsLoading(false);
     }
   };

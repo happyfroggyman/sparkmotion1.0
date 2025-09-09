@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -58,8 +58,7 @@ const defaultWidgetIds = [
 ];
 
 const Dashboard = () => {
-  const supabase = getSupabase();
-  const { profile, user, loading: authLoading, gymData, showTutorial, setShowTutorial } = useAuth();
+  const { profile, loading: authLoading, gymData, showTutorial, setShowTutorial } = useAuth();
   const { toast } = useToast();
   const { subscriptionInfo, loading: subscriptionLoading } = useSubscriptionInfo();
   const firstLoad = useRef(true); // Track first load to suppress initial error
@@ -223,23 +222,20 @@ const Dashboard = () => {
 
   // Check for profile errors and gym_id availability
   useEffect(() => {
-      // Only check for gym_id after auth is fully loaded and we have a profile
+    // Only check for gym_id after auth is fully loaded and we have a profile
     if (!authLoading && profile) {
       console.log('Dashboard checking profile:', { 
         authLoading, 
         profileId: profile.id, 
         gymId: profile.gym_id,
         role: profile.role,
-        gymName: gymData?.name || user?.user_metadata?.gym_name,
+        gymName: gymData?.name,
         firstLoad: firstLoad.current
       });
       
-      // Use metadata gym_id as fallback if profile.gym_id is not available
-      const effectiveGymId = profile.gym_id || user?.user_metadata?.gym_id;
-      
-      if (!effectiveGymId) {
+      if (!profile.gym_id) {
         const errorMsg = 'No gym ID found for current user. Please refresh the page.';
-        console.error(errorMsg, 'Profile:', profile, 'User metadata:', user?.user_metadata, 'firstLoad:', firstLoad.current);
+        console.error(errorMsg, 'Profile:', profile, 'firstLoad:', firstLoad.current);
         setProfileError(errorMsg);
         
         // Only show error toast if not on first load
@@ -251,7 +247,7 @@ const Dashboard = () => {
           });
         }
       } else {
-        console.log('Profile validated successfully with gym_id:', effectiveGymId);
+        console.log('Profile validated successfully with gym_id:', profile.gym_id);
         setProfileError(null);
       }
     } else if (!authLoading && !profile) {
@@ -269,19 +265,16 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchConfig = async () => {
       // Wait for auth to finish loading and ensure we have profile with gym_id
-      const effectiveGymId = profile?.gym_id || user?.user_metadata?.gym_id;
-      if (authLoading || !profile?.id || !effectiveGymId) {
+      if (authLoading || !profile?.id || !profile?.gym_id) {
         console.log('Dashboard fetchConfig waiting for auth/profile data...', { 
           authLoading, 
           profileId: profile?.id, 
-          profileGymId: profile?.gym_id,
-          metadataGymId: user?.user_metadata?.gym_id,
-          effectiveGymId
+          gymId: profile?.gym_id 
         });
         
         // Don't set loading to false yet if we're still waiting for profile data
-        if (!authLoading && profile?.id && !effectiveGymId) {
-          console.warn('Profile loaded but missing gym_id from both profile and metadata, keeping loading state');
+        if (!authLoading && profile?.id && !profile?.gym_id) {
+          console.warn('Profile loaded but missing gym_id, keeping loading state');
         }
         return;
       }
@@ -344,31 +337,20 @@ const Dashboard = () => {
           
           // Save the default configuration immediately for new accounts
           console.log('Saving default configuration for new account');
-          try {
-            const { error: saveError } = await supabase
-              .from('dashboard_config')
-              .upsert({
-                user_id: profile.id,
-                config: initialWidgets as unknown as any,
-                updated_at: new Date().toISOString()
-              }, {
-                onConflict: 'user_id'
-              });
-              
-            if (saveError) {
-              console.error('Error saving default dashboard config:', saveError);
-              // Don't throw error, just log it - dashboard can still work
-              toast({
-                title: 'Configuration Save Warning',
-                description: 'Dashboard layout could not be saved but will work normally.',
-                variant: 'default'
-              });
-            } else {
-              console.log('Default dashboard configuration saved successfully');
-            }
-          } catch (saveError) {
-            console.error('Exception while saving default dashboard config:', saveError);
-            // Continue anyway - dashboard functionality should not be blocked by save issues
+          const { error: saveError } = await supabase
+            .from('dashboard_config')
+            .upsert({
+              user_id: profile.id,
+              config: initialWidgets as unknown as any,
+              updated_at: new Date().toISOString()
+            }, {
+              onConflict: 'user_id'
+            });
+            
+          if (saveError) {
+            console.error('Error saving default dashboard config:', saveError);
+          } else {
+            console.log('Default dashboard configuration saved successfully');
           }
         }
         
@@ -384,23 +366,15 @@ const Dashboard = () => {
     };
     
     fetchConfig();
-  }, [profile?.id, profile?.gym_id, user?.user_metadata?.gym_id, authLoading]);
+  }, [profile?.id, profile?.gym_id, authLoading]);
 
   // Save widget configuration to Supabase
   const saveConfig = async () => {
-    if (!profile?.id) {
-      console.error('Cannot save config: no profile ID available');
-      return;
-    }
+    if (!profile?.id) return;
     
     try {
       setIsLoading(true);
-      console.log('Saving widget configuration for user:', profile.id);
-      console.log('Current user auth state:', { 
-        userId: user?.id, 
-        profileId: profile.id, 
-        gymId: profile.gym_id || user?.user_metadata?.gym_id 
-      });
+      console.log('Saving widget configuration:', widgetInstances);
       
       // Create a properly structured object for the upsert operation
       const dashboardConfig = {
@@ -421,16 +395,14 @@ const Dashboard = () => {
       
       if (error) {
         console.error('Error saving dashboard config:', error);
-        console.error('RLS Policy check - Current user ID:', user?.id, 'Profile ID:', profile.id);
         toast({
           title: 'Error saving dashboard',
-          description: `Your changes could not be saved: ${error.message}. Please try refreshing the page.`,
+          description: 'Your changes could not be saved. Please try again.',
           variant: 'destructive'
         });
         return;
       }
       
-      console.log('Dashboard configuration saved successfully');
       toast({
         title: 'Dashboard saved',
         description: 'Your dashboard layout has been saved successfully.'
@@ -438,12 +410,7 @@ const Dashboard = () => {
       
       setIsEditing(false);
     } catch (error) {
-      console.error('Exception saving dashboard config:', error);
-      toast({
-        title: 'Error saving dashboard',
-        description: 'An unexpected error occurred. Please try again.',
-        variant: 'destructive'
-      });
+      console.error('Error saving config:', error);
     } finally {
       setIsLoading(false);
     }

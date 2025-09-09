@@ -4,10 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-
-const supabase = getSupabase();
 
 // UI Components
 import {
@@ -123,155 +121,44 @@ const StaffAuth = () => {
     }
   };
 
-  // Handle staff signup with retries and proper error handling
+  // Handle staff signup
   const handleSignup = async (values: SignupFormValues) => {
     setIsLoading(true);
     try {
-      console.log("Starting staff signup process with values:", { ...values, password: '[REDACTED]' });
+      console.log("Starting staff signup process with values:", values);
 
-      // Validate gym code using edge function with retries
-      let gymData;
-      let gymAttempts = 0;
-      const gymMaxAttempts = 3;
-      
-      while (gymAttempts < gymMaxAttempts) {
-        gymAttempts++;
-        console.log(`Gym code validation attempt ${gymAttempts}/${gymMaxAttempts}`);
-        
-        try {
-          const { data, error } = await supabase.functions.invoke('validate_gym_code', {
-            body: { code: values.gym_code.toUpperCase() }
-          });
+      // Call the Supabase Edge Function to create the staff user with the gym code
+      const { data, error } = await supabase.functions.invoke('create_staff_user', {
+        body: {
+          email: values.email,
+          password: values.password,
+          first_name: values.first_name,
+          last_name: values.last_name,
+          gym_code: values.gym_code
+        },
+      });
 
-          if (error) {
-            console.error(`Gym code validation error (attempt ${gymAttempts}):`, error);
-            if (gymAttempts === gymMaxAttempts) {
-              throw new Error('Invalid gym code. Please check your code and try again.');
-            }
-            // Wait before retry with exponential backoff
-            await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
-            continue;
-          }
-
-          if (!data.success || !data.gym_id) {
-            console.error(`Invalid gym code response (attempt ${gymAttempts}):`, data);
-            if (gymAttempts === gymMaxAttempts) {
-              throw new Error('Invalid gym code. Please check your code and try again.');
-            }
-            await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
-            continue;
-          }
-
-          gymData = { id: data.gym_id, name: data.gym_name };
-          console.log(`Found gym: ${gymData.name} (${gymData.id})`);
-          break;
-
-        } catch (error: any) {
-          console.error(`Gym code validation attempt ${gymAttempts} failed:`, error);
-          if (gymAttempts === gymMaxAttempts) {
-            throw new Error('Invalid gym code. Please check your code and try again.');
-          }
-          await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
-        }
+      if (error) {
+        console.error("Edge function error:", error);
+        throw new Error(error.message || 'Failed to create staff account');
       }
 
-      // Retry edge function with exponential backoff
-      let edgeSuccess = false;
-      let edgeAttempts = 0;
-      const edgeMaxAttempts = 3;
-      let lastError = null;
-
-      while (!edgeSuccess && edgeAttempts < edgeMaxAttempts) {
-        edgeAttempts++;
-        console.log(`Edge function attempt ${edgeAttempts}/${edgeMaxAttempts}`);
-
-        try {
-          const { data, error } = await supabase.functions.invoke('create_staff_user', {
-            body: {
-              email: values.email,
-              password: values.password,
-              first_name: values.first_name,
-              last_name: values.last_name,
-              gym_id: gymData.id
-            },
-          });
-
-          if (error) {
-            console.error(`Edge function error (attempt ${edgeAttempts}):`, error);
-            lastError = error;
-            
-            if (edgeAttempts < edgeMaxAttempts) {
-              const delay = 1000 * Math.pow(2, edgeAttempts - 1); // Exponential backoff
-              console.log(`Retrying in ${delay}ms...`);
-              await new Promise(resolve => setTimeout(resolve, delay));
-              continue;
-            }
-            throw error;
-          }
-
-          if (!data || data.error) {
-            console.error(`Data error (attempt ${edgeAttempts}):`, data?.error);
-            lastError = new Error(data?.error || 'Failed to create staff account');
-            
-            if (edgeAttempts < edgeMaxAttempts) {
-              const delay = 1000 * Math.pow(2, edgeAttempts - 1);
-              console.log(`Retrying in ${delay}ms...`);
-              await new Promise(resolve => setTimeout(resolve, delay));
-              continue;
-            }
-            throw lastError;
-          }
-
-          console.log("Staff account created successfully:", data);
-          edgeSuccess = true;
-        } catch (error: any) {
-          console.error(`Edge function attempt ${edgeAttempts} failed:`, error);
-          lastError = error;
-          
-          if (edgeAttempts < edgeMaxAttempts) {
-            const delay = 1000 * Math.pow(2, edgeAttempts - 1);
-            console.log(`Retrying in ${delay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay));
-          }
-        }
+      if (!data || data.error) {
+        console.error("Data error:", data?.error);
+        throw new Error(data?.error || 'Failed to create staff account');
       }
 
-      if (!edgeSuccess) {
-        throw lastError || new Error('Failed to create staff account after multiple attempts');
-      }
+      console.log("Staff account created successfully:", data);
 
       // Login with the newly created account
-      console.log("Attempting to log in with new account...");
-      const { data: authData, error: loginError } = await supabase.auth.signInWithPassword({
+      const { error: loginError } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
 
       if (loginError) {
         console.error("Login error after signup:", loginError);
-        throw new Error(`Account created but login failed: ${loginError.message}`);
-      }
-
-      // Refresh session to ensure metadata is properly loaded
-      console.log("Refreshing session to load metadata...");
-      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
-      
-      if (refreshError) {
-        console.warn("Session refresh warning:", refreshError);
-        // Continue anyway as the login was successful
-      } else {
-        console.log("Session refreshed successfully");
-      }
-
-      // Verify user role and metadata
-      const { data: { session } } = await supabase.auth.getSession();
-      const userRole = session?.user?.user_metadata?.role;
-      const gymId = session?.user?.user_metadata?.gym_id;
-
-      console.log("Final session check - Role:", userRole, "Gym ID:", gymId);
-
-      if (userRole !== 'staff') {
-        console.warn("User role not set correctly, but continuing...");
+        throw loginError;
       }
 
       toast({
@@ -279,16 +166,13 @@ const StaffAuth = () => {
         description: 'Welcome to the staff portal!',
       });
 
-      // Small delay to ensure session is fully established
-      setTimeout(() => {
-        navigate('/staff-portal');
-      }, 500);
-
+      // Immediate redirect to staff portal
+      navigate('/staff-portal');
     } catch (error: any) {
-      console.error("Signup process failed:", error);
+      console.error("Signup error:", error);
       toast({
         title: 'Registration failed',
-        description: error.message || 'An unexpected error occurred during signup',
+        description: error.message,
         variant: 'destructive',
       });
       setIsLoading(false);
