@@ -151,6 +151,44 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return { data: { id: gymId, name: 'Unknown Gym', code: 'N/A' }, error: new Error('Failed to fetch gym data after all retries') };
   };
 
+  const pollForMetadataUpdate = async (user: User, expectedGymId?: string) => {
+    console.log('Polling for metadata update, expectedGymId:', expectedGymId);
+    let attempts = 0;
+    const maxAttempts = 10;
+    
+    while (attempts < maxAttempts) {
+      console.log(`Profile gym_id check attempt ${attempts + 1}: polling for metadata confirmation`);
+      
+      const { data: currentSession } = await supabase.auth.getSession();
+      const currentUserDataGymId = currentSession?.session?.user?.user_metadata?.gym_id;
+      const metadataGymId = user.user_metadata?.gym_id;
+      
+      const finalGymId = currentUserDataGymId || metadataGymId || expectedGymId;
+      
+      console.log(`Profile gym_id check attempt ${attempts + 1}:`, {
+        currentUserDataGymId,
+        metadataGymId,
+        finalGymId,
+        userId: user.id
+      });
+      
+      if (finalGymId) {
+        console.log(`Gym_id found after ${attempts + 1} attempts:`, finalGymId);
+        return finalGymId;
+      }
+      
+      attempts++;
+      if (attempts < maxAttempts) {
+        const delay = 300 * Math.pow(1.5, attempts - 1); // Exponential backoff: 300ms, 450ms, 675ms...
+        console.log(`No gym_id found, retrying in ${delay}ms... (attempt ${attempts}/${maxAttempts})`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+    
+    console.error('CRITICAL: No gym_id found after all retries, user may need to contact support');
+    return null;
+  };
+
   const fetchUserProfile = async (user: User, retries = 3, delay = 2000) => {
     try {
       if (isFetchingRef.current) {
@@ -164,6 +202,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // PRIORITY: First, try to get gym_id from user metadata and set profile immediately
       let gymId = user.user_metadata?.gym_id;
       console.log('Initial gym_id from metadata:', gymId);
+
+      // If no gym_id, poll for it (handling race condition from admin signup)
+      if (!gymId) {
+        console.log('No gym_id in metadata, polling for update...');
+        gymId = await pollForMetadataUpdate(user);
+        
+        if (!gymId) {
+          console.log('No gym_id in metadata, attempting to fix...');
+          try {
+            const { data: fixResult, error: fixError } = await supabase.functions.invoke('fix-user-metadata');
+            if (!fixError && fixResult?.success) {
+              console.log('Successfully fixed user metadata:', fixResult);
+              const { data: refreshedSession } = await supabase.auth.refreshSession();
+              gymId = refreshedSession.user?.user_metadata?.gym_id;
+              console.log('Updated gym_id after metadata fix:', gymId);
+            }
+          } catch (fixError) {
+            console.error('Failed to fix user metadata:', fixError);
+          }
+        }
+      }
 
       // Always set profile immediately with metadata to prevent "No gym ID" errors
       if (user.user_metadata) {
@@ -197,22 +256,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               setGymData(gymData);
             }
           });
-        }
-      }
-
-      // If no gym_id in metadata, try to fix it
-      if (!gymId) {
-        console.log('No gym_id in metadata, attempting to fix...');
-        try {
-          const { data: fixResult, error: fixError } = await supabase.functions.invoke('fix-user-metadata');
-          if (!fixError && fixResult?.success) {
-            console.log('Successfully fixed user metadata:', fixResult);
-            const { data: refreshedSession } = await supabase.auth.refreshSession();
-            gymId = refreshedSession.user?.user_metadata?.gym_id;
-            console.log('Updated gym_id after metadata fix:', gymId);
-          }
-        } catch (fixError) {
-          console.error('Failed to fix user metadata:', fixError);
         }
       }
 
@@ -282,6 +325,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               gymIdFromMetadata: gymId,
               userMetadata: user.user_metadata
             });
+            
+            // Ensure loading is set to false even if no gym_id found
+            console.log('Setting loading to false, dashboard can now render');
+            setLoading(false);
             
             toast({
               variant: 'destructive',
@@ -743,41 +790,51 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               if (!hasGymId) {
                 console.log('Ensuring gym_id is available before proceeding...');
                 let retryCount = 0;
-                const maxRetries = 10; // Reduced retries since we already have metadata
-                const retryDelay = 300; // 300ms between retries
+                const maxRetries = 10;
+                const retryDelay = 300;
                 
                 while (retryCount < maxRetries) {
-                  // Check current profile state
+                  // First priority: Check for updated metadata
+                  const { data: refreshedSession } = await supabase.auth.getSession();
+                  const currentMetadataGymId = refreshedSession?.session?.user?.user_metadata?.gym_id;
+                  
+                  // Second priority: Check database
                   const { data: currentUserData } = await supabase
                     .from('users')
                     .select('gym_id')
                     .eq('id', session.user.id)
                     .maybeSingle();
                   
-                  const metadataGymId = session.user.user_metadata?.gym_id;
-                  const profileGymId = currentUserData?.gym_id || metadataGymId;
+                  const finalGymId = currentMetadataGymId || currentUserData?.gym_id;
                   
                   console.log(`Profile gym_id check attempt ${retryCount + 1}:`, {
                     currentUserDataGymId: currentUserData?.gym_id,
-                    metadataGymId,
-                    finalGymId: profileGymId,
+                    metadataGymId: currentMetadataGymId,
+                    finalGymId,
                     userId: session.user.id
                   });
                   
-                  if (profileGymId) {
+                  if (finalGymId) {
                     console.log('gym_id is available, updating profile and allowing dashboard to load');
+                    
+                    // Update user object with latest metadata
+                    if (currentMetadataGymId && currentMetadataGymId !== session.user.user_metadata?.gym_id) {
+                      console.log('Updating user object with latest metadata');
+                      setUser(refreshedSession?.session?.user || session.user);
+                    }
                     
                     // Ensure profile has the gym_id
                     if (profile && !profile.gym_id) {
-                      setProfile(prev => prev ? { ...prev, gym_id: profileGymId } : null);
+                      setProfile(prev => prev ? { ...prev, gym_id: finalGymId } : null);
                     }
                     
                     break;
                   }
                   
-                  // If no gym_id, wait and retry
-                  console.log(`No gym_id found, retrying in ${retryDelay}ms... (attempt ${retryCount + 1}/${maxRetries})`);
-                  await new Promise(resolve => setTimeout(resolve, retryDelay));
+                  // If no gym_id, wait and retry with exponential backoff
+                  const actualDelay = retryDelay * Math.pow(1.2, retryCount);
+                  console.log(`No gym_id found, retrying in ${actualDelay}ms... (attempt ${retryCount + 1}/${maxRetries})`);
+                  await new Promise(resolve => setTimeout(resolve, actualDelay));
                   retryCount++;
                   
                   // Try to refresh profile every few attempts
@@ -790,11 +847,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 // Final check - log error if still no gym_id after retries
                 if (retryCount >= maxRetries) {
                   console.error('CRITICAL: No gym_id found after all retries, user may need to contact support');
-                  toast({
-                    variant: 'destructive',
-                    title: 'Profile Error',
-                    description: 'No gym ID found for your account. Please contact support or try refreshing the page.',
-                  });
                 }
               }
               
@@ -806,6 +858,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
               // For token refresh events, don't fetch profile again
               console.log('Token refresh event, not fetching profile again');
+            }
+          } else if (event === 'USER_UPDATED') {
+            console.log('User metadata updated, refreshing user object');
+            setUser(session.user);
+            
+            // Check if gym_id was added to metadata
+            const newGymId = session.user.user_metadata?.gym_id;
+            if (newGymId && profile && !profile.gym_id) {
+              console.log('gym_id found in updated metadata, updating profile');
+              setProfile(prev => prev ? { ...prev, gym_id: newGymId } : null);
+              setLoading(false);
             }
           }
         }
