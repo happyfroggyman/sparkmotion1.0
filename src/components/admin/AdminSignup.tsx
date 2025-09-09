@@ -357,14 +357,60 @@ const AdminSignup = () => {
       });
       
       if (updateError) {
-        console.error("Error updating user metadata:", updateError);
-        toast({ 
-          title: 'Warning', 
-          description: 'Account created but metadata update failed. You may need to refresh.',
-          variant: 'destructive'
-        });
-      } else {
-        console.log("User metadata updated with gym_id:", finalGymId);
+        console.error("Metadata update failed:", updateError);
+        throw updateError;
+      }
+      console.log("Metadata update initiated, polling for confirmation...");
+
+      // Poll for metadata confirmation to handle race condition
+      let confirmed = false;
+      let attempts = 0;
+      const maxAttempts = 10;
+
+      while (attempts < maxAttempts && !confirmed) {
+        console.log(`Polling for metadata confirmation, attempt ${attempts + 1}/${maxAttempts}`);
+
+        const { data: refreshedSession } = await supabase.auth.getSession();
+        if (refreshedSession?.session?.user?.user_metadata?.gym_id === finalGymId) {
+          confirmed = true;
+          console.log(`Metadata confirmed after ${attempts + 1} attempts`);
+        } else {
+          attempts++;
+          const delay = 1000 * Math.pow(2, Math.floor(attempts / 2));
+          console.log(`Metadata not confirmed yet, retrying in ${delay}ms...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+
+      if (!confirmed) {
+        console.warn("Metadata polling failed, attempting database fallback...");
+
+        try {
+          const { error: insertError } = await supabase
+            .from('users')
+            .upsert({ 
+              id: authData.user.id, 
+              gym_id: finalGymId,
+              email: values.email,
+              first_name: values.first_name,
+              last_name: values.last_name,
+              role: 'admin'
+            });
+
+          if (insertError) {
+            console.error("Database fallback failed:", insertError);
+            throw new Error('Failed to confirm metadata and database fallback failed. Please try again.');
+          }
+
+          console.log("Database fallback successful, gym_id inserted into users table");
+          toast({ 
+            title: 'Account Created', 
+            description: 'Account created successfully using fallback method.',
+          });
+        } catch (fallbackError) {
+          console.error("Complete fallback failed:", fallbackError);
+          throw new Error('Failed to confirm metadata update after 10 attempts. Please try again.');
+        }
       }
       
       console.log("Login successful, checking subscription status...");
