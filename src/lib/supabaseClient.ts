@@ -14,7 +14,8 @@ export const getSupabase = (): SupabaseClient<Database> => {
       auth: {
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: true
+        detectSessionInUrl: true,
+        storage: typeof window !== 'undefined' ? window.localStorage : undefined
       }
     });
   }

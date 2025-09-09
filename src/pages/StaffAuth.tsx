@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
 
 // UI Components
@@ -56,6 +56,8 @@ const StaffAuth = () => {
   const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login');
   const navigate = useNavigate();
   const { toast } = useToast();
+  
+  const supabase = getSupabase();
 
   // Initialize forms
   const loginForm = useForm<LoginFormValues>({
@@ -125,40 +127,168 @@ const StaffAuth = () => {
   const handleSignup = async (values: SignupFormValues) => {
     setIsLoading(true);
     try {
-      console.log("Starting staff signup process with values:", values);
+      console.log("Starting staff signup process with values:", { ...values, password: '[REDACTED]' });
+      
+      // First validate gym code with retry logic
+      let gymData;
+      let gymAttempts = 0;
+      const gymMaxAttempts = 3;
 
-      // Call the Supabase Edge Function to create the staff user with the gym code
-      const { data, error } = await supabase.functions.invoke('create_staff_user', {
-        body: {
-          email: values.email,
-          password: values.password,
-          first_name: values.first_name,
-          last_name: values.last_name,
-          gym_code: values.gym_code
-        },
-      });
+      while (gymAttempts < gymMaxAttempts) {
+        gymAttempts++;
+        console.log(`Gym code validation attempt ${gymAttempts}/${gymMaxAttempts}`);
 
-      if (error) {
-        console.error("Edge function error:", error);
-        throw new Error(error.message || 'Failed to create staff account');
+        try {
+          // Check if validate_gym_code function exists, otherwise query directly
+          const { data, error } = await supabase.functions.invoke('validate_gym_code', {
+            body: { code: values.gym_code.toUpperCase() }
+          });
+          
+          if (error) {
+            console.error(`Gym code validation error (attempt ${gymAttempts}):`, error.message, error);
+            if (gymAttempts === gymMaxAttempts) {
+              throw new Error('Invalid gym code. Please check your code and try again.');
+            }
+            await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
+            continue;
+          }
+
+          if (!data?.success || !data.gym_id) {
+            console.error(`Invalid gym code response (attempt ${gymAttempts}):`, data);
+            if (gymAttempts === gymMaxAttempts) {
+              throw new Error('Invalid gym code. Please check your code and try again.');
+            }
+            await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
+            continue;
+          }
+
+          gymData = { id: data.gym_id, name: data.gym_name };
+          console.log(`Found gym: ${gymData.name} (${gymData.id})`);
+          break;
+        } catch (error: any) {
+          console.error(`Gym code validation attempt ${gymAttempts} failed:`, error.message, error);
+          
+          // Fallback to direct database query if edge function fails
+          if (gymAttempts === gymMaxAttempts) {
+            console.log("Attempting direct gym lookup fallback...");
+            try {
+              const { data: directGymData, error: directGymError } = await supabase
+                .from('gyms')
+                .select('id, name, signup_code')
+                .ilike('signup_code', values.gym_code.toUpperCase())
+                .single();
+
+              if (directGymError || !directGymData) {
+                console.error("Direct gym lookup failed:", directGymError);
+                throw new Error('Invalid gym code. Please check your code and try again.');
+              }
+
+              gymData = { id: directGymData.id, name: directGymData.name };
+              console.log(`Found gym via direct lookup: ${gymData.name} (${gymData.id})`);
+              break;
+            } catch (fallbackError: any) {
+              console.error("Gym lookup fallback failed:", fallbackError);
+              throw new Error('Invalid gym code. Please check your code and try again.');
+            }
+          }
+          
+          await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, gymAttempts - 1)));
+        }
       }
 
-      if (!data || data.error) {
-        console.error("Data error:", data?.error);
-        throw new Error(data?.error || 'Failed to create staff account');
+      if (!gymData) {
+        throw new Error('Failed to validate gym code after multiple attempts.');
       }
 
-      console.log("Staff account created successfully:", data);
+      // Now create staff user with validated gym
+      let edgeSuccess = false;
+      let edgeAttempts = 0;
+      const edgeMaxAttempts = 3;
+      let lastError = null;
 
-      // Login with the newly created account
-      const { error: loginError } = await supabase.auth.signInWithPassword({
+      while (!edgeSuccess && edgeAttempts < edgeMaxAttempts) {
+        edgeAttempts++;
+        console.log(`Edge function attempt ${edgeAttempts}/${edgeMaxAttempts}`);
+        
+        try {
+          const { data, error } = await supabase.functions.invoke('create_staff_user', {
+            body: {
+              email: values.email,
+              password: values.password,
+              first_name: values.first_name,
+              last_name: values.last_name,
+              gym_id: gymData.id
+            },
+          });
+
+          if (error) {
+            console.error(`Edge function error (attempt ${edgeAttempts}):`, error.message, error);
+            lastError = error;
+            if (edgeAttempts < edgeMaxAttempts) {
+              const delay = 1000 * Math.pow(2, edgeAttempts - 1);
+              console.log(`Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            throw error;
+          }
+
+          if (!data || data.error) {
+            console.error(`Data error (attempt ${edgeAttempts}):`, data?.error);
+            lastError = new Error(data?.error || 'Failed to create staff account');
+            if (edgeAttempts < edgeMaxAttempts) {
+              const delay = 1000 * Math.pow(2, edgeAttempts - 1);
+              console.log(`Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              continue;
+            }
+            throw lastError;
+          }
+
+          console.log("Staff account created successfully:", data);
+          edgeSuccess = true;
+        } catch (error: any) {
+          console.error(`Edge function attempt ${edgeAttempts} failed:`, error.message, error);
+          lastError = error;
+          if (edgeAttempts < edgeMaxAttempts) {
+            const delay = 1000 * Math.pow(2, edgeAttempts - 1);
+            console.log(`Retrying in ${delay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+          }
+        }
+      }
+
+      if (!edgeSuccess) {
+        throw lastError || new Error('Failed to create staff account after multiple attempts');
+      }
+
+      console.log("Attempting to log in with new account...");
+      const { data: authData, error: loginError } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
 
       if (loginError) {
         console.error("Login error after signup:", loginError);
-        throw loginError;
+        throw new Error(`Account created but login failed: ${loginError.message}`);
+      }
+
+      // Refresh session to load metadata
+      console.log("Refreshing session to load metadata...");
+      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+      if (refreshError) {
+        console.warn("Session refresh warning:", refreshError);
+      } else {
+        console.log("Session refreshed successfully");
+      }
+
+      const { data: { session } } = await supabase.auth.getSession();
+      const userRole = session?.user?.user_metadata?.role;
+      const gymId = session?.user?.user_metadata?.gym_id;
+      console.log("Final session check - Role:", userRole, "Gym ID:", gymId);
+
+      if (userRole !== 'staff') {
+        console.warn("User role not set correctly, but continuing...");
       }
 
       toast({
@@ -166,15 +296,16 @@ const StaffAuth = () => {
         description: 'Welcome to the staff portal!',
       });
 
-      // Immediate redirect to staff portal
-      navigate('/staff-portal');
+      // Delayed redirect to ensure state updates
+      setTimeout(() => navigate('/staff-portal'), 500);
     } catch (error: any) {
-      console.error("Signup error:", error);
+      console.error("Signup process failed:", error);
       toast({
         title: 'Registration failed',
-        description: error.message,
+        description: error.message || 'An unexpected error occurred during signup',
         variant: 'destructive',
       });
+    } finally {
       setIsLoading(false);
     }
   };

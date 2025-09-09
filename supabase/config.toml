@@ -76,3 +76,9 @@ verify_jwt = false
 
 [functions.handle-subscription-success]
 verify_jwt = false
+
+[functions.validate_gym_code]
+verify_jwt = false
+
+[functions.create_staff_user]
+verify_jwt = false
