@@ -15,7 +15,7 @@ import {
   CardContent, 
   CardFooter 
 } from '@/components/ui/card';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Student } from '@/types/supabase';
@@ -57,7 +57,6 @@ interface ParentData {
 export function StudentForm({ onSuccess, onCancel }: StudentFormProps) {
   const { toast } = useToast();
   const { user, gymData } = useAuth();
-  const supabase = getSupabase();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [parentData, setParentData] = useState<ParentData>({});

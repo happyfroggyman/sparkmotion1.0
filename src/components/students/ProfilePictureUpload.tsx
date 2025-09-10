@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,6 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const { profile } = useAuth();
   const { toast } = useToast();
-  const supabase = getSupabase();
   
   // Cropper state
   const [cropDialogOpen, setCropDialogOpen] = useState(false);
@@ -65,13 +64,11 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
       return;
     }
     
-    console.log('File selected for profile picture:', file.name, 'Type:', file.type, 'Size:', file.size, 'bytes');
-    
-    // Validate file size (max 20MB)
-    if (file.size > 20 * 1024 * 1024) {
+    // Validate file size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
       toast({
         title: "File too large",
-        description: "Image size should be less than 20MB.",
+        description: "Image size should be less than 2MB.",
         variant: "destructive"
       });
       return;
@@ -154,8 +151,6 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
       const fileName = `${studentId}_${Date.now()}.jpg`;
       const filePath = `${studentId}/${fileName}`;
       
-      console.log('Uploading profile picture:', fileName, 'Size:', fileBlob.size, 'bytes');
-      
       // Upload file to Supabase Storage
       const { error: uploadError, data } = await supabase.storage
         .from('student-avatars')
@@ -172,7 +167,6 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
         .from('student-avatars')
         .getPublicUrl(filePath);
       
-      console.log('Profile picture uploaded successfully:', publicUrl);
       setAvatarUrl(publicUrl);
       onSuccess(publicUrl);
       
