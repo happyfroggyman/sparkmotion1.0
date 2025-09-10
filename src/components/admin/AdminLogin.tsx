@@ -13,9 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
-import { getSupabase } from '@/lib/supabaseClient';
-
-const supabase = getSupabase();
+const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
+const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -35,24 +35,12 @@ const AdminLogin = () => {
     defaultValues: { email: '', password: '' },
   });
 
-  // If user is already authenticated and has a gym, check subscription before redirecting
+  // If user is already authenticated and has a gym, redirect to dashboard
   useEffect(() => {
-    const checkAndRedirect = async () => {
-      if (user && profile?.gym_id) {
-        console.log('User already authenticated and has gym_id, checking subscription status...');
-        const hasActiveSubscription = await checkSubscriptionStatus(user.id);
-        
-        if (hasActiveSubscription) {
-          console.log('User has active subscription, redirecting to dashboard');
-          navigate('/dashboard');
-        } else {
-          console.log('User has no active subscription, redirecting to subscribe page');
-          navigate('/admin/subscribe');
-        }
-      }
-    };
-    
-    checkAndRedirect();
+    if (user && profile?.gym_id) {
+      console.log('User already authenticated and has gym_id, redirecting to dashboard');
+      navigate('/dashboard');
+    }
   }, [user, profile, navigate]);
 
   const checkSubscriptionStatus = async (userId: string) => {
@@ -60,7 +48,7 @@ const AdminLogin = () => {
       console.log('AdminLogin: Checking subscription for user:', userId);
       
       // Simplified query to avoid RLS recursion issues - get all subscriptions
-      const { data: subscriptions, error } = await supabase
+      const { data: subscriptions, error } = await freshSupabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId);
@@ -90,7 +78,7 @@ const AdminLogin = () => {
     
     try {
       console.log("Starting login process...");
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await freshSupabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -101,12 +89,12 @@ const AdminLogin = () => {
       }
 
       console.log("Login successful, checking user role...");
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await freshSupabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
       
       if (userRole !== 'admin') {
         console.log("User is not an admin, signing out...");
-        await supabase.auth.signOut();
+        await freshSupabase.auth.signOut();
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 

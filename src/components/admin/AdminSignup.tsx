@@ -13,9 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 
-import { getSupabase } from '@/lib/supabaseClient';
-
-const supabase = getSupabase();
+const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
+const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const signupFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -39,24 +39,12 @@ const AdminSignup = () => {
     defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '', access_code: '' },
   });
 
-  // If user is already authenticated and has a gym, check subscription before redirecting  
+  // If user is already authenticated and has a gym, redirect to dashboard
   useEffect(() => {
-    const checkAndRedirect = async () => {
-      if (user && profile?.gym_id) {
-        console.log('User already authenticated and has gym_id, checking subscription status...');
-        const hasActiveSubscription = await checkSubscriptionStatus(user.id);
-        
-        if (hasActiveSubscription) {
-          console.log('User has active subscription, redirecting to dashboard');
-          navigate('/dashboard');
-        } else {
-          console.log('User has no active subscription, redirecting to subscribe page');
-          navigate('/admin/subscribe');
-        }
-      }
-    };
-    
-    checkAndRedirect();
+    if (user && profile?.gym_id) {
+      console.log('User already authenticated and has gym_id, redirecting to dashboard');
+      navigate('/dashboard');
+    }
   }, [user, profile, navigate]);
 
   // Generate a unique signup code
@@ -69,7 +57,7 @@ const AdminSignup = () => {
       console.log(`Checking if user exists: ${email}`);
 
       const { data: publicCheckData, error: publicCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_public_users', {
+        freshSupabase.functions.invoke('check_user_in_public_users', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -85,7 +73,7 @@ const AdminSignup = () => {
       if (existsInPublicUsers) return true;
 
       const { data: authCheckData, error: authCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_auth', {
+        freshSupabase.functions.invoke('check_user_in_auth', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -110,7 +98,7 @@ const AdminSignup = () => {
       console.log('AdminSignup: Checking subscription status for user:', userId);
       
       // Simplified query to avoid RLS recursion issues - get all subscriptions
-      const { data: subscriptions, error } = await supabase
+      const { data: subscriptions, error } = await freshSupabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId);
@@ -162,7 +150,7 @@ const AdminSignup = () => {
       
       try {
         const result = await Promise.race([
-          supabase.auth.signUp({
+          freshSupabase.auth.signUp({
             email: values.email,
             password: values.password,
             options: {
@@ -224,7 +212,7 @@ const AdminSignup = () => {
         
         try {
           const result = await Promise.race([
-            supabase.functions.invoke('create_gym_on_admin_signup', {
+            freshSupabase.functions.invoke('create_gym_on_admin_signup', {
               body: { 
                 user_id: authData.user.id, 
                 email: values.email,
@@ -275,7 +263,7 @@ const AdminSignup = () => {
         console.log("Attempting fallback: setting gym_id in user metadata with fallback ID...");
         
         try {
-          const { error: metadataError } = await supabase.auth.updateUser({
+          const { error: metadataError } = await freshSupabase.auth.updateUser({
             data: { 
               gym_id: fallbackGymId,
               first_name: values.first_name,
@@ -291,7 +279,7 @@ const AdminSignup = () => {
             
             // Try to create a basic gym record as fallback
             try {
-              const { error: gymInsertError } = await supabase
+              const { error: gymInsertError } = await freshSupabase
                 .from('gyms')
                 .insert({
                   id: fallbackGymId,
@@ -343,7 +331,7 @@ const AdminSignup = () => {
 
       console.log("Signing in with new account...");
       const { data: loginData, error: loginError } = await Promise.race([
-        supabase.auth.signInWithPassword({
+        freshSupabase.auth.signInWithPassword({
           email: values.email,
           password: values.password,
         }),
@@ -360,7 +348,7 @@ const AdminSignup = () => {
       console.log("Login successful, updating user metadata with gym_id...");
       
       // Update user metadata with gym_id (always use finalGymId)
-      const { error: updateError } = await supabase.auth.updateUser({
+      const { error: updateError } = await freshSupabase.auth.updateUser({
         data: { 
           gym_id: finalGymId,
           first_name: values.first_name,

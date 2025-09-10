@@ -12,9 +12,9 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 
-import { getSupabase } from '@/lib/supabaseClient';
-
-const supabase = getSupabase();
+const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
+const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
+const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -53,7 +53,7 @@ const AdminAuth = () => {
       console.log(`Checking if user exists: ${email}`);
 
       const { data: publicCheckData, error: publicCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_public_users', {
+        freshSupabase.functions.invoke('check_user_in_public_users', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -69,7 +69,7 @@ const AdminAuth = () => {
       if (existsInPublicUsers) return true;
 
       const { data: authCheckData, error: authCheckError } = await Promise.race([
-        supabase.functions.invoke('check_user_in_auth', {
+        freshSupabase.functions.invoke('check_user_in_auth', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -96,7 +96,7 @@ const AdminAuth = () => {
     
     try {
       console.log("Starting login process...");
-      const { error } = await supabase.auth.signInWithPassword({
+      const { error } = await freshSupabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -107,45 +107,25 @@ const AdminAuth = () => {
       }
 
       console.log("Login successful, checking user role...");
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await freshSupabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
       
       if (userRole !== 'admin') {
         console.log("User is not an admin, signing out...");
-        await supabase.auth.signOut();
+        await freshSupabase.auth.signOut();
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 
-      console.log("Admin role verified, checking subscription status...");
-      
-      // Check subscription status
-      const { data: subscriptions, error: subError } = await supabase
-        .from('subscriptions')
-        .select('status, plan, trial_end')
-        .eq('user_id', session.user.id);
-
-      const hasActiveSubscription = subscriptions && subscriptions.some(sub => 
-        sub.status === 'active' || sub.status === 'trialing'
-      );
+      console.log("Admin role verified, ensuring minimum loading time...");
       
       const elapsedTime = Date.now() - startTime;
       if (elapsedTime < minimumLoadingDuration) {
         await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
       }
       
-      if (hasActiveSubscription) {
-        console.log("User has active subscription, redirecting to dashboard");
-        toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
-        navigate('/dashboard');
-      } else {
-        console.log("User has no active subscription, redirecting to subscribe page");
-        toast({ 
-          title: 'Subscription required', 
-          description: 'Please subscribe to access the admin dashboard.',
-          variant: 'default'
-        });
-        navigate('/admin/subscribe');
-      }
+      console.log("Admin role verified, redirecting to dashboard...");
+      toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
+      navigate('/dashboard');
     } catch (error: any) {
       console.error("Login process failed:", error);
       toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
@@ -176,7 +156,7 @@ const AdminAuth = () => {
       
       try {
         const result = await Promise.race([
-          supabase.auth.signUp({
+          freshSupabase.auth.signUp({
             email: values.email,
             password: values.password,
             options: {
@@ -217,7 +197,7 @@ const AdminAuth = () => {
       console.log("Calling edge function to create gym and handle user insertion...");
       
       const { data: gymData, error: functionError } = await Promise.race([
-        supabase.functions.invoke('create_gym_on_admin_signup', {
+        freshSupabase.functions.invoke('create_gym_on_admin_signup', {
           body: { 
             user_id: authData.user.id, 
             email: values.email,
@@ -241,7 +221,7 @@ const AdminAuth = () => {
 
       console.log("Signing in with new account...");
       const { error: loginError } = await Promise.race([
-        supabase.auth.signInWithPassword({
+        freshSupabase.auth.signInWithPassword({
           email: values.email,
           password: values.password,
         }),
@@ -255,17 +235,7 @@ const AdminAuth = () => {
         throw loginError;
       }
       
-      console.log("Login successful, checking subscription status...");
-      
-      // Check subscription status after successful signup and login
-      const { data: subscriptions, error: subError } = await supabase
-        .from('subscriptions')
-        .select('status, plan, trial_end')
-        .eq('user_id', authData.user.id);
-
-      const hasActiveSubscription = subscriptions && subscriptions.some(sub => 
-        sub.status === 'active' || sub.status === 'trialing'
-      );
+      console.log("Login successful, ensuring minimum loading time before redirecting to dashboard...");
       
       const elapsedTime = Date.now() - startTime;
       if (elapsedTime < minimumLoadingDuration) {
@@ -277,14 +247,7 @@ const AdminAuth = () => {
         description: `Your gym "${values.gym_name}" has been created!` 
       });
       
-      // Redirect based on subscription status
-      if (hasActiveSubscription) {
-        console.log("User has active subscription, redirecting to dashboard");
-        navigate('/dashboard');
-      } else {
-        console.log("User has no active subscription, redirecting to subscribe page");
-        navigate('/admin/subscribe');
-      }
+      navigate('/dashboard');
     } catch (error: any) {
       console.error("Signup error:", error);
       toast({ 
