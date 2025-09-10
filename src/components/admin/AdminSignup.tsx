@@ -39,12 +39,24 @@ const AdminSignup = () => {
     defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '', access_code: '' },
   });
 
-  // If user is already authenticated and has a gym, redirect to dashboard
+  // If user is already authenticated and has a gym, check subscription before redirecting  
   useEffect(() => {
-    if (user && profile?.gym_id) {
-      console.log('User already authenticated and has gym_id, redirecting to dashboard');
-      navigate('/dashboard');
-    }
+    const checkAndRedirect = async () => {
+      if (user && profile?.gym_id) {
+        console.log('User already authenticated and has gym_id, checking subscription status...');
+        const hasActiveSubscription = await checkSubscriptionStatus(user.id);
+        
+        if (hasActiveSubscription) {
+          console.log('User has active subscription, redirecting to dashboard');
+          navigate('/dashboard');
+        } else {
+          console.log('User has no active subscription, redirecting to subscribe page');
+          navigate('/admin/subscribe');
+        }
+      }
+    };
+    
+    checkAndRedirect();
   }, [user, profile, navigate]);
 
   // Generate a unique signup code

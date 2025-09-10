@@ -116,16 +116,36 @@ const AdminAuth = () => {
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 
-      console.log("Admin role verified, ensuring minimum loading time...");
+      console.log("Admin role verified, checking subscription status...");
+      
+      // Check subscription status
+      const { data: subscriptions, error: subError } = await supabase
+        .from('subscriptions')
+        .select('status, plan, trial_end')
+        .eq('user_id', session.user.id);
+
+      const hasActiveSubscription = subscriptions && subscriptions.some(sub => 
+        sub.status === 'active' || sub.status === 'trialing'
+      );
       
       const elapsedTime = Date.now() - startTime;
       if (elapsedTime < minimumLoadingDuration) {
         await new Promise(resolve => setTimeout(resolve, minimumLoadingDuration - elapsedTime));
       }
       
-      console.log("Admin role verified, redirecting to dashboard...");
-      toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
-      navigate('/dashboard');
+      if (hasActiveSubscription) {
+        console.log("User has active subscription, redirecting to dashboard");
+        toast({ title: 'Login successful', description: 'Redirecting to dashboard...' });
+        navigate('/dashboard');
+      } else {
+        console.log("User has no active subscription, redirecting to subscribe page");
+        toast({ 
+          title: 'Subscription required', 
+          description: 'Please subscribe to access the admin dashboard.',
+          variant: 'default'
+        });
+        navigate('/admin/subscribe');
+      }
     } catch (error: any) {
       console.error("Login process failed:", error);
       toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
@@ -235,7 +255,17 @@ const AdminAuth = () => {
         throw loginError;
       }
       
-      console.log("Login successful, ensuring minimum loading time before redirecting to dashboard...");
+      console.log("Login successful, checking subscription status...");
+      
+      // Check subscription status after successful signup and login
+      const { data: subscriptions, error: subError } = await supabase
+        .from('subscriptions')
+        .select('status, plan, trial_end')
+        .eq('user_id', authData.user.id);
+
+      const hasActiveSubscription = subscriptions && subscriptions.some(sub => 
+        sub.status === 'active' || sub.status === 'trialing'
+      );
       
       const elapsedTime = Date.now() - startTime;
       if (elapsedTime < minimumLoadingDuration) {
@@ -247,7 +277,14 @@ const AdminAuth = () => {
         description: `Your gym "${values.gym_name}" has been created!` 
       });
       
-      navigate('/dashboard');
+      // Redirect based on subscription status
+      if (hasActiveSubscription) {
+        console.log("User has active subscription, redirecting to dashboard");
+        navigate('/dashboard');
+      } else {
+        console.log("User has no active subscription, redirecting to subscribe page");
+        navigate('/admin/subscribe');
+      }
     } catch (error: any) {
       console.error("Signup error:", error);
       toast({ 
