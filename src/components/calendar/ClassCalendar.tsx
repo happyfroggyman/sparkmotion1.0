@@ -229,6 +229,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         if (cached) {
           setEvents(cached.events || []);
           setEventInstances(cached.instances || []);
+          console.log(`Using cached events: ${cached.events?.length || 0}, instances: ${cached.instances?.length || 0}`);
           return;
         }
 
@@ -240,59 +241,85 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         
         console.log(`Fetching events and instances from ${startDateStr} to ${endDateStr}`);
 
-        // Single joined query to fetch events with their instances - robust timeout
-        const joinedQuery = supabase
-          .from('event_instances')
-          .select(`
-            id,
-            event_id,
-            date,
-            start_time,
-            end_time,
-            created_at,
-            events:event_id (
-              id,
-              gym_id,
-              name,
-              type,
-              date,
-              start_time,
-              end_time,
-              is_recurring,
-              day_of_week
-            )
-          `)
-          .gte('date', startDateStr)
-          .lte('date', endDateStr)
-          .eq('events.gym_id', gymId);
+        // Fetch both recurring events (via instances) and non-recurring events directly
+        const [instancesResult, eventsResult] = await Promise.race([
+          Promise.all([
+            // Fetch event instances with joined event data (for recurring events)
+            supabase
+              .from('event_instances')
+              .select(`
+                id,
+                event_id,
+                date,
+                start_time,
+                end_time,
+                created_at,
+                events:event_id (
+                  id,
+                  gym_id,
+                  name,
+                  type,
+                  date,
+                  start_time,
+                  end_time,
+                  is_recurring,
+                  day_of_week
+                )
+              `)
+              .gte('date', startDateStr)
+              .lte('date', endDateStr)
+              .eq('events.gym_id', gymId),
+            
+            // Fetch non-recurring events directly
+            supabase
+              .from('events')
+              .select(`
+                id,
+                gym_id,
+                name,
+                type,
+                date,
+                start_time,
+                end_time,
+                description,
+                max_participants,
+                location,
+                created_at,
+                is_recurring,
+                day_of_week
+              `)
+              .eq('gym_id', gymId)
+              .eq('is_recurring', false)
+              .gte('date', startDateStr)
+              .lte('date', endDateStr)
+          ]),
+          new Promise((_, reject) => {
+            setTimeout(() => reject(new Error('Events query timeout')), 20000);
+          })
+        ]);
 
-        // Race the query against a 20-second timeout
-        const timeoutPromise = new Promise((_, reject) => {
-          setTimeout(() => reject(new Error('Events query timeout')), 20000);
-        });
+        const { data: joinedData, error: instancesError } = instancesResult;
+        const { data: directEvents, error: eventsError } = eventsResult;
 
-        const queryPromise = joinedQuery.then(result => result as any);
-        const { data: joinedData, error: joinedError } = await Promise.race([queryPromise, timeoutPromise]);
+        if (instancesError && instancesError.code === '42P01') {
+          console.error('event_instances table does not exist yet');
+          toast({
+            title: "Database Setup",
+            description: "The event_instances table is being set up. Please try again later.",
+            variant: "destructive",
+          });
+          setEventInstances([]);  
+          setEvents([]);
+          return;
+        }
 
-        if (joinedError) {
-          // Handle the case where the table doesn't exist yet
-          if (joinedError.code === '42P01') {
-            console.error('event_instances table does not exist yet');
-            toast({
-              title: "Database Setup",
-              description: "The event_instances table is being set up. Please try again later.",
-              variant: "destructive",
-            });
-            setEventInstances([]);  
-            setEvents([]);
-            return;
-          }
-          throw joinedError;
+        if (instancesError || eventsError) {
+          throw instancesError || eventsError;
         }
         
-        console.log(`Fetched ${joinedData?.length || 0} event instances with event details`);
+        console.log(`Fetched ${joinedData?.length || 0} event instances, ${directEvents?.length || 0} direct events`);
         
-        // Extract unique events and instances with event details
+        // Process event instances (recurring events)
         const eventsMap = new Map();
         const instancesWithEventDetails = (joinedData || []).map(instance => {
           if (instance.events) {
@@ -302,6 +329,11 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
             ...instance,
             event: instance.events
           };
+        });
+        
+        // Add non-recurring events to the map
+        (directEvents || []).forEach(event => {
+          eventsMap.set(event.id, event);
         });
         
         const uniqueEvents = Array.from(eventsMap.values());
@@ -324,6 +356,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         if (fallback) {
           setEvents(fallback.events || []);
           setEventInstances(fallback.instances || []);
+          console.log(`Using fallback cached data: ${fallback.events?.length || 0} events, ${fallback.instances?.length || 0} instances`);
         } else {
           toast({
             title: 'Error',
@@ -460,40 +493,83 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
       }
     });
 
-    // Add events from event instances if showEvents is true
-    if (showEvents && eventInstances.length > 0) {
-      eventInstances.forEach(instance => {
-        if (!instance.event) return; // Skip if no parent event data
-        
-        const instanceDate = moment(instance.date);
-        
-        // Determine view range based on current view and date
-        const viewStartDate = view === 'month' ? 'month' : (view === 'week' ? 'week' : 'day');
-        const viewStart = moment(viewDate).startOf(viewStartDate).startOf('week');
-        const viewEnd = moment(viewDate).endOf(viewStartDate).endOf('week');
-        
-        // Only include if it falls within the view range
-        if (instanceDate.isBetween(viewStart, viewEnd, null, '[]')) {
-          const [startHours, startMinutes] = instance.start_time.split(':').map(Number);
-          const [endHours, endMinutes] = instance.end_time.split(':').map(Number);
+    // Add events from both instances (recurring) and direct events (non-recurring) if showEvents is true
+    if (showEvents) {
+      // Add recurring events from instances
+      if (eventInstances.length > 0) {
+        eventInstances.forEach(instance => {
+          if (!instance.event) return; // Skip if no parent event data
           
-          const eventStart = instanceDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
-          const eventEnd = instanceDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+          const instanceDate = moment(instance.date);
           
-          // Format the event type for display
-          const formattedType = formatEventType(instance.event.type);
+          // Determine view range based on current view and date
+          const viewStartDate = view === 'month' ? 'month' : (view === 'week' ? 'week' : 'day');
+          const viewStart = moment(viewDate).startOf(viewStartDate).startOf('week');
+          const viewEnd = moment(viewDate).endOf(viewStartDate).endOf('week');
           
-          newEvents.push({
-            id: `event-instance-${instance.id}`,
-            title: `${instance.event.name} (${formattedType})`,
-            start: eventStart,
-            end: eventEnd,
-            allDay: false,
-            resource: instance,
-            eventType: 'event'
-          });
-        }
-      });
+          // Only include if it falls within the view range
+          if (instanceDate.isBetween(viewStart, viewEnd, null, '[]')) {
+            const [startHours, startMinutes] = instance.start_time.split(':').map(Number);
+            const [endHours, endMinutes] = instance.end_time.split(':').map(Number);
+            
+            const eventStart = instanceDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+            const eventEnd = instanceDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+            
+            // Format the event type for display
+            const formattedType = formatEventType(instance.event.type);
+            
+            newEvents.push({
+              id: `event-instance-${instance.id}`,
+              title: `${instance.event.name} (${formattedType})`,
+              start: eventStart,
+              end: eventEnd,
+              allDay: false,
+              resource: instance,
+              eventType: 'event'
+            });
+          }
+        });
+      }
+
+      // Add non-recurring events directly from events array
+      if (events.length > 0) {
+        events.forEach(event => {
+          // Skip recurring events (they're handled via instances above)
+          if (event.is_recurring) return;
+          
+          // Only process events with a specific date
+          if (!event.date) return;
+          
+          const eventDate = moment(event.date);
+          
+          // Determine view range based on current view and date
+          const viewStartDate = view === 'month' ? 'month' : (view === 'week' ? 'week' : 'day');
+          const viewStart = moment(viewDate).startOf(viewStartDate).startOf('week');
+          const viewEnd = moment(viewDate).endOf(viewStartDate).endOf('week');
+          
+          // Only include if it falls within the view range
+          if (eventDate.isBetween(viewStart, viewEnd, null, '[]')) {
+            const [startHours, startMinutes] = event.start_time.split(':').map(Number);
+            const [endHours, endMinutes] = event.end_time.split(':').map(Number);
+            
+            const eventStart = eventDate.clone().set({ hour: startHours, minute: startMinutes }).toDate();
+            const eventEnd = eventDate.clone().set({ hour: endHours, minute: endMinutes }).toDate();
+            
+            // Format the event type for display
+            const formattedType = formatEventType(event.type);
+            
+            newEvents.push({
+              id: `event-${event.id}`,
+              title: `${event.name} (${formattedType})`,
+              start: eventStart,
+              end: eventEnd,
+              allDay: false,
+              resource: event,
+              eventType: 'event'
+            });
+          }
+        });
+      }
     }
     
     console.log('Generated calendar events:', newEvents.length);
