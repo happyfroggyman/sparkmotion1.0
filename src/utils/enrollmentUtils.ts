@@ -26,7 +26,7 @@ export const getNewEnrollmentsWithTrend = async (gymId: string) => {
         .eq('gym_id', gymId)
         .gte('created_at', thirtyDaysAgo.toISOString()),
       3000
-    );
+    ) as any;
     
     if (currentError) throw currentError;
 
@@ -39,7 +39,7 @@ export const getNewEnrollmentsWithTrend = async (gymId: string) => {
         .gte('created_at', sixtyDaysAgo.toISOString())
         .lt('created_at', thirtyDaysAgo.toISOString()),
       3000
-    );
+    ) as any;
     
     if (lastError) throw lastError;
 

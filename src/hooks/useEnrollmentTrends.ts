@@ -47,7 +47,7 @@ export function useEnrollmentTrends(gymId: string | undefined) {
         }
 
         // Fetch enrollment data
-        const result = await withTimeout(
+        const { data: enrollmentData, error } = await withTimeout(
           supabase
             .from('enrollments')
             .select('created_at, active')
@@ -55,10 +55,8 @@ export function useEnrollmentTrends(gymId: string | undefined) {
             .gte('created_at', sixMonthsAgo.toISOString())
             .order('created_at', { ascending: true }),
           3000
-        );
-        
-        if (result.error) throw result.error;
-        const enrollmentData = result.data;
+        ) as any;
+        if (error) throw error;
 
         // Process data to calculate new students and renewals per month
         const trendsData = months.map(monthInfo => {

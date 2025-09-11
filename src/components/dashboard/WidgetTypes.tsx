@@ -56,9 +56,10 @@ const StaffInvitationCodeWidget = () => {
           .from('gyms')
           .select('id, signup_code, name')
           .eq('id', gymId)
-          .single();
+          .maybeSingle();
 
-        const { data: gymData, error: gymError } = await withTimeout(query, 3000);
+        const result = await withTimeout(query, 3000) as any;
+        const { data: gymData, error: gymError } = result;
 
         if (gymError) {
           console.error('Error fetching gym:', gymError);
@@ -449,7 +450,8 @@ const ClassDistributionWidget = () => {
           .select('name')
           .eq('gym_id', gymId);
 
-        const { data: classData, error } = await withTimeout(query, 3000);
+        const result = await withTimeout(query, 3000) as any;
+        const { data: classData, error } = result;
 
         if (error) {
           console.error('Error fetching class distribution:', error);
@@ -557,7 +559,8 @@ const TopClassesWidget = () => {
           .select('class_id')
           .eq('gym_id', gymId);
 
-        const { data: enrollmentCounts, error: enrollmentError } = await withTimeout(enrollmentQuery, 3000);
+        const resultEnroll = await withTimeout(enrollmentQuery, 3000) as any;
+        const { data: enrollmentCounts, error: enrollmentError } = resultEnroll;
 
         if (enrollmentError) {
           console.error('Error fetching enrollments:', enrollmentError);
@@ -594,7 +597,8 @@ const TopClassesWidget = () => {
           .in('id', classIds)
           .eq('gym_id', gymId);
 
-        const { data: classData, error: classError } = await withTimeout(classQuery, 3000);
+        const resultClasses = await withTimeout(classQuery, 3000) as any;
+        const { data: classData, error: classError } = resultClasses;
 
         if (classError) {
           console.error('Error fetching classes:', classError);

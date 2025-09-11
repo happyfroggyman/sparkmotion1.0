@@ -1,11 +1,14 @@
 // Generic timeout and cache helpers for Supabase queries
 
-export const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number = 3000): Promise<T> => {
+export const withTimeout = async <T = any>(queryOrPromise: any, timeoutMs: number = 3000): Promise<T> => {
   const timeoutPromise = new Promise<never>((_, reject) => {
     setTimeout(() => reject(new Error('Query timeout')), timeoutMs);
   });
   
-  return Promise.race([promise, timeoutPromise]);
+  // Ensure we always have a real Promise (handles Supabase thenables)
+  const promise: Promise<T> = Promise.resolve(queryOrPromise) as Promise<T>;
+  
+  return Promise.race([promise, timeoutPromise]) as Promise<T>;
 };
 
 export const getCache = (key: string): any => {

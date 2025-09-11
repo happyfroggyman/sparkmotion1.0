@@ -44,15 +44,17 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
       .gte('created_at', lastMonthStart.toISOString())
       .lte('created_at', lastMonthEnd.toISOString());
 
+    const results = await withTimeout(Promise.all([
+      totalStudentsPromise,
+      currentMonthPromise,
+      lastMonthPromise
+    ]), 2500) as any[];
+    
     const [
       { count: totalStudents, error: totalError },
       { count: currentMonthEnrollments, error: currentError },
       { count: lastMonthEnrollments, error: lastError }
-    ] = await withTimeout(Promise.all([
-      totalStudentsPromise,
-      currentMonthPromise,
-      lastMonthPromise
-    ]), 2500);
+    ] = results;
     
     console.log('[StudentUtils] Query results:', { totalStudents, currentMonthEnrollments, lastMonthEnrollments });
     

@@ -25,7 +25,7 @@ export const getMonthlyRevenueWithTrend = async (supabase: any, gymId: string) =
         .gte('created_at', currentMonthStart.toISOString())
         .eq('paid', true),
       3000
-    );
+    ) as any;
     
     if (currentResult.error) throw currentResult.error;
     
@@ -41,7 +41,7 @@ export const getMonthlyRevenueWithTrend = async (supabase: any, gymId: string) =
         .lte('created_at', lastMonthEnd.toISOString())
         .eq('paid', true),
       3000
-    );
+    ) as any;
     
     if (lastResult.error) throw lastResult.error;
     
