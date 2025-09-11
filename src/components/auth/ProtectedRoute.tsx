@@ -72,7 +72,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         .select('status, plan, trial_end')
         .eq('user_id', userId)
         .in('status', ['active', 'trialing'])
-        .single();
+        .maybeSingle(); // Use maybeSingle instead of single to handle no results gracefully
 
       const timeoutPromise = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error('Subscription check timed out')), 10000)
@@ -81,13 +81,13 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);
 
       if (error) {
-        // Handle expected "no rows" error gracefully
-        if (error.code === 'PGRST116') {
-          console.log('ProtectedRoute: No subscription found for user:', userId);
-          return { isActive: false, isTrialExpired: false };
-        }
-        
         console.error('ProtectedRoute: Subscription check error:', error);
+        return { isActive: false, isTrialExpired: false };
+      }
+
+      // If no data found, user has no active subscription
+      if (!data) {
+        console.log('ProtectedRoute: No subscription found for user:', userId);
         return { isActive: false, isTrialExpired: false };
       }
 

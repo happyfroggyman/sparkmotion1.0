@@ -34,19 +34,25 @@ export function SubscriptionManager() {
     if (!profile?.gym_id) return;
 
     try {
+      console.log('SubscriptionManager: Checking subscription status for gym:', profile.gym_id);
+      
       const { data, error } = await supabase
         .from('subscriptions')
         .select('stripe_subscription_id, status, plan, trial_end')
         .eq('gym_id', profile.gym_id)
         .eq('user_id', user?.id)
         .in('status', ['active', 'trialing'])
-        .single();
+        .maybeSingle(); // Use maybeSingle to handle no results gracefully
 
-      if (error && error.code !== 'PGRST116') {
-        throw error;
+      if (error) {
+        console.error('SubscriptionManager: Error checking subscription status:', error);
+        setHasSubscription(false);
+        setSubscriptionInfo(null);
+        return;
       }
 
       if (data && (data.status === 'active' || data.status === 'trialing')) {
+        console.log('SubscriptionManager: Found active subscription:', data);
         setHasSubscription(true);
         setSubscriptionInfo({
           subscription_id: data.stripe_subscription_id,
@@ -55,11 +61,14 @@ export function SubscriptionManager() {
           trial_end: data.trial_end,
         });
       } else {
+        console.log('SubscriptionManager: No active subscription found');
         setHasSubscription(false);
         setSubscriptionInfo(null);
       }
     } catch (error: any) {
-      console.error("Error checking subscription status:", error.message);
+      console.error("SubscriptionManager: Error checking subscription status:", error.message);
+      setHasSubscription(false);
+      setSubscriptionInfo(null);
     }
   };
 

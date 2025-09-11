@@ -9,35 +9,43 @@ import { ArrowLeft, CheckCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 const AdminSubscribe = () => {
-  const { user, session } = useAuth();
+  const { user, session, profile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loadingTrial, setLoadingTrial] = useState(false);
   const [loadingMonthly, setLoadingMonthly] = useState(false);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !session) {
       navigate('/admin/login');
     }
-  }, [user, navigate]);
+  }, [user, session, navigate]);
 
   const handleSubscribeTrial = async () => {
-    if (!user) return;
+    if (!user || !session) {
+      toast({
+        title: 'Authentication Error',
+        description: 'Please log in again to continue.',
+        variant: 'destructive',
+      });
+      navigate('/admin/login');
+      return;
+    }
     
     setLoadingTrial(true);
     try {
       const userId = user.id;
-      // Try multiple sources for gymId
-      let gymId = user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
+      // Get gymId from profile first, then metadata, then localStorage
+      let gymId = profile?.gym_id || user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
       
-      // If still no gymId, try to fetch from users table
+      // If still no gymId, try to fetch from users table with proper session
       if (!gymId) {
-        console.log('No gym_id in metadata or localStorage, fetching from users table...');
+        console.log('No gym_id found, fetching from users table...');
         const { data: userData, error: userError } = await supabase
           .from('users')
           .select('gym_id')
           .eq('id', userId)
-          .single();
+          .maybeSingle();
         
         if (!userError && userData?.gym_id) {
           gymId = userData.gym_id;
@@ -45,7 +53,7 @@ const AdminSubscribe = () => {
         }
       }
       
-      console.log('Starting free trial for user:', { userId, gymId });
+      console.log('Starting free trial for user:', { userId, gymId, sessionExists: !!session });
 
       if (!userId) {
         throw new Error('User ID is missing');
@@ -53,6 +61,12 @@ const AdminSubscribe = () => {
 
       if (!gymId) {
         throw new Error('Gym ID is missing. Please contact support or try signing up again.');
+      }
+
+      // Verify session is still valid before proceeding
+      const { data: sessionCheck } = await supabase.auth.getSession();
+      if (!sessionCheck?.session) {
+        throw new Error('Your session has expired. Please log in again.');
       }
 
       // Check for existing subscription first to prevent duplicates
@@ -96,15 +110,37 @@ const AdminSubscribe = () => {
       };
 
       console.log('Inserting trial subscription:', subscriptionData);
+      console.log('Current session user ID:', session?.user?.id);
+      console.log('Auth context user ID:', user.id);
 
-      const { error: insertError } = await supabase
+      // Double-check authentication before insert
+      const { data: authUser } = await supabase.auth.getUser();
+      if (!authUser.user || authUser.user.id !== userId) {
+        throw new Error('Authentication mismatch. Please log out and log in again.');
+      }
+
+      const { data: insertData, error: insertError } = await supabase
         .from('subscriptions')
-        .insert(subscriptionData);
+        .insert(subscriptionData)
+        .select();
 
       if (insertError) {
         console.error('Error inserting trial subscription:', insertError);
+        console.error('Insert error details:', {
+          code: insertError.code,
+          message: insertError.message,
+          details: insertError.details,
+          hint: insertError.hint
+        });
+        
+        if (insertError.code === '42501') {
+          throw new Error('Permission denied. Please log out and log in again, then try starting your trial.');
+        }
+        
         throw new Error(`Failed to create trial subscription: ${insertError.message}`);
       }
+
+      console.log('Trial subscription created successfully:', insertData);
 
       console.log('Free trial activated successfully for user:', userId);
       
