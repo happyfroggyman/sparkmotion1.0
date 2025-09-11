@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import * as QRCode from 'qrcode.react';
+import { withTimeout, getCache, setCache } from '@/utils/queryHelpers';
 
 interface Gym {
   id: string;
@@ -24,43 +25,47 @@ export const ParentSignupLinkWidget = React.memo(() => {
 
   useEffect(() => {
     const fetchGym = async () => {
-      if (!profile?.id) return;
+      if (!profile?.gym_id) return;
+      
+      // Check cache first
+      const cached = getCache(`parent_signup_${profile.gym_id}`);
+      if (cached) {
+        setGym(cached);
+        setLoading(false);
+        return;
+      }
       
       try {
-        // Get user's gym_id from users table
-        const { data: userData, error: userError } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
-
-        if (userError || !userData?.gym_id) {
-          console.error('Error fetching user gym:', userError);
-          setLoading(false);
-          return;
-        }
-
-        // Fetch gym data including parent_signup_code
-        const { data: gymData, error: gymError } = await supabase
+        // Fetch gym data directly using profile.gym_id
+        const gymQuery = supabase
           .from('gyms')
           .select('id, parent_signup_code, name')
-          .eq('id', userData.gym_id)
-          .single();
+          .eq('id', profile.gym_id)
+          .maybeSingle();
+
+        const result = await withTimeout(gymQuery, 8000) as any;
+        const { data: gymData, error: gymError } = result;
 
         if (gymError) {
           console.error('Error fetching gym:', gymError);
-        } else {
+        } else if (gymData) {
           setGym(gymData);
+          setCache(`parent_signup_${profile.gym_id}`, gymData);
         }
       } catch (error) {
         console.error('Error in fetchGym:', error);
+        // Try cached data as fallback
+        const fallback = getCache(`parent_signup_${profile.gym_id}`);
+        if (fallback) {
+          setGym(fallback);
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchGym();
-  }, [profile?.id]);
+  }, [profile?.gym_id]);
 
   const copyToClipboard = async (text: string) => {
     try {

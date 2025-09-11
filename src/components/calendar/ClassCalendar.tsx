@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Class } from '@/types/Class';
 import { DayClassesDialog } from './DayClassesDialog';
+import { withTimeout, getCache, setCache } from '@/utils/queryHelpers';
 
 const localizer = momentLocalizer(moment);
 
@@ -138,11 +139,26 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
     const fetchClasses = async () => {
       if (!gymId) return;
 
+      // Check cache first
+      const cached = getCache(`classes_${gymId}`);
+      if (cached) {
+        const mappedClasses = cached as Class[];
+        setClasses(mappedClasses);
+        if (onUpdateInstructors) {
+          const instructors = [...new Set(mappedClasses.map(cls => cls.instructor).filter(Boolean))] as string[];
+          onUpdateInstructors(instructors);
+        }
+        return;
+      }
+
       try {
-        const { data, error } = await supabase
+        const classQuery = supabase
           .from('classes')
           .select('*')
           .eq('gym_id', gymId);
+
+        const result = await withTimeout(classQuery, 8000) as any;
+        const { data, error } = result;
 
         if (error) {
           throw error;
@@ -152,28 +168,39 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
           console.log(`Fetched ${data.length} classes for calendar`);
           
           // Map the database fields to match our required Class type
-          // Ensuring is_recurring is always set (not optional)
-          // Ensuring day_of_week is always a string (not null)
           const mappedClasses: Class[] = data.map(cls => ({
             ...cls,
-            is_recurring: cls.is_recurring ?? false, // Default to false if null/undefined
-            day_of_week: cls.day_of_week || '', // Default to empty string if null/undefined
+            is_recurring: cls.is_recurring ?? false,
+            day_of_week: cls.day_of_week || '',
           }));
           
           setClasses(mappedClasses);
+          setCache(`classes_${gymId}`, mappedClasses);
           
           // Extract unique instructors for filtering
           if (onUpdateInstructors) {
-            const instructors = [...new Set(mappedClasses.map(cls => cls.instructor))];
+            const instructors = [...new Set(mappedClasses.map(cls => cls.instructor).filter(Boolean))] as string[];
             onUpdateInstructors(instructors);
           }
         }
       } catch (error: any) {
-        toast({
-          title: 'Error',
-          description: `Failed to load classes: ${error.message}`,
-          variant: 'destructive',
-        });
+        console.error('Error fetching classes:', error);
+        // Try cached fallback
+        const fallback = getCache(`classes_${gymId}`);
+        if (fallback) {
+          const mappedClasses = fallback as Class[];
+          setClasses(mappedClasses);
+          if (onUpdateInstructors) {
+            const instructors = [...new Set(mappedClasses.map(cls => cls.instructor).filter(Boolean))] as string[];
+            onUpdateInstructors(instructors);
+          }
+        } else {
+          toast({
+            title: 'Error',
+            description: `Failed to load classes: ${error.message}`,
+            variant: 'destructive',
+          });
+        }
       }
     };
 
@@ -192,11 +219,23 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
       }
 
       try {
+        // Check cache first
+        const cacheKey = `events_${gymId}`;
+        const cached = getCache(cacheKey);
+        if (cached) {
+          setEvents(cached.events || []);
+          setEventInstances(cached.instances || []);
+          return;
+        }
+
         // Fetch all events (needed for details like name, type, etc.)
-        const { data: eventsData, error: eventsError } = await supabase
+        const eventsQuery = supabase
           .from('events')
           .select('*')
           .eq('gym_id', gymId);
+
+        const eventsResult = await withTimeout(eventsQuery, 8000) as any;
+        const { data: eventsData, error: eventsError } = eventsResult;
 
         if (eventsError) {
           throw eventsError;
@@ -216,7 +255,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         console.log(`Fetching event instances from ${startDateStr} to ${endDateStr}`);
         
         // Fetch event instances for the date range (current date to 6 months ahead)
-        const { data: instancesData, error: instancesError } = await supabase
+        const instancesQuery = supabase
           .from('event_instances')
           .select(`
             id, 
@@ -228,6 +267,9 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
           `)
           .gte('date', startDateStr)
           .lte('date', endDateStr);
+
+        const instancesResult = await withTimeout(instancesQuery, 8000) as any;
+        const { data: instancesData, error: instancesError } = instancesResult;
           
         if (instancesError) {
           // Handle the case where the table doesn't exist yet
@@ -256,17 +298,30 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         });
         
         setEventInstances(instancesWithEventDetails);
+        
+        // Cache the results
+        setCache(cacheKey, {
+          events: eventsData || [],
+          instances: instancesWithEventDetails
+        });
       } catch (error: any) {
         console.error('Error fetching events or instances:', error);
-        toast({
-          title: 'Error',
-          description: `Failed to load events: ${error.message}`,
-          variant: 'destructive',
-        });
         
-        // Set empty arrays to avoid undefined errors
-        setEvents([]);
-        setEventInstances([]);
+        // Try cached fallback
+        const cacheKey = `events_${gymId}`;
+        const fallback = getCache(cacheKey);
+        if (fallback) {
+          setEvents(fallback.events || []);
+          setEventInstances(fallback.instances || []);
+        } else {
+          toast({
+            title: 'Error',
+            description: `Failed to load events: ${error.message}`,
+            variant: 'destructive',
+          });
+          setEvents([]);
+          setEventInstances([]);
+        }
       }
     };
 

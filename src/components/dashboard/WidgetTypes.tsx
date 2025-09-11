@@ -58,7 +58,7 @@ const StaffInvitationCodeWidget = () => {
           .eq('id', gymId)
           .maybeSingle();
 
-        const result = await withTimeout(query, 3000) as any;
+        const result = await withTimeout(query, 8000) as any;
         const { data: gymData, error: gymError } = result;
 
         if (gymError) {
@@ -559,7 +559,7 @@ const TopClassesWidget = () => {
           .select('class_id')
           .eq('gym_id', gymId);
 
-        const resultEnroll = await withTimeout(enrollmentQuery, 3000) as any;
+        const resultEnroll = await withTimeout(enrollmentQuery, 8000) as any;
         const { data: enrollmentCounts, error: enrollmentError } = resultEnroll;
 
         if (enrollmentError) {
@@ -597,7 +597,7 @@ const TopClassesWidget = () => {
           .in('id', classIds)
           .eq('gym_id', gymId);
 
-        const resultClasses = await withTimeout(classQuery, 3000) as any;
+        const resultClasses = await withTimeout(classQuery, 8000) as any;
         const { data: classData, error: classError } = resultClasses;
 
         if (classError) {

@@ -48,7 +48,7 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
       totalStudentsPromise,
       currentMonthPromise,
       lastMonthPromise
-    ]), 2500) as any[];
+    ]), 8000) as any[];
     
     const [
       { count: totalStudents, error: totalError },

@@ -39,7 +39,7 @@ export const getClassesThisWeekWithTrend = async (gymId: string) => {
         .eq('gym_id', gymId)
         .gte('date', currentWeekStart.toISOString().split('T')[0])
         .lte('date', currentWeekEnd.toISOString().split('T')[0]),
-      3000
+      8000
     ) as any;
     
     if (currentResult.error) throw currentResult.error;
@@ -53,7 +53,7 @@ export const getClassesThisWeekWithTrend = async (gymId: string) => {
         .eq('gym_id', gymId)
         .gte('date', previousWeekStart.toISOString().split('T')[0])
         .lte('date', previousWeekEnd.toISOString().split('T')[0]),
-      3000
+      8000
     ) as any;
     
     if (previousResult.error) throw previousResult.error;
