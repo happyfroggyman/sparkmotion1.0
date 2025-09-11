@@ -451,6 +451,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const abortController = new AbortController();
         abortControllerRef.current = abortController;
         
+        // Ensure user profile exists in public.users table
+        try {
+          console.log('Ensuring user profile exists in database (initial session)...');
+          supabase.functions.invoke('ensure-user-profile', {
+            headers: { Authorization: `Bearer ${currentSession.access_token}` },
+          }).then(({ data, error }) => {
+            if (error) {
+              console.error('Error ensuring user profile (initial):', error);
+            } else {
+              console.log('User profile ensured (initial):', data);
+            }
+          });
+        } catch (error) {
+          console.error('Error calling ensure-user-profile (initial):', error);
+        }
+        
         fetchUserProfile(currentSession.user, abortController.signal);
       } else {
         setLoading(false);

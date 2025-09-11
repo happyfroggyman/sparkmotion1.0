@@ -242,9 +242,9 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         console.log(`Fetching events and instances from ${startDateStr} to ${endDateStr}`);
 
         // Fetch both recurring events (via instances) and non-recurring events directly
-        const [instancesResult, eventsResult] = await Promise.race([
-          Promise.all([
-            // Fetch event instances with joined event data (for recurring events)
+        const [instancesResult, eventsResult] = await Promise.all([
+          // Fetch event instances with joined event data (for recurring events)
+          withTimeout(
             supabase
               .from('event_instances')
               .select(`
@@ -269,8 +269,11 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
               .gte('date', startDateStr)
               .lte('date', endDateStr)
               .eq('events.gym_id', gymId),
-            
-            // Fetch non-recurring events directly
+            20000
+          ),
+          
+          // Fetch non-recurring events directly
+          withTimeout(
             supabase
               .from('events')
               .select(`
@@ -291,15 +294,13 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
               .eq('gym_id', gymId)
               .eq('is_recurring', false)
               .gte('date', startDateStr)
-              .lte('date', endDateStr)
-          ]),
-          new Promise((_, reject) => {
-            setTimeout(() => reject(new Error('Events query timeout')), 20000);
-          })
+              .lte('date', endDateStr),
+            20000
+          )
         ]);
 
-        const { data: joinedData, error: instancesError } = instancesResult;
-        const { data: directEvents, error: eventsError } = eventsResult;
+        const { data: joinedData, error: instancesError } = instancesResult as any;
+        const { data: directEvents, error: eventsError } = eventsResult as any;
 
         if (instancesError && instancesError.code === '42P01') {
           console.error('event_instances table does not exist yet');
