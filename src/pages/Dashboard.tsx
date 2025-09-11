@@ -288,14 +288,18 @@ const Dashboard = () => {
           .eq('user_id', profile.id)
           .maybeSingle();
         
-        if (error) {
-          console.error('Error fetching dashboard config:', error);
-          return;
-        }
-        
         let initialWidgets: WidgetInstance[] = [];
         
-        if (data?.config) {
+        if (error) {
+          console.error('Error fetching dashboard config:', error);
+          toast({
+            title: 'Error loading dashboard',
+            description: 'Failed to load dashboard configuration. Using default layout.',
+            variant: 'destructive'
+          });
+          // Continue with default layout instead of returning
+          initialWidgets = createDefaultWidgetInstances();
+        } else if (data?.config) {
           // Parse existing config data
           let configData: WidgetInstance[] = [];
           try {
@@ -357,6 +361,7 @@ const Dashboard = () => {
         // Adjust positions to prevent overlaps
         const adjustedWidgets = preventOverlaps(initialWidgets);
         console.log('Final processed widgets:', adjustedWidgets);
+        console.log('Setting widget instances - gymId available:', !!profile?.gym_id);
         setWidgetInstances(adjustedWidgets);
       } catch (error) {
         console.error('Error processing dashboard config:', error);

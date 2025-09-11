@@ -1,6 +1,5 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useOutletContext } from 'react-router-dom';
 import { QuickActions } from './QuickActions';
 import { StatCard } from './StatCard';
 import { ParentSignupLinkWidget } from './ParentSignupLinkWidget';
@@ -163,15 +162,18 @@ const StaffInvitationCodeWidget = () => {
 // Total Students Widget - Optimized to prevent excessive re-renders
 const TotalStudentsWidget = React.memo(() => {
   const { toast } = useToast();
+  const { profile } = useAuth();
   
-  // Get gym_id from ProtectedRoute context to prevent "No gym ID" errors
-  const context = useOutletContext<{ gymId?: string }>();
-  const gymId = context?.gymId;
+  // Get gym_id from auth profile instead of outlet context
+  const gymId = profile?.gym_id;
 
   const { data: studentData, isLoading, error } = useQuery({
     queryKey: ['totalStudentsWithTrend', gymId],
     queryFn: async () => {
-      if (!gymId) throw new Error('No gym ID available');
+      if (!gymId) {
+        console.error('TotalStudentsWidget: No gym ID available');
+        throw new Error('No gym ID available');
+      }
       
       const { getTotalStudentsWithTrend } = await import('@/utils/studentUtils');
       return getTotalStudentsWithTrend(gymId);
@@ -193,6 +195,17 @@ const TotalStudentsWidget = React.memo(() => {
     }
   }, [error, toast]);
 
+  // Show loading state while gymId is not available
+  if (!gymId) {
+    return (
+      <StatCard
+        title="Total Students"
+        value="Loading..."
+        icon="👥"
+      />
+    );
+  }
+
   if (isLoading) {
     return (
       <StatCard
@@ -204,6 +217,7 @@ const TotalStudentsWidget = React.memo(() => {
   }
 
   if (error || !studentData) {
+    console.error('TotalStudentsWidget error:', error);
     return (
       <StatCard
         title="Total Students"
