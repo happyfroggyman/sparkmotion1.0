@@ -55,12 +55,12 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   }, [loading, session, user]);
 
   // Cache management for subscription status
-  const CACHE_KEY = 'subscription_cache';
-  const CACHE_DURATION = 30000; // 30 seconds
+  const getCacheKey = (userId: string) => `subscription_cache_${userId}`;
+  const CACHE_DURATION = 300000; // 5 minutes
 
-  const getCachedSubscription = () => {
+  const getCachedSubscription = (userId: string) => {
     try {
-      const cached = localStorage.getItem(CACHE_KEY);
+      const cached = localStorage.getItem(getCacheKey(userId));
       if (cached) {
         const { data, timestamp } = JSON.parse(cached);
         if (Date.now() - timestamp < CACHE_DURATION) {
@@ -74,9 +74,9 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     return null;
   };
 
-  const setCachedSubscription = (data: any) => {
+  const setCachedSubscription = (userId: string, data: any) => {
     try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({
+      localStorage.setItem(getCacheKey(userId), JSON.stringify({
         data,
         timestamp: Date.now()
       }));
@@ -93,7 +93,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     }
 
     // Try cache first
-    const cached = getCachedSubscription();
+    const cached = getCachedSubscription(userId);
     if (cached && retryCount === 0) {
       console.log('ProtectedRoute: Using cached subscription:', cached);
       setSubscriptionInfo(cached);
@@ -104,7 +104,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
     const MAX_RETRIES = 3;
     const RETRY_DELAY = 300;
-    const TIMEOUT_MS = 2000; // 2 second timeout
+    const TIMEOUT_MS = 7000; // 7 second timeout
 
     try {
       console.log('ProtectedRoute: Checking subscription for admin user:', userId, 'attempt:', retryCount + 1);
@@ -156,7 +156,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       console.log('ProtectedRoute: Found subscription data:', data);
 
       // Cache the result
-      setCachedSubscription(data);
+      setCachedSubscription(userId, data);
 
       // Check if trial is expired
       const isTrialExpired = data.status === 'trialing' && data.trial_end && new Date(data.trial_end) < new Date();
@@ -191,6 +191,12 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         return { isActive, isTrialExpired };
       }
       
+      // If timeout and no cache, allow access optimistically
+      if (error.message === 'Subscription check timeout') {
+        console.log('ProtectedRoute: Timeout with no cache, allowing access optimistically');
+        return { isActive: true, isTrialExpired: false };
+      }
+      
       // Retry on error if we haven't exceeded max retries
       if (retryCount < MAX_RETRIES) {
         console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms');
@@ -198,7 +204,9 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         return checkSubscription(userId, retryCount + 1);
       }
       
-      return { isActive: false, isTrialExpired: false };
+      // Final fallback - allow access rather than block
+      console.log('ProtectedRoute: Max retries exceeded, allowing access optimistically');
+      return { isActive: true, isTrialExpired: false };
     }
   }, []);
 
@@ -215,8 +223,10 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         // Set a timeout to ensure we don't get stuck
         const timeoutId = setTimeout(() => {
           console.log('ProtectedRoute: Subscription check timeout, proceeding optimistically');
+          setHasActiveSubscription(true);
+          setIsTrialExpired(false);
           setSubscriptionChecked(true);
-        }, 3000); // 3 second fallback timeout
+        }, 8000); // 8 second fallback timeout
         
         try {
           const { isActive, isTrialExpired } = await checkSubscription(user.id);
