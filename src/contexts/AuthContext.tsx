@@ -62,6 +62,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastFetchedUserIdRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
+  const userRef = useRef<User | null>(null);
+  const restoreTimerRef = useRef<number | null>(null);
 
   const generateRandomCode = (length: number): string => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -382,59 +384,103 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  // Keep a ref of the latest user to avoid stale closures
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   // Initialize auth state and set up listener
   useEffect(() => {
     console.log('AuthProvider mounted');
     mountedRef.current = true;
 
     // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, currentSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, currentSession) => {
       console.log('Auth state changed:', event, currentSession?.user?.id);
       
       if (!mountedRef.current) return;
 
       setSession(currentSession);
-      
-      if (event === 'SIGNED_IN' && currentSession?.user) {
-        setUser(currentSession.user);
-        
-        // Cancel any existing fetch operations
-        if (abortControllerRef.current) {
-          abortControllerRef.current.abort();
+
+      const clearRestoreTimer = () => {
+        if (restoreTimerRef.current) {
+          clearTimeout(restoreTimerRef.current);
+          restoreTimerRef.current = null;
         }
-        
+      };
+      
+      if (event === 'INITIAL_SESSION') {
+        if (currentSession?.user) {
+          setUser(currentSession.user);
+
+          if (abortControllerRef.current) abortControllerRef.current.abort();
+          const abortController = new AbortController();
+          abortControllerRef.current = abortController;
+
+          // Defer Supabase calls to avoid potential deadlocks
+          setTimeout(() => {
+            console.log('Ensuring user profile exists in database (INITIAL_SESSION)...');
+            supabase.functions
+              .invoke('ensure-user-profile', {
+                headers: { Authorization: `Bearer ${currentSession.access_token}` },
+              })
+              .then(({ data, error }) => {
+                if (error) {
+                  console.error('Error ensuring user profile (INITIAL_SESSION):', error);
+                } else {
+                  console.log('User profile ensured (INITIAL_SESSION):', data);
+                }
+              })
+              .finally(() => {
+                fetchUserProfile(currentSession.user!, abortController.signal);
+              });
+          }, 0);
+          clearRestoreTimer();
+        } else {
+          // Allow a short grace period for session restoration before declaring unauthenticated
+          restoreTimerRef.current = window.setTimeout(() => {
+            if (!userRef.current && mountedRef.current) {
+              console.log('INITIAL_SESSION with no user after grace period; marking loading=false');
+              setLoading(false);
+            }
+          }, 800);
+        }
+      } else if (event === 'SIGNED_IN' && currentSession?.user) {
+        setUser(currentSession.user);
+        clearRestoreTimer();
+
+        if (abortControllerRef.current) abortControllerRef.current.abort();
         const abortController = new AbortController();
         abortControllerRef.current = abortController;
-        
-        // Ensure user profile exists in public.users table first
-        try {
-          console.log('Ensuring user profile exists in database...');
-          const { data: profileResult, error: profileError } = await supabase.functions.invoke(
-            'ensure-user-profile',
-            {
-              headers: {
-                Authorization: `Bearer ${currentSession.access_token}`,
-              },
-            }
-          );
 
-          if (profileError) {
-            console.error('Error ensuring user profile:', profileError);
-          } else {
-            console.log('User profile ensured successfully:', profileResult);
-          }
-        } catch (error) {
-          console.error('Error calling ensure-user-profile function:', error);
-        }
-        
-        // Fetch profile with cancellation support
-        await fetchUserProfile(currentSession.user, abortController.signal);
+        // Defer Supabase calls to avoid potential deadlocks
+        setTimeout(() => {
+          console.log('Ensuring user profile exists in database...');
+          supabase.functions
+            .invoke('ensure-user-profile', {
+              headers: { Authorization: `Bearer ${currentSession.access_token}` },
+            })
+            .then(({ data, error }) => {
+              if (error) {
+                console.error('Error ensuring user profile:', error);
+              } else {
+                console.log('User profile ensured successfully:', data);
+              }
+            })
+            .finally(() => {
+              fetchUserProfile(currentSession.user!, abortController.signal);
+            });
+        }, 0);
       } else if (event === 'SIGNED_OUT') {
+        clearRestoreTimer();
         setUser(null);
         setProfile(null);
         setGymData(null);
+        setSession(null);
         setLoading(false);
         lastFetchedUserIdRef.current = null;
+      } else if (event === 'USER_UPDATED' && currentSession?.user) {
+        setUser(currentSession.user);
       }
     });
 
@@ -451,25 +497,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const abortController = new AbortController();
         abortControllerRef.current = abortController;
         
-        // Ensure user profile exists in public.users table
-        try {
-          console.log('Ensuring user profile exists in database (initial session)...');
-          supabase.functions.invoke('ensure-user-profile', {
-            headers: { Authorization: `Bearer ${currentSession.access_token}` },
-          }).then(({ data, error }) => {
-            if (error) {
-              console.error('Error ensuring user profile (initial):', error);
-            } else {
-              console.log('User profile ensured (initial):', data);
-            }
-          });
-        } catch (error) {
-          console.error('Error calling ensure-user-profile (initial):', error);
-        }
-        
-        fetchUserProfile(currentSession.user, abortController.signal);
+        // Defer Supabase calls to avoid potential deadlocks
+        setTimeout(() => {
+          try {
+            console.log('Ensuring user profile exists in database (initial session)...');
+            supabase.functions.invoke('ensure-user-profile', {
+              headers: { Authorization: `Bearer ${currentSession.access_token}` },
+            }).then(({ data, error }) => {
+              if (error) {
+                console.error('Error ensuring user profile (initial):', error);
+              } else {
+                console.log('User profile ensured (initial):', data);
+              }
+            }).finally(() => {
+              fetchUserProfile(currentSession.user!, abortController.signal);
+            });
+          } catch (error) {
+            console.error('Error calling ensure-user-profile (initial):', error);
+            fetchUserProfile(currentSession.user!, abortController.signal);
+          }
+        }, 0);
       } else {
-        setLoading(false);
+        // Do not immediately mark loading=false; wait for onAuthStateChange grace period
+        console.log('Initial session is null; waiting for onAuthStateChange to resolve');
       }
     });
 

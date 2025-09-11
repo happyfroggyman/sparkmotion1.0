@@ -26,33 +26,34 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     trial_end?: string;
   } | null>(null);
 
-  // Use useEffect to double-check the session with Supabase directly
+  // Confirm session independently of loading to avoid race conditions on refresh
   useEffect(() => {
+    let cancelled = false;
     const confirmSession = async () => {
-      if (!loading) {
-        // If we already have a session in context, we're good
-        if (session && user) {
-          console.log('ProtectedRoute: Session confirmed from context');
-          setSessionConfirmed(true);
-          setSessionChecked(true);
-          return;
-        }
-
-        // Otherwise, check with Supabase directly
-        console.log('ProtectedRoute: Checking session with Supabase');
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
-          console.log('ProtectedRoute: Session confirmed from Supabase:', data.session.user.id);
-          setSessionConfirmed(true);
-        } else {
-          console.log('ProtectedRoute: No session found in Supabase');
-        }
+      // If we already have a session in context, we're good
+      if (session && user) {
+        console.log('ProtectedRoute: Session confirmed from context');
+        setSessionConfirmed(true);
         setSessionChecked(true);
+        return;
       }
+
+      // Otherwise, check with Supabase directly (even while loading)
+      console.log('ProtectedRoute: Checking session with Supabase');
+      const { data } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (data.session) {
+        console.log('ProtectedRoute: Session confirmed from Supabase:', data.session.user.id);
+        setSessionConfirmed(true);
+      } else {
+        console.log('ProtectedRoute: No session found in Supabase');
+      }
+      setSessionChecked(true);
     };
 
     confirmSession();
-  }, [loading, session, user]);
+    return () => { cancelled = true; };
+  }, [session, user]);
 
   // Cache management for subscription status
   const getCacheKey = (userId: string) => `subscription_cache_${userId}`;
