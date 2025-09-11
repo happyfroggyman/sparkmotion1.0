@@ -3,10 +3,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getSupabase } from '@/lib/supabaseClient';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-
-const supabase = getSupabase();
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
@@ -56,7 +54,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     confirmSession();
   }, [loading, session, user]);
 
-  // Check subscription status for admin users with timeout
+  // Check subscription status for admin users with more robust handling
   const checkSubscription = useCallback(async (userId: string) => {
     if (!userId) {
       console.warn('ProtectedRoute: No userId provided for subscription check');
@@ -66,56 +64,51 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     try {
       console.log('ProtectedRoute: Checking subscription for admin user:', userId);
       
-      // Add timeout to prevent stuck loading
-      const fetchPromise = supabase
+      // Direct query without timeout race condition to avoid timing issues
+      const { data, error } = await supabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId)
-        .in('status', ['active', 'trialing'])
-        .maybeSingle(); // Use maybeSingle instead of single to handle no results gracefully
-
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Subscription check timed out')), 5000)
-      );
-
-      const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (error) {
-        console.error('ProtectedRoute: Subscription check error:', error);
+        console.error('ProtectedRoute: Subscription query error:', error);
         return { isActive: false, isTrialExpired: false };
       }
 
-      // If no data found, user has no active subscription
+      // If no data found, user has no subscription
       if (!data) {
         console.log('ProtectedRoute: No subscription found for user:', userId);
         return { isActive: false, isTrialExpired: false };
       }
 
+      console.log('ProtectedRoute: Found subscription data:', data);
+
       // Check if trial is expired
-      const isTrialExpired = data?.status === 'trialing' && data?.trial_end && new Date(data.trial_end) < new Date();
-      const isActive = (data?.status === 'active' || data?.status === 'trialing') && !isTrialExpired;
+      const isTrialExpired = data.status === 'trialing' && data.trial_end && new Date(data.trial_end) < new Date();
+      const isActive = (data.status === 'active' || data.status === 'trialing') && !isTrialExpired;
       
       console.log('ProtectedRoute: Subscription check result:', { 
         subscription: data, 
         isActive,
         isTrialExpired,
         currentDate: new Date().toISOString(),
-        trialEnd: data?.trial_end,
+        trialEnd: data.trial_end,
         userId 
       });
       
-      if (data) {
-        setSubscriptionInfo({
-          status: data.status,
-          plan: data.plan,
-          trial_end: data.trial_end
-        });
-      }
+      // Always update subscription info
+      setSubscriptionInfo({
+        status: data.status,
+        plan: data.plan,
+        trial_end: data.trial_end
+      });
       
       return { isActive, isTrialExpired };
     } catch (error) {
-      console.error('ProtectedRoute: Subscription check error or timeout:', error);
-      // Return false on timeout to avoid stuck loading state
+      console.error('ProtectedRoute: Subscription check error:', error);
       return { isActive: false, isTrialExpired: false };
     }
   }, []);
@@ -128,12 +121,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       
       // Only check subscription for admin users
       if (userRole === 'admin') {
+        console.log('ProtectedRoute: Starting subscription check for admin user');
         const { isActive, isTrialExpired } = await checkSubscription(user.id);
+        console.log('ProtectedRoute: Subscription check completed:', { isActive, isTrialExpired });
         setHasActiveSubscription(isActive);
         setIsTrialExpired(isTrialExpired);
-        if (!isActive) {
-          setSubscriptionInfo(null);
-        }
       } else {
         // Non-admin users don't need subscription check
         setHasActiveSubscription(true);

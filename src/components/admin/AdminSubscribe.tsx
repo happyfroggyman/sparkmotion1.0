@@ -79,8 +79,10 @@ const AdminSubscribe = () => {
           description: 'Your 14-day free trial has been activated.',
         });
 
-        // Redirect to dashboard after trial activation
-        navigate('/dashboard');
+        // Small delay to ensure subscription is fully processed before redirect
+        setTimeout(() => {
+          navigate('/dashboard');
+        }, 500);
       } else {
         throw new Error('Unexpected response from server');
       }

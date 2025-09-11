@@ -85,3 +85,6 @@ verify_jwt = false
 
 [functions.create-trial-subscription]
 verify_jwt = true
+
+[functions.get-subscription-status]
+verify_jwt = true
