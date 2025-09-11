@@ -55,20 +55,49 @@ serve(async (req) => {
 
     console.log('User metadata:', { gymId, role, firstName, lastName });
 
-    // Upsert user profile in public.users table using service role
+    // Validate gym_id and preserve existing gym_id if metadata is invalid
+    // 1) Fetch existing user (if any)
+    const { data: existingUser } = await supabase
+      .from('users')
+      .select('id, gym_id')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    // 2) If metadata has a gym_id, verify it exists
+    let gymIdToUse: string | null = null;
+    if (gymId) {
+      const { data: gymRecord } = await supabase
+        .from('gyms')
+        .select('id')
+        .eq('id', gymId)
+        .maybeSingle();
+      if (gymRecord?.id) {
+        gymIdToUse = gymId;
+      } else {
+        console.warn('ensure-user-profile: Provided gym_id does not exist, ignoring:', gymId);
+      }
+    }
+
+    // If invalid or missing, keep existing gym_id if present
+    if (!gymIdToUse && existingUser?.gym_id) {
+      gymIdToUse = existingUser.gym_id as unknown as string;
+    }
+
+    // Build payload without forcing created_at; let DB defaults handle it
+    const upsertPayload: any = {
+      id: user.id,
+      email: user.email,
+      role: role,
+      first_name: firstName,
+      last_name: lastName,
+    };
+    if (gymIdToUse) {
+      upsertPayload.gym_id = gymIdToUse;
+    }
+
     const { data: upsertedUser, error: upsertError } = await supabase
       .from('users')
-      .upsert({
-        id: user.id,
-        email: user.email,
-        gym_id: gymId,
-        role: role,
-        first_name: firstName,
-        last_name: lastName,
-        created_at: new Date().toISOString(),
-      }, {
-        onConflict: 'id'
-      })
+      .upsert(upsertPayload, { onConflict: 'id' })
       .select()
       .single();
 

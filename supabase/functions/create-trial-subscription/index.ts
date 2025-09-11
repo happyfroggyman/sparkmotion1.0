@@ -66,6 +66,28 @@ serve(async (req) => {
       )
     }
 
+    // Verify gym exists before proceeding (prevents FK errors)
+    const { data: gymRecord, error: gymFetchError } = await supabase
+      .from('gyms')
+      .select('id')
+      .eq('id', gymId)
+      .maybeSingle();
+
+    if (gymFetchError && gymFetchError.code !== 'PGRST116') {
+      console.error('Error verifying gym:', gymFetchError)
+      return new Response(
+        JSON.stringify({ error: 'Failed to verify gym' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!gymRecord) {
+      return new Response(
+        JSON.stringify({ error: 'Gym not found. Please complete setup before starting a trial.' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     // Verify user exists in public.users table
     const { data: userData, error: userError } = await supabase
       .from('users')

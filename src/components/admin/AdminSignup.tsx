@@ -254,69 +254,10 @@ const AdminSignup = () => {
       if (!gymCreated || !gymData || !gymData.success) {
         const errorMessage = functionError?.message || gymData?.error || "Failed to create gym after multiple attempts";
         console.error("All gym creation attempts failed:", errorMessage);
-        
-        // Fallback: Always set gym_id in user metadata using the pre-generated fallback ID
-        console.log("Attempting fallback: setting gym_id in user metadata with fallback ID...");
-        
-        try {
-          const { error: metadataError } = await supabase.auth.updateUser({
-            data: { 
-              gym_id: fallbackGymId,
-              first_name: values.first_name,
-              last_name: values.last_name,
-              role: 'admin',
-              gym_name: values.gym_name
-            }
-          });
-          
-          if (!metadataError) {
-            console.log("Fallback metadata update successful, continuing with partial setup");
-            gymData = { gym_id: fallbackGymId, success: true };
-            
-            // Try to create a basic gym record as fallback
-            try {
-              const { error: gymInsertError } = await supabase
-                .from('gyms')
-                .insert({
-                  id: fallbackGymId,
-                  name: values.gym_name,
-                  signup_code: staffSignupCode,
-                  parent_signup_code: parentSignupCode,
-                  created_by: authData.user.id
-                });
-              
-              if (!gymInsertError) {
-                console.log("Basic gym record created successfully as fallback");
-                toast({ 
-                  title: 'Account created successfully', 
-                  description: `Your gym "${values.gym_name}" has been created using fallback method.`
-                });
-              } else {
-                console.error("Failed to create basic gym record:", gymInsertError);
-                toast({ 
-                  title: 'Partial setup completed', 
-                  description: 'Account created but gym setup incomplete. Please contact support.',
-                  variant: 'destructive'
-                });
-              }
-            } catch (gymInsertError) {
-              console.error("Error creating basic gym record:", gymInsertError);
-            }
-          } else {
-            console.error("Fallback metadata update failed:", metadataError);
-            throw new Error(`Gym creation failed and metadata fallback failed: ${errorMessage}`);
-          }
-        } catch (fallbackError: any) {
-          console.error("Complete fallback failed:", fallbackError);
-          throw new Error(`All fallback methods failed: ${errorMessage}`);
-        }
-        
-        if (!gymData || !gymData.success) {
-          throw new Error(errorMessage);
-        }
+        throw new Error(errorMessage);
       }
       
-      const finalGymId = gymData.gym_id || fallbackGymId;
+      const finalGymId = gymData.gym_id;
       console.log("Gym created successfully with ID:", finalGymId);
       console.log("Staff signup code set:", staffSignupCode);
       console.log("Parent signup code set:", parentSignupCode);
