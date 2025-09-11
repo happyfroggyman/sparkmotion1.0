@@ -261,6 +261,38 @@ const Dashboard = () => {
     }
   }, [profile, authLoading, gymData, toast]);
 
+  // Cache management for dashboard config
+  const getCacheKey = (userId: string) => `dashboard_config_${userId}`;
+  const DASHBOARD_CACHE_DURATION = 300000; // 5 minutes
+
+  const getCachedDashboard = (userId: string) => {
+    try {
+      const cached = localStorage.getItem(getCacheKey(userId));
+      if (cached) {
+        const { data, timestamp } = JSON.parse(cached);
+        if (Date.now() - timestamp < DASHBOARD_CACHE_DURATION) {
+          console.log('📦 Using cached dashboard config');
+          return data;
+        }
+      }
+    } catch (error) {
+      console.error('Error reading dashboard cache:', error);
+    }
+    return null;
+  };
+
+  const setCachedDashboard = (userId: string, data: WidgetInstance[]) => {
+    try {
+      localStorage.setItem(getCacheKey(userId), JSON.stringify({
+        data,
+        timestamp: Date.now()
+      }));
+      console.log('💾 Dashboard config cached successfully');
+    } catch (error) {
+      console.error('Error caching dashboard config:', error);
+    }
+  };
+
   // Fetch widget configuration from Supabase
   useEffect(() => {
     const fetchConfig = async () => {
@@ -288,13 +320,16 @@ const Dashboard = () => {
       
       console.log('✅ fetchConfig PROCEEDING with profile:', profile);
       
-      // Add timeout protection
-      const timeoutId = setTimeout(() => {
-        console.error('⏰ fetchConfig TIMEOUT after 10 seconds');
+      // Try to load from cache first and display immediately
+      const cachedData = getCachedDashboard(profile.id);
+      if (cachedData) {
+        console.log('🚀 Loading dashboard from cache');
+        setWidgetInstances(cachedData);
         setIsLoading(false);
-      }, 10000);
+      }
 
-      try {
+      // Create a promise that races between the Supabase query and a timeout
+      const supabaseQuery = async () => {
         console.log('🔍 Starting Supabase query for dashboard_config...');
         
         const { data, error } = await supabase
@@ -302,18 +337,37 @@ const Dashboard = () => {
           .select('config')
           .eq('user_id', profile.id)
           .maybeSingle();
-        
+          
+        return { data, error };
+      };
+
+      const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
+        setTimeout(() => {
+          reject(new Error('Dashboard config query timeout'));
+        }, 3000); // 3 second timeout
+      });
+
+      try {
+        // Race the Supabase query against timeout
+        const result = await Promise.race([
+          supabaseQuery(),
+          timeoutPromise
+        ]);
+
+        const { data, error } = result;
         console.log('📊 Supabase query completed:', { data, error });
         
         let initialWidgets: WidgetInstance[] = [];
         
         if (error) {
           console.error('❌ Error fetching dashboard config:', error);
-          toast({
-            title: 'Error loading dashboard',
-            description: 'Failed to load dashboard configuration. Using default layout.',
-            variant: 'destructive'
-          });
+          if (!cachedData) {
+            toast({
+              title: 'Error loading dashboard',
+              description: 'Failed to load dashboard configuration. Using default layout.',
+              variant: 'destructive'
+            });
+          }
           console.log('🔄 Creating default widgets due to error...');
           initialWidgets = createDefaultWidgetInstances();
           console.log('✅ Default widgets created:', initialWidgets.length, 'widgets');
@@ -398,18 +452,27 @@ const Dashboard = () => {
         console.log('📊 Final processed widgets:', adjustedWidgets);
         console.log('🎯 Setting widget instances - gymId available:', !!profile?.gym_id);
         
-        setWidgetInstances(adjustedWidgets);
-        console.log('✅ Widget instances set successfully');
+        // Update UI and cache only if we got fresh data (not cached)
+        if (!cachedData || JSON.stringify(adjustedWidgets) !== JSON.stringify(cachedData)) {
+          setWidgetInstances(adjustedWidgets);
+          setCachedDashboard(profile.id, adjustedWidgets);
+          console.log('✅ Widget instances updated with fresh data');
+        } else {
+          console.log('📦 Using cached data, no update needed');
+        }
         
-        clearTimeout(timeoutId);
-      } catch (error) {
+      } catch (error: any) {
         console.error('❌ EXCEPTION in fetchConfig:', error);
-        clearTimeout(timeoutId);
         
-        // Fallback to default widgets on any error
-        console.log('🔄 Creating fallback default widgets...');
-        const fallbackWidgets = createDefaultWidgetInstances();
-        setWidgetInstances(fallbackWidgets);
+        // If we have cached data, keep using it; otherwise fallback to defaults
+        if (!cachedData) {
+          console.log('🔄 Creating fallback default widgets...');
+          const fallbackWidgets = createDefaultWidgetInstances();
+          setWidgetInstances(fallbackWidgets);
+          setCachedDashboard(profile.id, fallbackWidgets);
+        } else {
+          console.log('📦 Query failed but cached data available, keeping current state');
+        }
       } finally {
         console.log('🏁 fetchConfig FINALLY block - setting isLoading to false');
         setIsLoading(false);
@@ -454,6 +517,9 @@ const Dashboard = () => {
         });
         return;
       }
+      
+      // Update cache after successful save
+      setCachedDashboard(profile.id, widgetInstances);
       
       toast({
         title: 'Dashboard saved',
