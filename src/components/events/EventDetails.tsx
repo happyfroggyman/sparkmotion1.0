@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Calendar, Clock, MapPin, Users, UserPlus, UserX, Trash2 } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from '@/lib/supabaseClient';
 import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -213,6 +213,7 @@ const EventDetails = () => {
           .eq('event_instance_id', instanceId);
       } else {
         // Otherwise fall back to querying by event_id (legacy data)
+        // @ts-ignore - Complex nested query causing type issues
         query = supabase
           .from('event_registrations')
           .select(`

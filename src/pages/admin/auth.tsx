@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,9 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 
-const supabaseUrl = 'https://iaxqiebomkbwebxhzqcb.supabase.co';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA';
-const freshSupabase = createClient(supabaseUrl, supabaseAnonKey);
+// Use the unified Supabase client instead of creating a new one
 
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -53,7 +51,7 @@ const AdminAuth = () => {
       console.log(`Checking if user exists: ${email}`);
 
       const { data: publicCheckData, error: publicCheckError } = await Promise.race([
-        freshSupabase.functions.invoke('check_user_in_public_users', {
+        supabase.functions.invoke('check_user_in_public_users', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -69,7 +67,7 @@ const AdminAuth = () => {
       if (existsInPublicUsers) return true;
 
       const { data: authCheckData, error: authCheckError } = await Promise.race([
-        freshSupabase.functions.invoke('check_user_in_auth', {
+        supabase.functions.invoke('check_user_in_auth', {
           body: { email },
         }),
         new Promise<never>((_, reject) =>
@@ -96,7 +94,7 @@ const AdminAuth = () => {
     
     try {
       console.log("Starting login process...");
-      const { error } = await freshSupabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
@@ -107,12 +105,12 @@ const AdminAuth = () => {
       }
 
       console.log("Login successful, checking user role...");
-      const { data: { session } } = await freshSupabase.auth.getSession();
+      const { data: { session } } = await supabase.auth.getSession();
       const userRole = session?.user?.user_metadata?.role;
       
       if (userRole !== 'admin') {
         console.log("User is not an admin, signing out...");
-        await freshSupabase.auth.signOut();
+        await supabase.auth.signOut();
         throw new Error('You do not have admin permissions. Please use the appropriate login page.');
       }
 
@@ -156,7 +154,7 @@ const AdminAuth = () => {
       
       try {
         const result = await Promise.race([
-          freshSupabase.auth.signUp({
+          supabase.auth.signUp({
             email: values.email,
             password: values.password,
             options: {
@@ -197,7 +195,7 @@ const AdminAuth = () => {
       console.log("Calling edge function to create gym and handle user insertion...");
       
       const { data: gymData, error: functionError } = await Promise.race([
-        freshSupabase.functions.invoke('create_gym_on_admin_signup', {
+        supabase.functions.invoke('create_gym_on_admin_signup', {
           body: { 
             user_id: authData.user.id, 
             email: values.email,
@@ -221,7 +219,7 @@ const AdminAuth = () => {
 
       console.log("Signing in with new account...");
       const { error: loginError } = await Promise.race([
-        freshSupabase.auth.signInWithPassword({
+        supabase.auth.signInWithPassword({
           email: values.email,
           password: values.password,
         }),

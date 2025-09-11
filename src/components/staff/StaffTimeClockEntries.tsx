@@ -56,7 +56,13 @@ export function StaffTimeClockEntries() {
         throw error;
       }
       
-      return data as TimeClockEntry[];
+      // Map Json location fields to proper types
+      return (data || []).map(entry => ({
+        ...entry,
+        location_in: entry.location_in as { lat: number; lng: number } | null,
+        location_out: entry.location_out as { lat: number; lng: number } | null,
+        status: entry.status as 'active' | 'completed' | 'modified'
+      })) as TimeClockEntry[];
     },
     enabled: !!gymData?.id
   });

@@ -40,7 +40,12 @@ export function StudentsTab() {
         
       if (error) throw error;
       
-      setStudents(data || []);
+      // Map database fields to Student interface
+      const mappedStudents = (data || []).map((student: any) => ({
+        ...student,
+        dob: student.date_of_birth || null
+      }));
+      setStudents(mappedStudents);
     } catch (error: any) {
       console.error('Error fetching students:', error.message);
       toast({

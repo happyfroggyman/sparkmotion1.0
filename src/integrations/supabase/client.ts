@@ -447,14 +447,5 @@ interface Database extends GeneratedDatabase {
 const SUPABASE_URL = "https://iaxqiebomkbwebxhzqcb.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheHFpZWJvbWtid2VieGh6cWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDI3Njg3MDQsImV4cCI6MjA1ODM0NDcwNH0.A1nVCBoveJVhRj1ZiBqQqrr-PfQcs9ZUXmQCfn1wTvA";
 
-// Create a single instance of the Supabase client
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: true
-  }
-});
-
-// Export a function that always returns the same instance
-export const getSupabaseClient = () => supabase;
+// Re-export the unified Supabase client from the main client file
+export { supabase, getSupabase as getSupabaseClient } from '@/lib/supabaseClient';

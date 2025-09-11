@@ -3,7 +3,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
 
 interface ProtectedRouteProps {
@@ -54,17 +54,20 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     confirmSession();
   }, [loading, session, user]);
 
-  // Check subscription status for admin users with more robust handling
-  const checkSubscription = useCallback(async (userId: string) => {
+  // Check subscription status for admin users with retry logic
+  const checkSubscription = useCallback(async (userId: string, retryCount = 0) => {
     if (!userId) {
       console.warn('ProtectedRoute: No userId provided for subscription check');
       return { isActive: false, isTrialExpired: false };
     }
 
+    const MAX_RETRIES = 3;
+    const RETRY_DELAY = 300;
+
     try {
-      console.log('ProtectedRoute: Checking subscription for admin user:', userId);
+      console.log('ProtectedRoute: Checking subscription for admin user:', userId, 'attempt:', retryCount + 1);
       
-      // Direct query without timeout race condition to avoid timing issues
+      // Direct query with retry logic
       const { data, error } = await supabase
         .from('subscriptions')
         .select('status, plan, trial_end')
@@ -75,12 +78,28 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
       if (error) {
         console.error('ProtectedRoute: Subscription query error:', error);
+        
+        // Retry on error if we haven't exceeded max retries
+        if (retryCount < MAX_RETRIES) {
+          console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms');
+          await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+          return checkSubscription(userId, retryCount + 1);
+        }
+        
         return { isActive: false, isTrialExpired: false };
       }
 
       // If no data found, user has no subscription
       if (!data) {
         console.log('ProtectedRoute: No subscription found for user:', userId);
+        
+        // If this is the first attempt and we're within a few seconds of signup, retry
+        if (retryCount === 0) {
+          console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms (first attempt)');
+          await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+          return checkSubscription(userId, retryCount + 1);
+        }
+        
         return { isActive: false, isTrialExpired: false };
       }
 
@@ -109,6 +128,14 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       return { isActive, isTrialExpired };
     } catch (error) {
       console.error('ProtectedRoute: Subscription check error:', error);
+      
+      // Retry on error if we haven't exceeded max retries
+      if (retryCount < MAX_RETRIES) {
+        console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms');
+        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+        return checkSubscription(userId, retryCount + 1);
+      }
+      
       return { isActive: false, isTrialExpired: false };
     }
   }, []);

@@ -79,10 +79,43 @@ const AdminSubscribe = () => {
           description: 'Your 14-day free trial has been activated.',
         });
 
-        // Small delay to ensure subscription is fully processed before redirect
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 500);
+        // Poll for subscription to be visible before redirecting
+        let pollAttempts = 0;
+        const maxPolls = 10;
+        const pollInterval = 300;
+        
+        const pollForSubscription = async () => {
+          try {
+            const { data: subData } = await supabase
+              .from('subscriptions')
+              .select('status, plan')
+              .eq('user_id', user.id)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            
+            if (subData && (subData.status === 'trialing' || subData.status === 'active')) {
+              console.log('Subscription confirmed in database, redirecting to dashboard');
+              navigate('/dashboard');
+              return;
+            }
+            
+            pollAttempts++;
+            if (pollAttempts < maxPolls) {
+              setTimeout(pollForSubscription, pollInterval);
+            } else {
+              console.log('Max poll attempts reached, redirecting anyway');
+              navigate('/dashboard');
+            }
+          } catch (error) {
+            console.error('Error polling for subscription:', error);
+            // If polling fails, still redirect after a brief delay
+            setTimeout(() => navigate('/dashboard'), 1000);
+          }
+        };
+        
+        // Start polling after a brief initial delay
+        setTimeout(pollForSubscription, 200);
       } else {
         throw new Error('Unexpected response from server');
       }
