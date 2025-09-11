@@ -264,9 +264,16 @@ const Dashboard = () => {
   // Fetch widget configuration from Supabase
   useEffect(() => {
     const fetchConfig = async () => {
+      console.log('🔄 fetchConfig START:', { 
+        authLoading, 
+        profileId: profile?.id, 
+        gymId: profile?.gym_id,
+        timestamp: new Date().toISOString()
+      });
+
       // Wait for auth to finish loading and ensure we have profile with gym_id
       if (authLoading || !profile?.id || !profile?.gym_id) {
-        console.log('Dashboard fetchConfig waiting for auth/profile data...', { 
+        console.log('⏸️ fetchConfig WAITING for auth/profile data...', { 
           authLoading, 
           profileId: profile?.id, 
           gymId: profile?.gym_id 
@@ -274,53 +281,70 @@ const Dashboard = () => {
         
         // Don't set loading to false yet if we're still waiting for profile data
         if (!authLoading && profile?.id && !profile?.gym_id) {
-          console.warn('Profile loaded but missing gym_id, keeping loading state');
+          console.warn('⚠️ Profile loaded but missing gym_id, keeping loading state');
         }
         return;
       }
       
-      console.log('Dashboard fetchConfig proceeding with profile:', profile);
+      console.log('✅ fetchConfig PROCEEDING with profile:', profile);
       
+      // Add timeout protection
+      const timeoutId = setTimeout(() => {
+        console.error('⏰ fetchConfig TIMEOUT after 10 seconds');
+        setIsLoading(false);
+      }, 10000);
+
       try {
+        console.log('🔍 Starting Supabase query for dashboard_config...');
+        
         const { data, error } = await supabase
           .from('dashboard_config')
           .select('config')
           .eq('user_id', profile.id)
           .maybeSingle();
         
+        console.log('📊 Supabase query completed:', { data, error });
+        
         let initialWidgets: WidgetInstance[] = [];
         
         if (error) {
-          console.error('Error fetching dashboard config:', error);
+          console.error('❌ Error fetching dashboard config:', error);
           toast({
             title: 'Error loading dashboard',
             description: 'Failed to load dashboard configuration. Using default layout.',
             variant: 'destructive'
           });
-          // Continue with default layout instead of returning
+          console.log('🔄 Creating default widgets due to error...');
           initialWidgets = createDefaultWidgetInstances();
+          console.log('✅ Default widgets created:', initialWidgets.length, 'widgets');
         } else if (data?.config) {
+          console.log('📁 Processing existing config data...');
+          
           // Parse existing config data
           let configData: WidgetInstance[] = [];
           try {
+            console.log('🔧 Parsing config data, type:', typeof data.config);
             configData = Array.isArray(data.config) 
               ? data.config as unknown as WidgetInstance[]
               : typeof data.config === 'string' 
                 ? JSON.parse(data.config) 
                 : [];
+            console.log('✅ Config data parsed successfully:', configData.length, 'items');
           } catch (e) {
-            console.error('Error parsing config data:', e);
+            console.error('❌ Error parsing config data:', e);
             configData = [];
           }
           
-          console.log('Fetched widget data:', configData);
+          console.log('📊 Processing fetched widget data:', configData);
           
           // Normalize widget IDs and apply default positions
-          initialWidgets = configData.map(widget => {
+          console.log('🔄 Normalizing widget IDs and positions...');
+          initialWidgets = configData.map((widget, index) => {
+            console.log(`Processing widget ${index + 1}/${configData.length}:`, widget.widgetId);
             const normalizedWidgetId = normalizeWidgetId(widget.widgetId);
             const defaultPosition = defaultLayout.find(layout => layout.i === normalizedWidgetId);
             
-            return {
+            const processedWidget = {
               ...widget,
               widgetId: normalizedWidgetId,
               instanceId: widget.instanceId || `${normalizedWidgetId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -333,40 +357,63 @@ const Dashboard = () => {
                 x: 0, y: 0, w: 4, h: 4
               }
             };
+            console.log(`✅ Processed widget ${index + 1}:`, processedWidget);
+            return processedWidget;
           });
+          console.log('✅ Widget normalization completed');
         } else {
-          // No existing config - create default layout for new accounts
-          console.log('No existing config found, creating default widget layout');
+          console.log('🆕 No existing config found, creating default widget layout');
+          
+          console.log('🔄 Creating default widget instances...');
           initialWidgets = createDefaultWidgetInstances();
+          console.log('✅ Default widgets created:', initialWidgets.length, 'widgets');
           
           // Save the default configuration immediately for new accounts
-          console.log('Saving default configuration for new account');
-          const { error: saveError } = await supabase
-            .from('dashboard_config')
-            .upsert({
-              user_id: profile.id,
-              config: initialWidgets as unknown as any,
-              updated_at: new Date().toISOString()
-            }, {
-              onConflict: 'user_id'
-            });
-            
-          if (saveError) {
-            console.error('Error saving default dashboard config:', saveError);
-          } else {
-            console.log('Default dashboard configuration saved successfully');
+          console.log('💾 Saving default configuration for new account...');
+          try {
+            const { error: saveError } = await supabase
+              .from('dashboard_config')
+              .upsert({
+                user_id: profile.id,
+                config: initialWidgets as unknown as any,
+                updated_at: new Date().toISOString()
+              }, {
+                onConflict: 'user_id'
+              });
+              
+            if (saveError) {
+              console.error('❌ Error saving default dashboard config:', saveError);
+            } else {
+              console.log('✅ Default dashboard configuration saved successfully');
+            }
+          } catch (saveErr) {
+            console.error('❌ Exception saving default config:', saveErr);
           }
         }
         
+        console.log('🔄 Preventing overlaps...');
         // Adjust positions to prevent overlaps
         const adjustedWidgets = preventOverlaps(initialWidgets);
-        console.log('Final processed widgets:', adjustedWidgets);
-        console.log('Setting widget instances - gymId available:', !!profile?.gym_id);
+        console.log('✅ Overlap prevention completed');
+        console.log('📊 Final processed widgets:', adjustedWidgets);
+        console.log('🎯 Setting widget instances - gymId available:', !!profile?.gym_id);
+        
         setWidgetInstances(adjustedWidgets);
+        console.log('✅ Widget instances set successfully');
+        
+        clearTimeout(timeoutId);
       } catch (error) {
-        console.error('Error processing dashboard config:', error);
+        console.error('❌ EXCEPTION in fetchConfig:', error);
+        clearTimeout(timeoutId);
+        
+        // Fallback to default widgets on any error
+        console.log('🔄 Creating fallback default widgets...');
+        const fallbackWidgets = createDefaultWidgetInstances();
+        setWidgetInstances(fallbackWidgets);
       } finally {
+        console.log('🏁 fetchConfig FINALLY block - setting isLoading to false');
         setIsLoading(false);
+        console.log('✅ fetchConfig COMPLETED at:', new Date().toISOString());
       }
     };
     
