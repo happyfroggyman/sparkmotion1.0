@@ -1,6 +1,6 @@
-
 import { useState, useEffect } from 'react';
 import { supabase } from "@/integrations/supabase/client";
+import { getCache, setCache } from '@/utils/queryHelpers';
 
 export interface EnrollmentTrend {
   month: string;
@@ -8,32 +8,57 @@ export interface EnrollmentTrend {
   renewals: number;
 }
 
+type EnrollmentData = {
+  student_id: string;
+  start_date: string;
+  end_date: string | null;
+};
+
 export function useEnrollmentTrends(gymId: string | undefined) {
   const [data, setData] = useState<EnrollmentTrend[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!gymId) return;
+
+    const cacheKey = `enrollment_trends_${gymId}`;
+    
+    // Try cache first
+    const cached = getCache(cacheKey);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    }
+
     const fetchTrends = async () => {
-      if (!gymId) {
-        setError("No gym ID provided");
-        setLoading(false);
-        return;
+      if (!cached) {
+        setLoading(true);
       }
+      setError(null);
 
       try {
-        // Fetch enrollments for the last 6 months (Nov 2024 to Apr 2025)
+        // Fetch enrollments for the last 6 months with timeout
         const startDate = new Date('2024-11-01');
         const endDate = new Date('2025-04-20');
 
-        const { data: allEnrollments, error: enrollmentsError } = await supabase
-          .from('enrollments')
-          .select('student_id, start_date, end_date')
-          .eq('gym_id', gymId)
-          .gte('start_date', startDate.toISOString())
-          .lte('start_date', endDate.toISOString());
+        const timeoutPromise = new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error('Query timeout')), 3000)
+        );
 
-        if (enrollmentsError) throw enrollmentsError;
+        const enrollmentsResult = await Promise.race([
+          supabase
+            .from('enrollments')
+            .select('student_id, start_date, end_date')
+            .eq('gym_id', gymId)
+            .gte('start_date', startDate.toISOString())
+            .lte('start_date', endDate.toISOString()),
+          timeoutPromise
+        ]) as any;
+
+        if (enrollmentsResult?.error) throw enrollmentsResult.error;
+
+        const allEnrollments: EnrollmentData[] = enrollmentsResult?.data || [];
 
         // Group enrollments by student
         const enrollmentsByStudent = allEnrollments.reduce((acc, enrollment) => {
@@ -42,7 +67,7 @@ export function useEnrollmentTrends(gymId: string | undefined) {
           }
           acc[enrollment.student_id].push(enrollment);
           return acc;
-        }, {} as Record<string, typeof allEnrollments[0][]>);
+        }, {} as Record<string, EnrollmentData[]>);
 
         // Initialize trends data
         const trends: EnrollmentTrend[] = [];
@@ -75,7 +100,7 @@ export function useEnrollmentTrends(gymId: string | undefined) {
               const currentStart = new Date(current.start_date);
               const earliestStart = earliest ? new Date(earliest.start_date) : null;
               return !earliestStart || currentStart < earliestStart ? current : earliest;
-            }, null as typeof enrollments[0] | null);
+            }, null as EnrollmentData | null);
 
             if (firstEnrollment) {
               const firstStartDate = new Date(firstEnrollment.start_date);
@@ -106,11 +131,19 @@ export function useEnrollmentTrends(gymId: string | undefined) {
           }
         }
 
+        setCache(cacheKey, trends);
         setData(trends);
         setError(null);
       } catch (err: any) {
         console.error('Error fetching enrollment trends:', err);
-        setError(err.message);
+        
+        // Use cached data if available, otherwise empty array
+        if (cached) {
+          setData(cached);
+        } else {
+          setData([]);
+        }
+        setError(null); // Don't show error if cached data available
       } finally {
         setLoading(false);
       }

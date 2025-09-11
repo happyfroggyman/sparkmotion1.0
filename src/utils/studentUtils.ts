@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { withTimeout, getCache, setCache } from './queryHelpers';
 
 export const getTotalStudentsWithTrend = async (gymId: string) => {
   console.log('[StudentUtils] getTotalStudentsWithTrend called with gymId:', gymId);
@@ -8,43 +9,57 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
     throw new Error('No gym ID provided');
   }
 
+  const cacheKey = `students_trend_${gymId}`;
+  
+  // Try cache first
+  const cached = getCache(cacheKey);
+  if (cached) {
+    console.log('[StudentUtils] Using cached data');
+    return cached;
+  }
+
   const now = new Date();
   const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
 
-  // Get all current active students
-  console.log('[StudentUtils] Querying students for gym:', gymId);
-  const { count: totalStudents, error: totalError } = await supabase
-    .from('students')
-    .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gymId);
-  
-  console.log('[StudentUtils] Total students query result:', { totalStudents, totalError });
-  
-  if (totalError) {
-    console.error('[StudentUtils] Error fetching total students:', totalError);
-    throw totalError;
-  }
+  try {
+    // Get all current active students
+    console.log('[StudentUtils] Querying students for gym:', gymId);
+    const totalStudentsPromise = supabase
+      .from('students')
+      .select('*', { count: 'estimated', head: true })
+      .eq('gym_id', gymId);
 
-  // Get students enrolled in current month
-  const { count: currentMonthEnrollments, error: currentError } = await supabase
-    .from('students')
-    .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gymId)
-    .gte('created_at', currentMonthStart.toISOString());
-  
-  if (currentError) throw currentError;
+    const currentMonthPromise = supabase
+      .from('students')
+      .select('*', { count: 'estimated', head: true })
+      .eq('gym_id', gymId)
+      .gte('created_at', currentMonthStart.toISOString());
 
-  // Get students enrolled in previous month
-  const { count: lastMonthEnrollments, error: lastError } = await supabase
-    .from('students')
-    .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gymId)
-    .gte('created_at', lastMonthStart.toISOString())
-    .lte('created_at', lastMonthEnd.toISOString());
-  
-  if (lastError) throw lastError;
+    const lastMonthPromise = supabase
+      .from('students')
+      .select('*', { count: 'estimated', head: true })
+      .eq('gym_id', gymId)
+      .gte('created_at', lastMonthStart.toISOString())
+      .lte('created_at', lastMonthEnd.toISOString());
+
+    const [
+      { count: totalStudents, error: totalError },
+      { count: currentMonthEnrollments, error: currentError },
+      { count: lastMonthEnrollments, error: lastError }
+    ] = await withTimeout(Promise.all([
+      totalStudentsPromise,
+      currentMonthPromise,
+      lastMonthPromise
+    ]), 2500);
+    
+    console.log('[StudentUtils] Query results:', { totalStudents, currentMonthEnrollments, lastMonthEnrollments });
+    
+    if (totalError || currentError || lastError) {
+      console.error('[StudentUtils] Query errors:', { totalError, currentError, lastError });
+      throw totalError || currentError || lastError;
+    }
 
   // Calculate trend based on new enrollments
   let trendValue = '0';
@@ -59,14 +74,27 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
     isPositive = true;
   }
 
-  const result = {
-    value: totalStudents || 0,
-    trend: { 
-      value: `${isPositive ? '+' : ''}${trendValue}%`, 
-      isPositive 
-    },
-  };
-  
-  console.log('[StudentUtils] Final result:', result);
-  return result;
+    const result = {
+      value: totalStudents || 0,
+      trend: { 
+        value: `${isPositive ? '+' : ''}${trendValue}%`, 
+        isPositive 
+      },
+    };
+    
+    console.log('[StudentUtils] Final result:', result);
+    setCache(cacheKey, result);
+    return result;
+  } catch (error) {
+    console.error('[StudentUtils] Query failed:', error);
+    
+    // Return fallback values on timeout/error
+    const fallback = {
+      value: 0,
+      trend: { value: '+0%', isPositive: true }
+    };
+    
+    console.log('[StudentUtils] Using fallback:', fallback);
+    return fallback;
+  }
 };

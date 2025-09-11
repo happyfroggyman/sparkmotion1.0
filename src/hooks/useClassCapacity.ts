@@ -1,6 +1,6 @@
-
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { getCache, setCache } from '@/utils/queryHelpers';
 
 interface ClassCapacityData {
   capacity: number | null;
@@ -18,20 +18,37 @@ export function useClassCapacity(gymId: string | undefined, currentDate: Date) {
   });
 
   useEffect(() => {
+    if (!gymId || !currentDate) return;
+
+    const cacheKey = `class_capacity_${gymId}_${currentDate.toISOString().split('T')[0]}`;
+    
+    // Try cache first
+    const cached = getCache(cacheKey);
+    if (cached) {
+      setData({ ...cached, loading: false, error: null });
+    }
+
     const calculateCapacity = async () => {
-      if (!gymId) {
-        setData(prev => ({ ...prev, loading: false, error: 'No gym ID provided' }));
-        return;
+      if (!cached) {
+        setData(prev => ({ ...prev, loading: true }));
       }
 
       try {
         // Get all classes for the gym
-        const { data: classes, error: classesError } = await supabase
-          .from('classes')
-          .select('id, max_students')
-          .eq('gym_id', gymId);
+        const timeoutPromise = new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error('Query timeout')), 3000)
+        );
 
-        if (classesError) throw classesError;
+        const classesResult = await Promise.race([
+          supabase
+            .from('classes')
+            .select('id, max_students')
+            .eq('gym_id', gymId),
+          timeoutPromise
+        ]) as any;
+
+        if (classesResult?.error) throw classesResult.error;
+        const classes = classesResult?.data || [];
 
         // Define date ranges
         const currentMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
@@ -45,16 +62,23 @@ export function useClassCapacity(gymId: string | undefined, currentDate: Date) {
         for (const classItem of classes) {
           if (!classItem.max_students || classItem.max_students <= 0) continue;
 
-          const { count, error: enrollmentError } = await supabase
-            .from('enrollments')
-            .select('*', { count: 'exact', head: true })
-            .eq('class_id', classItem.id)
-            .lte('start_date', currentDate.toISOString())
-            .or(`end_date.is.null,end_date.gte.${currentMonthStart.toISOString()}`);
+          const enrollmentTimeoutPromise = new Promise<never>((_, reject) => 
+            setTimeout(() => reject(new Error('Enrollment query timeout')), 1500)
+          );
 
-          if (enrollmentError) throw enrollmentError;
+          const enrollmentResult = await Promise.race([
+            supabase
+              .from('enrollments')
+              .select('*', { count: 'estimated', head: true })
+              .eq('class_id', classItem.id)
+              .lte('start_date', currentDate.toISOString())
+              .or(`end_date.is.null,end_date.gte.${currentMonthStart.toISOString()}`),
+            enrollmentTimeoutPromise
+          ]) as any;
 
-          const fillRate = (count || 0) / classItem.max_students;
+          if (enrollmentResult?.error) throw enrollmentResult.error;
+
+          const fillRate = (enrollmentResult?.count || 0) / classItem.max_students;
           currentMonthTotalRate += fillRate;
           currentMonthClassCount++;
         }
@@ -66,16 +90,23 @@ export function useClassCapacity(gymId: string | undefined, currentDate: Date) {
         for (const classItem of classes) {
           if (!classItem.max_students || classItem.max_students <= 0) continue;
 
-          const { count, error: enrollmentError } = await supabase
-            .from('enrollments')
-            .select('*', { count: 'exact', head: true })
-            .eq('class_id', classItem.id)
-            .lte('start_date', previousMonthEnd.toISOString())
-            .or(`end_date.is.null,end_date.gte.${previousMonthStart.toISOString()}`);
+          const enrollmentTimeoutPromise = new Promise<never>((_, reject) => 
+            setTimeout(() => reject(new Error('Enrollment query timeout')), 1500)
+          );
 
-          if (enrollmentError) throw enrollmentError;
+          const enrollmentResult = await Promise.race([
+            supabase
+              .from('enrollments')
+              .select('*', { count: 'estimated', head: true })
+              .eq('class_id', classItem.id)
+              .lte('start_date', previousMonthEnd.toISOString())
+              .or(`end_date.is.null,end_date.gte.${previousMonthStart.toISOString()}`),
+            enrollmentTimeoutPromise
+          ]) as any;
 
-          const fillRate = (count || 0) / classItem.max_students;
+          if (enrollmentResult?.error) throw enrollmentResult.error;
+
+          const fillRate = (enrollmentResult?.count || 0) / classItem.max_students;
           previousMonthTotalRate += fillRate;
           previousMonthClassCount++;
         }
@@ -93,21 +124,32 @@ export function useClassCapacity(gymId: string | undefined, currentDate: Date) {
           ? currentCapacity - previousCapacity
           : null;
 
-        setData({
+        const result = {
           capacity: currentCapacity,
-          percentageChange,
+          percentageChange
+        };
+
+        setCache(cacheKey, result);
+        setData({
+          ...result,
           loading: false,
           error: null
         });
 
       } catch (err: any) {
         console.error('Error calculating class capacity:', err);
-        setData({
-          capacity: null,
-          percentageChange: null,
-          loading: false,
-          error: err.message || 'Failed to calculate class capacity'
-        });
+        
+        // Use cached data if available, otherwise fallback
+        if (cached) {
+          setData({ ...cached, loading: false, error: null });
+        } else {
+          setData({
+            capacity: 0,
+            percentageChange: 0,
+            loading: false,
+            error: null
+          });
+        }
       }
     };
 
