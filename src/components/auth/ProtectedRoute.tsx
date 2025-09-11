@@ -54,27 +54,77 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     confirmSession();
   }, [loading, session, user]);
 
-  // Check subscription status for admin users with retry logic
+  // Cache management for subscription status
+  const CACHE_KEY = 'subscription_cache';
+  const CACHE_DURATION = 30000; // 30 seconds
+
+  const getCachedSubscription = () => {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        const { data, timestamp } = JSON.parse(cached);
+        if (Date.now() - timestamp < CACHE_DURATION) {
+          console.log('ProtectedRoute: Using cached subscription data');
+          return data;
+        }
+      }
+    } catch (error) {
+      console.warn('ProtectedRoute: Failed to read subscription cache:', error);
+    }
+    return null;
+  };
+
+  const setCachedSubscription = (data: any) => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        data,
+        timestamp: Date.now()
+      }));
+    } catch (error) {
+      console.warn('ProtectedRoute: Failed to cache subscription data:', error);
+    }
+  };
+
+  // Check subscription status with timeout and caching
   const checkSubscription = useCallback(async (userId: string, retryCount = 0) => {
     if (!userId) {
       console.warn('ProtectedRoute: No userId provided for subscription check');
       return { isActive: false, isTrialExpired: false };
     }
 
+    // Try cache first
+    const cached = getCachedSubscription();
+    if (cached && retryCount === 0) {
+      console.log('ProtectedRoute: Using cached subscription:', cached);
+      setSubscriptionInfo(cached);
+      const isTrialExpired = cached.status === 'trialing' && cached.trial_end && new Date(cached.trial_end) < new Date();
+      const isActive = (cached.status === 'active' || cached.status === 'trialing') && !isTrialExpired;
+      return { isActive, isTrialExpired };
+    }
+
     const MAX_RETRIES = 3;
     const RETRY_DELAY = 300;
+    const TIMEOUT_MS = 2000; // 2 second timeout
 
     try {
       console.log('ProtectedRoute: Checking subscription for admin user:', userId, 'attempt:', retryCount + 1);
       
-      // Direct query with retry logic
-      const { data, error } = await supabase
+      // Create timeout promise
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Subscription check timeout')), TIMEOUT_MS);
+      });
+
+      // Create subscription query promise
+      const queryPromise = supabase
         .from('subscriptions')
         .select('status, plan, trial_end')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+
+      // Race between query and timeout
+      const { data, error } = await Promise.race([queryPromise, timeoutPromise]) as any;
 
       if (error) {
         console.error('ProtectedRoute: Subscription query error:', error);
@@ -105,6 +155,9 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
       console.log('ProtectedRoute: Found subscription data:', data);
 
+      // Cache the result
+      setCachedSubscription(data);
+
       // Check if trial is expired
       const isTrialExpired = data.status === 'trialing' && data.trial_end && new Date(data.trial_end) < new Date();
       const isActive = (data.status === 'active' || data.status === 'trialing') && !isTrialExpired;
@@ -129,6 +182,15 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     } catch (error) {
       console.error('ProtectedRoute: Subscription check error:', error);
       
+      // If timeout or other error, use cached data if available
+      if (error.message === 'Subscription check timeout' && cached) {
+        console.log('ProtectedRoute: Timeout occurred, falling back to cached data');
+        setSubscriptionInfo(cached);
+        const isTrialExpired = cached.status === 'trialing' && cached.trial_end && new Date(cached.trial_end) < new Date();
+        const isActive = (cached.status === 'active' || cached.status === 'trialing') && !isTrialExpired;
+        return { isActive, isTrialExpired };
+      }
+      
       // Retry on error if we haven't exceeded max retries
       if (retryCount < MAX_RETRIES) {
         console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms');
@@ -149,18 +211,34 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       // Only check subscription for admin users
       if (userRole === 'admin') {
         console.log('ProtectedRoute: Starting subscription check for admin user');
-        const { isActive, isTrialExpired } = await checkSubscription(user.id);
-        console.log('ProtectedRoute: Subscription check completed:', { isActive, isTrialExpired });
-        setHasActiveSubscription(isActive);
-        setIsTrialExpired(isTrialExpired);
+        
+        // Set a timeout to ensure we don't get stuck
+        const timeoutId = setTimeout(() => {
+          console.log('ProtectedRoute: Subscription check timeout, proceeding optimistically');
+          setSubscriptionChecked(true);
+        }, 3000); // 3 second fallback timeout
+        
+        try {
+          const { isActive, isTrialExpired } = await checkSubscription(user.id);
+          console.log('ProtectedRoute: Subscription check completed:', { isActive, isTrialExpired });
+          setHasActiveSubscription(isActive);
+          setIsTrialExpired(isTrialExpired);
+        } catch (error) {
+          console.error('ProtectedRoute: Subscription check failed:', error);
+          // On error, assume no subscription but don't block
+          setHasActiveSubscription(false);
+          setIsTrialExpired(false);
+        } finally {
+          clearTimeout(timeoutId);
+          setSubscriptionChecked(true);
+        }
       } else {
         // Non-admin users don't need subscription check
         setHasActiveSubscription(true);
         setIsTrialExpired(false);
         setSubscriptionInfo(null);
+        setSubscriptionChecked(true);
       }
-      
-      setSubscriptionChecked(true);
     };
 
     handleSubscriptionCheck();
