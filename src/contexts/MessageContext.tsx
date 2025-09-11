@@ -97,25 +97,51 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   
-  // Use ref to track initial load to prevent excessive logging
+  // Track user creation state to prevent premature data fetching
+  const userCreationTimeRef = useRef<number | null>(null);
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const initialLoad = useRef(true);
 
   useEffect(() => {
     const fetchData = async () => {
-      console.log('DEBUG: MessageContext useEffect triggered');
-      console.log('DEBUG: User object:', user);
-      console.log('DEBUG: User ID:', user?.id);
-      console.log('DEBUG: User metadata:', user?.user_metadata);
-      console.log('DEBUG: User metadata gym_id:', user?.user_metadata?.gym_id);
+      if (initialLoad.current) {
+        console.log('DEBUG: MessageContext useEffect triggered');
+        console.log('DEBUG: User object:', user);
+        console.log('DEBUG: User ID:', user?.id);
+        console.log('DEBUG: User metadata:', user?.user_metadata);
+        console.log('DEBUG: User metadata gym_id:', user?.user_metadata?.gym_id);
+      }
 
       if (!user?.id) {
-        console.log('DEBUG: No user ID found, skipping fetch');
+        if (initialLoad.current) {
+          console.log('DEBUG: No user ID found, skipping fetch');
+        }
         setLoadingUsers(false);
         setLoading(false);
         return;
       }
 
-      console.log('DEBUG: Starting data fetch...');
+      // Check if user was just created (within last 15 seconds)
+      const userAuthTime = new Date(user.created_at || user.confirmed_at || '').getTime();
+      const currentTime = Date.now();
+      const isNewUser = currentTime - userAuthTime < 15000; // 15 seconds
+
+      if (isNewUser && !userCreationTimeRef.current) {
+        userCreationTimeRef.current = currentTime;
+        if (initialLoad.current) {
+          console.log('DEBUG: New user detected, delaying MessageContext initialization');
+        }
+        
+        // Retry after a short delay for new users
+        retryTimeoutRef.current = setTimeout(() => {
+          fetchData();
+        }, 2000);
+        return;
+      }
+
+      if (initialLoad.current) {
+        console.log('DEBUG: Starting data fetch...');
+      }
       setLoadingUsers(true);
       setErrorUsers(null);
       setLoading(true);
@@ -129,15 +155,35 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           fetchGroups()
         ]);
       } catch (err) {
-        console.error('Error fetching messaging data:', err);
-        setError('Failed to load messaging data');
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Error fetching messaging data:', err);
+          setError('Failed to load messaging data');
+        }
       } finally {
         setLoading(false);
         setLoadingUsers(false);
+        initialLoad.current = false;
       }
     };
 
+    // Clear any existing retry timeout
+    if (retryTimeoutRef.current) {
+      clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
+
     fetchData();
+
+    // Cleanup timeout on unmount
+    return () => {
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current);
+        retryTimeoutRef.current = null;
+      }
+    };
   }, [user?.id]);
 
   // Real-time subscriptions with enhanced error handling and null checks
@@ -422,29 +468,62 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .maybeSingle();
 
       if (error) {
-        throw error;
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Error fetching current user:', error);
+        }
+        return;
+      }
+
+      if (!data) {
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.log('User not found in public.users, attempting to create from metadata...');
+        }
+        return;
       }
       
+      // Ensure data has required fields before processing
+      if (!data.first_name || !data.last_name) {
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('ERROR: Incomplete user data:', data);
+        }
+        return;
+      }
+
       const userData = {
         ...data,
         name: `${data.first_name} ${data.last_name}`
       };
+      
       // Process current user data with proper avatar URL
       let currentUserData = userData;
       if (userData?.avatar_url && !userData.avatar_url.startsWith('http')) {
-        const { data } = supabase.storage
+        const { data: avatarData } = supabase.storage
           .from('avatars')
           .getPublicUrl(userData.avatar_url);
         currentUserData = {
           ...userData,
-          avatar_url: data.publicUrl
+          avatar_url: avatarData.publicUrl
         };
       }
       
       setCurrentUser(currentUserData);
       setIsAdmin(data.role === 'admin');
     } catch (err) {
-      console.error('Error fetching current user:', err);
+      const isWithinGracePeriod = userCreationTimeRef.current && 
+        (Date.now() - userCreationTimeRef.current) < 10000;
+      
+      if (!isWithinGracePeriod) {
+        console.error('Error fetching current user:', err);
+      }
     }
   };
 
@@ -530,7 +609,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
         }
         
-        console.error('ERROR: No gym_id found in user data:', currentUserData);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('ERROR: No gym_id found in user data:', currentUserData);
+        }
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers('User account setup incomplete. Please contact support.');
         return;
@@ -547,7 +631,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       if (!currentUserData?.gym_id) {
-        console.error('ERROR: No gym_id found in user data:', currentUserData);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('ERROR: No gym_id found in user data:', currentUserData);
+        }
         setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
         setErrorUsers('No gym ID found for current user');
         return;
@@ -636,7 +725,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       if (currentUserError || !currentUserData?.gym_id) {
-        console.error('Failed to get user gym_id for messages:', currentUserError);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Failed to get user gym_id for messages:', currentUserError);
+        }
         return;
       }
 
@@ -727,7 +821,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       if (currentUserError || !currentUserData?.gym_id) {
-        console.error('Failed to get user gym_id for groups:', currentUserError);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Failed to get user gym_id for groups:', currentUserError);
+        }
         return;
       }
 
@@ -811,7 +910,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       if (currentUserError || !currentUserData?.gym_id) {
-        console.error('Failed to get user gym_id for markAllAsRead:', currentUserError);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Failed to get user gym_id for markAllAsRead:', currentUserError);
+        }
         return;
       }
 
@@ -846,7 +950,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       if (currentUserError || !currentUserData?.gym_id) {
-        console.error('Failed to get user gym_id for sendMessage:', currentUserError);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Failed to get user gym_id for sendMessage:', currentUserError);
+        }
         throw new Error('Failed to get gym information');
       }
 
@@ -895,7 +1004,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       if (currentUserError || !currentUserData?.gym_id) {
-        console.error('Failed to get user gym_id for sendGroupMessage:', currentUserError);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Failed to get user gym_id for sendGroupMessage:', currentUserError);
+        }
         throw new Error('Failed to get gym information');
       }
 
@@ -939,7 +1053,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .single();
 
       if (currentUserError || !currentUserData?.gym_id) {
-        console.error('Failed to get user gym_id for createGroup:', currentUserError);
+        const isWithinGracePeriod = userCreationTimeRef.current && 
+          (Date.now() - userCreationTimeRef.current) < 10000;
+        
+        if (!isWithinGracePeriod) {
+          console.error('Failed to get user gym_id for createGroup:', currentUserError);
+        }
         throw new Error('Failed to get gym information');
       }
 

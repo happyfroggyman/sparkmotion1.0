@@ -29,6 +29,7 @@ interface AuthContextType {
   gymData: GymData | null;
   loading: boolean;
   showTutorial: boolean;
+  userCreationInProgress: boolean;
   setShowTutorial: (show: boolean) => void;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signUp: (email: string, password: string, userData: { first_name: string; last_name: string; gymName?: string }) => Promise<{ success: boolean; error?: string }>;
@@ -54,6 +55,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [showTutorial, setShowTutorial] = useState(false);
   const [isSigningUp, setIsSigningUp] = useState(false);
+  const [userCreationInProgress, setUserCreationInProgress] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   
@@ -251,6 +253,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signUp = async (email: string, password: string, userData: { first_name: string; last_name: string; gymName?: string }) => {
     try {
       setIsSigningUp(true);
+      setUserCreationInProgress(true);
       console.log('Starting signup process');
       
       // Generate gym_id if gymName is provided
@@ -349,6 +352,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       };
     } finally {
       setIsSigningUp(false);
+      // Keep userCreationInProgress true for a bit longer to prevent MessageContext errors
+      setTimeout(() => {
+        setUserCreationInProgress(false);
+      }, 5000);
     }
   };
 
@@ -449,6 +456,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     gymData,
     loading,
     showTutorial,
+    userCreationInProgress,
     setShowTutorial,
     signIn,
     signUp,
