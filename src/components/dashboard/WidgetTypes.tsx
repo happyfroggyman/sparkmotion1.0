@@ -36,47 +36,56 @@ const StaffInvitationCodeWidget = () => {
 
   React.useEffect(() => {
     const fetchGym = async () => {
-      if (!profile?.id) return;
+      if (!profile?.gym_id) return;
       
       try {
-        // Get user's gym_id from users table
-        const { data: userData, error: userError } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
-
-        if (userError || !userData?.gym_id) {
-          console.error('Error fetching user gym:', userError);
+        // Use gym_id directly from profile
+        const gymId = profile.gym_id;
+        
+        // Check cache first
+        const { getCache, setCache, withTimeout } = await import('@/utils/queryHelpers');
+        const cached = getCache(`staff_invitation_${gymId}`);
+        if (cached) {
+          setGym(cached);
           setLoading(false);
           return;
         }
 
-        // Fetch gym data including staff_invitation_code
-        const { data: gymData, error: gymError } = await supabase
+        // Fetch gym data including staff_invitation_code with timeout
+        const query = supabase
           .from('gyms')
           .select('id, signup_code, name')
-          .eq('id', userData.gym_id)
+          .eq('id', gymId)
           .single();
+
+        const { data: gymData, error: gymError } = await withTimeout(query, 3000);
 
         if (gymError) {
           console.error('Error fetching gym:', gymError);
         } else {
-          setGym({
+          const gymInfo = {
             id: gymData.id,
             staff_invitation_code: gymData.signup_code,
             name: gymData.name
-          });
+          };
+          setGym(gymInfo);
+          setCache(`staff_invitation_${gymId}`, gymInfo);
         }
       } catch (error) {
         console.error('Error in fetchGym:', error);
+        // Try cached data as fallback
+        const { getCache } = await import('@/utils/queryHelpers');
+        const cached = getCache(`staff_invitation_${profile.gym_id}`);
+        if (cached) {
+          setGym(cached);
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchGym();
-  }, [profile?.id]);
+  }, [profile?.gym_id]);
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -255,6 +264,8 @@ const ClassesThisWeekWidget = () => {
     enabled: !!gymId,
     retry: 1,
     staleTime: 1000 * 60 * 60, // Cache for 1 hour
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   });
 
   React.useEffect(() => {
@@ -309,48 +320,14 @@ const MonthlyRevenueWidget = () => {
     queryFn: async () => {
       if (!gymId) throw new Error('No gym ID available');
       
-      const now = new Date();
-      const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-
-      // Current month revenue
-      const { data: currentData, error: currentError } = await supabase
-        .from('payments')
-        .select('amount')
-        .eq('gym_id', gymId)
-        .gte('created_at', currentMonthStart.toISOString())
-        .eq('paid', true);
-      
-      if (currentError) throw currentError;
-      
-      const currentRevenue = currentData.reduce((sum: number, payment: any) => sum + (payment.amount || 0), 0);
-
-      // Previous month revenue
-      const { data: lastData, error: lastError } = await supabase
-        .from('payments')
-        .select('amount')
-        .eq('gym_id', gymId)
-        .gte('created_at', lastMonthStart.toISOString())
-        .lte('created_at', lastMonthEnd.toISOString())
-        .eq('paid', true);
-      
-      if (lastError) throw lastError;
-      
-      const lastRevenue = lastData.reduce((sum: number, payment: any) => sum + (payment.amount || 0), 0);
-
-      // Calculate trend
-      const trendValue = lastRevenue > 0 ? ((currentRevenue - lastRevenue) / lastRevenue * 100).toFixed(1) : '0';
-      const isPositive = parseFloat(trendValue) >= 0;
-
-      return {
-        value: currentRevenue / 100, // Convert from cents to dollars
-        trend: { value: `${isPositive ? '+' : ''}${trendValue}%`, isPositive },
-      };
+      const { getMonthlyRevenueWithTrend } = await import('@/utils/revenueUtils');
+      return getMonthlyRevenueWithTrend(supabase, gymId);
     },
     enabled: !!gymId,
     retry: 1,
     staleTime: 1000 * 60 * 60, // Cache for 1 hour
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   });
 
   React.useEffect(() => {
@@ -411,6 +388,8 @@ const NewEnrollmentsWidget = () => {
     enabled: !!gymId,
     retry: 1,
     staleTime: 1000 * 60 * 60, // Cache for 1 hour
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   });
 
   if (error) {
@@ -448,26 +427,37 @@ const ClassDistributionWidget = () => {
 
   React.useEffect(() => {
     const fetchClassDistribution = async () => {
-      if (!profile?.id) return;
+      if (!profile?.gym_id) return;
       
       try {
-        // Get user's gym_id
-        const { data: userData } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
+        const gymId = profile.gym_id;
+        
+        // Import cache utilities
+        const { getCache, setCache, withTimeout } = await import('@/utils/queryHelpers');
+        
+        // Check cache first
+        const cached = getCache(`class_distribution_${gymId}`);
+        if (cached) {
+          setData(cached);
+          setLoading(false);
+          return;
+        }
 
-        if (!userData?.gym_id) return;
-
-        // Fetch class distribution data
-        const { data: classData, error } = await supabase
+        // Fetch class distribution data with timeout
+        const query = supabase
           .from('classes')
           .select('name')
-          .eq('gym_id', userData.gym_id);
+          .eq('gym_id', gymId);
+
+        const { data: classData, error } = await withTimeout(query, 3000);
 
         if (error) {
           console.error('Error fetching class distribution:', error);
+          // Try to use cached data as fallback
+          const fallback = getCache(`class_distribution_${gymId}`);
+          if (fallback) {
+            setData(fallback);
+          }
         } else if (classData) {
           // Count occurrences of each class name
           const distribution = classData.reduce((acc, cls) => {
@@ -481,16 +471,23 @@ const ClassDistributionWidget = () => {
           }));
 
           setData(chartData);
+          setCache(`class_distribution_${gymId}`, chartData);
         }
       } catch (error) {
         console.error('Error in fetchClassDistribution:', error);
+        // Try cached data as final fallback
+        const { getCache } = await import('@/utils/queryHelpers');
+        const cached = getCache(`class_distribution_${profile.gym_id}`);
+        if (cached) {
+          setData(cached);
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchClassDistribution();
-  }, [profile?.id]);
+  }, [profile?.gym_id]);
 
   const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8'];
 
@@ -502,6 +499,8 @@ const ClassDistributionWidget = () => {
       <CardContent>
         {loading ? (
           <p>Loading...</p>
+        ) : data.length === 0 ? (
+          <p className="text-muted-foreground">No data available yet</p>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <PieChart>
@@ -536,27 +535,39 @@ const TopClassesWidget = () => {
 
   React.useEffect(() => {
     const fetchTopClasses = async () => {
-      if (!profile?.id) return;
+      if (!profile?.gym_id) return;
       
       try {
-        // Get user's gym_id
-        const { data: userData } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
+        const gymId = profile.gym_id;
+        
+        // Import cache utilities
+        const { getCache, setCache, withTimeout } = await import('@/utils/queryHelpers');
+        
+        // Check cache first
+        const cached = getCache(`top_classes_${gymId}`);
+        if (cached) {
+          setData(cached);
+          setLoading(false);
+          return;
+        }
 
-        if (!userData?.gym_id) return;
-
-        // First, get enrollment counts by class
-        const { data: enrollmentCounts, error: enrollmentError } = await supabase
+        // First, get enrollment counts by class with timeout
+        const enrollmentQuery = supabase
           .from('enrollments')
           .select('class_id')
-          .eq('gym_id', userData.gym_id);
+          .eq('gym_id', gymId);
+
+        const { data: enrollmentCounts, error: enrollmentError } = await withTimeout(enrollmentQuery, 3000);
 
         if (enrollmentError) {
           console.error('Error fetching enrollments:', enrollmentError);
-          setData([]);
+          // Try cached fallback
+          const fallback = getCache(`top_classes_${gymId}`);
+          if (fallback) {
+            setData(fallback);
+          } else {
+            setData([]);
+          }
           return;
         }
 
@@ -570,20 +581,30 @@ const TopClassesWidget = () => {
         const classIds = Object.keys(classEnrollmentMap);
 
         if (classIds.length === 0) {
-          setData([]);
+          const emptyData = [];
+          setData(emptyData);
+          setCache(`top_classes_${gymId}`, emptyData);
           return;
         }
 
-        // Fetch class details for those classes
-        const { data: classData, error: classError } = await supabase
+        // Fetch class details for those classes with timeout
+        const classQuery = supabase
           .from('classes')
           .select('id, name')
           .in('id', classIds)
-          .eq('gym_id', userData.gym_id);
+          .eq('gym_id', gymId);
+
+        const { data: classData, error: classError } = await withTimeout(classQuery, 3000);
 
         if (classError) {
           console.error('Error fetching classes:', classError);
-          setData([]);
+          // Try cached fallback
+          const fallback = getCache(`top_classes_${gymId}`);
+          if (fallback) {
+            setData(fallback);
+          } else {
+            setData([]);
+          }
           return;
         }
 
@@ -597,16 +618,24 @@ const TopClassesWidget = () => {
           .slice(0, 5); // Top 5 classes
 
         setData(chartData);
+        setCache(`top_classes_${gymId}`, chartData);
       } catch (error) {
         console.error('Error in fetchTopClasses:', error);
-        setData([]);
+        // Try cached data as final fallback
+        const { getCache } = await import('@/utils/queryHelpers');
+        const cached = getCache(`top_classes_${profile.gym_id}`);
+        if (cached) {
+          setData(cached);
+        } else {
+          setData([]);
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchTopClasses();
-  }, [profile?.id]);
+  }, [profile?.gym_id]);
 
   return (
     <Card>
@@ -616,6 +645,8 @@ const TopClassesWidget = () => {
       <CardContent>
         {loading ? (
           <p>Loading...</p>
+        ) : data.length === 0 ? (
+          <p className="text-muted-foreground">No data available yet</p>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={data}>
@@ -669,6 +700,8 @@ const EnrollmentTrendsWidget = () => {
       <CardContent>
         {loading ? (
           <p>Loading...</p>
+        ) : !data || data.length === 0 ? (
+          <p className="text-muted-foreground">No enrollment data available yet</p>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={data}>
@@ -676,7 +709,8 @@ const EnrollmentTrendsWidget = () => {
               <XAxis dataKey="month" />
               <YAxis />
               <Tooltip />
-              <Line type="monotone" dataKey="enrollments" stroke="#8884d8" strokeWidth={2} />
+              <Line type="monotone" dataKey="newStudents" stroke="#8884d8" strokeWidth={2} />
+              <Line type="monotone" dataKey="renewals" stroke="#82ca9d" strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
         )}

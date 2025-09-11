@@ -1,51 +1,88 @@
 import { supabase } from '@/integrations/supabase/client';
+import { withTimeout, getCache, setCache } from './queryHelpers';
 
 export const getNewEnrollmentsWithTrend = async (gymId: string) => {
-  const now = new Date();
-  const thirtyDaysAgo = new Date(now);
-  thirtyDaysAgo.setDate(now.getDate() - 30);
-  const sixtyDaysAgo = new Date(now);
-  sixtyDaysAgo.setDate(now.getDate() - 60);
+  try {
+    // Check cache first
+    const cached = getCache(`new_enrollments_${gymId}`);
+    if (cached) {
+      console.debug('[EnrollmentUtils] Using cached data');
+      return cached;
+    }
 
-  // Current 30 days enrollments
-  const { count: currentCount, error: currentError } = await supabase
-    .from('enrollments')
-    .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gymId)
-    .gte('created_at', thirtyDaysAgo.toISOString());
-  
-  if (currentError) throw currentError;
+    console.debug('[EnrollmentUtils] Fetching fresh data for gymId:', gymId);
+    
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+    const sixtyDaysAgo = new Date(now);
+    sixtyDaysAgo.setDate(now.getDate() - 60);
 
-  // Previous 30 days enrollments (30-60 days ago)
-  const { count: lastCount, error: lastError } = await supabase
-    .from('enrollments')
-    .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gymId)
-    .gte('created_at', sixtyDaysAgo.toISOString())
-    .lt('created_at', thirtyDaysAgo.toISOString());
-  
-  if (lastError) throw lastError;
+    // Current 30 days enrollments with timeout
+    const { count: currentCount, error: currentError } = await withTimeout(
+      supabase
+        .from('enrollments')
+        .select('*', { count: 'estimated', head: true })
+        .eq('gym_id', gymId)
+        .gte('created_at', thirtyDaysAgo.toISOString()),
+      3000
+    );
+    
+    if (currentError) throw currentError;
 
-  // Calculate trend
-  let trendValue = '0';
-  let isPositive = true;
+    // Previous 30 days enrollments with timeout  
+    const { count: lastCount, error: lastError } = await withTimeout(
+      supabase
+        .from('enrollments')
+        .select('*', { count: 'estimated', head: true })
+        .eq('gym_id', gymId)
+        .gte('created_at', sixtyDaysAgo.toISOString())
+        .lt('created_at', thirtyDaysAgo.toISOString()),
+      3000
+    );
+    
+    if (lastError) throw lastError;
 
-  if (lastCount && lastCount > 0) {
-    const difference = (currentCount || 0) - lastCount;
-    trendValue = difference.toString();
-    isPositive = difference >= 0;
-  } else if (currentCount && currentCount > 0) {
-    trendValue = currentCount.toString();
-    isPositive = true;
+    // Calculate trend
+    let trendValue = '0';
+    let isPositive = true;
+
+    if (lastCount && lastCount > 0) {
+      const difference = (currentCount || 0) - lastCount;
+      trendValue = difference.toString();
+      isPositive = difference >= 0;
+    } else if (currentCount && currentCount > 0) {
+      trendValue = currentCount.toString();
+      isPositive = true;
+    }
+
+    const result = {
+      value: currentCount || 0,
+      trend: { 
+        value: `${isPositive ? '+' : ''}${trendValue}`, 
+        isPositive 
+      },
+    };
+
+    // Cache the result
+    setCache(`new_enrollments_${gymId}`, result);
+    return result;
+  } catch (error) {
+    console.error('[EnrollmentUtils] Error:', error);
+    
+    // Try to return cached data as fallback
+    const cached = getCache(`new_enrollments_${gymId}`);
+    if (cached) {
+      console.debug('[EnrollmentUtils] Using cached data as fallback');
+      return cached;
+    }
+
+    // Final fallback
+    return {
+      value: 0,
+      trend: { value: 'Unable to load', isPositive: false },
+    };
   }
-
-  return {
-    value: currentCount || 0,
-    trend: { 
-      value: `${isPositive ? '+' : ''}${trendValue}`, 
-      isPositive 
-    },
-  };
 };
 
 // New functions for student enrollment and registration
