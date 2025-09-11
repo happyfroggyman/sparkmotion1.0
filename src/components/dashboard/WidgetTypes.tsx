@@ -450,7 +450,7 @@ const ClassDistributionWidget = () => {
           .select('name')
           .eq('gym_id', gymId);
 
-        const result = await withTimeout(query, 3000) as any;
+        const result = await withTimeout(query, 10000) as any;
         const { data: classData, error } = result;
 
         if (error) {
@@ -559,7 +559,7 @@ const TopClassesWidget = () => {
           .select('class_id')
           .eq('gym_id', gymId);
 
-        const resultEnroll = await withTimeout(enrollmentQuery, 8000) as any;
+        const resultEnroll = await withTimeout(enrollmentQuery, 12000) as any;
         const { data: enrollmentCounts, error: enrollmentError } = resultEnroll;
 
         if (enrollmentError) {
@@ -597,7 +597,7 @@ const TopClassesWidget = () => {
           .in('id', classIds)
           .eq('gym_id', gymId);
 
-        const resultClasses = await withTimeout(classQuery, 8000) as any;
+        const resultClasses = await withTimeout(classQuery, 12000) as any;
         const { data: classData, error: classError } = resultClasses;
 
         if (classError) {
@@ -673,26 +673,10 @@ const EnrollmentTrendsWidget = () => {
   const [gymId, setGymId] = React.useState<string | undefined>(undefined);
   
   React.useEffect(() => {
-    const fetchGymId = async () => {
-      if (!profile?.id) return;
-      
-      try {
-        const { data: userData } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
-
-        if (userData?.gym_id) {
-          setGymId(userData.gym_id);
-        }
-      } catch (error) {
-        console.error('Error fetching gym ID:', error);
-      }
-    };
-
-    fetchGymId();
-  }, [profile?.id]);
+    if (profile?.gym_id) {
+      setGymId(profile.gym_id);
+    }
+  }, [profile?.gym_id]);
 
   const { data, loading } = useEnrollmentTrends(gymId);
 
@@ -730,26 +714,10 @@ const ClassCapacityWidget = () => {
   const [currentDate] = React.useState(new Date());
   
   React.useEffect(() => {
-    const fetchGymId = async () => {
-      if (!profile?.id) return;
-      
-      try {
-        const { data: userData } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', profile.id)
-          .single();
-
-        if (userData?.gym_id) {
-          setGymId(userData.gym_id);
-        }
-      } catch (error) {
-        console.error('Error fetching gym ID:', error);
-      }
-    };
-
-    fetchGymId();
-  }, [profile?.id]);
+    if (profile?.gym_id) {
+      setGymId(profile.gym_id);
+    }
+  }, [profile?.gym_id]);
 
   const { capacity, loading } = useClassCapacity(gymId, currentDate);
 

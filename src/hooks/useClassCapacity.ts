@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { getCache, setCache } from '@/utils/queryHelpers';
+import { getCache, setCache, withTimeout } from '@/utils/queryHelpers';
 
 interface ClassCapacityData {
   capacity: number | null;
@@ -34,100 +34,75 @@ export function useClassCapacity(gymId: string | undefined, currentDate: Date) {
       }
 
       try {
-        // Get all classes for the gym
-        const timeoutPromise = new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error('Query timeout')), 3000)
-        );
-
-        const classesResult = await Promise.race([
+        // Fetch classes (id, max_students) for the gym with a longer timeout
+        const { data: classes, error: classesError } = await withTimeout(
           supabase
             .from('classes')
             .select('id, max_students')
             .eq('gym_id', gymId),
-          timeoutPromise
-        ]) as any;
-
-        if (classesResult?.error) throw classesResult.error;
-        const classes = classesResult?.data || [];
+          12000
+        ) as any;
+        if (classesError) throw classesError;
 
         // Define date ranges
         const currentMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
         const previousMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
         const previousMonthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), 0);
 
-        // Calculate current month capacity
-        let currentMonthTotalRate = 0;
-        let currentMonthClassCount = 0;
+        const currentMonthStartISO = currentMonthStart.toISOString();
+        const previousMonthStartISO = previousMonthStart.toISOString();
+        const previousMonthEndISO = previousMonthEnd.toISOString();
 
-        for (const classItem of classes) {
-          if (!classItem.max_students || classItem.max_students <= 0) continue;
+        // Fetch active enrollments for current month (only class_id) in one query
+        const { data: currentEnrollments, error: currErr } = await withTimeout(
+          supabase
+            .from('enrollments')
+            .select('class_id')
+            .eq('gym_id', gymId)
+            .lte('start_date', currentDate.toISOString())
+            .or(`end_date.is.null,end_date.gte.${currentMonthStartISO}`),
+          12000
+        ) as any;
+        if (currErr) throw currErr;
 
-          const enrollmentTimeoutPromise = new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error('Enrollment query timeout')), 1500)
-          );
+        // Fetch active enrollments for previous month (only class_id) in one query
+        const { data: prevEnrollments, error: prevErr } = await withTimeout(
+          supabase
+            .from('enrollments')
+            .select('class_id')
+            .eq('gym_id', gymId)
+            .lte('start_date', previousMonthEndISO)
+            .or(`end_date.is.null,end_date.gte.${previousMonthStartISO}`),
+          12000
+        ) as any;
+        if (prevErr) throw prevErr;
 
-          const enrollmentResult = await Promise.race([
-            supabase
-              .from('enrollments')
-              .select('*', { count: 'estimated', head: true })
-              .eq('class_id', classItem.id)
-              .lte('start_date', currentDate.toISOString())
-              .or(`end_date.is.null,end_date.gte.${currentMonthStart.toISOString()}`),
-            enrollmentTimeoutPromise
-          ]) as any;
+        // Helper to compute average capacity
+        const computeAverageCapacity = (enrollRows: any[]) => {
+          if (!classes || classes.length === 0) return 0;
+          const counts = new Map<string, number>();
+          for (const row of enrollRows || []) {
+            if (!row.class_id) continue;
+            counts.set(row.class_id, (counts.get(row.class_id) || 0) + 1);
+          }
 
-          if (enrollmentResult?.error) throw enrollmentResult.error;
-
-          const fillRate = (enrollmentResult?.count || 0) / classItem.max_students;
-          currentMonthTotalRate += fillRate;
-          currentMonthClassCount++;
-        }
-
-        // Calculate previous month capacity
-        let previousMonthTotalRate = 0;
-        let previousMonthClassCount = 0;
-
-        for (const classItem of classes) {
-          if (!classItem.max_students || classItem.max_students <= 0) continue;
-
-          const enrollmentTimeoutPromise = new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error('Enrollment query timeout')), 1500)
-          );
-
-          const enrollmentResult = await Promise.race([
-            supabase
-              .from('enrollments')
-              .select('*', { count: 'estimated', head: true })
-              .eq('class_id', classItem.id)
-              .lte('start_date', previousMonthEnd.toISOString())
-              .or(`end_date.is.null,end_date.gte.${previousMonthStart.toISOString()}`),
-            enrollmentTimeoutPromise
-          ]) as any;
-
-          if (enrollmentResult?.error) throw enrollmentResult.error;
-
-          const fillRate = (enrollmentResult?.count || 0) / classItem.max_students;
-          previousMonthTotalRate += fillRate;
-          previousMonthClassCount++;
-        }
-
-        // Calculate final values
-        const currentCapacity = currentMonthClassCount > 0 
-          ? (currentMonthTotalRate / currentMonthClassCount) * 100 
-          : 0;
-
-        const previousCapacity = previousMonthClassCount > 0 
-          ? (previousMonthTotalRate / previousMonthClassCount) * 100 
-          : 0;
-
-        const percentageChange = previousCapacity > 0 
-          ? currentCapacity - previousCapacity
-          : null;
-
-        const result = {
-          capacity: currentCapacity,
-          percentageChange
+          let totalRate = 0;
+          let classCount = 0;
+          for (const cls of classes) {
+            const max = cls.max_students || 0;
+            if (max <= 0) continue;
+            const filled = counts.get(cls.id) || 0;
+            totalRate += filled / max;
+            classCount++;
+          }
+          return classCount > 0 ? (totalRate / classCount) * 100 : 0;
         };
+
+        const currentCapacity = computeAverageCapacity(currentEnrollments || []);
+        const previousCapacity = computeAverageCapacity(prevEnrollments || []);
+        const percentageChange = previousCapacity > 0 ? currentCapacity - previousCapacity : null;
+
+        const result = { capacity: currentCapacity, percentageChange };
 
         setCache(cacheKey, result);
         setData({

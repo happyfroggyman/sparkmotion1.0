@@ -154,10 +154,10 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
       try {
         const classQuery = supabase
           .from('classes')
-          .select('*')
+          .select('id, name, is_recurring, day_of_week, date, start_time, end_time, instructor, class_type_id, gym_id')
           .eq('gym_id', gymId);
 
-        const result = await withTimeout(classQuery, 8000) as any;
+        const result = await withTimeout(classQuery, 15000) as any;
         const { data, error } = result;
 
         if (error) {
@@ -231,10 +231,10 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         // Fetch all events (needed for details like name, type, etc.)
         const eventsQuery = supabase
           .from('events')
-          .select('*')
+          .select('id, gym_id, name, type, date, start_time, end_time, is_recurring, day_of_week')
           .eq('gym_id', gymId);
 
-        const eventsResult = await withTimeout(eventsQuery, 8000) as any;
+        const eventsResult = await withTimeout(eventsQuery, 15000) as any;
         const { data: eventsData, error: eventsError } = eventsResult;
 
         if (eventsError) {
@@ -255,20 +255,24 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
         console.log(`Fetching event instances from ${startDateStr} to ${endDateStr}`);
         
         // Fetch event instances for the date range (current date to 6 months ahead)
-        const instancesQuery = supabase
+        const eventIds = (eventsData || []).map((e: any) => e.id);
+        let instancesQuery = supabase
           .from('event_instances')
           .select(`
-            id, 
-            event_id, 
-            date, 
-            start_time, 
-            end_time, 
+            id,
+            event_id,
+            date,
+            start_time,
+            end_time,
             created_at
           `)
           .gte('date', startDateStr)
           .lte('date', endDateStr);
+        if (eventIds.length > 0) {
+          instancesQuery = instancesQuery.in('event_id', eventIds);
+        }
 
-        const instancesResult = await withTimeout(instancesQuery, 8000) as any;
+        const instancesResult = await withTimeout(instancesQuery, 15000) as any;
         const { data: instancesData, error: instancesError } = instancesResult;
           
         if (instancesError) {

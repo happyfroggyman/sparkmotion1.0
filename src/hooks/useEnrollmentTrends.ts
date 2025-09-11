@@ -54,7 +54,7 @@ export function useEnrollmentTrends(gymId: string | undefined) {
             .eq('gym_id', gymId)
             .gte('created_at', sixMonthsAgo.toISOString())
             .order('created_at', { ascending: true }),
-          3000
+          10000
         ) as any;
         if (error) throw error;
 

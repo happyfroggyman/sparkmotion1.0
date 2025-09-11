@@ -344,7 +344,7 @@ const Dashboard = () => {
       const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
         setTimeout(() => {
           reject(new Error('Dashboard config query timeout'));
-        }, 10000); // 10 second timeout
+        }, 20000); // 20 second timeout for slow networks
       });
 
       try {
