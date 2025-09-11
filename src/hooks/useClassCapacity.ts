@@ -34,14 +34,21 @@ export function useClassCapacity(gymId: string | undefined, currentDate: Date) {
       }
 
       try {
-        // Fetch classes (id, max_students) for the gym with a longer timeout
-        const { data: classes, error: classesError } = await withTimeout(
-          supabase
-            .from('classes')
-            .select('id, max_students')
-            .eq('gym_id', gymId),
-          12000
-        ) as any;
+        // Create timeout promise
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('Class capacity query timeout')), 15000);
+        });
+
+        // Fetch classes (id, max_students) for the gym
+        const classesQuery = supabase
+          .from('classes')
+          .select('id, max_students')
+          .eq('gym_id', gymId);
+
+        const { data: classes, error: classesError } = await Promise.race([
+          classesQuery.then(result => result as any),
+          timeoutPromise
+        ]);
         if (classesError) throw classesError;
 
         // Define date ranges
@@ -54,27 +61,31 @@ export function useClassCapacity(gymId: string | undefined, currentDate: Date) {
         const previousMonthEndISO = previousMonthEnd.toISOString();
 
         // Fetch active enrollments for current month (only class_id) in one query
-        const { data: currentEnrollments, error: currErr } = await withTimeout(
-          supabase
-            .from('enrollments')
-            .select('class_id')
-            .eq('gym_id', gymId)
-            .lte('start_date', currentDate.toISOString())
-            .or(`end_date.is.null,end_date.gte.${currentMonthStartISO}`),
-          12000
-        ) as any;
+        const currentEnrollmentsQuery = supabase
+          .from('enrollments')
+          .select('class_id')
+          .eq('gym_id', gymId)
+          .lte('start_date', currentDate.toISOString())
+          .or(`end_date.is.null,end_date.gte.${currentMonthStartISO}`);
+
+        const { data: currentEnrollments, error: currErr } = await Promise.race([
+          currentEnrollmentsQuery.then(result => result as any),
+          timeoutPromise
+        ]);
         if (currErr) throw currErr;
 
         // Fetch active enrollments for previous month (only class_id) in one query
-        const { data: prevEnrollments, error: prevErr } = await withTimeout(
-          supabase
-            .from('enrollments')
-            .select('class_id')
-            .eq('gym_id', gymId)
-            .lte('start_date', previousMonthEndISO)
-            .or(`end_date.is.null,end_date.gte.${previousMonthStartISO}`),
-          12000
-        ) as any;
+        const prevEnrollmentsQuery = supabase
+          .from('enrollments')
+          .select('class_id')
+          .eq('gym_id', gymId)
+          .lte('start_date', previousMonthEndISO)
+          .or(`end_date.is.null,end_date.gte.${previousMonthStartISO}`);
+
+        const { data: prevEnrollments, error: prevErr } = await Promise.race([
+          prevEnrollmentsQuery.then(result => result as any),
+          timeoutPromise
+        ]);
         if (prevErr) throw prevErr;
 
         // Helper to compute average capacity

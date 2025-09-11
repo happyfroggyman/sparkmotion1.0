@@ -157,8 +157,13 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
           .select('id, name, is_recurring, day_of_week, date, start_time, end_time, instructor, class_type_id, gym_id')
           .eq('gym_id', gymId);
 
-        const result = await withTimeout(classQuery, 15000) as any;
-        const { data, error } = result;
+        // Race the query against a 20-second timeout
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('Classes query timeout')), 20000);
+        });
+
+        const queryPromise = classQuery.then(result => result as any);
+        const { data, error } = await Promise.race([queryPromise, timeoutPromise]);
 
         if (error) {
           throw error;
@@ -207,11 +212,10 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
     fetchClasses();
   }, [gymId, onUpdateInstructors, toast]);
 
-  // Fetch events from Supabase
+  // Fetch events from Supabase with robust timeout handling
   useEffect(() => {
     const fetchEvents = async () => {
       if (!gymId || !showEvents) {
-        // Skip fetching events if showEvents is false
         console.log('Skipping events fetch:', showEvents ? 'gymId not available' : 'showEvents is false');
         setEvents([]);
         setEventInstances([]);
@@ -228,35 +232,16 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
           return;
         }
 
-        // Fetch all events (needed for details like name, type, etc.)
-        const eventsQuery = supabase
-          .from('events')
-          .select('id, gym_id, name, type, date, start_time, end_time, is_recurring, day_of_week')
-          .eq('gym_id', gymId);
-
-        const eventsResult = await withTimeout(eventsQuery, 15000) as any;
-        const { data: eventsData, error: eventsError } = eventsResult;
-
-        if (eventsError) {
-          throw eventsError;
-        }
-
-        setEvents(eventsData as Event[] || []);
-        console.log('Fetched events for calendar:', eventsData?.length || 0);
-
         // Get current date and date 6 months from now
         const now = moment().startOf('day');
         const sixMonthsLater = moment().add(6, 'months').endOf('day');
-        
-        // Format dates for Supabase query
         const startDateStr = now.format('YYYY-MM-DD');
         const endDateStr = sixMonthsLater.format('YYYY-MM-DD');
         
-        console.log(`Fetching event instances from ${startDateStr} to ${endDateStr}`);
-        
-        // Fetch event instances for the date range (current date to 6 months ahead)
-        const eventIds = (eventsData || []).map((e: any) => e.id);
-        let instancesQuery = supabase
+        console.log(`Fetching events and instances from ${startDateStr} to ${endDateStr}`);
+
+        // Single joined query to fetch events with their instances - robust timeout
+        const joinedQuery = supabase
           .from('event_instances')
           .select(`
             id,
@@ -264,50 +249,72 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
             date,
             start_time,
             end_time,
-            created_at
+            created_at,
+            events:event_id (
+              id,
+              gym_id,
+              name,
+              type,
+              date,
+              start_time,
+              end_time,
+              is_recurring,
+              day_of_week
+            )
           `)
           .gte('date', startDateStr)
-          .lte('date', endDateStr);
-        if (eventIds.length > 0) {
-          instancesQuery = instancesQuery.in('event_id', eventIds);
-        }
+          .lte('date', endDateStr)
+          .eq('events.gym_id', gymId);
 
-        const instancesResult = await withTimeout(instancesQuery, 15000) as any;
-        const { data: instancesData, error: instancesError } = instancesResult;
-          
-        if (instancesError) {
+        // Race the query against a 20-second timeout
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('Events query timeout')), 20000);
+        });
+
+        const queryPromise = joinedQuery.then(result => result as any);
+        const { data: joinedData, error: joinedError } = await Promise.race([queryPromise, timeoutPromise]);
+
+        if (joinedError) {
           // Handle the case where the table doesn't exist yet
-          if (instancesError.code === '42P01') {
+          if (joinedError.code === '42P01') {
             console.error('event_instances table does not exist yet');
             toast({
               title: "Database Setup",
               description: "The event_instances table is being set up. Please try again later.",
               variant: "destructive",
             });
-            setEventInstances([]);
+            setEventInstances([]);  
+            setEvents([]);
             return;
           }
-          throw instancesError;
+          throw joinedError;
         }
         
-        console.log(`Fetched ${instancesData?.length || 0} event instances`);
+        console.log(`Fetched ${joinedData?.length || 0} event instances with event details`);
         
-        // Merge event details with instances
-        const instancesWithEventDetails = (instancesData || []).map(instance => {
-          const parentEvent = eventsData?.find(event => event.id === instance.event_id);
+        // Extract unique events and instances with event details
+        const eventsMap = new Map();
+        const instancesWithEventDetails = (joinedData || []).map(instance => {
+          if (instance.events) {
+            eventsMap.set(instance.events.id, instance.events);
+          }
           return {
             ...instance,
-            event: parentEvent
+            event: instance.events
           };
         });
         
+        const uniqueEvents = Array.from(eventsMap.values());
+        
+        setEvents(uniqueEvents);
         setEventInstances(instancesWithEventDetails);
         
         // Cache the results
         setCache(cacheKey, {
-          events: eventsData || [],
+          events: uniqueEvents,
           instances: instancesWithEventDetails
         });
+        
       } catch (error: any) {
         console.error('Error fetching events or instances:', error);
         
