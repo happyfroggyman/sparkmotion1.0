@@ -34,123 +34,56 @@ const AdminSubscribe = () => {
     
     setLoadingTrial(true);
     try {
-      const userId = user.id;
       // Get gymId from profile first, then metadata, then localStorage
       let gymId = profile?.gym_id || user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
       
-      // If still no gymId, try to fetch from users table with proper session
-      if (!gymId) {
-        console.log('No gym_id found, fetching from users table...');
-        const { data: userData, error: userError } = await supabase
-          .from('users')
-          .select('gym_id')
-          .eq('id', userId)
-          .maybeSingle();
-        
-        if (!userError && userData?.gym_id) {
-          gymId = userData.gym_id;
-          console.log('Found gym_id in users table:', gymId);
-        }
-      }
-      
-      console.log('Starting free trial for user:', { userId, gymId, sessionExists: !!session });
-
-      if (!userId) {
-        throw new Error('User ID is missing');
-      }
-
       if (!gymId) {
         throw new Error('Gym ID is missing. Please contact support or try signing up again.');
       }
 
-      // Verify session is still valid before proceeding
-      const { data: sessionCheck } = await supabase.auth.getSession();
-      if (!sessionCheck?.session) {
-        throw new Error('Your session has expired. Please log in again.');
+      console.log('Starting free trial for user:', { userId: user.id, gymId });
+
+      // Use the edge function to create trial subscription with proper auth context
+      const { data, error } = await supabase.functions.invoke('create-trial-subscription', {
+        body: { gymId },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (error) {
+        console.error('Edge function error:', error);
+        throw new Error(`Failed to create trial subscription: ${error.message}`);
       }
 
-      // Check for existing subscription first to prevent duplicates
-      const { data: existingSubscription, error: fetchError } = await supabase
-        .from('subscriptions')
-        .select('status, plan')
-        .eq('user_id', userId)
-        .eq('gym_id', gymId)
-        .maybeSingle();
-
-      if (fetchError && fetchError.code !== 'PGRST116') {
-        console.error('Error checking existing subscription:', fetchError);
-        throw new Error(`Failed to check existing subscription: ${fetchError.message}`);
+      if (data?.error) {
+        throw new Error(data.error);
       }
 
-      if (existingSubscription) {
-        console.log('Existing subscription found:', existingSubscription);
+      if (data?.existing) {
+        console.log('Existing subscription found:', data.subscription);
         toast({
           title: 'Subscription Already Exists',
-          description: `You already have a ${existingSubscription.status} subscription (${existingSubscription.plan}). Please contact support if you need assistance.`,
+          description: `You already have a ${data.subscription.status} subscription.`,
           variant: 'default',
         });
-        
-        // If they already have a valid subscription, redirect to dashboard
-        if (existingSubscription.status === 'active' || existingSubscription.status === 'trialing') {
-          navigate('/dashboard');
-        }
+        navigate('/dashboard');
         return;
       }
 
-      // Create trial subscription directly in Supabase
-      const trialEndDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-      
-      const subscriptionData = {
-        user_id: userId,
-        gym_id: gymId,
-        stripe_subscription_id: null, // This is now allowed due to schema update
-        status: 'trialing',
-        plan: 'trial',
-        trial_end: trialEndDate,
-      };
-
-      console.log('Inserting trial subscription:', subscriptionData);
-      console.log('Current session user ID:', session?.user?.id);
-      console.log('Auth context user ID:', user.id);
-
-      // Double-check authentication before insert
-      const { data: authUser } = await supabase.auth.getUser();
-      if (!authUser.user || authUser.user.id !== userId) {
-        throw new Error('Authentication mismatch. Please log out and log in again.');
-      }
-
-      const { data: insertData, error: insertError } = await supabase
-        .from('subscriptions')
-        .insert(subscriptionData)
-        .select();
-
-      if (insertError) {
-        console.error('Error inserting trial subscription:', insertError);
-        console.error('Insert error details:', {
-          code: insertError.code,
-          message: insertError.message,
-          details: insertError.details,
-          hint: insertError.hint
+      if (data?.success && data?.subscription) {
+        console.log('Trial subscription created successfully:', data.subscription);
+        
+        toast({
+          title: 'Trial Started!',
+          description: 'Your 14-day free trial has been activated.',
         });
-        
-        if (insertError.code === '42501') {
-          throw new Error('Permission denied. Please log out and log in again, then try starting your trial.');
-        }
-        
-        throw new Error(`Failed to create trial subscription: ${insertError.message}`);
+
+        // Redirect to dashboard after trial activation
+        navigate('/dashboard');
+      } else {
+        throw new Error('Unexpected response from server');
       }
-
-      console.log('Trial subscription created successfully:', insertData);
-
-      console.log('Free trial activated successfully for user:', userId);
-      
-      toast({
-        title: 'Trial Started!',
-        description: 'Your 14-day free trial has been activated.',
-      });
-
-      // Redirect to dashboard after trial activation
-      navigate('/dashboard');
     } catch (error: any) {
       console.error('Error creating trial subscription:', error);
       toast({

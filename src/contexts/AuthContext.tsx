@@ -302,6 +302,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (error) throw error;
 
+      // Ensure user record is created in public.users table
+      if (data.user && data.user.id) {
+        console.log('Creating user record in public.users table...');
+        try {
+          const { error: userInsertError } = await supabase
+            .from('users')
+            .insert({
+              id: data.user.id,
+              email: email,
+              first_name: userData.first_name,
+              last_name: userData.last_name,
+              role: 'admin',
+              gym_id: gymId,
+            });
+          
+          if (userInsertError) {
+            console.error('Error creating user record:', userInsertError);
+            // Don't throw error here as auth user was created successfully
+          } else {
+            console.log('User record created successfully in public.users');
+          }
+        } catch (userError) {
+          console.error('Failed to create user record:', userError);
+        }
+      }
+
+      if (error) throw error;
+
       toast({
         title: 'Account created successfully',
         description: 'Please check your email to verify your account.',

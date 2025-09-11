@@ -82,3 +82,6 @@ verify_jwt = false
 
 [functions.create_staff_user]
 verify_jwt = false
+
+[functions.create-trial-subscription]
+verify_jwt = true

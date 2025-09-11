@@ -75,7 +75,7 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         .maybeSingle(); // Use maybeSingle instead of single to handle no results gracefully
 
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Subscription check timed out')), 10000)
+        setTimeout(() => reject(new Error('Subscription check timed out')), 5000)
       );
 
       const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);

@@ -468,6 +468,74 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .eq('id', user.id)
         .maybeSingle();
 
+      // If user doesn't exist in public.users, try to create from auth metadata
+      if (currentUserError?.code === 'PGRST116' || !currentUserData) {
+        console.log('User not found in public.users, attempting to create from metadata...');
+        if (user.user_metadata?.gym_id) {
+          try {
+            const { error: createError } = await supabase
+              .from('users')
+              .insert({
+                id: user.id,
+                email: user.email,
+                first_name: user.user_metadata.first_name || '',
+                last_name: user.user_metadata.last_name || '',
+                role: user.user_metadata.role || 'parent',
+                gym_id: user.user_metadata.gym_id,
+              });
+            
+            if (!createError) {
+              console.log('User record created successfully from metadata');
+              // Retry fetching user data
+              const { data: retryUserData } = await supabase
+                .from('users')
+                .select('gym_id, role, first_name, last_name')
+                .eq('id', user.id)
+                .maybeSingle();
+              
+              if (retryUserData) {
+                // Refetch users with the retrieved gym_id
+                const { data: gymUsers, error: gymUsersError } = await supabase
+                  .from('users')
+                  .select('id, first_name, last_name, role, email, avatar_url')
+                  .eq('gym_id', retryUserData.gym_id);
+
+                if (!gymUsersError && gymUsers) {
+                  const categorizedUsers = gymUsers.reduce(
+                    (acc, user) => {
+                      const fullUser = {
+                        ...user,
+                        name: `${user.first_name} ${user.last_name}`,
+                        avatar_url: user.avatar_url && !user.avatar_url.startsWith('http')
+                          ? supabase.storage.from('avatars').getPublicUrl(user.avatar_url).data.publicUrl
+                          : user.avatar_url
+                      };
+
+                      if (user.role === 'staff') acc.Staff.push(fullUser);
+                      else if (user.role === 'parent') acc.Parent.push(fullUser);
+                      else if (user.role === 'admin') acc.Admin.push(fullUser);
+
+                      return acc;
+                    },
+                    { Staff: [] as User[], Parent: [] as User[], Admin: [] as User[] }
+                  );
+
+                  setAvailableUsers(categorizedUsers);
+                }
+                return;
+              }
+            }
+          } catch (createUserError) {
+            console.error('Failed to create user from metadata:', createUserError);
+          }
+        }
+        
+        console.error('ERROR: No gym_id found in user data:', currentUserData);
+        setAvailableUsers({ Staff: [], Parent: [], Admin: [] });
+        setErrorUsers('User account setup incomplete. Please contact support.');
+        return;
+      }
+
       console.log('DEBUG: Current user query result:', { currentUserData, currentUserError });
       console.log('DEBUG: Current user gym_id type and value:', typeof currentUserData?.gym_id, currentUserData?.gym_id);
 
