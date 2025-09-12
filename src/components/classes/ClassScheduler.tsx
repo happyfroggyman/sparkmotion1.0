@@ -638,7 +638,7 @@ export function ClassScheduler() {
       </Card>
 
       <Dialog open={addClassDialogOpen} onOpenChange={setAddClassDialogOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>{isEditing ? 'Edit Class' : 'Add New Class'}</DialogTitle>
             <DialogDescription>
