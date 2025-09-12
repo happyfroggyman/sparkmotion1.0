@@ -160,8 +160,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         if (userError) {
           console.log('Database profile fetch error:', userError);
-          // Keep the metadata-based profile
-          return;
+          // Keep the metadata-based profile; we'll finalize loading below
         }
 
         if (userData) {
@@ -193,14 +192,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
         
         lastFetchedUserIdRef.current = currentUser.id;
+        if (!signal?.aborted && mountedRef.current) {
+          console.log('fetchUserProfile complete; marking loading=false');
+          setLoading(false);
+        }
       } catch (error) {
         if (signal?.aborted) return;
         console.error('Error enhancing profile from database:', error);
-        // Keep the metadata-based profile
+        // Keep the metadata-based profile; finalize loading
+        if (mountedRef.current) {
+          setLoading(false);
+        }
       }
     } catch (error) {
       if (signal?.aborted) return;
       console.error('Error in fetchUserProfile:', error);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   };
 

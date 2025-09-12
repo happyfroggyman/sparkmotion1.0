@@ -282,9 +282,9 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     return <Outlet />;
   }
 
-  // While checking authentication state, show loading spinner
-  if (loading || !sessionChecked) {
-    console.log('ProtectedRoute: Authentication state is loading, showing spinner...');
+  // While checking authentication state or waiting for profile/gym, show loading spinner
+  if (loading || !sessionChecked || (user && !profile) || (user && (!allowedRoles?.includes('parent')) && !profile?.gym_id)) {
+    console.log('ProtectedRoute: Loading (auth/session/profile/gym), showing spinner...', { loading, sessionChecked, hasUser: !!user, hasProfile: !!profile, hasGymId: !!profile?.gym_id });
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
