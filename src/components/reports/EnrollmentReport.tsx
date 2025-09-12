@@ -14,7 +14,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { FileChartLine, PieChart as PieChartIcon } from "lucide-react";
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from '@/lib/utils';
 import { MetricsCard } from "./enrollment/MetricsCard";
@@ -160,12 +160,14 @@ export function EnrollmentReport() {
         return;
       }
 
-      // Use current date: September 11, 2025
-      const currentDate = new Date('2025-09-11');
-      const startDate = new Date('2025-01-01'); // Start from beginning of year
-      const endDate = new Date('2025-09-11');
+      // Use current date dynamically (UTC date-only to avoid TZ issues)
+      const now = new Date();
+      const todayStr = now.toISOString().slice(0, 10); // YYYY-MM-DD
+      const currentDate = new Date(`${todayStr}T00:00:00.000Z`);
+      const startDate = new Date(`${now.getFullYear()}-01-01T00:00:00.000Z`);
+      const endDate = new Date(`${todayStr}T00:00:00.000Z`);
       
-      console.log(`Current date for calculations: ${currentDate.toISOString()}`);
+      console.log(`Current date for calculations: ${currentDate.toISOString()} (todayStr=${todayStr})`);
       console.log(`Gym ID: ${profile.gym_id}`);
 
       const currentMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
@@ -258,13 +260,11 @@ export function EnrollmentReport() {
 
       // Calculate TOTAL ACTIVE STUDENTS (students with active enrollments as of today)
       const activeStudentIds = new Set<string>();
-      enrollments.forEach(enrollment => {
-        const startDate = new Date(enrollment.start_date);
-        const endDate = enrollment.end_date ? new Date(enrollment.end_date) : null;
-        const isActive = startDate <= currentDate && (endDate === null || endDate >= currentDate);
-        
-        console.log(`Enrollment check - Student: ${enrollment.student_id}, Start: ${startDate.toISOString()}, End: ${endDate?.toISOString() || 'null'}, Active: ${isActive}`);
-        
+      enrollments.forEach((enrollment) => {
+        const startStr = enrollment.start_date; // 'YYYY-MM-DD'
+        const endStr = enrollment.end_date; // 'YYYY-MM-DD' or null
+        const isActive = startStr <= todayStr && (endStr === null || endStr >= todayStr);
+        console.log(`Enrollment check - Student: ${enrollment.student_id}, Start: ${startStr}, End: ${endStr ?? 'null'}, Today: ${todayStr}, Active: ${isActive}`);
         if (isActive) {
           activeStudentIds.add(enrollment.student_id);
         }
