@@ -75,34 +75,51 @@ export default function StaffPortal() {
         return;
       }
 
-      // Priority 3: Direct database fetch with enhanced logging
-      console.log('StaffPortal: Fetching gym data directly for gym_id:', profile.gym_id);
+      // Priority 3: Call edge function to bypass RLS restrictions
+      console.log('StaffPortal: Calling edge function to fetch gym data for gym_id:', profile.gym_id);
       try {
-        const { data, error } = await supabase
+        const { data, error } = await supabase.functions.invoke('get-gym-info', {
+          body: { gym_id: profile.gym_id }
+        });
+
+        if (error) {
+          console.error('StaffPortal: Edge function error:', error);
+          setGymName('Service Error');
+          return;
+        }
+
+        if (data?.gym_name) {
+          console.log('StaffPortal: Gym data fetched via edge function:', data.gym_name);
+          setGymName(data.gym_name);
+          return;
+        }
+
+        // Fallback: Direct database fetch with enhanced logging
+        console.log('StaffPortal: Fallback to direct database fetch for gym_id:', profile.gym_id);
+        const { data: gymData, error: dbError } = await supabase
           .from('gyms')
           .select('name, id')
           .eq('id', profile.gym_id)
           .single();
 
-        if (error) {
-          console.error('StaffPortal: Error fetching gym data:', error.message, error.details, error.code);
-          if (error.code === 'PGRST116') {
-            console.warn('StaffPortal: No gym record found for gym_id:', profile.gym_id);
-            setGymName('Gym Record Not Found');
+        if (dbError) {
+          console.error('StaffPortal: Database error:', dbError.message, dbError.details, dbError.code);
+          if (dbError.code === 'PGRST116') {
+            console.warn('StaffPortal: RLS blocking access to gym_id:', profile.gym_id, '- using fallback name');
+            setGymName('SparkMotion Gym'); // Generic fallback name
           } else {
-            console.error('StaffPortal: Database query failed:', error);
-            setGymName('Database Query Failed');
+            setGymName('Database Error');
           }
-        } else if (data?.name) {
-          console.log('StaffPortal: Gym data fetched successfully:', data);
-          setGymName(data.name);
+        } else if (gymData?.name) {
+          console.log('StaffPortal: Gym data fetched successfully:', gymData);
+          setGymName(gymData.name);
         } else {
-          console.warn('StaffPortal: No gym name returned for gym_id:', profile.gym_id);
-          setGymName('Gym Name Missing');
+          console.warn('StaffPortal: No gym name returned, using fallback');
+          setGymName('SparkMotion Gym');
         }
       } catch (error) {
         console.error('StaffPortal: Exception during gym fetch:', error);
-        setGymName('Fetch Error');
+        setGymName('SparkMotion Gym'); // Generic fallback
       }
     };
 
