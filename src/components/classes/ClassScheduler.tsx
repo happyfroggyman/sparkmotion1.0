@@ -31,7 +31,8 @@ export function ClassScheduler() {
   const [newInstructorForm, setNewInstructorForm] = useState({
     first_name: '',
     last_name: '',
-    email: ''
+    email: '',
+    password: ''
   });
   const [classForm, setClassForm] = useState({
     gym_id: '',
@@ -220,35 +221,43 @@ export function ClassScheduler() {
 
   // Mutation for adding new instructor (staff user)
   const addInstructorMutation = useMutation({
-    mutationFn: async (instructorData: { first_name: string; last_name: string; email: string }) => {
+    mutationFn: async (instructorData: { first_name: string; last_name: string; email: string; password: string }) => {
       if (!profile?.gym_id) throw new Error('No gym ID found');
 
-      const { data, error } = await supabase
-        .from('users')
-        .insert({
+      const { data, error } = await supabase.functions.invoke('create_staff_user', {
+        body: {
           first_name: instructorData.first_name,
           last_name: instructorData.last_name,
           email: instructorData.email,
-          role: 'staff' as const,
-          gym_id: profile.gym_id,
-          id: crypto.randomUUID()
-        })
-        .select()
-        .single();
+          password: instructorData.password,
+          gym_id: profile.gym_id
+        }
+      });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Edge function error:', error);
+        throw error;
+      }
+
+      if (data?.error) {
+        console.error('Staff creation error:', data.error);
+        throw new Error(data.error);
+      }
+
       return data;
     },
-    onSuccess: (newInstructor) => {
+    onSuccess: (data) => {
       toast({
         title: 'Success',
         description: 'Instructor created successfully',
       });
-      setNewInstructorForm({ first_name: '', last_name: '', email: '' });
+      setNewInstructorForm({ first_name: '', last_name: '', email: '', password: '' });
       setNewInstructorDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: ['staff-users'] });
       // Auto-select the newly created instructor
-      setClassForm(prev => ({ ...prev, instructor: newInstructor.id }));
+      if (data?.user?.id) {
+        setClassForm(prev => ({ ...prev, instructor: data.user.id }));
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -479,15 +488,33 @@ export function ClassScheduler() {
   // Handle creating new instructor
   const handleCreateNewInstructor = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newInstructorForm.first_name.trim() || !newInstructorForm.last_name.trim() || !newInstructorForm.email.trim()) {
+    if (!newInstructorForm.first_name.trim() || !newInstructorForm.last_name.trim() || !newInstructorForm.email.trim() || !newInstructorForm.password.trim()) {
       toast({
         title: 'Error',
-        description: 'Please fill in all required fields',
+        description: 'All fields are required',
         variant: 'destructive',
       });
       return;
     }
+
+    if (newInstructorForm.password.length < 6) {
+      toast({
+        title: 'Error',
+        description: 'Password must be at least 6 characters',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     addInstructorMutation.mutate(newInstructorForm);
+  };
+
+  // Handle input changes for new instructor form
+  const handleInstructorInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setNewInstructorForm(prev => ({
+      ...prev,
+      [e.target.name]: e.target.value
+    }));
   };
 
   // Handle class type selection change
@@ -846,38 +873,50 @@ export function ClassScheduler() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateNewInstructor} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="instructor_first_name">First Name *</Label>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="instructor_first_name">First Name</Label>
                 <Input
                   id="instructor_first_name"
+                  name="first_name"
                   value={newInstructorForm.first_name}
-                  onChange={(e) => setNewInstructorForm(prev => ({ ...prev, first_name: e.target.value }))}
-                  placeholder="John"
+                  onChange={handleInstructorInputChange}
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="instructor_last_name">Last Name *</Label>
+              <div>
+                <Label htmlFor="instructor_last_name">Last Name</Label>
                 <Input
                   id="instructor_last_name"
+                  name="last_name"
                   value={newInstructorForm.last_name}
-                  onChange={(e) => setNewInstructorForm(prev => ({ ...prev, last_name: e.target.value }))}
-                  placeholder="Smith"
+                  onChange={handleInstructorInputChange}
                   required
                 />
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="instructor_email">Email *</Label>
-              <Input
-                id="instructor_email"
-                type="email"
-                value={newInstructorForm.email}
-                onChange={(e) => setNewInstructorForm(prev => ({ ...prev, email: e.target.value }))}
-                placeholder="john.smith@example.com"
-                required
-              />
+              <div>
+                <Label htmlFor="instructor_email">Email</Label>
+                <Input
+                  id="instructor_email"
+                  name="email"
+                  type="email"
+                  value={newInstructorForm.email}
+                  onChange={handleInstructorInputChange}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="instructor_password">Password</Label>
+                <Input
+                  id="instructor_password"
+                  name="password"
+                  type="password"
+                  value={newInstructorForm.password}
+                  onChange={handleInstructorInputChange}
+                  minLength={6}
+                  required
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button 
@@ -885,14 +924,14 @@ export function ClassScheduler() {
                 variant="outline" 
                 onClick={() => {
                   setNewInstructorDialogOpen(false);
-                  setNewInstructorForm({ first_name: '', last_name: '', email: '' });
+                  setNewInstructorForm({ first_name: '', last_name: '', email: '', password: '' });
                 }}
               >
                 Cancel
               </Button>
               <Button 
                 type="submit"
-                disabled={addInstructorMutation.isPending || !newInstructorForm.first_name.trim() || !newInstructorForm.last_name.trim() || !newInstructorForm.email.trim()}
+                disabled={addInstructorMutation.isPending}
               >
                 {addInstructorMutation.isPending ? (
                   <>
