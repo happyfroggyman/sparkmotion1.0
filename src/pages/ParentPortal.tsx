@@ -41,7 +41,6 @@ export default function ParentPortal() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
-  const [gymName, setGymName] = useState<string>('Loading gym...');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -55,77 +54,6 @@ export default function ParentPortal() {
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
-  // Enhanced gym name fetching with metadata priority
-  useEffect(() => {
-    const fetchGymName = async () => {
-      if (!profile?.gym_id) {
-        console.warn('ParentPortal: No gym_id found in profile, using default');
-        setGymName('Gym Name Unavailable');
-        return;
-      }
-
-      // Priority 1: Use gym_name from user metadata
-      const metadataGymName = user?.user_metadata?.gym_name;
-      if (metadataGymName && metadataGymName !== 'Unknown Gym') {
-        console.log('ParentPortal: Using gym_name from metadata:', metadataGymName);
-        setGymName(metadataGymName);
-        return;
-      }
-
-      // Priority 2: Use existing gymData if available and not "Unknown Gym"
-      if (gymData?.name && gymData.name !== 'Unknown Gym') {
-        console.log('ParentPortal: Using gym_name from gymData:', gymData.name);
-        setGymName(gymData.name);
-        return;
-      }
-
-      // Priority 3: Call edge function to bypass RLS restrictions
-      console.log('ParentPortal: Calling edge function to fetch gym data for gym_id:', profile.gym_id);
-      try {
-        const { data, error } = await supabaseClient.functions.invoke('get-gym-info', {
-          body: { gym_id: profile.gym_id }
-        });
-
-        if (error) {
-          console.error('ParentPortal: Edge function error:', error);
-          setGymName('SparkMotion Gym');
-          return;
-        }
-
-        if (data?.gym_name) {
-          console.log('ParentPortal: Gym data fetched via edge function:', data.gym_name);
-          setGymName(data.gym_name);
-          return;
-        }
-
-        // Fallback: Direct database fetch with enhanced logging
-        console.log('ParentPortal: Fallback to direct database fetch for gym_id:', profile.gym_id);
-        const { data: gymData, error: dbError } = await supabaseClient
-          .from('gyms')
-          .select('name, id')
-          .eq('id', profile.gym_id)
-          .single();
-
-        if (dbError) {
-          console.error('ParentPortal: Database error:', dbError.message, dbError.details, dbError.code);
-          setGymName('SparkMotion Gym'); // Generic fallback name
-        } else if (gymData?.name) {
-          console.log('ParentPortal: Gym data fetched successfully:', gymData);
-          setGymName(gymData.name);
-        } else {
-          console.warn('ParentPortal: No gym name returned, using fallback');
-          setGymName('SparkMotion Gym');
-        }
-      } catch (error) {
-        console.error('ParentPortal: Exception during gym fetch:', error);
-        setGymName('SparkMotion Gym'); // Generic fallback
-      }
-    };
-
-    if (!authLoading && profile?.gym_id) {
-      fetchGymName();
-    }
-  }, [profile?.gym_id, user?.user_metadata?.gym_name, gymData?.name, authLoading, supabaseClient]);
 
   // Handle tab navigation from URL parameters
   useEffect(() => {
@@ -322,12 +250,9 @@ export default function ParentPortal() {
         </Helmet>
         
           <div className="space-y-6">
-           <div className="flex justify-between items-start">
+            <div className="flex justify-between items-start">
              <div className="flex flex-col">
                <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
-               <p className="text-sm text-muted-foreground">
-                 {gymName}
-               </p>
                <p className="text-muted-foreground mt-2">
                  Manage enrollments, track progress, and handle payments for your children.
                </p>
