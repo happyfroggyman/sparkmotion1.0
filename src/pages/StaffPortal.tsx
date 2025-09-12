@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { getSupabase } from '@/lib/supabaseClient';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
@@ -26,6 +27,9 @@ export default function StaffPortal() {
   const { user, profile, gymData, loading } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [gymName, setGymName] = useState<string>('Loading gym...');
+  
+  const supabase = getSupabase();
   
   // Get the active tab from URL parameters, default to "attendance"
   const activeTab = searchParams.get('tab') || 'attendance';
@@ -47,23 +51,79 @@ export default function StaffPortal() {
     return null; // Prevent flash of content while loading or redirecting
   }
   
+  // Enhanced gym name fetching with metadata priority
+  useEffect(() => {
+    const fetchGymName = async () => {
+      if (!profile?.gym_id) {
+        console.warn('StaffPortal: No gym_id found in profile, using default');
+        setGymName('Gym Name Unavailable');
+        return;
+      }
+
+      // Priority 1: Use gym_name from user metadata
+      const metadataGymName = user?.user_metadata?.gym_name;
+      if (metadataGymName && metadataGymName !== 'Unknown Gym') {
+        console.log('StaffPortal: Using gym_name from metadata:', metadataGymName);
+        setGymName(metadataGymName);
+        return;
+      }
+
+      // Priority 2: Use existing gymData if available and not "Unknown Gym"
+      if (gymData?.name && gymData.name !== 'Unknown Gym') {
+        console.log('StaffPortal: Using gym_name from gymData:', gymData.name);
+        setGymName(gymData.name);
+        return;
+      }
+
+      // Priority 3: Direct database fetch with enhanced logging
+      console.log('StaffPortal: Fetching gym data directly for gym_id:', profile.gym_id);
+      try {
+        const { data, error } = await supabase
+          .from('gyms')
+          .select('name, id')
+          .eq('id', profile.gym_id)
+          .single();
+
+        if (error) {
+          console.error('StaffPortal: Error fetching gym data:', error.message, error.details, error.code);
+          if (error.code === 'PGRST116') {
+            console.warn('StaffPortal: No gym record found for gym_id:', profile.gym_id);
+            setGymName('Gym Record Not Found');
+          } else {
+            console.error('StaffPortal: Database query failed:', error);
+            setGymName('Database Query Failed');
+          }
+        } else if (data?.name) {
+          console.log('StaffPortal: Gym data fetched successfully:', data);
+          setGymName(data.name);
+        } else {
+          console.warn('StaffPortal: No gym name returned for gym_id:', profile.gym_id);
+          setGymName('Gym Name Missing');
+        }
+      } catch (error) {
+        console.error('StaffPortal: Exception during gym fetch:', error);
+        setGymName('Fetch Error');
+      }
+    };
+
+    if (!loading && profile?.gym_id) {
+      fetchGymName();
+    }
+  }, [profile?.gym_id, user?.user_metadata?.gym_name, gymData?.name, loading, supabase]);
+
   // Debug logging
   useEffect(() => {
     console.log("StaffPortal gymData:", gymData);
     console.log("StaffPortal loading state:", loading);
     if (user && user.user_metadata) {
       console.log("User metadata gym_id:", user.user_metadata.gym_id);
+      console.log("User metadata gym_name:", user.user_metadata.gym_name);
     }
     if (profile) {
       console.log("User profile gym_id:", profile.gym_id);
     }
-  }, [gymData, loading, user, profile]);
-  
-  const getGymDisplayText = () => {
-    if (loading) return 'Loading gym...';
-    if (gymData?.name) return gymData.name;
-    return 'No gym data available';
-  };
+    console.log("Final gym name displayed:", gymName);
+  }, [gymData, loading, user, profile, gymName]);
   
   return (
     <div className="flex min-h-screen flex-col">
@@ -74,8 +134,8 @@ export default function StaffPortal() {
               <UserRound className="h-6 w-6 text-primary" />
               <h1 className="text-xl font-bold">Staff Portal</h1>
             </div>
-            <p className="text-sm text-gray-600 ml-8">
-              {getGymDisplayText()}
+            <p className="text-sm text-muted-foreground ml-8">
+              {gymName}
             </p>
           </div>
           
