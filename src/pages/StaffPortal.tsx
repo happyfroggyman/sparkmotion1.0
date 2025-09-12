@@ -1,8 +1,8 @@
 
+// ZNE - 08/30/2025
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/lib/supabaseClient';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
@@ -26,46 +26,9 @@ export default function StaffPortal() {
   const { user, profile, gymData, loading } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [localGymName, setLocalGymName] = useState<string | null>(null);
   
   // Get the active tab from URL parameters, default to "attendance"
   const activeTab = searchParams.get('tab') || 'attendance';
-
-  // Fetch gym data directly if needed
-  useEffect(() => {
-    const fetchGymDirectly = async () => {
-      if (!profile?.gym_id || loading) return;
-      
-      // If gymData shows "Unknown Gym" or is null, try to fetch directly
-      if (!gymData || gymData.name === 'Unknown Gym') {
-        console.log('Fetching gym data directly for gym_id:', profile.gym_id);
-        
-        try {
-          const { data: gym, error } = await supabase
-            .from('gyms')
-            .select('id, name')
-            .eq('id', profile.gym_id)
-            .maybeSingle();
-
-          if (error) {
-            console.error('Error fetching gym directly:', error);
-            return;
-          }
-
-          if (gym) {
-            console.log('Gym data fetched directly:', gym);
-            setLocalGymName(gym.name);
-          } else {
-            console.warn('No gym found with id:', profile.gym_id);
-          }
-        } catch (error) {
-          console.error('Error in direct gym fetch:', error);
-        }
-      }
-    };
-
-    fetchGymDirectly();
-  }, [profile?.gym_id, gymData, loading]);
   
   // Check authentication and role on mount
   useEffect(() => {
@@ -97,22 +60,9 @@ export default function StaffPortal() {
   }, [gymData, loading, user, profile]);
   
   const getGymDisplayText = () => {
-    console.log('getGymDisplayText - loading:', loading, 'gymData:', gymData, 'localGymName:', localGymName, 'profile:', profile);
-    
     if (loading) return 'Loading gym...';
-    
-    // Use local gym name if available
-    if (localGymName) return localGymName;
-    
-    // Use gymData name if it's not "Unknown Gym"
-    if (gymData?.name && gymData.name !== 'Unknown Gym') return gymData.name;
-    
-    // Show loading while we try to fetch gym data
-    if (profile?.gym_id && (!gymData || gymData.name === 'Unknown Gym')) {
-      return 'Loading gym information...';
-    }
-    
-    return profile?.gym_id ? 'Loading gym information...' : 'No gym assigned';
+    if (gymData?.name) return gymData.name;
+    return 'No gym data available';
   };
   
   return (
