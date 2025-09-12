@@ -27,6 +27,12 @@ export function ClassScheduler() {
   const [isEditing, setIsEditing] = useState(false);
   const [newClassTypeDialogOpen, setNewClassTypeDialogOpen] = useState(false);
   const [newClassTypeName, setNewClassTypeName] = useState('');
+  const [newInstructorDialogOpen, setNewInstructorDialogOpen] = useState(false);
+  const [newInstructorForm, setNewInstructorForm] = useState({
+    first_name: '',
+    last_name: '',
+    email: ''
+  });
   const [classForm, setClassForm] = useState({
     gym_id: '',
     name: '',
@@ -207,6 +213,47 @@ export function ClassScheduler() {
       toast({
         title: 'Error',
         description: error.message || 'Failed to create class type',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Mutation for adding new instructor (staff user)
+  const addInstructorMutation = useMutation({
+    mutationFn: async (instructorData: { first_name: string; last_name: string; email: string }) => {
+      if (!profile?.gym_id) throw new Error('No gym ID found');
+
+      const { data, error } = await supabase
+        .from('users')
+        .insert({
+          first_name: instructorData.first_name,
+          last_name: instructorData.last_name,
+          email: instructorData.email,
+          role: 'staff' as const,
+          gym_id: profile.gym_id,
+          id: crypto.randomUUID()
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (newInstructor) => {
+      toast({
+        title: 'Success',
+        description: 'Instructor created successfully',
+      });
+      setNewInstructorForm({ first_name: '', last_name: '', email: '' });
+      setNewInstructorDialogOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['staff-users'] });
+      // Auto-select the newly created instructor
+      setClassForm(prev => ({ ...prev, instructor: newInstructor.id }));
+    },
+    onError: (error: Error) => {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to create instructor',
         variant: 'destructive',
       });
     },
@@ -429,12 +476,35 @@ export function ClassScheduler() {
     addClassTypeMutation.mutate(newClassTypeName.trim());
   };
 
+  // Handle creating new instructor
+  const handleCreateNewInstructor = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newInstructorForm.first_name.trim() || !newInstructorForm.last_name.trim() || !newInstructorForm.email.trim()) {
+      toast({
+        title: 'Error',
+        description: 'Please fill in all required fields',
+        variant: 'destructive',
+      });
+      return;
+    }
+    addInstructorMutation.mutate(newInstructorForm);
+  };
+
   // Handle class type selection change
   const handleClassTypeChange = (value: string) => {
     if (value === 'create_new') {
       setNewClassTypeDialogOpen(true);
     } else {
       setClassForm({ ...classForm, class_type_id: value });
+    }
+  };
+
+  // Handle instructor selection change
+  const handleInstructorChange = (value: string) => {
+    if (value === 'create_new') {
+      setNewInstructorDialogOpen(true);
+    } else {
+      setClassForm({ ...classForm, instructor: value });
     }
   };
 
@@ -651,29 +721,36 @@ export function ClassScheduler() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="text-sm">Loading instructors...</span>
                 </div>
-              ) : staffUsers && staffUsers.length > 0 ? (
+              ) : (
                 <Select 
                   value={classForm.instructor} 
-                  onValueChange={(value) => setClassForm({ ...classForm, instructor: value })}
+                  onValueChange={handleInstructorChange}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select an instructor" />
                   </SelectTrigger>
                   <SelectContent>
-                    {staffUsers.map((staff) => (
-                      <SelectItem 
-                        key={staff.id} 
-                        value={staff.id}
-                      >
-                        {staff.fullName}
-                      </SelectItem>
-                    ))}
+                    {staffUsers && staffUsers.length > 0 && (
+                      <>
+                        {staffUsers.map((staff) => (
+                          <SelectItem 
+                            key={staff.id} 
+                            value={staff.id}
+                          >
+                            {staff.fullName}
+                          </SelectItem>
+                        ))}
+                        <hr className="my-1" />
+                      </>
+                    )}
+                    <SelectItem value="create_new" className="text-primary font-medium">
+                      <div className="flex items-center gap-2">
+                        <Plus className="h-4 w-4" />
+                        Create New Instructor
+                      </div>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
-              ) : (
-                <div className="text-sm text-amber-500">
-                  No staff users available. Please add staff members first.
-                </div>
               )}
             </div>
             <div className="space-y-2">
@@ -752,6 +829,78 @@ export function ClassScheduler() {
                   </>
                 ) : (
                   'Create Class Type'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* New Instructor Dialog */}
+      <Dialog open={newInstructorDialogOpen} onOpenChange={setNewInstructorDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New Instructor</DialogTitle>
+            <DialogDescription>
+              Add a new staff member who can teach classes at your gym.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateNewInstructor} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="instructor_first_name">First Name *</Label>
+                <Input
+                  id="instructor_first_name"
+                  value={newInstructorForm.first_name}
+                  onChange={(e) => setNewInstructorForm(prev => ({ ...prev, first_name: e.target.value }))}
+                  placeholder="John"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="instructor_last_name">Last Name *</Label>
+                <Input
+                  id="instructor_last_name"
+                  value={newInstructorForm.last_name}
+                  onChange={(e) => setNewInstructorForm(prev => ({ ...prev, last_name: e.target.value }))}
+                  placeholder="Smith"
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instructor_email">Email *</Label>
+              <Input
+                id="instructor_email"
+                type="email"
+                value={newInstructorForm.email}
+                onChange={(e) => setNewInstructorForm(prev => ({ ...prev, email: e.target.value }))}
+                placeholder="john.smith@example.com"
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button 
+                type="button"
+                variant="outline" 
+                onClick={() => {
+                  setNewInstructorDialogOpen(false);
+                  setNewInstructorForm({ first_name: '', last_name: '', email: '' });
+                }}
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit"
+                disabled={addInstructorMutation.isPending || !newInstructorForm.first_name.trim() || !newInstructorForm.last_name.trim() || !newInstructorForm.email.trim()}
+              >
+                {addInstructorMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  'Create Instructor'
                 )}
               </Button>
             </DialogFooter>
