@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Search, Trash2, Users } from 'lucide-react';
+import { Loader2, Search, Trash2, Users, Plus } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
 import { Class } from '@/types/Class';
@@ -25,6 +25,8 @@ type User = Database['public']['Tables']['users']['Row'];
 export function ClassScheduler() {
   const [addClassDialogOpen, setAddClassDialogOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [newClassTypeDialogOpen, setNewClassTypeDialogOpen] = useState(false);
+  const [newClassTypeName, setNewClassTypeName] = useState('');
   const [classForm, setClassForm] = useState({
     gym_id: '',
     name: '',
@@ -174,6 +176,40 @@ export function ClassScheduler() {
       return data as ClassType[];
     },
     enabled: !!profile?.gym_id,
+  });
+
+  // Mutation for adding new class type
+  const addClassTypeMutation = useMutation({
+    mutationFn: async (name: string) => {
+      if (!profile?.gym_id) throw new Error('No gym ID found');
+
+      const { data, error } = await supabase
+        .from('class_types')
+        .insert([{ name, gym_id: profile.gym_id }])
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (newClassType) => {
+      toast({
+        title: 'Success',
+        description: 'Class type created successfully',
+      });
+      setNewClassTypeName('');
+      setNewClassTypeDialogOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['class-types'] });
+      // Auto-select the newly created class type
+      setClassForm(prev => ({ ...prev, class_type_id: newClassType.id }));
+    },
+    onError: (error: Error) => {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to create class type',
+        variant: 'destructive',
+      });
+    },
   });
 
   useEffect(() => {
@@ -386,6 +422,22 @@ export function ClassScheduler() {
     navigate(`/classes/${classId}/students`);
   };
 
+  // Handle creating new class type
+  const handleCreateNewClassType = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newClassTypeName.trim()) return;
+    addClassTypeMutation.mutate(newClassTypeName.trim());
+  };
+
+  // Handle class type selection change
+  const handleClassTypeChange = (value: string) => {
+    if (value === 'create_new') {
+      setNewClassTypeDialogOpen(true);
+    } else {
+      setClassForm({ ...classForm, class_type_id: value });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -528,24 +580,31 @@ export function ClassScheduler() {
               <Label htmlFor="class_type_id">Class Type</Label>
               {classTypesLoading ? (
                 <div>Loading class types...</div>
-              ) : classTypes && classTypes.length > 0 ? (
+              ) : (
                 <Select 
                   value={classForm.class_type_id} 
-                  onValueChange={(value) => setClassForm({ ...classForm, class_type_id: value })}
+                  onValueChange={handleClassTypeChange}
                 >
                   <SelectTrigger id="class_type_id">
                     <SelectValue placeholder="Select a class type" />
                   </SelectTrigger>
                   <SelectContent>
-                    {classTypes.map((type) => (
-                      <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
-                    ))}
+                    {classTypes && classTypes.length > 0 && (
+                      <>
+                        {classTypes.map((type) => (
+                          <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                        ))}
+                        <hr className="my-1" />
+                      </>
+                    )}
+                    <SelectItem value="create_new" className="text-primary font-medium">
+                      <div className="flex items-center gap-2">
+                        <Plus className="h-4 w-4" />
+                        Create New Class Type
+                      </div>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
-              ) : (
-                <div className="text-amber-500">
-                  No class types available. Please create a class type first.
-                </div>
               )}
             </div>
             
@@ -648,6 +707,55 @@ export function ClassScheduler() {
               {isEditing ? 'Update Class' : 'Add Class'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* New Class Type Dialog */}
+      <Dialog open={newClassTypeDialogOpen} onOpenChange={setNewClassTypeDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New Class Type</DialogTitle>
+            <DialogDescription>
+              Add a new class type that you can use when scheduling classes.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateNewClassType} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new_class_type_name">Class Type Name</Label>
+              <Input
+                id="new_class_type_name"
+                value={newClassTypeName}
+                onChange={(e) => setNewClassTypeName(e.target.value)}
+                placeholder="e.g., Beginner Gymnastics, Advanced Tumbling"
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button 
+                type="button"
+                variant="outline" 
+                onClick={() => {
+                  setNewClassTypeDialogOpen(false);
+                  setNewClassTypeName('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit"
+                disabled={addClassTypeMutation.isPending || !newClassTypeName.trim()}
+              >
+                {addClassTypeMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  'Create Class Type'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
