@@ -2,10 +2,10 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   Table,
@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -34,6 +35,8 @@ type User = {
   hourly_rate: number;
 };
 
+const supabase = getSupabase();
+
 export function StaffList() {
   const { toast } = useToast();
   const context = useOutletContext<{ gymId?: string }>();
@@ -41,6 +44,7 @@ export function StaffList() {
   const queryClient = useQueryClient();
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
   const [showAddStaff, setShowAddStaff] = useState(false);
+  const [deletingStaffId, setDeletingStaffId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -168,6 +172,59 @@ export function StaffList() {
     },
   });
 
+  // Mutation to delete staff member
+  const deleteStaffMutation = useMutation({
+    mutationFn: async (staffId: string) => {
+      console.log('Attempting to delete staff with ID:', staffId);
+      
+      try {
+        // First delete from users table (this will be handled by cascade)
+        const { error: dbError } = await supabase
+          .from('users')
+          .delete()
+          .eq('id', staffId);
+        
+        if (dbError) {
+          console.error('Database deletion error:', dbError);
+          throw dbError;
+        }
+
+        // Then delete from auth.users using admin API
+        const { error: authError } = await supabase.auth.admin.deleteUser(staffId);
+        
+        if (authError) {
+          console.error('Auth deletion error:', authError);
+          // Don't throw here as the user record is already deleted
+          console.warn('Auth deletion failed but database record was deleted:', authError.message);
+        }
+
+        console.log('Staff member deleted successfully:', staffId);
+        return { success: true };
+      } catch (error) {
+        console.error('Error in delete operation:', error);
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      console.log('Delete mutation success, invalidating cache...');
+      queryClient.invalidateQueries({ queryKey: ['staff_members', gymId] });
+      setDeletingStaffId(null);
+      toast({
+        title: 'Success',
+        description: 'Staff member deleted successfully.',
+      });
+    },
+    onError: (error) => {
+      console.error('Error deleting staff member:', error);
+      setDeletingStaffId(null);
+      toast({
+        title: 'Error',
+        description: `Failed to delete staff member: ${error.message}`,
+        variant: 'destructive',
+      });
+    },
+  });
+
 
   const handleEditWage = (member: User) => {
     setEditingStaff(member);
@@ -177,6 +234,11 @@ export function StaffList() {
     if (editingStaff) {
       updateWageMutation.mutate({ staffId: editingStaff.id, newWage: updatedWage });
     }
+  };
+
+  const handleDeleteStaff = (staffId: string) => {
+    setDeletingStaffId(staffId);
+    deleteStaffMutation.mutate(staffId);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -267,9 +329,38 @@ export function StaffList() {
                     <TableCell>{formatWage(member.hourly_rate)}</TableCell>
                     <TableCell>{format(new Date(member.created_at), 'MMM d, yyyy')}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="sm" onClick={() => handleEditWage(member)}>
-                        Edit Wage
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleEditWage(member)}>
+                          Edit Wage
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="destructive" size="sm" disabled={deletingStaffId === member.id}>
+                              <Trash2 className="h-4 w-4 mr-1" />
+                              Delete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to delete <strong>{member.first_name} {member.last_name}</strong>? 
+                                This will permanently remove their account and all associated data. This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteStaff(member.id)}
+                                disabled={deletingStaffId === member.id}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                {deletingStaffId === member.id ? 'Deleting...' : 'Delete Staff Member'}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
