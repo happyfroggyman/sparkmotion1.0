@@ -445,17 +445,68 @@ export function ClassScheduler() {
     });
   };
 
-  const handleAddClass = (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  // Validation function for class form
+  const validateClassForm = () => {
+    const errors: string[] = [];
+
+    // Check required fields
+    if (!classForm.class_type_id || classForm.class_type_id === 'create_new') {
+      errors.push('Please select a class type');
+    }
+
+    if (!classForm.name || !classForm.name.trim()) {
+      errors.push('Please enter a class name');
+    }
+
+    if (!classForm.date) {
+      errors.push('Please select a date');
+    }
+
+    if (!classForm.start_time) {
+      errors.push('Please select a start time');
+    }
+
+    if (!classForm.end_time) {
+      errors.push('Please select an end time');
+    }
+
+    // Validate time order
+    if (classForm.start_time && classForm.end_time && classForm.start_time >= classForm.end_time) {
+      errors.push('End time must be after start time');
+    }
+
+    // Validate max students
+    const maxStudents = parseInt(classForm.max_students);
+    if (!classForm.max_students || isNaN(maxStudents) || maxStudents < 1) {
+      errors.push('Please enter a valid number of max students (must be greater than 0)');
+    }
+
+    // Validate instructor selection (if instructor is required)
+    if (!classForm.instructor || classForm.instructor === 'create_new') {
+      errors.push('Please select an instructor');
+    }
+
     // Validate age range
     const minAge = classForm.min_age ? parseInt(classForm.min_age) : null;
     const maxAge = classForm.max_age ? parseInt(classForm.max_age) : null;
     
     if (minAge !== null && maxAge !== null && minAge > maxAge) {
+      errors.push('Minimum age cannot be greater than maximum age');
+    }
+
+    return errors;
+  };
+
+  const handleAddClass = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Validate form before submission
+    const validationErrors = validateClassForm();
+    if (validationErrors.length > 0) {
+      // Show the first validation error
       toast({
-        title: "Validation Error",
-        description: "Minimum age cannot be greater than maximum age.",
+        title: "Missing Required Field",
+        description: validationErrors[0],
         variant: "destructive",
       });
       return;
