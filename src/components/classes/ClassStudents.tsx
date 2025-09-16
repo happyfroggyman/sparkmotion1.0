@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -45,10 +45,14 @@ const ClassStudents = () => {
   const { profile } = useAuth();
   const navigate = useNavigate();
 
+  // Use singleton Supabase client
+  const supabase = getSupabase();
+
   useEffect(() => {
     const fetchClassDetails = async () => {
       try {
-        // Fetch class details
+        // Fetch class details with age range
+        console.log('Fetching class details for classId:', classId);
         const { data: classData, error: classError } = await supabase
           .from('classes')
           .select('*, class_types(name)')
@@ -65,6 +69,7 @@ const ClassStudents = () => {
           return;
         }
 
+        console.log('Class details fetched successfully:', classData);
         setClassDetails(classData as Class);
 
         // Fetch instructor information
@@ -200,6 +205,23 @@ const ClassStudents = () => {
     return classDetails?.instructor || 'N/A';
   };
 
+  // Format age range for display
+  const getAgeRange = () => {
+    if (!classDetails) return 'All ages';
+    
+    const minAge = classDetails.min_age;
+    const maxAge = classDetails.max_age;
+    
+    if (minAge !== null && minAge !== undefined && maxAge !== null && maxAge !== undefined) {
+      return `${minAge}-${maxAge} years`;
+    } else if (minAge !== null && minAge !== undefined) {
+      return `${minAge}+ years`;
+    } else if (maxAge !== null && maxAge !== undefined) {
+      return `Up to ${maxAge} years`;
+    }
+    return 'All ages';
+  };
+
   // Get student initials for avatar fallback
   const getStudentInitials = (firstName: string, lastName: string) => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
@@ -226,7 +248,8 @@ const ClassStudents = () => {
     if (classId) {
       const fetchClassDetails = async () => {
         try {
-          // Fetch class details
+          // Fetch class details with age range
+          console.log('Refreshing class details for classId:', classId);
           const { data: classData, error: classError } = await supabase
             .from('classes')
             .select('*, class_types(name)')
@@ -234,6 +257,7 @@ const ClassStudents = () => {
             .single();
 
           if (!classError && classData) {
+            console.log('Class details refreshed successfully:', classData);
             setClassDetails(classData as Class);
 
             // Fetch instructor information if changed
@@ -430,6 +454,10 @@ const ClassStudents = () => {
               <div>
                 <p className="text-sm font-medium mb-1">Instructor</p>
                 <p className="text-lg">{getInstructorName()}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-1">Age Range</p>
+                <p className="text-lg">{getAgeRange()}</p>
               </div>
               <div>
                 <p className="text-sm font-medium mb-1">Capacity</p>
