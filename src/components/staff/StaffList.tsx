@@ -335,9 +335,9 @@ export function StaffList() {
                         </Button>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button variant="destructive" size="sm" disabled={deletingStaffId === member.id}>
-                              <Trash2 className="h-4 w-4 mr-1" />
-                              Delete
+                            <Button variant="destructive" size="sm" disabled={deletingStaffId === member.id} className="h-6 px-2 text-xs">
+                              <Trash2 className="h-3 w-3 mr-1" />
+                              Remove
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
@@ -355,7 +355,7 @@ export function StaffList() {
                                 disabled={deletingStaffId === member.id}
                                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                               >
-                                {deletingStaffId === member.id ? 'Deleting...' : 'Delete Staff Member'}
+                                {deletingStaffId === member.id ? 'Removing...' : 'Remove Staff Member'}
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>
