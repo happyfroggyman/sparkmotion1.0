@@ -18,6 +18,8 @@ export interface Class {
   class_type_id?: string;
   is_recurring: boolean; // Required
   day_of_week: string; // Changed from optional to required
+  min_age?: number; // Age range support
+  max_age?: number; // Age range support
   
   // For compatibility with the legacy schema
   title?: string;

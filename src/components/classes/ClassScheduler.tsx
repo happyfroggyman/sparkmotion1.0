@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from '@/lib/supabaseClient';
 import { format } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -45,7 +45,9 @@ export function ClassScheduler() {
     class_type_id: '',
     id: '',
     is_recurring: true,
-    day_of_week: undefined as string | undefined
+    day_of_week: undefined as string | undefined,
+    min_age: '',
+    max_age: ''
   });
 
   // New state for search functionality - moved to the top
@@ -282,11 +284,14 @@ export function ClassScheduler() {
 
   const addClassMutation = useMutation({
     mutationFn: async (classData: Omit<Class, 'id' | 'created_at'>) => {
+      console.log('Adding class with data:', classData);
       const { data, error } = await supabase
         .from('classes')
         .insert({
           ...classData,
-          max_students: parseInt(classData.max_students as unknown as string)
+          max_students: parseInt(classData.max_students as unknown as string),
+          min_age: classData.min_age ? parseInt(classData.min_age as unknown as string) : null,
+          max_age: classData.max_age ? parseInt(classData.max_age as unknown as string) : null
         } as any)
         .select()
         .single() as { data: Class | null; error: any };
@@ -296,6 +301,7 @@ export function ClassScheduler() {
         throw error;
       }
 
+      console.log('Class added successfully:', data);
       return data as Class;
     },
     onSuccess: () => {
@@ -318,11 +324,14 @@ export function ClassScheduler() {
 
   const updateClassMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Class> }) => {
+      console.log('Updating class with data:', data);
       const { error } = await supabase
         .from('classes')
         .update({
           ...data,
-          max_students: parseInt(data.max_students as unknown as string)
+          max_students: parseInt(data.max_students as unknown as string),
+          min_age: data.min_age ? parseInt(data.min_age as unknown as string) : null,
+          max_age: data.max_age ? parseInt(data.max_age as unknown as string) : null
         } as any)
         .eq('id', id) as { data: null; error: any };
 
@@ -410,7 +419,9 @@ export function ClassScheduler() {
       class_type_id: cls.class_type_id || '',
       id: cls.id,
       is_recurring: cls.is_recurring,
-      day_of_week: cls.day_of_week
+      day_of_week: cls.day_of_week,
+      min_age: cls.min_age?.toString() || '',
+      max_age: cls.max_age?.toString() || ''
     });
     setAddClassDialogOpen(true);
   };
@@ -428,12 +439,27 @@ export function ClassScheduler() {
       class_type_id: classTypes && classTypes.length > 0 ? classTypes[0].id : '',
       id: '',
       is_recurring: true,
-      day_of_week: undefined
+      day_of_week: undefined,
+      min_age: '',
+      max_age: ''
     });
   };
 
   const handleAddClass = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate age range
+    const minAge = classForm.min_age ? parseInt(classForm.min_age) : null;
+    const maxAge = classForm.max_age ? parseInt(classForm.max_age) : null;
+    
+    if (minAge !== null && maxAge !== null && minAge > maxAge) {
+      toast({
+        title: "Validation Error",
+        description: "Minimum age cannot be greater than maximum age.",
+        variant: "destructive",
+      });
+      return;
+    }
     
     let dayOfWeek = null;
     if (classForm.is_recurring) {
@@ -452,8 +478,12 @@ export function ClassScheduler() {
       max_students: parseInt(classForm.max_students),
       class_type_id: classForm.class_type_id,
       is_recurring: classForm.is_recurring,
-      day_of_week: dayOfWeek
+      day_of_week: dayOfWeek,
+      min_age: classForm.min_age ? parseInt(classForm.min_age) : undefined,
+      max_age: classForm.max_age ? parseInt(classForm.max_age) : undefined
     };
+
+    console.log('Submitting class form with data:', classData);
 
     if (isEditing) {
       updateClassMutation.mutate({ id: classForm.id!, data: classData });
@@ -578,6 +608,7 @@ export function ClassScheduler() {
                   <TableHead>Date</TableHead>
                   <TableHead>Time</TableHead>
                   <TableHead>Instructor</TableHead>
+                  <TableHead>Age Range</TableHead>
                   <TableHead>Max Students</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -585,7 +616,7 @@ export function ClassScheduler() {
               <TableBody>
                 {classesLoading || staffLoading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8">
+                    <TableCell colSpan={7} className="text-center py-8">
                       <div className="flex justify-center items-center">
                         <Loader2 className="h-6 w-6 text-primary animate-spin mr-2" />
                         <span>Loading classes...</span>
@@ -606,6 +637,12 @@ export function ClassScheduler() {
                       </TableCell>
                       <TableCell onClick={() => handleViewStudents(cls.id)}>
                         {getInstructorDisplayName(cls.instructor)}
+                      </TableCell>
+                      <TableCell onClick={() => handleViewStudents(cls.id)}>
+                        {cls.min_age && cls.max_age ? `${cls.min_age}-${cls.max_age} years` : 
+                         cls.min_age ? `${cls.min_age}+ years` :
+                         cls.max_age ? `Under ${cls.max_age} years` : 
+                         'All ages'}
                       </TableCell>
                       <TableCell onClick={() => handleViewStudents(cls.id)}>
                         {cls.max_students}
@@ -645,7 +682,7 @@ export function ClassScheduler() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8">
+                    <TableCell colSpan={7} className="text-center py-8">
                       {searchTerm ? (
                         <div className="text-muted-foreground">
                           No classes found matching "{searchTerm}". Try a different search term.
@@ -788,6 +825,32 @@ export function ClassScheduler() {
                 value={classForm.max_students}
                 onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
               />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="min_age">Minimum Age (Optional)</Label>
+                <Input
+                  id="min_age"
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="e.g., 3"
+                  value={classForm.min_age}
+                  onChange={(e) => setClassForm({ ...classForm, min_age: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="max_age">Maximum Age (Optional)</Label>
+                <Input
+                  id="max_age"
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="e.g., 12"
+                  value={classForm.max_age}
+                  onChange={(e) => setClassForm({ ...classForm, max_age: e.target.value })}
+                />
+              </div>
             </div>
             <div className="flex items-center space-x-2">
               <Checkbox

@@ -265,7 +265,9 @@ export type Database = {
           id: string
           instructor: string | null
           is_recurring: boolean | null
+          max_age: number | null
           max_students: number
+          min_age: number | null
           name: string
           program_id: string | null
           start_time: string
@@ -280,7 +282,9 @@ export type Database = {
           id?: string
           instructor?: string | null
           is_recurring?: boolean | null
+          max_age?: number | null
           max_students?: number
+          min_age?: number | null
           name: string
           program_id?: string | null
           start_time: string
@@ -295,7 +299,9 @@ export type Database = {
           id?: string
           instructor?: string | null
           is_recurring?: boolean | null
+          max_age?: number | null
           max_students?: number
+          min_age?: number | null
           name?: string
           program_id?: string | null
           start_time?: string
