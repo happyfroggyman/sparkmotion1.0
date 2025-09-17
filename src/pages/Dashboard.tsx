@@ -118,9 +118,9 @@ const Dashboard = () => {
     });
   };
   
-  // Dynamic grid layout configuration
-  const baseRowHeight = 60; // Smaller base height for more granular control
-  const margin = [12, 12]; // Tighter margins for better fit
+  // Grid layout configuration constants
+  const rowHeight = 100;
+  const margin = [16, 16];
   const marginY = margin[1];
 
   // Default layout configuration for widgets - this is now the standard default
@@ -703,14 +703,12 @@ const Dashboard = () => {
       
       return (
         <div key={instance.instanceId}>
-        <WidgetWrapper
+          <WidgetWrapper
             isEditing={isEditing}
             onDelete={() => deleteWidget(instance.instanceId)}
             onHeightChange={(height) => handleWidgetHeightChange(instance.instanceId, height)}
-            rowHeight={baseRowHeight}
+            rowHeight={rowHeight}
             marginY={marginY}
-            widgetId={instance.widgetId}
-            instanceId={instance.instanceId}
           >
             <WidgetComponent />
           </WidgetWrapper>
@@ -811,7 +809,7 @@ const Dashboard = () => {
           layouts={{ lg: getLayoutItems() }}
           breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
           cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
-          rowHeight={baseRowHeight}
+          rowHeight={rowHeight}
           margin={margin}
           containerPadding={[0, 0]}
           isDraggable={isEditing}
@@ -822,7 +820,6 @@ const Dashboard = () => {
           preventCollision={false}
           compactType="vertical"
           resizeHandles={isEditing ? ['se'] : []}
-          draggableHandle=".drag-handle"
         >
           {renderWidgets()}
         </ResponsiveGridLayout>
