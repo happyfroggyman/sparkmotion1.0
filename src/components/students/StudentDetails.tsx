@@ -19,11 +19,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
-import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown } from 'lucide-react';
+import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
@@ -141,6 +142,7 @@ const StudentDetails: React.FC = () => {
   const [selectedParentId, setSelectedParentId] = useState('');
   const [parentSearchOpen, setParentSearchOpen] = useState(false);
   const [isLoadingParents, setIsLoadingParents] = useState(false);
+  const [showUnlinkDialog, setShowUnlinkDialog] = useState(false);
   const { profile } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -667,6 +669,60 @@ const StudentDetails: React.FC = () => {
     }
   };
 
+  // Handle unlinking parent account
+  const handleUnlinkParent = async () => {
+    if (!student?.id) {
+      toast({
+        title: "Error",
+        description: "No student ID available.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      console.log('=== UNLINKING PARENT ACCOUNT ===', { 
+        studentId: student.id, 
+        currentParentId: student.parent_id 
+      });
+
+      // Update student to remove parent_id
+      const { error: updateError } = await supabase
+        .from('students')
+        .update({ parent_id: null })
+        .eq('id', student.id);
+
+      if (updateError) {
+        console.error('Error unlinking parent from student:', updateError);
+        toast({
+          title: "Error",
+          description: "Failed to unlink parent from student.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('Student parent_id cleared successfully');
+
+      // Clear parent user state
+      setParentUser(null);
+      setShowUnlinkDialog(false);
+
+      toast({
+        title: "Success",
+        description: "Parent account unlinked successfully.",
+      });
+
+    } catch (error) {
+      console.error('Error in handleUnlinkParent:', error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while unlinking parent account.",
+        variant: "destructive",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -835,6 +891,15 @@ const StudentDetails: React.FC = () => {
                   <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
                     ✓ Account Linked
                   </Badge>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    onClick={() => setShowUnlinkDialog(true)}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 hover:border-red-300"
+                  >
+                    <UserX className="h-4 w-4 mr-1" />
+                    Unlink
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -1235,6 +1300,27 @@ const StudentDetails: React.FC = () => {
             </Form>
           </DialogContent>
         </Dialog>
+
+        {/* Unlink Parent Confirmation Dialog */}
+        <AlertDialog open={showUnlinkDialog} onOpenChange={setShowUnlinkDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Unlink Parent Account</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to unlink this parent account? The parent will lose access to this student's information and will no longer receive notifications or be able to make payments through their account.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={handleUnlinkParent}
+                className="bg-red-600 text-white hover:bg-red-700 focus:ring-red-500"
+              >
+                Yes, unlink
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );
