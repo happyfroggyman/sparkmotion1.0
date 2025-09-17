@@ -188,19 +188,20 @@ const StudentDetails: React.FC = () => {
       console.log('=== FETCHING PARENT DETAILS ===', { parentId });
       const { data: parent, error } = await supabase
         .from('users')
-        .select('id, first_name, last_name, email')
+        .select('id, first_name, last_name, email, role')
         .eq('id', parentId)
-        .eq('role', 'parent')
         .single();
 
       if (error) {
         console.error('Error fetching parent details:', error);
+        console.log('Parent fetch error details:', { error, parentId });
         setParentUser(null);
         return;
       }
 
       if (parent) {
         console.log('Parent details loaded:', parent);
+        console.log('Parent role:', parent.role);
         setParentUser(parent as ParentUser);
       } else {
         console.log('No parent found with ID:', parentId);
