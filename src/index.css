@@ -293,7 +293,58 @@
     animation: flameFlicker var(--duration, 3s) infinite ease-in-out;
   }
 
-  /* Enhanced React Grid Layout styles */
+  /* Enhanced React Grid Layout styles with content-aware sizing */
+  .react-grid-item {
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: left, top, width, height, transform;
+    background: transparent;
+  }
+
+  .react-grid-item:not(.react-grid-placeholder) {
+    background: transparent;
+    border: none;
+  }
+
+  .react-grid-item.cssTransforms {
+    transition-property: transform, width, height;
+  }
+
+  /* Enhanced resize handles - hidden since we use custom ones */
+  .react-grid-item > .react-resizable-handle {
+    display: none;
+  }
+
+  /* Enhanced placeholder with content-aware styling */
+  .react-grid-placeholder {
+    background: linear-gradient(45deg, hsl(var(--primary) / 0.05) 25%, transparent 25%),
+                linear-gradient(-45deg, hsl(var(--primary) / 0.05) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, hsl(var(--primary) / 0.05) 75%),
+                linear-gradient(-45deg, transparent 75%, hsl(var(--primary) / 0.05) 75%);
+    background-size: 12px 12px;
+    background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
+    opacity: 0.8;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 2;
+    border: 2px dashed hsl(var(--primary) / 0.4);
+    border-radius: 8px;
+    position: relative;
+  }
+
+  .react-grid-placeholder::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 24px;
+    border: 2px solid hsl(var(--primary));
+    border-radius: 50%;
+    border-top-color: transparent;
+    animation: spin 1s linear infinite;
+  }
+
+  /* Widget container enhancements */
   .widget-container {
     transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
     transition-property: transform, box-shadow, border-color;
@@ -302,26 +353,24 @@
     will-change: transform;
   }
   
+  .widget-container.widget-editing {
+    z-index: 10;
+  }
+
+  .widget-container.widget-resizing {
+    z-index: 20;
+  }
+
+  .widget-container.widget-resizing .react-grid-item {
+    transition: none;
+  }
+  
   /* Drag state styles */
   .react-grid-item.react-draggable-dragging .widget-container {
-    transform: scale(1.02) rotate(1deg);
+    transform: scale(1.02) rotate(0.5deg);
     box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.3);
     z-index: 1000;
     border: 2px solid hsl(var(--primary));
-  }
-  
-  /* Placeholder with enhanced visual feedback */
-  .react-grid-item.react-grid-placeholder {
-    background: linear-gradient(135deg, 
-      hsl(var(--primary) / 0.1), 
-      hsl(var(--accent) / 0.1), 
-      hsl(var(--primary) / 0.15)
-    );
-    border: 2px dashed hsl(var(--primary) / 0.4);
-    border-radius: var(--radius);
-    opacity: 0.8;
-    animation: pulse 2s ease-in-out infinite;
-    backdrop-filter: blur(4px);
   }
 
   /* Update placeholder for basic scheme */
@@ -344,9 +393,60 @@
     transform: translateY(-2px);
     box-shadow: 0 8px 25px -8px hsl(var(--primary) / 0.2);
   }
+
+  /* Enhanced drag handles */
+  .drag-handle {
+    cursor: move;
+    user-select: none;
+    opacity: 0.8;
+    transition: all 200ms ease;
+    background: hsl(var(--background) / 0.95);
+    backdrop-filter: blur(4px);
+  }
+
+  .widget-editing .drag-handle {
+    opacity: 1;
+  }
+
+  .drag-handle:hover {
+    opacity: 1;
+    transform: scale(1.05);
+    cursor: grab;
+  }
+
+  .drag-handle:active {
+    cursor: grabbing;
+  }
+
+  /* Layout density improvements */
+  .layout-compact .react-grid-item {
+    margin: 4px;
+  }
+
+  .layout-comfortable .react-grid-item {
+    margin: 8px;
+  }
+
+  .layout-expanded .react-grid-item {
+    margin: 16px;
+  }
+
+  /* Resize feedback animations */
+  @keyframes resize-pulse {
+    0%, 100% { 
+      box-shadow: 0 0 0 0 hsl(var(--primary) / 0.4);
+    }
+    50% { 
+      box-shadow: 0 0 0 8px hsl(var(--primary) / 0);
+    }
+  }
+
+  .widget-resizing .widget-wrapper {
+    animation: resize-pulse 1.5s ease-in-out infinite;
+  }
   
-  /* Grid guides */
-  .dashboard-editing::before {
+  /* Grid guides with improved granular sizing */
+  .dashboard-editing .react-grid-layout::before {
     content: '';
     position: absolute;
     top: 0;
@@ -354,11 +454,12 @@
     right: 0;
     bottom: 0;
     background-image: 
-      linear-gradient(to right, hsl(var(--border) / 0.1) 1px, transparent 1px),
-      linear-gradient(to bottom, hsl(var(--border) / 0.1) 1px, transparent 1px);
-    background-size: 20px 20px;
+      linear-gradient(to right, hsl(var(--border) / 0.3) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.3) 1px, transparent 1px);
+    background-size: calc(100% / 12) 72px; /* 12 columns, row height + margin */
     pointer-events: none;
     z-index: -1;
+    opacity: 0.5;
   }
   
   /* Staggered animation for widgets */

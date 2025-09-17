@@ -1,7 +1,9 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useDebounceResizeObserver } from '@/hooks/useDebounceResizeObserver';
-import { GripVertical } from 'lucide-react';
+import { useWidgetSizing } from '@/hooks/useWidgetSizing';
+import { GripVertical, Maximize2, Move } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface WidgetWrapperProps {
   children: React.ReactNode;
@@ -10,6 +12,8 @@ interface WidgetWrapperProps {
   onHeightChange: (height: number) => void;
   rowHeight: number;
   marginY: number;
+  widgetId: string;
+  instanceId: string;
 }
 
 export const WidgetWrapper: React.FC<WidgetWrapperProps> = ({
@@ -18,40 +22,107 @@ export const WidgetWrapper: React.FC<WidgetWrapperProps> = ({
   onDelete,
   onHeightChange,
   rowHeight,
-  marginY
+  marginY,
+  widgetId,
+  instanceId
 }) => {
-  const [ref, dimensions] = useDebounceResizeObserver(150);
+  const [ref, dimensions] = useDebounceResizeObserver(100);
   const [isHovered, setIsHovered] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const { calculateGridHeight, getWidgetConstraints, getResizeConfig } = useWidgetSizing();
+  const resizeStartRef = useRef<{ startHeight: number; startY: number } | null>(null);
   
+  // Content-aware height calculation
   useEffect(() => {
-    if (dimensions?.height) {
-      // Calculate the equivalent grid height units based on rendered pixel height
-      // Formula: h = ceil((renderedHeight + marginY) / (rowHeight + marginY))
-      const calculatedH = Math.max(1, Math.ceil((dimensions.height + marginY) / (rowHeight + marginY)));
+    if (dimensions?.height && !isResizing) {
+      const calculatedH = calculateGridHeight(dimensions.height, rowHeight, marginY, widgetId);
       
       // Only log in debug mode and debounce to prevent spam
       if (process.env.NODE_ENV === 'development' && Math.random() < 0.01) {
-        console.log(`Widget height: ${dimensions.height}px → ${calculatedH} grid units`);
+        console.log(`Widget ${widgetId}: ${dimensions.height}px → ${calculatedH} grid units`);
       }
       
       onHeightChange(calculatedH);
     }
-  }, [dimensions, rowHeight, marginY, onHeightChange]);
+  }, [dimensions, rowHeight, marginY, onHeightChange, widgetId, calculateGridHeight, isResizing]);
+
+  // Handle manual resize interaction
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    if (!isEditing) return;
+    
+    e.stopPropagation();
+    setIsResizing(true);
+    
+    const startY = e.clientY;
+    const startHeight = ref.current?.getBoundingClientRect().height || 0;
+    
+    resizeStartRef.current = { startHeight, startY };
+    
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!resizeStartRef.current) return;
+      
+      const deltaY = e.clientY - resizeStartRef.current.startY;
+      const newHeight = Math.max(
+        getWidgetConstraints(widgetId).minHeight,
+        resizeStartRef.current.startHeight + deltaY
+      );
+      
+      const gridHeight = calculateGridHeight(newHeight, rowHeight, marginY, widgetId);
+      onHeightChange(gridHeight);
+    };
+    
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      resizeStartRef.current = null;
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+    
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  }, [isEditing, widgetId, getWidgetConstraints, calculateGridHeight, rowHeight, marginY, onHeightChange, ref]);
+
+  const constraints = getWidgetConstraints(widgetId);
 
   return (
     <div 
-      className="widget-container" 
+      className={cn(
+        "widget-container relative transition-all duration-200",
+        isEditing && "widget-editing",
+        isResizing && "widget-resizing"
+      )}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      data-widget-id={widgetId}
+      data-instance-id={instanceId}
     >
       <div 
         ref={ref} 
-        className="relative h-full rounded-lg shadow-sm bg-card overflow-hidden transition-all duration-300 ease-out hover:shadow-md"
+        className={cn(
+          "relative h-full rounded-lg shadow-sm bg-card overflow-hidden transition-all duration-300 ease-out",
+          isEditing && "ring-2 ring-primary/20 hover:ring-primary/40",
+          isHovered && isEditing && "shadow-lg",
+          isResizing && "ring-2 ring-primary shadow-2xl"
+        )}
       >
-        {/* Drag handle - only visible in edit mode or on hover */}
+        {/* Enhanced drag handle - more prominent in edit mode */}
         {isEditing && (
-          <div className="drag-handle absolute top-2 left-2 z-20 p-1.5 rounded-md border border-border/50">
-            <GripVertical className="h-3 w-3 text-muted-foreground" />
+          <div className="drag-handle absolute top-2 left-2 z-20 p-2 rounded-md bg-background/95 backdrop-blur-sm border border-border shadow-sm hover:bg-accent transition-all duration-200 cursor-move">
+            <div className="flex items-center gap-1">
+              <Move className="h-3 w-3 text-muted-foreground" />
+              <span className="text-xs text-muted-foreground font-medium">{widgetId.replace(/_/g, ' ')}</span>
+            </div>
+          </div>
+        )}
+        
+        {/* Enhanced resize handle */}
+        {isEditing && (
+          <div 
+            className="absolute bottom-2 right-2 z-20 p-2 rounded-md bg-background/95 backdrop-blur-sm border border-border shadow-sm hover:bg-accent transition-all duration-200 cursor-se-resize group"
+            onMouseDown={handleResizeStart}
+            title="Drag to resize"
+          >
+            <Maximize2 className="h-3 w-3 text-muted-foreground group-hover:text-primary transition-colors" />
           </div>
         )}
         
@@ -59,8 +130,9 @@ export const WidgetWrapper: React.FC<WidgetWrapperProps> = ({
         {isEditing && onDelete && (
           <button
             type="button"
-            className="absolute top-2 right-2 z-20 h-7 w-7 rounded-md bg-background/90 backdrop-blur-sm text-muted-foreground hover:bg-destructive hover:text-destructive-foreground border border-border/50 hover:border-destructive transition-all duration-200 flex items-center justify-center group"
+            className="absolute top-2 right-2 z-20 h-8 w-8 rounded-md bg-background/95 backdrop-blur-sm text-muted-foreground hover:bg-destructive hover:text-destructive-foreground border border-border hover:border-destructive transition-all duration-200 flex items-center justify-center group shadow-sm"
             onClick={onDelete}
+            title="Delete widget"
           >
             <span className="sr-only">Delete widget</span>
             <svg 
@@ -81,10 +153,22 @@ export const WidgetWrapper: React.FC<WidgetWrapperProps> = ({
           </button>
         )}
         
+        {/* Resize constraints indicator */}
+        {isEditing && (isHovered || isResizing) && (
+          <div className="absolute bottom-2 left-2 z-20 px-2 py-1 rounded-md bg-background/95 backdrop-blur-sm border border-border shadow-sm">
+            <span className="text-xs text-muted-foreground">
+              Min: {constraints.minWidth}×{constraints.minHeight}
+              {constraints.maxHeight && ` Max H: ${constraints.maxHeight}`}
+            </span>
+          </div>
+        )}
+        
         {/* Widget content with improved animations */}
-        <div className={`h-full transition-all duration-300 ${
-          isEditing ? 'opacity-90 hover:opacity-100' : 'opacity-100'
-        }`}>
+        <div className={cn(
+          "h-full transition-all duration-300 rounded-lg overflow-hidden",
+          isEditing && "opacity-90 hover:opacity-100",
+          !isEditing && "opacity-100"
+        )}>
           {children}
         </div>
       </div>
