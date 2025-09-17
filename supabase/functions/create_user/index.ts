@@ -97,11 +97,47 @@ serve(async (req) => {
         }
       );
     }
-    
-    // The users table insert should happen automatically via the database trigger
-    // that runs on auth.users insert, but we can verify the user was created
-    
-    console.log(`User created successfully: ${authData.user.id} with role ${role} for gym ${gym_id}`);
+
+    const userId = authData.user.id;
+    console.log(`Auth user created successfully: ${userId}`);
+
+    // Explicitly insert into public.users table (don't rely on trigger)
+    const { data: userRecord, error: userInsertError } = await supabase
+      .from("users")
+      .insert({
+        id: userId,
+        email: email,
+        role: role as any, // Cast to satisfy type requirements
+        gym_id: gym_id,
+        first_name: first_name,
+        last_name: last_name
+      })
+      .select()
+      .single();
+
+    if (userInsertError) {
+      console.error("Error inserting into users table:", userInsertError);
+      
+      // Rollback: Delete the auth user since we failed to create the users record
+      try {
+        await supabase.auth.admin.deleteUser(userId);
+        console.log(`Rollback: Deleted auth user ${userId} due to users table insert failure`);
+      } catch (rollbackError) {
+        console.error("Failed to rollback auth user creation:", rollbackError);
+      }
+
+      return new Response(
+        JSON.stringify({ 
+          error: `Failed to create user record: ${userInsertError.message}` 
+        }),
+        { 
+          headers: { ...corsHeaders, "Content-Type": "application/json" }, 
+          status: 500 
+        }
+      );
+    }
+
+    console.log(`User created successfully: ${userId} with role ${role} for gym ${gym_id}`);
     
     return new Response(
       JSON.stringify({ 
