@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import {
   Table,
   TableBody,
@@ -16,15 +21,17 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { Pencil, Plus, Target } from 'lucide-react';
+import { Pencil, Plus, Target, UserPlus, Mail, User } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInitials, getFullName, formatEventType, formatTimeTo12Hour, formatDateWithDayOfWeek } from '@/lib/utils';
 import { StudentEditForm } from './StudentEditForm';
 import { SkillsTrackingDialog } from './SkillsTrackingDialog';
 import { getAvailableClasses, enrollStudentInClass, getAvailableEvents, registerStudentForEvent } from '@/utils/enrollmentUtils';
+
+const supabase = getSupabase();
 
 // Define types for Student
 interface Student {
@@ -54,6 +61,22 @@ interface Student {
   relationship?: string;
   skill_level?: string;
 }
+
+interface ParentUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+}
+
+const parentFormSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email address' }),
+  first_name: z.string().min(1, { message: 'First name is required' }),
+  last_name: z.string().min(1, { message: 'Last name is required' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+});
+
+type ParentFormValues = z.infer<typeof parentFormSchema>;
 
 interface Instructor {
   id: string;
@@ -94,6 +117,7 @@ interface EventRegistration {
 const StudentDetails: React.FC = () => {
   const { studentId } = useParams<{ studentId: string }>();
   const [student, setStudent] = useState<Student | null>(null);
+  const [parentUser, setParentUser] = useState<ParentUser | null>(null);
   const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
   const [events, setEvents] = useState<EventRegistration[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,6 +125,7 @@ const StudentDetails: React.FC = () => {
   const [isSkillsDialogOpen, setIsSkillsDialogOpen] = useState(false);
   const [enrollDialogOpen, setEnrollDialogOpen] = useState(false);
   const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
+  const [showAddParentDialog, setShowAddParentDialog] = useState(false);
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedEvent, setSelectedEvent] = useState('');
   const { profile } = useAuth();
@@ -108,6 +133,16 @@ const StudentDetails: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const gymId = profile?.gym_id;
+  
+  const parentForm = useForm<ParentFormValues>({
+    resolver: zodResolver(parentFormSchema),
+    defaultValues: {
+      email: '',
+      first_name: '',
+      last_name: '',
+      password: '',
+    },
+  });
   
   useEffect(() => {
     if (studentId) {
@@ -120,13 +155,22 @@ const StudentDetails: React.FC = () => {
   const fetchStudentDetails = async (studentId: string) => {
     setIsLoading(true);
     try {
+      console.log('=== FETCHING STUDENT DETAILS ===', { studentId });
       const response = await supabase.from('students').select('*').eq('id', studentId).single();
       if (response.error) throw response.error;
       
       // Cast the data to Student type to ensure compatibility
       const studentData = response.data as Student;
       setStudent(studentData);
-      console.log("Student data:", studentData);
+      console.log("Student data loaded:", studentData);
+      
+      // Fetch parent details if parent_id exists
+      if (studentData.parent_id) {
+        await fetchParentDetails(studentData.parent_id);
+      } else {
+        console.log("No parent_id found for student");
+        setParentUser(null);
+      }
     } catch (error) {
       console.error("Error fetching student details:", error);
       toast({
@@ -136,6 +180,35 @@ const StudentDetails: React.FC = () => {
       });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchParentDetails = async (parentId: string) => {
+    try {
+      console.log('=== FETCHING PARENT DETAILS ===', { parentId });
+      const { data: parent, error } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, email')
+        .eq('id', parentId)
+        .eq('role', 'parent')
+        .single();
+
+      if (error) {
+        console.error('Error fetching parent details:', error);
+        setParentUser(null);
+        return;
+      }
+
+      if (parent) {
+        console.log('Parent details loaded:', parent);
+        setParentUser(parent as ParentUser);
+      } else {
+        console.log('No parent found with ID:', parentId);
+        setParentUser(null);
+      }
+    } catch (error) {
+      console.error('Error in fetchParentDetails:', error);
+      setParentUser(null);
     }
   };
 
@@ -456,6 +529,104 @@ const StudentDetails: React.FC = () => {
     registerMutation.mutate();
   };
 
+  // Handle adding parent account
+  const handleAddParent = async (values: ParentFormValues) => {
+    if (!gymId || !student?.id) {
+      toast({
+        title: "Error",
+        description: "No gym or student ID available.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      console.log('=== CREATING PARENT ACCOUNT ===', { 
+        studentId: student.id, 
+        values: { ...values, password: '[REDACTED]' } 
+      });
+
+      // Create parent user account using Supabase auth
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: values.email,
+        password: values.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          data: {
+            first_name: values.first_name,
+            last_name: values.last_name,
+            role: 'parent',
+            gym_id: gymId,
+          },
+        },
+      });
+
+      if (authError) {
+        console.error('Error creating parent auth account:', authError);
+        toast({
+          title: "Error",
+          description: `Failed to create parent account: ${authError.message}`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!authData.user) {
+        toast({
+          title: "Error",
+          description: "Failed to create parent account - no user returned",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('Parent auth account created:', { userId: authData.user.id, email: authData.user.email });
+
+      // Update student with parent_id
+      const { error: updateError } = await supabase
+        .from('students')
+        .update({ parent_id: authData.user.id })
+        .eq('id', student.id);
+
+      if (updateError) {
+        console.error('Error linking parent to student:', updateError);
+        toast({
+          title: "Error",
+          description: "Failed to link parent to student.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('Student updated with parent_id:', authData.user.id);
+
+      // Set parent user data
+      const newParent: ParentUser = {
+        id: authData.user.id,
+        first_name: values.first_name,
+        last_name: values.last_name,
+        email: values.email,
+      };
+      
+      setParentUser(newParent);
+      setShowAddParentDialog(false);
+      parentForm.reset();
+
+      toast({
+        title: "Success",
+        description: "Parent account created and linked successfully.",
+      });
+
+    } catch (error) {
+      console.error('Error in handleAddParent:', error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while creating parent account.",
+        variant: "destructive",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -578,7 +749,7 @@ const StudentDetails: React.FC = () => {
                 <p className="text-base">{student.phone || 'Not provided'}</p>
               </div>
               <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">Parent/Guardian</p>
+                <p className="text-sm font-medium text-muted-foreground mb-1">Parent/Guardian (Basic Info)</p>
                 <p className="text-base">{student.parent_name || 'Not provided'}</p>
               </div>
               <div>
@@ -586,6 +757,59 @@ const StudentDetails: React.FC = () => {
                 <p className="text-base">{student.relationship || 'Not provided'}</p>
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Parent Account Information Card */}
+        <Card className="mb-6">
+          <CardHeader className="flex flex-row justify-between items-start">
+            <div>
+              <CardTitle>Parent Account Information</CardTitle>
+              <CardDescription>Parent account details and management</CardDescription>
+            </div>
+            {!parentUser && (
+              <Button size="sm" onClick={() => setShowAddParentDialog(true)}>
+                <UserPlus className="h-4 w-4 mr-1" />
+                Add Parent Account
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            {parentUser ? (
+              <div className="space-y-4">
+                <div className="flex items-center space-x-4">
+                  <Avatar className="h-12 w-12">
+                    <AvatarFallback>
+                      <User className="h-6 w-6" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-medium">{parentUser.first_name} {parentUser.last_name}</p>
+                    <div className="flex items-center text-sm text-muted-foreground">
+                      <Mail className="h-4 w-4 mr-1" />
+                      {parentUser.email}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                    ✓ Account Linked
+                  </Badge>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-6">
+                <User className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+                <p className="text-muted-foreground mb-4">No parent account associated with this student</p>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Create a parent account to enable online access, payments, and communication.
+                </p>
+                <Button onClick={() => setShowAddParentDialog(true)}>
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Create Parent Account
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
         
@@ -858,6 +1082,95 @@ const StudentDetails: React.FC = () => {
                 {registerMutation.isPending ? 'Registering...' : 'Register'}
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Parent Account Dialog */}
+        <Dialog open={showAddParentDialog} onOpenChange={setShowAddParentDialog}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Create Parent Account</DialogTitle>
+              <DialogDescription>
+                Create a new parent account for {student.first_name} {student.last_name}. 
+                This will allow the parent to access the student portal and manage their child's activities.
+              </DialogDescription>
+            </DialogHeader>
+            <Form {...parentForm}>
+              <form onSubmit={parentForm.handleSubmit(handleAddParent)} className="space-y-4">
+                <FormField
+                  control={parentForm.control}
+                  name="first_name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>First Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter parent's first name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={parentForm.control}
+                  name="last_name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Last Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter parent's last name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={parentForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email Address</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="Enter parent's email" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={parentForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="Create a secure password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter className="flex flex-col sm:flex-row gap-2">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => {
+                      setShowAddParentDialog(false);
+                      parentForm.reset();
+                    }}
+                    className="w-full sm:w-auto"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={parentForm.formState.isSubmitting}
+                    className="w-full sm:w-auto"
+                  >
+                    {parentForm.formState.isSubmitting ? 'Creating Account...' : 'Create Parent Account'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
           </DialogContent>
         </Dialog>
       </div>
