@@ -207,11 +207,16 @@ const StudentDetails: React.FC = () => {
         .from('users')
         .select('id, first_name, last_name, email, role')
         .eq('id', parentId)
+        .eq('role', 'parent')
         .single();
 
       if (error) {
         console.error('Error fetching parent details:', error);
         console.log('Parent fetch error details:', { error, parentId });
+        // If parent exists but is not a parent role, clear the parent info
+        if (error.code === 'PGRST116') {
+          console.log('Linked user is not a parent account');
+        }
         setParentUser(null);
         return;
       }
