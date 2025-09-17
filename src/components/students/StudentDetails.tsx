@@ -895,9 +895,9 @@ const StudentDetails: React.FC = () => {
                     size="sm" 
                     variant="outline" 
                     onClick={() => setShowUnlinkDialog(true)}
-                    className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 hover:border-red-300"
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 hover:border-red-300 h-7 px-2 text-xs"
                   >
-                    <UserX className="h-4 w-4 mr-1" />
+                    <UserX className="h-3 w-3 mr-1" />
                     Unlink
                   </Button>
                 </div>
