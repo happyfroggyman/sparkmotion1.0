@@ -67,6 +67,37 @@ const Dashboard = () => {
   const [isAddingWidget, setIsAddingWidget] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Ctrl+S to save
+      if ((event.ctrlKey || event.metaKey) && event.key === 's') {
+        event.preventDefault();
+        if (isEditing) {
+          saveConfig();
+        }
+      }
+      
+      // Escape to exit edit mode
+      if (event.key === 'Escape') {
+        if (isEditing) {
+          setIsEditing(false);
+          toast({
+            title: "Edit mode disabled",
+            description: "Dashboard editing has been cancelled."
+          });
+        }
+        if (isAddingWidget) {
+          setIsAddingWidget(false);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isEditing, isAddingWidget, toast]);
   
   // Tutorial functions
   const startTutorial = () => {
@@ -781,11 +812,14 @@ const Dashboard = () => {
           rowHeight={rowHeight}
           margin={margin}
           containerPadding={[0, 0]}
-          onLayoutChange={onLayoutChange}
           isDraggable={isEditing}
           isResizable={isEditing}
+          onLayoutChange={onLayoutChange}
           useCSSTransforms={true}
-          preventCollision={true}
+          transformScale={1}
+          preventCollision={false}
+          compactType="vertical"
+          resizeHandles={isEditing ? ['se'] : []}
         >
           {renderWidgets()}
         </ResponsiveGridLayout>
