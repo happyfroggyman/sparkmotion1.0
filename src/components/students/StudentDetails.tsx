@@ -702,6 +702,17 @@ const StudentDetails: React.FC = () => {
       return;
     }
 
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(values.email)) {
+      toast({
+        title: "Invalid Email",
+        description: "Please enter a valid email address.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsCreatingParent(true);
 
     try {
@@ -724,11 +735,44 @@ const StudentDetails: React.FC = () => {
         }
       });
 
+      console.log('Edge function response:', { data, error });
+
       if (error) {
         console.error('Error creating parent user:', error);
+        
+        // Extract more specific error message
+        let errorMessage = "Failed to create parent account.";
+        
+        if (error.message) {
+          if (error.message.includes("email_exists") || error.message.includes("already been registered")) {
+            errorMessage = `An account with email "${values.email}" already exists. Please use a different email address.`;
+          } else {
+            errorMessage = error.message;
+          }
+        }
+
         toast({
-          title: "Error",
-          description: error.message || "Failed to create parent account.",
+          title: "Error Creating Account",
+          description: errorMessage,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Check if the response indicates an error (even with successful HTTP status)
+      if (data?.error) {
+        console.error('Edge function returned error:', data.error);
+        
+        let errorMessage = "Failed to create parent account.";
+        if (data.error.includes("email_exists") || data.error.includes("already been registered")) {
+          errorMessage = `An account with email "${values.email}" already exists. Please use a different email address.`;
+        } else {
+          errorMessage = data.error;
+        }
+
+        toast({
+          title: "Error Creating Account",
+          description: errorMessage,
           variant: "destructive",
         });
         return;
@@ -736,15 +780,16 @@ const StudentDetails: React.FC = () => {
 
       const newParentUserId = data?.userId;
       if (!newParentUserId) {
+        console.error('No userId in response:', data);
         toast({
           title: "Error",
-          description: "Failed to get new parent user ID.",
+          description: "Failed to get new parent user ID from response.",
           variant: "destructive",
         });
         return;
       }
 
-      console.log('New parent user created with ID:', newParentUserId);
+      console.log('New parent user created successfully with ID:', newParentUserId);
 
       // Link the new parent to the student
       const { error: updateError } = await supabase
