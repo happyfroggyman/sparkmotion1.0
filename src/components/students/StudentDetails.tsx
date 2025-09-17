@@ -88,6 +88,16 @@ const parentLinkSchema = z.object({
 
 type ParentLinkValues = z.infer<typeof parentLinkSchema>;
 
+// Schema for creating new parent
+const createParentSchema = z.object({
+  firstName: z.string().min(1, { message: 'First name is required' }),
+  lastName: z.string().min(1, { message: 'Last name is required' }),
+  email: z.string().email({ message: 'Valid email is required' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+});
+
+type CreateParentValues = z.infer<typeof createParentSchema>;
+
 interface Instructor {
   id: string;
   first_name: string;
@@ -143,6 +153,8 @@ const StudentDetails: React.FC = () => {
   const [parentSearchOpen, setParentSearchOpen] = useState(false);
   const [isLoadingParents, setIsLoadingParents] = useState(false);
   const [showUnlinkDialog, setShowUnlinkDialog] = useState(false);
+  const [showCreateParentDialog, setShowCreateParentDialog] = useState(false);
+  const [isCreatingParent, setIsCreatingParent] = useState(false);
   const { profile } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -153,6 +165,16 @@ const StudentDetails: React.FC = () => {
     resolver: zodResolver(parentLinkSchema),
     defaultValues: {
       selectedParentId: '',
+    },
+  });
+
+  const createParentForm = useForm<CreateParentValues>({
+    resolver: zodResolver(createParentSchema),
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      email: '',
+      password: '',
     },
   });
   
@@ -666,6 +688,109 @@ const StudentDetails: React.FC = () => {
         description: "An unexpected error occurred while linking parent account.",
         variant: "destructive",
       });
+    }
+  };
+
+  // Handle creating new parent account
+  const handleCreateParent = async (values: CreateParentValues) => {
+    if (!gymId || !student?.id) {
+      toast({
+        title: "Error",
+        description: "No gym or student ID available.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsCreatingParent(true);
+
+    try {
+      console.log('=== CREATING NEW PARENT ACCOUNT ===', { 
+        email: values.email,
+        firstName: values.firstName,
+        lastName: values.lastName,
+        gymId 
+      });
+
+      // Call the create_user edge function
+      const { data, error } = await supabase.functions.invoke('create_user', {
+        body: {
+          email: values.email,
+          password: values.password,
+          first_name: values.firstName,
+          last_name: values.lastName,
+          role: 'parent',
+          gym_id: gymId
+        }
+      });
+
+      if (error) {
+        console.error('Error creating parent user:', error);
+        toast({
+          title: "Error",
+          description: error.message || "Failed to create parent account.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const newParentUserId = data?.user_id;
+      if (!newParentUserId) {
+        toast({
+          title: "Error",
+          description: "Failed to get new parent user ID.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('New parent user created with ID:', newParentUserId);
+
+      // Link the new parent to the student
+      const { error: updateError } = await supabase
+        .from('students')
+        .update({ parent_id: newParentUserId })
+        .eq('id', student.id);
+
+      if (updateError) {
+        console.error('Error linking new parent to student:', updateError);
+        toast({
+          title: "Error",
+          description: "Parent account created but failed to link to student.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('Student updated with new parent_id:', newParentUserId);
+
+      // Set the new parent user in state
+      const newParentUser: ParentUser = {
+        id: newParentUserId,
+        first_name: values.firstName,
+        last_name: values.lastName,
+        email: values.email,
+        role: 'parent',
+      };
+      
+      setParentUser(newParentUser);
+      setShowCreateParentDialog(false);
+      createParentForm.reset();
+
+      toast({
+        title: "Success",
+        description: "Parent account created and linked successfully.",
+      });
+
+    } catch (error) {
+      console.error('Error in handleCreateParent:', error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while creating parent account.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCreatingParent(false);
     }
   };
 
@@ -1230,6 +1355,17 @@ const StudentDetails: React.FC = () => {
                                 {isLoadingParents ? "Loading..." : "No parent accounts found."}
                               </CommandEmpty>
                               <CommandGroup>
+                                <CommandItem
+                                  onSelect={() => {
+                                    setParentSearchOpen(false);
+                                    setShowAddParentDialog(false);
+                                    setShowCreateParentDialog(true);
+                                  }}
+                                  className="border-b border-border/50 mb-2 pb-2"
+                                >
+                                  <Plus className="mr-2 h-4 w-4" />
+                                  <span className="font-medium text-primary">Create New Parent Account</span>
+                                </CommandItem>
                                 {availableParents.map((parent) => (
                                   <CommandItem
                                     key={parent.id}
@@ -1288,6 +1424,96 @@ const StudentDetails: React.FC = () => {
                     className="w-full sm:w-auto"
                   >
                     {parentLinkForm.formState.isSubmitting ? 'Linking Account...' : 'Link Parent Account'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Create Parent Account Dialog */}
+        <Dialog open={showCreateParentDialog} onOpenChange={setShowCreateParentDialog}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Create New Parent Account</DialogTitle>
+              <DialogDescription>
+                Create a new parent account and automatically link it to {student?.first_name} {student?.last_name}.
+              </DialogDescription>
+            </DialogHeader>
+            <Form {...createParentForm}>
+              <form onSubmit={createParentForm.handleSubmit(handleCreateParent)} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={createParentForm.control}
+                    name="firstName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>First Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter first name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={createParentForm.control}
+                    name="lastName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Last Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter last name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <FormField
+                  control={createParentForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="Enter email address" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={createParentForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="Enter password (min 6 characters)" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter className="flex flex-col sm:flex-row gap-2">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => {
+                      setShowCreateParentDialog(false);
+                      createParentForm.reset();
+                    }}
+                    className="w-full sm:w-auto"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={isCreatingParent}
+                    className="w-full sm:w-auto"
+                  >
+                    {isCreatingParent ? 'Creating Account...' : 'Create & Link Account'}
                   </Button>
                 </DialogFooter>
               </form>
