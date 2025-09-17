@@ -858,17 +858,11 @@ const StudentDetails: React.FC = () => {
 
         {/* Parent Account Information Card */}
         <Card className="mb-6">
-          <CardHeader className="flex flex-row justify-between items-start">
+          <CardHeader>
             <div>
               <CardTitle>Parent Account Information</CardTitle>
               <CardDescription>Parent account details and management</CardDescription>
             </div>
-            {!parentUser && (
-              <Button size="sm" onClick={() => setShowAddParentDialog(true)}>
-                <UserPlus className="h-4 w-4 mr-1" />
-                Link Parent Account
-              </Button>
-            )}
           </CardHeader>
           <CardContent>
             {parentUser ? (
