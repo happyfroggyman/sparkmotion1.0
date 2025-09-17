@@ -82,17 +82,23 @@ export function StaffSearch() {
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
   
-  // Fetch classes
+  // Fetch classes with age range information
   const { data: classes, isLoading: classesLoading } = useQuery({
     queryKey: ['search-classes', gymId],
     queryFn: async () => {
+      console.log('Fetching classes with age ranges for gym_id:', gymId);
       const { data, error } = await supabase
         .from('classes')
         .select('*')
         .eq('gym_id', gymId)
         .order('name');
         
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching classes:', error);
+        throw error;
+      }
+      
+      console.log('Classes fetched successfully with age data:', data?.length || 0);
       return data as Class[];
     },
     enabled: searchType === 'classes' && !!gymId
@@ -158,6 +164,18 @@ export function StaffSearch() {
     
     return event.name.toLowerCase().includes(searchQuery.toLowerCase());
   });
+
+  // Helper function to format age range
+  const getAgeRange = (minAge: number | null, maxAge: number | null): string => {
+    if (minAge !== null && maxAge !== null) {
+      return `${minAge}-${maxAge} years`;
+    } else if (minAge !== null) {
+      return `${minAge}+ years`;
+    } else if (maxAge !== null) {
+      return `Up to ${maxAge} years`;
+    }
+    return 'All ages';
+  };
   
   return (
     <div className="space-y-6">
@@ -496,6 +514,13 @@ export function StaffSearch() {
                 <div className="space-y-1">
                   <p className="text-sm font-medium">Capacity</p>
                   <p className="text-sm">{selectedClass.max_students} students</p>
+                </div>
+                
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Age Range</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    {getAgeRange(selectedClass.min_age, selectedClass.max_age)}
+                  </p>
                 </div>
               </div>
               
