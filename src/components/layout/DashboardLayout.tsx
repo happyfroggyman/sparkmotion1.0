@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { cn } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useResponsiveBreakpoints } from '@/hooks/useResponsiveBreakpoints';
 import { useLayout } from '@/contexts/LayoutContext';
 import { useLocation } from 'react-router-dom';
 import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
@@ -21,45 +21,66 @@ const EXPANDED_SIDEBAR_WIDTH = 230;
 const COLLAPSED_SIDEBAR_WIDTH = 72;
 
 export function DashboardLayout({ children }: DashboardLayoutProps) {
-  // Initialize sidebar state from localStorage
-  const [sidebarExpanded, setSidebarExpanded] = useState(() => {
-    const savedState = localStorage.getItem(SIDEBAR_STATE_KEY);
-    return savedState !== null ? JSON.parse(savedState) : true;
-  });
-  
-  const isMobile = useIsMobile();
+  const { isMobile, isTablet, isDesktop } = useResponsiveBreakpoints();
   const { density } = useLayout();
   const location = useLocation();
   
   // Check if we're on the parent portal page
   const isParentPortal = location.pathname === '/parent-portal';
   
+  // Initialize sidebar state with responsive defaults
+  const [sidebarExpanded, setSidebarExpanded] = useState(() => {
+    const savedState = localStorage.getItem(SIDEBAR_STATE_KEY);
+    if (savedState !== null) {
+      return JSON.parse(savedState);
+    }
+    // Default to collapsed on tablet, expanded on desktop
+    return !isTablet;
+  });
+  
   // Persist sidebar state to localStorage whenever it changes
   useEffect(() => {
     localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(sidebarExpanded));
   }, [sidebarExpanded]);
+  
+  // Auto-collapse on tablet, respect user preference on desktop
+  useEffect(() => {
+    if (isTablet && sidebarExpanded) {
+      setSidebarExpanded(false);
+    } else if (isDesktop && !sidebarExpanded) {
+      const saved = localStorage.getItem(SIDEBAR_STATE_KEY);
+      if (saved === null || JSON.parse(saved)) {
+        setSidebarExpanded(true);
+      }
+    }
+  }, [isTablet, isDesktop, sidebarExpanded]);
+  
+  // Calculate responsive sidebar widths
+  const getWidths = () => {
+    if (isTablet) {
+      return { expanded: 200, collapsed: 60 };
+    }
+    return { expanded: EXPANDED_SIDEBAR_WIDTH, collapsed: COLLAPSED_SIDEBAR_WIDTH };
+  };
+  
+  const { expanded: expandedWidth, collapsed: collapsedWidth } = getWidths();
   
   return (
     <div className={cn("min-h-screen bg-background flex", `layout-${density}`)}>
       {!isParentPortal && (
         <Sidebar 
           expanded={sidebarExpanded} 
-          setExpanded={setSidebarExpanded} 
-          isMobile={isMobile}
+          setExpanded={setSidebarExpanded}
         />
       )}
       
       <div className={cn(
         "flex flex-col flex-1 transition-all duration-300",
-        !isParentPortal && !isMobile && sidebarExpanded 
-          ? `lg:ml-[${EXPANDED_SIDEBAR_WIDTH}px]` 
-          : `lg:ml-[${COLLAPSED_SIDEBAR_WIDTH}px]`,
-        isParentPortal && "lg:ml-0", // No sidebar margin for parent portal
       )}
       style={{
         marginLeft: !isParentPortal && !isMobile 
-          ? (sidebarExpanded ? `${EXPANDED_SIDEBAR_WIDTH}px` : `${COLLAPSED_SIDEBAR_WIDTH}px`) 
-          : (isParentPortal ? '0' : ''),
+          ? (sidebarExpanded ? `${expandedWidth}px` : `${collapsedWidth}px`) 
+          : '0px',
       }}>
         <Header sidebarExpanded={!isParentPortal && sidebarExpanded && !isMobile} />
         

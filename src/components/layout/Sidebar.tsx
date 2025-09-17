@@ -19,6 +19,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { AIChatbox } from '@/components/chat/AIChatbox';
+import { useResponsiveBreakpoints } from '@/hooks/useResponsiveBreakpoints';
 
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: Home },
@@ -36,33 +37,35 @@ const navItems = [
 interface SidebarProps {
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
-  isMobile: boolean;
 }
 
-export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
+export function Sidebar({ expanded, setExpanded }: SidebarProps) {
   const [showChatbox, setShowChatbox] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1);
+  const { breakpoint, isMobile, isTablet, isDesktop } = useResponsiveBreakpoints();
   const location = useLocation();
   
-  // Update zoom level on component mount and window resize
+  // Auto-collapse on tablet by default
   useEffect(() => {
-    const updateZoomLevel = () => {
-      // devicePixelRatio is a good approximation of browser zoom
-      const zoom = window.devicePixelRatio || 1;
-      setZoomLevel(zoom);
-    };
-
-    updateZoomLevel();
-    window.addEventListener('resize', updateZoomLevel);
-    return () => window.removeEventListener('resize', updateZoomLevel);
-  }, []);
+    if (isTablet && expanded) {
+      setExpanded(false);
+    }
+  }, [isTablet, expanded, setExpanded]);
   
   const toggleSidebar = () => setExpanded(!expanded);
   const toggleChatbox = () => setShowChatbox(!showChatbox);
   
-  // Use custom width values instead of Tailwind classes
-  const expandedWidth = 230;
-  const collapsedWidth = 72;
+  // Responsive width values
+  const getWidths = () => {
+    if (isMobile) {
+      return { expanded: window.innerWidth, collapsed: 0 };
+    } else if (isTablet) {
+      return { expanded: 200, collapsed: 60 };
+    } else {
+      return { expanded: 230, collapsed: 72 };
+    }
+  };
+  
+  const { expanded: expandedWidth, collapsed: collapsedWidth } = getWidths();
   
   return (
     <>
@@ -79,32 +82,36 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
         size="icon"
         onClick={toggleSidebar}
         className={cn(
-          "fixed top-4 left-4 z-30 lg:hidden",
-          expanded && "left-64"
+          "fixed top-4 z-30",
+          isMobile ? "left-4" : "hidden",
+          expanded && isMobile && "left-4"
         )}
       >
         {expanded ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
       
       <aside 
-        className="gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md"
+        className={cn(
+          "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md",
+          "sidebar-responsive"
+        )}
         style={{
-          width: isMobile ? `${expandedWidth}px` : (expanded ? `${expandedWidth}px` : `${collapsedWidth}px`),
+          width: expanded ? `${expandedWidth}px` : `${collapsedWidth}px`,
           transform: isMobile && !expanded ? 'translateX(-100%)' : 'none',
-          // Use CSS transform scale to counteract browser zoom while maintaining layout position
-          // This ensures the sidebar maintains its visual size regardless of zoom level
-          transformOrigin: 'top left'
         }}
       >
         <div className={cn(
           "flex items-center h-16 px-4 text-white",
-          expanded || isMobile ? "justify-between" : "justify-center"
+          expanded ? "justify-between" : "justify-center"
         )}>
-          {(expanded || isMobile) && (
-            <h1 className="text-xl font-bold">SparkMotion</h1>
+          {expanded && (
+            <h1 className={cn(
+              "font-bold transition-all duration-300",
+              isTablet ? "text-lg" : "text-xl"
+            )}>SparkMotion</h1>
           )}
           
-          {/* Desktop toggle button - inside sidebar header */}
+          {/* Desktop/Tablet toggle button */}
           {!isMobile && (
             <Button
               variant="ghost"
@@ -123,20 +130,27 @@ export function Sidebar({ expanded, setExpanded, isMobile }: SidebarProps) {
               const isActive = location.pathname === item.href;
               
               return (
-                <li key={item.name} className="py-1"> {/* Added py-1 padding to each list item */}
+                  <li key={item.name} className="py-1">
                   <NavLink
                     to={item.href}
                     className={({ isActive }) => cn(
-                      "flex items-center py-3 px-3 rounded-lg transition-all duration-200",
+                      "flex items-center rounded-lg transition-all duration-200",
                       isActive 
                         ? "bg-white/20 text-white scale-110" 
                         : "text-white/80 hover:bg-white/10 hover:text-white hover:scale-110",
-                      !expanded && !isMobile && "justify-center"
+                      expanded ? "py-3 px-3" : "py-2 px-2 justify-center",
+                      isTablet && !expanded ? "mx-1" : ""
                     )}
                   >
-                    <item.icon className="h-5 w-5 shrink-0" />
-                    {(expanded || isMobile) && (
-                      <span className="ml-3 font-medium">{item.name}</span>
+                    <item.icon className={cn(
+                      "shrink-0 transition-all duration-200",
+                      isTablet && !expanded ? "h-4 w-4" : "h-5 w-5"
+                    )} />
+                    {expanded && (
+                      <span className={cn(
+                        "ml-3 font-medium transition-all duration-200",
+                        isTablet ? "text-sm" : "text-base"
+                      )}>{item.name}</span>
                     )}
                   </NavLink>
                 </li>

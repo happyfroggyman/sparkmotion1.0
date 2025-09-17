@@ -396,6 +396,48 @@
   }
 }
 
+/* Custom scrollbar styles */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Responsive sidebar styles */
+.sidebar-responsive {
+  /* Smooth transitions for all screen sizes */
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Tablet specific adjustments */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .sidebar-responsive {
+    /* Ensure proper spacing on tablets */
+    min-width: 60px;
+  }
+}
+
+/* Mobile specific adjustments */
+@media (max-width: 639px) {
+  .sidebar-responsive {
+    /* Full overlay on mobile */
+    width: 100vw !important;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  }
+}
+
 /* Remove root div styles from App.css */
 #root {
   max-width: unset;
