@@ -20,6 +20,9 @@ interface ClassInfo {
   instructor: string;
   schedule: string;
   maxStudents: number;
+  minAge: number | null;
+  maxAge: number | null;
+  ageRange: string;
   gym_id?: string; // Added gym_id
 }
 
@@ -45,6 +48,8 @@ interface ClassData {
   end_time: string;
   instructor: string;
   max_students: number;
+  min_age: number | null;
+  max_age: number | null;
   gym_id: string; // Added gym_id
 }
 
@@ -58,6 +63,18 @@ export function ClassesTab() {
   const { toast } = useToast();
   const { addItem } = useCart();
 
+  // Helper function to format age range
+  const getAgeRange = (minAge: number | null, maxAge: number | null): string => {
+    if (minAge !== null && maxAge !== null) {
+      return `${minAge}-${maxAge} years`;
+    } else if (minAge !== null) {
+      return `${minAge}+ years`;
+    } else if (maxAge !== null) {
+      return `Up to ${maxAge} years`;
+    }
+    return 'All ages';
+  };
+
   useEffect(() => {
     if (profile?.gym_id) {
       fetchClasses();
@@ -70,10 +87,11 @@ export function ClassesTab() {
 
     setLoadingClasses(true);
     try {
-      // First get the classes data with gym_id
+      // First get the classes data with gym_id and age ranges
+      console.log('Fetching classes with age ranges for gym_id:', profile.gym_id);
       const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, gym_id')
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, gym_id')
         .eq('gym_id', profile.gym_id);
         
       if (classError) throw classError;
@@ -112,6 +130,9 @@ export function ClassesTab() {
           instructorName = cls.instructor;
         }
         
+        const ageRange = getAgeRange(cls.min_age, cls.max_age);
+        console.log(`Class ${cls.name}: min_age=${cls.min_age}, max_age=${cls.max_age}, formatted=${ageRange}`);
+        
         return {
           id: cls.id,
           name: cls.name || 'Unnamed Class',
@@ -121,11 +142,15 @@ export function ClassesTab() {
           instructor: instructorName,
           schedule,
           maxStudents: cls.max_students || 0,
+          minAge: cls.min_age,
+          maxAge: cls.max_age,
+          ageRange,
           gym_id: cls.gym_id // Include gym_id
         };
       }));
       
       setClasses(formattedClasses);
+      console.log('Classes fetched successfully with age ranges:', formattedClasses);
     } catch (error: any) {
       console.error('Error fetching classes:', error.message);
       toast({
