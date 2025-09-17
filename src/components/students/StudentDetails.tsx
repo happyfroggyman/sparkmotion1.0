@@ -734,7 +734,7 @@ const StudentDetails: React.FC = () => {
         return;
       }
 
-      const newParentUserId = data?.user_id;
+      const newParentUserId = data?.userId;
       if (!newParentUserId) {
         toast({
           title: "Error",
