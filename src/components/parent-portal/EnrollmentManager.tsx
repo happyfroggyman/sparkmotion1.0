@@ -7,21 +7,32 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatTime, formatDate } from "@/utils/enrollment";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EnrollmentDetailsDialog } from "./EnrollmentDetailsDialog";
 
 interface Enrollment {
   id: string;
   className: string;
   student: string;
+  studentId: string;
   schedule: string;
   startDate: string;
   endDate: string;
   status: string;
+  classId: string;
+  instructor?: string;
+  classTypeId?: string;
+  minAge?: number;
+  maxAge?: number;
+  maxStudents?: number;
+  currentEnrollment?: number;
 }
 
 export function EnrollmentManager() {
   const { profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [selectedEnrollment, setSelectedEnrollment] = useState<Enrollment | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   // Use React Query for better data management and automatic refetching
   const { data: enrollments = [], isLoading: loading, error } = useQuery({
@@ -59,7 +70,7 @@ export function EnrollmentManager() {
       
       if (!enrollmentData || enrollmentData.length === 0) return [];
 
-      // Fetch class details separately
+      // Fetch class details with additional information
       const classIds = enrollmentData.map(enrollment => enrollment.class_id);
       
       const { data: classesData, error: classesError } = await supabase
@@ -69,7 +80,12 @@ export function EnrollmentManager() {
           name,
           day_of_week,
           start_time,
-          end_time
+          end_time,
+          instructor,
+          class_type_id,
+          min_age,
+          max_age,
+          max_students
         `)
         .in('id', classIds);
         
@@ -99,10 +115,18 @@ export function EnrollmentManager() {
           id: enrollment.id,
           className: classDetails?.name || 'Unknown Class',
           student: studentName,
+          studentId: enrollment.student_id,
           schedule,
           startDate: formatDate(enrollment.start_date),
           endDate: enrollment.end_date ? formatDate(enrollment.end_date) : 'Ongoing',
-          status: isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive'
+          status: isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive',
+          classId: enrollment.class_id,
+          instructor: classDetails?.instructor,
+          classTypeId: classDetails?.class_type_id,
+          minAge: classDetails?.min_age,
+          maxAge: classDetails?.max_age,
+          maxStudents: classDetails?.max_students,
+          currentEnrollment: 0 // Could be fetched separately if needed
         };
       });
     },
@@ -129,6 +153,11 @@ export function EnrollmentManager() {
     const today = new Date();
     const end = new Date(endDate);
     return end >= today;
+  };
+
+  const handleRowClick = (enrollment: Enrollment) => {
+    setSelectedEnrollment(enrollment);
+    setDialogOpen(true);
   };
 
   return (
@@ -160,7 +189,11 @@ export function EnrollmentManager() {
               </TableHeader>
               <TableBody>
                 {enrollments.map((enrollment) => (
-                  <TableRow key={enrollment.id}>
+                  <TableRow 
+                    key={enrollment.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => handleRowClick(enrollment)}
+                  >
                     <TableCell className="font-medium">{enrollment.className}</TableCell>
                     <TableCell>{enrollment.student}</TableCell>
                     <TableCell>{enrollment.schedule}</TableCell>
@@ -168,7 +201,7 @@ export function EnrollmentManager() {
                     <TableCell>{enrollment.endDate}</TableCell>
                     <TableCell>
                       <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        enrollment.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                        enrollment.status === 'active' ? 'bg-success/10 text-success-foreground' : 'bg-muted text-muted-foreground'
                       }`}>
                         {enrollment.status.charAt(0).toUpperCase() + enrollment.status.slice(1)}
                       </span>
@@ -180,6 +213,12 @@ export function EnrollmentManager() {
           )}
         </CardContent>
       </Card>
+
+      <EnrollmentDetailsDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        enrollment={selectedEnrollment}
+      />
     </div>
   );
 }
