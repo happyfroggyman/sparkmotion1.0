@@ -132,14 +132,17 @@ Deno.serve(async (req) => {
     }
 
     // Check for existing active enrollments to prevent duplicates
-    const enrollmentChecks = pendingEnrollments.map(pe => 
-      `(student_id = '${pe.student_id}' AND class_id = '${pe.class_id}' AND gym_id = '${pe.gym_id}' AND active = true)`
-    ).join(' OR ');
+    const uniqueStudentIds = [...new Set(pendingEnrollments.map(pe => pe.student_id))];
+    const uniqueClassIds = [...new Set(pendingEnrollments.map(pe => pe.class_id))];
+    const uniqueGymIds = [...new Set(pendingEnrollments.map(pe => pe.gym_id))];
 
     const { data: existingEnrollments, error: checkError } = await supabaseServiceRole
       .from('enrollments')
       .select('student_id, class_id, gym_id')
-      .or(enrollmentChecks);
+      .in('student_id', uniqueStudentIds)
+      .in('class_id', uniqueClassIds)
+      .in('gym_id', uniqueGymIds)
+      .eq('active', true);
 
     if (checkError) {
       console.error('Error checking existing enrollments:', checkError);
