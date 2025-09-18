@@ -90,6 +90,22 @@ export function EnrollmentManager() {
         .in('id', classIds);
         
       if (classesError) throw classesError;
+
+      // Fetch enrollment counts for all classes
+      const { data: enrollmentCounts, error: countError } = await supabase
+        .from('enrollments')
+        .select('class_id')
+        .in('class_id', classIds)
+        .eq('active', true);
+        
+      if (countError) throw countError;
+
+      // Create a map of enrollment counts by class_id
+      const enrollmentCountMap = {};
+      enrollmentCounts?.forEach(enrollment => {
+        const classId = enrollment.class_id;
+        enrollmentCountMap[classId] = (enrollmentCountMap[classId] || 0) + 1;
+      });
       
       // Create a map of class details for easy lookup
       const classMap = {};
@@ -126,7 +142,7 @@ export function EnrollmentManager() {
           minAge: classDetails?.min_age,
           maxAge: classDetails?.max_age,
           maxStudents: classDetails?.max_students,
-          currentEnrollment: 0 // Could be fetched separately if needed
+          currentEnrollment: enrollmentCountMap[enrollment.class_id] || 0
         };
       });
     },
