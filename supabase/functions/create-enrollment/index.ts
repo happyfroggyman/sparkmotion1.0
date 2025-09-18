@@ -131,14 +131,57 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Create enrollments using service role (bypasses RLS)
-    const enrollmentsToCreate = pendingEnrollments.map(pe => ({
+    // Check for existing active enrollments to prevent duplicates
+    const enrollmentChecks = pendingEnrollments.map(pe => 
+      `(student_id = '${pe.student_id}' AND class_id = '${pe.class_id}' AND gym_id = '${pe.gym_id}' AND active = true)`
+    ).join(' OR ');
+
+    const { data: existingEnrollments, error: checkError } = await supabaseServiceRole
+      .from('enrollments')
+      .select('student_id, class_id, gym_id')
+      .or(enrollmentChecks);
+
+    if (checkError) {
+      console.error('Error checking existing enrollments:', checkError);
+      return new Response(
+        JSON.stringify({ error: 'Failed to verify enrollment status' }),
+        { 
+          status: 500, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        }
+      );
+    }
+
+    // Filter out enrollments that already exist
+    const enrollmentsToCreate = pendingEnrollments.filter(pe => {
+      const exists = existingEnrollments?.some(existing => 
+        existing.student_id === pe.student_id && 
+        existing.class_id === pe.class_id && 
+        existing.gym_id === pe.gym_id
+      );
+      return !exists;
+    }).map(pe => ({
       student_id: pe.student_id,
       class_id: pe.class_id,
       gym_id: pe.gym_id,
       start_date: new Date().toISOString().split('T')[0], // Today's date
       active: true
     }));
+
+    if (enrollmentsToCreate.length === 0) {
+      console.log('All enrollments already exist, no new enrollments to create');
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          enrollments: [], 
+          message: 'All enrollments already exist - no duplicate enrollments created'
+        }),
+        { 
+          status: 200, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        }
+      );
+    }
 
     console.log('Creating enrollments:', enrollmentsToCreate);
 
