@@ -75,69 +75,36 @@ export default function ParentPortal() {
         console.log('Processing payment success in ParentPortal for session:', sessionId);
         
         try {
-          // Get pending enrollments for this session
-          const { data: pendingEnrollments, error: pendingError } = await supabase
-            .from('pending_enrollments')
-            .select('*')
-            .eq('session_id', sessionId);
+          console.log('Calling create-enrollment function for session:', sessionId);
+          
+          // Call the secure edge function to create enrollments
+          const { data: enrollmentResult, error: functionError } = await supabase.functions.invoke('create-enrollment', {
+            body: { session_id: sessionId }
+          });
 
-          if (pendingError) {
-            console.error('Error fetching pending enrollments:', pendingError);
-            throw new Error(`Failed to fetch pending enrollments: ${pendingError.message}`);
+          if (functionError) {
+            console.error('Error calling create-enrollment function:', functionError);
+            throw new Error(`Failed to create enrollment: ${functionError.message}`);
           }
 
-          if (pendingEnrollments && pendingEnrollments.length > 0) {
-            // Process each pending enrollment
-            for (const pending of pendingEnrollments) {
-              console.log('Processing enrollment:', {
-                studentId: pending.student_id,
-                classId: pending.class_id,
-                gymId: pending.gym_id
-              });
-
-              // Insert into enrollments table
-              const { error: enrollmentError } = await supabase
-                .from('enrollments')
-                .insert({
-                  student_id: pending.student_id,
-                  class_id: pending.class_id,
-                  gym_id: pending.gym_id,
-                  active: true,
-                  start_date: new Date().toISOString().split('T')[0]
-                });
-
-              if (enrollmentError) {
-                console.error('Error creating enrollment:', enrollmentError);
-                throw new Error(`Failed to create enrollment: ${enrollmentError.message}`);
-              }
-
-              console.log('Successfully created enrollment for student:', pending.student_id);
-            }
-
-            // Clean up pending enrollments
-            const { error: deleteError } = await supabase
-              .from('pending_enrollments')
-              .delete()
-              .eq('session_id', sessionId);
-
-            if (deleteError) {
-              console.error('Error cleaning up pending enrollments:', deleteError);
-            } else {
-              console.log('Successfully cleaned up pending enrollments');
-            }
+          if (!enrollmentResult.success) {
+            console.error('Enrollment function returned error:', enrollmentResult.error);
+            throw new Error(enrollmentResult.error || 'Unknown enrollment error');
           }
+
+          console.log('Successfully created enrollments:', enrollmentResult.enrollments?.length);
           
           // Show success toast
           toast({
             title: "Payment & Enrollment Successful!",
-            description: "Your payment has been processed and enrollment is complete.",
+            description: enrollmentResult.message || "Your payment has been processed and enrollment is complete.",
             variant: "default",
           });
           
         } catch (error: any) {
           console.error('Error processing enrollment after payment:', error);
           toast({
-            title: "Payment Successful, Enrollment Issue",
+            title: "Payment Successful",
             description: `Your payment was processed but there was an issue with enrollment: ${error.message}. Please contact support.`,
             variant: "destructive"
           });
