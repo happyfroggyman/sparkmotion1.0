@@ -121,63 +121,25 @@ const CheckoutPage = () => {
 
       console.log('Processing successful payment for session:', sessionId);
 
-      // Get pending enrollments for this session to understand what should be enrolled
-      const { data: pendingEnrollments, error: pendingError } = await supabase
-        .from('pending_enrollments')
-        .select('*')
-        .eq('session_id', sessionId);
+      // Call secure edge function to create enrollments for this session
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) {
+        console.error('Error getting session for edge function call:', sessionError);
+        throw new Error('Authentication issue while finalizing enrollment. Please sign in again.');
+      }
+      const accessToken = sessionData?.session?.access_token;
 
-      if (pendingError) {
-        console.error('Error fetching pending enrollments:', pendingError);
-        throw new Error(`Failed to fetch pending enrollments: ${pendingError.message}`);
+      const { data: enrollmentResult, error: enrollmentError } = await supabase.functions.invoke('create-enrollment', {
+        body: { session_id: sessionId },
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      });
+
+      if (enrollmentError) {
+        console.error('Edge function create-enrollment error:', enrollmentError);
+        throw new Error(enrollmentError.message || 'Failed to finalize enrollment after payment');
       }
 
-      console.log('Found pending enrollments:', pendingEnrollments);
-
-      if (!pendingEnrollments || pendingEnrollments.length === 0) {
-        console.error('No pending enrollments found for session:', sessionId);
-        throw new Error('No pending enrollments found');
-      }
-
-      // Process each pending enrollment
-      for (const pending of pendingEnrollments) {
-        console.log('Processing enrollment:', {
-          studentId: pending.student_id,
-          classId: pending.class_id,
-          gymId: pending.gym_id
-        });
-
-        // Insert into enrollments table
-        const { error: enrollmentError } = await supabase
-          .from('enrollments')
-          .insert({
-            student_id: pending.student_id,
-            class_id: pending.class_id,
-            gym_id: pending.gym_id,
-            active: true,
-            start_date: new Date().toISOString().split('T')[0]
-          });
-
-        if (enrollmentError) {
-          console.error('Error creating enrollment:', enrollmentError);
-          throw new Error(`Failed to create enrollment: ${enrollmentError.message}`);
-        }
-
-        console.log('Successfully created enrollment for student:', pending.student_id);
-      }
-
-      // Clean up pending enrollments
-      const { error: deleteError } = await supabase
-        .from('pending_enrollments')
-        .delete()
-        .eq('session_id', sessionId);
-
-      if (deleteError) {
-        console.error('Error cleaning up pending enrollments:', deleteError);
-        // Don't throw here, enrollment was successful
-      } else {
-        console.log('Successfully cleaned up pending enrollments');
-      }
+      console.log('Enrollments created via edge function:', enrollmentResult);
 
       // Invalidate enrollment cache with the correct query key pattern
       queryClient.invalidateQueries({ queryKey: ['enrollments'] });
