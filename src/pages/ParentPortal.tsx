@@ -86,9 +86,18 @@ export default function ParentPortal() {
         try {
           console.log('Calling create-enrollment function for session:', sessionId);
           
+          // Get access token for authenticated edge function call
+          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError) {
+            console.error('Error getting session for edge function call:', sessionError);
+            throw new Error('Authentication issue while finalizing enrollment. Please sign in again.');
+          }
+          const accessToken = sessionData?.session?.access_token;
+          
           // Call the secure edge function to create enrollments
           const { data: enrollmentResult, error: functionError } = await supabase.functions.invoke('create-enrollment', {
-            body: { session_id: sessionId }
+            body: { session_id: sessionId },
+            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
           });
 
           if (functionError) {
