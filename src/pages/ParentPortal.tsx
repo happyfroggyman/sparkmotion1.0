@@ -65,34 +65,104 @@ export default function ParentPortal() {
 
   // Check if returning from checkout with success message
   useEffect(() => {
-    // Check for success parameter from Stripe redirect
-    if (paymentSuccessRef.current && !hasShownToastRef.current) {
-      hasShownToastRef.current = true;
+    const processPaymentSuccess = async () => {
+      const sessionId = searchParams.get('session_id');
       
-      // Show success toast
-      toast({
-        title: "Payment Successful",
-        description: "Thank you for your payment! Your enrollment has been processed.",
-        variant: "default",
-      });
-      
-      // Clear the URL parameter without reloading the page
-      navigate('/parent-portal', { replace: true });
-    } 
-    // Check for success from direct navigation
-    else if (checkoutSuccessRef.current && !hasShownToastRef.current) {
-      hasShownToastRef.current = true;
-      
-      // Show success toast
-      toast({
-        title: "Enrollment Successful",
-        description: "Thank you for your enrollment!",
-      });
-      
-      // Clear the state to prevent showing the message again on refresh
-      window.history.replaceState({}, document.title);
-    }
-  }, [toast, navigate]);
+      // Check for success parameter from Stripe redirect
+      if (paymentSuccessRef.current && sessionId && !hasShownToastRef.current) {
+        hasShownToastRef.current = true;
+        
+        console.log('Processing payment success in ParentPortal for session:', sessionId);
+        
+        try {
+          // Get pending enrollments for this session
+          const { data: pendingEnrollments, error: pendingError } = await supabase
+            .from('pending_enrollments')
+            .select('*')
+            .eq('session_id', sessionId);
+
+          if (pendingError) {
+            console.error('Error fetching pending enrollments:', pendingError);
+            throw new Error(`Failed to fetch pending enrollments: ${pendingError.message}`);
+          }
+
+          if (pendingEnrollments && pendingEnrollments.length > 0) {
+            // Process each pending enrollment
+            for (const pending of pendingEnrollments) {
+              console.log('Processing enrollment:', {
+                studentId: pending.student_id,
+                classId: pending.class_id,
+                gymId: pending.gym_id
+              });
+
+              // Insert into enrollments table
+              const { error: enrollmentError } = await supabase
+                .from('enrollments')
+                .insert({
+                  student_id: pending.student_id,
+                  class_id: pending.class_id,
+                  gym_id: pending.gym_id,
+                  active: true,
+                  start_date: new Date().toISOString().split('T')[0]
+                });
+
+              if (enrollmentError) {
+                console.error('Error creating enrollment:', enrollmentError);
+                throw new Error(`Failed to create enrollment: ${enrollmentError.message}`);
+              }
+
+              console.log('Successfully created enrollment for student:', pending.student_id);
+            }
+
+            // Clean up pending enrollments
+            const { error: deleteError } = await supabase
+              .from('pending_enrollments')
+              .delete()
+              .eq('session_id', sessionId);
+
+            if (deleteError) {
+              console.error('Error cleaning up pending enrollments:', deleteError);
+            } else {
+              console.log('Successfully cleaned up pending enrollments');
+            }
+          }
+          
+          // Show success toast
+          toast({
+            title: "Payment & Enrollment Successful!",
+            description: "Your payment has been processed and enrollment is complete.",
+            variant: "default",
+          });
+          
+        } catch (error: any) {
+          console.error('Error processing enrollment after payment:', error);
+          toast({
+            title: "Payment Successful, Enrollment Issue",
+            description: `Your payment was processed but there was an issue with enrollment: ${error.message}. Please contact support.`,
+            variant: "destructive"
+          });
+        }
+        
+        // Clear the URL parameter without reloading the page
+        navigate('/parent-portal', { replace: true });
+      } 
+      // Check for success from direct navigation (fallback)
+      else if (checkoutSuccessRef.current && !hasShownToastRef.current) {
+        hasShownToastRef.current = true;
+        
+        // Show success toast
+        toast({
+          title: "Enrollment Successful",
+          description: "Thank you for your enrollment!",
+        });
+        
+        // Clear the state to prevent showing the message again on refresh
+        window.history.replaceState({}, document.title);
+      }
+    };
+
+    processPaymentSuccess();
+  }, [toast, navigate, searchParams]);
 
 
   // Fetch enrollments for the parent's students
