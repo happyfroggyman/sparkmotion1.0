@@ -1,7 +1,7 @@
 /**
  * Avatar utilities for handling profile pictures with robust fallback strategy
- * Addresses CORS blocking issues with Supabase storage URLs
  */
+import { supabase } from '@/lib/supabaseClient';
 
 /**
  * Generates a fallback avatar URL using UI Avatars service
@@ -22,8 +22,8 @@ export const generateFallbackAvatarUrl = (
 };
 
 /**
- * Gets avatar URL with fallback strategy to avoid CORS issues
- * Always returns UI Avatars to prevent browser blocking of Supabase URLs
+ * Gets avatar URL with fallback strategy
+ * Uses uploaded avatar from Supabase storage if available, otherwise falls back to UI Avatars
  * @param avatarUrl - Original avatar URL (can be null/undefined)
  * @param userName - User's name for fallback generation
  * @param size - Avatar size (default: 128)
@@ -34,11 +34,18 @@ export const getAvatarUrlWithFallback = (
   userName?: string,
   size: number = 128
 ): string => {
-  // Always use UI Avatars as primary strategy to avoid CORS blocking
-  const fallbackUrl = generateFallbackAvatarUrl(userName || 'User', size);
+  // If we have an uploaded avatar, use Supabase storage URL
+  if (avatarUrl) {
+    try {
+      const { data } = supabase.storage.from('avatars').getPublicUrl(avatarUrl);
+      return data.publicUrl;
+    } catch (error) {
+      console.warn('Failed to get Supabase avatar URL:', error);
+    }
+  }
   
-  // Always return UI Avatars for consistency - no excessive logging needed
-  return fallbackUrl;
+  // Fallback to UI Avatars when no uploaded avatar or error
+  return generateFallbackAvatarUrl(userName || 'User', size);
 };
 
 /**
