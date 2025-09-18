@@ -69,16 +69,24 @@ export function EnrollmentDetailsDialog({ open, onOpenChange, enrollment }: Enro
 
     setIsDropping(true);
     try {
-      const { error } = await supabase
+      console.log('Dropping enrollment:', enrollment.id);
+      
+      const { data, error } = await supabase
         .from('enrollments')
         .update({
           active: false,
           drop_date: new Date().toISOString(),
           drop_reason: dropReason || 'Parent requested withdrawal'
         })
-        .eq('id', enrollment.id);
+        .eq('id', enrollment.id)
+        .select();
 
-      if (error) throw error;
+      console.log('Drop enrollment response:', { data, error });
+
+      if (error) {
+        console.error('Supabase error:', error);
+        throw error;
+      }
 
       // Invalidate enrollments query to refresh the list
       queryClient.invalidateQueries({ queryKey: ['enrollments'] });
@@ -93,9 +101,22 @@ export function EnrollmentDetailsDialog({ open, onOpenChange, enrollment }: Enro
       setDropReason("");
     } catch (error: any) {
       console.error('Error dropping enrollment:', error);
+      
+      let errorMessage = "Failed to drop enrollment. Please try again.";
+      
+      if (error?.message?.includes('row-level security')) {
+        errorMessage = "You don't have permission to modify this enrollment. Please contact support.";
+      } else if (error?.message?.includes('not found')) {
+        errorMessage = "Enrollment not found or already dropped.";
+      } else if (error?.code === 'PGRST116') {
+        errorMessage = "No rows updated. The enrollment may have already been dropped.";
+      } else if (error?.message) {
+        errorMessage = `Error: ${error.message}`;
+      }
+      
       toast({
-        title: "Error",
-        description: "Failed to drop enrollment. Please try again.",
+        title: "Error Dropping Enrollment",
+        description: errorMessage,
         variant: "destructive"
       });
     } finally {
