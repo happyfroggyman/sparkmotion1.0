@@ -171,7 +171,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             first_name: userData.first_name,
             last_name: userData.last_name,
             role: userData.role,
-            avatar_url: null,
+            avatar_url: userData.avatar_url,
             gym_id: finalGymId,
             is_new_user: userData.is_new_user
           };
