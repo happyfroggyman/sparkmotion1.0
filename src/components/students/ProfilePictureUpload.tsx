@@ -10,6 +10,7 @@ import Cropper from 'react-easy-crop';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 import { Slider } from '@/components/ui/slider';
+import { ImageCompressor } from '@/utils/imageCompression';
 
 interface ProfilePictureUploadProps {
   studentId: string;
@@ -36,6 +37,9 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
 
   // Get initials for avatar fallback
   const getInitials = (name: string) => {
@@ -53,31 +57,45 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
 
     const file = event.target.files[0];
     
-    // Validate file type
-    const validTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp'];
-    if (!validTypes.includes(file.type)) {
+    // Validate file using ImageCompressor
+    const validation = ImageCompressor.validateFile(file);
+    if (!validation.valid) {
       toast({
-        title: "Invalid file type",
-        description: "Please upload an image file (JPEG, PNG, or GIF).",
-        variant: "destructive"
-      });
-      return;
-    }
-    
-    // Validate file size (max 2MB)
-    if (file.size > 2 * 1024 * 1024) {
-      toast({
-        title: "File too large",
-        description: "Image size should be less than 2MB.",
+        title: "Invalid file",
+        description: validation.error,
         variant: "destructive"
       });
       return;
     }
 
-    // Create a preview URL for cropping
-    const objectUrl = URL.createObjectURL(file);
-    setImageToCrop(objectUrl);
-    setCropDialogOpen(true);
+    setIsProcessing(true);
+    setProcessingProgress(0);
+    setCompressionInfo(null);
+
+    try {
+      // Compress the image with progress tracking
+      const result = await ImageCompressor.compressImage(file, {
+        onProgress: setProcessingProgress,
+      });
+
+      console.log('Image compressed:', result);
+      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
+
+      // Create preview URL from compressed blob
+      const objectUrl = URL.createObjectURL(result.blob);
+      setImageToCrop(objectUrl);
+      setCropDialogOpen(true);
+    } catch (error: any) {
+      console.error('Image compression failed:', error);
+      toast({
+        title: "Processing failed",
+        description: error.message || "Failed to process the image",
+        variant: "destructive"
+      });
+    } finally {
+      setIsProcessing(false);
+      setProcessingProgress(0);
+    }
   };
 
   // Function to handle crop complete
@@ -249,14 +267,23 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
       
       <div className="flex space-x-2 mt-4">
         <label className="inline-flex items-center gap-2 px-3 py-2 bg-primary text-white rounded-md cursor-pointer hover:bg-primary/80 transition-colors">
-          <Upload className="h-4 w-4" />
-          <span>Upload Image</span>
+          {isProcessing ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Processing... {processingProgress}%</span>
+            </>
+          ) : (
+            <>
+              <Upload className="h-4 w-4" />
+              <span>Upload Image</span>
+            </>
+          )}
           <input
             type="file"
             className="hidden"
             accept="image/*"
             onChange={handleFileChange}
-            disabled={uploading}
+            disabled={uploading || isProcessing}
           />
         </label>
         
@@ -273,6 +300,12 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
           </Button>
         )}
       </div>
+
+      {compressionInfo && (
+        <p className="text-xs text-muted-foreground text-center mt-2">
+          {compressionInfo}
+        </p>
+      )}
 
       {/* Image Cropper Dialog */}
       <Dialog open={cropDialogOpen} onOpenChange={(open) => !open && cancelCrop()}>

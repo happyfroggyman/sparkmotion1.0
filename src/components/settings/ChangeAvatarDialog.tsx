@@ -7,8 +7,9 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { Upload, Crop as CropIcon, Save } from 'lucide-react';
+import { Upload, Crop as CropIcon, Save, Loader2 } from 'lucide-react';
 import 'react-image-crop/dist/ReactCrop.css';
+import { ImageCompressor } from '@/utils/imageCompression';
 
 interface ChangeAvatarDialogProps {
   open: boolean;
@@ -29,38 +30,57 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
   });
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [isUploading, setIsUploading] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
+    // Validate file using ImageCompressor
+    const validation = ImageCompressor.validateFile(file);
+    if (!validation.valid) {
       toast({
         title: 'Invalid File',
-        description: 'Please select an image file.',
+        description: validation.error,
         variant: 'destructive',
       });
       return;
     }
 
-    // Validate file size (2MB limit)
-    if (file.size > 2 * 1024 * 1024) {
+    setIsProcessing(true);
+    setProcessingProgress(0);
+    setCompressionInfo(null);
+
+    try {
+      // Compress the image with progress tracking
+      const result = await ImageCompressor.compressImage(file, {
+        onProgress: setProcessingProgress,
+      });
+
+      console.log('Image compressed:', result);
+      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
+
+      // Convert compressed blob to data URL
+      const reader = new FileReader();
+      reader.onload = () => {
+        setSelectedImage(reader.result as string);
+      };
+      reader.readAsDataURL(result.blob);
+    } catch (error: any) {
+      console.error('Image compression failed:', error);
       toast({
-        title: 'File Too Large',
-        description: 'Please select an image smaller than 2MB.',
+        title: 'Processing Failed',
+        description: error.message || 'Failed to process the image',
         variant: 'destructive',
       });
-      return;
+    } finally {
+      setIsProcessing(false);
+      setProcessingProgress(0);
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSelectedImage(reader.result as string);
-    };
-    reader.readAsDataURL(file);
   };
 
   const getCroppedImg = useCallback(
@@ -216,8 +236,19 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
                 className="cursor-pointer"
               />
               <p className="text-sm text-muted-foreground">
-                Supported formats: JPG, PNG, GIF. Max size: 2MB.
+                Supported formats: JPG, PNG, GIF. Max size: 10MB.
               </p>
+              {isProcessing && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Processing image... {processingProgress}%
+                </div>
+              )}
+              {compressionInfo && (
+                <p className="text-xs text-muted-foreground">
+                  {compressionInfo}
+                </p>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -266,13 +297,13 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={handleCancel} disabled={isUploading}>
+          <Button variant="outline" onClick={handleCancel} disabled={isUploading || isProcessing}>
             Cancel
           </Button>
           {selectedImage && (
             <Button 
               onClick={handleSave} 
-              disabled={!completedCrop || isUploading}
+              disabled={!completedCrop || isUploading || isProcessing}
               className="gap-2"
             >
               <Save className="h-4 w-4" />

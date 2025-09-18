@@ -3,13 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Camera, Crop, Upload } from "lucide-react";
+import { Camera, Crop, Upload, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import ReactCrop, { centerCrop, makeAspectCrop, Crop as CropType, PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
+import { ImageCompressor } from "@/utils/imageCompression";
 
 interface StaffPhotoDialogProps {
   open: boolean;
@@ -28,6 +29,9 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [imageLoaded, setImageLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
 
   // Create cropped image blob
   const getCroppedImg = useCallback(async (): Promise<Blob> => {
@@ -120,36 +124,58 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
     },
   });
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
+    // Validate file using ImageCompressor
+    const validation = ImageCompressor.validateFile(file);
+    if (!validation.valid) {
       toast({
-        title: "Invalid file type",
-        description: "Please select an image file",
+        title: "Invalid file",
+        description: validation.error,
         variant: "destructive",
       });
       return;
     }
 
-    // Validate file size (2MB limit)
-    if (file.size > 2 * 1024 * 1024) {
+    setIsProcessing(true);
+    setProcessingProgress(0);
+    setCompressionInfo(null);
+
+    try {
+      // Compress the image with progress tracking
+      const result = await ImageCompressor.compressImage(file, {
+        onProgress: setProcessingProgress,
+      });
+
+      console.log('Image compressed:', result);
+      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
+
+      // Create object URL from compressed blob
+      const newPreviewUrl = URL.createObjectURL(result.blob);
+      
+      // Create a new File from the compressed blob for compatibility
+      const compressedFile = new File([result.blob], file.name, {
+        type: 'image/jpeg',
+        lastModified: Date.now(),
+      });
+      
+      setSelectedFile(compressedFile);
+      setPreviewUrl(newPreviewUrl);
+      setImageLoaded(false);
+      setLoadError(null);
+    } catch (error: any) {
+      console.error('Image compression failed:', error);
       toast({
-        title: "File too large",
-        description: "Please select an image smaller than 2MB",
+        title: "Processing failed",
+        description: error.message || "Failed to process the image",
         variant: "destructive",
       });
-      return;
+    } finally {
+      setIsProcessing(false);
+      setProcessingProgress(0);
     }
-
-    const newPreviewUrl = URL.createObjectURL(file);
-    
-    setSelectedFile(file);
-    setPreviewUrl(newPreviewUrl);
-    setImageLoaded(false);
-    setLoadError(null);
   };
 
   const handleUpload = () => {
@@ -236,16 +262,31 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
           {!selectedFile ? (
             <div className="text-center space-y-4">
               <p className="text-muted-foreground">
-                Select a photo to upload. Accepted formats: JPG, PNG (max 2MB)
+                Select a photo to upload. Accepted formats: JPG, PNG (max 10MB)
               </p>
               <Button
                 variant="outline"
                 onClick={() => fileInputRef.current?.click()}
                 className="flex items-center gap-2"
+                disabled={isProcessing}
               >
-                <Upload className="h-4 w-4" />
-                Choose Photo
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Processing... {processingProgress}%
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    Choose Photo
+                  </>
+                )}
               </Button>
+              {compressionInfo && (
+                <p className="text-xs text-muted-foreground">
+                  {compressionInfo}
+                </p>
+              )}
               <Input
                 ref={fileInputRef}
                 type="file"
@@ -303,13 +344,13 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
+          <Button variant="outline" onClick={handleClose} disabled={isProcessing}>
             Cancel
           </Button>
           {selectedFile && (
             <Button
               onClick={handleUpload}
-              disabled={uploadImageMutation.isPending || !completedCrop || !imageLoaded || !!loadError}
+              disabled={uploadImageMutation.isPending || !completedCrop || !imageLoaded || !!loadError || isProcessing}
             >
               {uploadImageMutation.isPending ? 'Saving...' : 'Save Photo'}
             </Button>

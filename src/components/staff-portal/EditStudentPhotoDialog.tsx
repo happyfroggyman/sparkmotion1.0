@@ -3,12 +3,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Upload, Crop, Save, X } from 'lucide-react';
+import { Upload, Crop, Save, X, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import ReactCrop, { Crop as CropType, PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
+import { ImageCompressor } from '@/utils/imageCompression';
 
 interface EditStudentPhotoDialogProps {
   studentId: string;
@@ -43,6 +44,9 @@ export function EditStudentPhotoDialog({
   });
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [showCropper, setShowCropper] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
   
   const imgRef = useRef<HTMLImageElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -115,40 +119,60 @@ export function EditStudentPhotoDialog({
     },
   });
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
+    // Validate file using ImageCompressor
+    const validation = ImageCompressor.validateFile(file);
+    if (!validation.valid) {
       toast({
         title: 'Invalid file',
-        description: 'Please select an image file',
+        description: validation.error,
         variant: 'destructive',
       });
       return;
     }
 
-    // Validate file size (max 2MB)
-    if (file.size > 2 * 1024 * 1024) {
+    setIsProcessing(true);
+    setProcessingProgress(0);
+    setCompressionInfo(null);
+
+    try {
+      // Compress the image with progress tracking
+      const result = await ImageCompressor.compressImage(file, {
+        onProgress: setProcessingProgress,
+      });
+
+      console.log('Image compressed:', result);
+      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
+
+      // Create a new File from the compressed blob for compatibility
+      const compressedFile = new File([result.blob], file.name, {
+        type: 'image/jpeg',
+        lastModified: Date.now(),
+      });
+
+      setSelectedFile(compressedFile);
+      
+      // Create preview URL
+      const reader = new FileReader();
+      reader.onload = () => {
+        setPreviewUrl(reader.result as string);
+        setShowCropper(true);
+      };
+      reader.readAsDataURL(result.blob);
+    } catch (error: any) {
+      console.error('Image compression failed:', error);
       toast({
-        title: 'File too large',
-        description: 'Please select an image smaller than 2MB',
+        title: 'Processing failed',
+        description: error.message || 'Failed to process the image',
         variant: 'destructive',
       });
-      return;
+    } finally {
+      setIsProcessing(false);
+      setProcessingProgress(0);
     }
-
-    console.log('File selected:', file.name, file.type, file.size);
-    setSelectedFile(file);
-    
-    // Create preview URL
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPreviewUrl(reader.result as string);
-      setShowCropper(true);
-    };
-    reader.readAsDataURL(file);
   };
 
   const getCroppedImg = (image: HTMLImageElement, pixelCrop: PixelCrop): Promise<Blob> => {
@@ -266,9 +290,19 @@ export function EditStudentPhotoDialog({
                 onClick={() => fileInputRef.current?.click()}
                 variant="outline"
                 className="gap-2"
+                disabled={isProcessing}
               >
-                <Upload className="h-4 w-4" />
-                Choose Photo
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Processing... {processingProgress}%
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    Choose Photo
+                  </>
+                )}
               </Button>
               <Input
                 ref={fileInputRef}
@@ -307,7 +341,7 @@ export function EditStudentPhotoDialog({
                 <div className="flex justify-center space-x-2">
                   <Button
                     onClick={handleSave}
-                    disabled={uploadMutation.isPending}
+                    disabled={uploadMutation.isPending || isProcessing}
                     className="gap-2"
                   >
                     <Save className="h-4 w-4" />
@@ -329,8 +363,11 @@ export function EditStudentPhotoDialog({
           {/* Instructions */}
           <div className="text-xs text-muted-foreground space-y-1">
             <p>• Accepted formats: JPG, PNG</p>
-            <p>• Maximum file size: 2MB</p>
+            <p>• Maximum file size: 10MB</p>
             <p>• Square images work best</p>
+            {compressionInfo && (
+              <p>• {compressionInfo}</p>
+            )}
           </div>
         </div>
       </DialogContent>

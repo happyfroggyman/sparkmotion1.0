@@ -5,13 +5,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Upload, X, Camera, Crop } from "lucide-react";
+import { Upload, X, Camera, Crop, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import ReactCrop, { centerCrop, makeAspectCrop, Crop as CropType, PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
+import { ImageCompressor } from "@/utils/imageCompression";
 
 export function ProfilePictureUpload() {
   const { user, profile } = useAuth();
@@ -26,6 +27,9 @@ export function ProfilePictureUpload() {
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
 
   // Get current avatar URL
   const getCurrentAvatarUrl = () => {
@@ -177,41 +181,61 @@ export function ProfilePictureUpload() {
     },
   });
 
-    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
 
       console.log('File selected:', file.name, 'Type:', file.type, 'Size:', file.size);
 
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
+      // Validate file using ImageCompressor
+      const validation = ImageCompressor.validateFile(file);
+      if (!validation.valid) {
         toast({
-          title: "Invalid file type",
-          description: "Please select an image file",
+          title: "Invalid file",
+          description: validation.error,
           variant: "destructive",
         });
         return;
       }
 
-      // Validate file size (5MB limit)
-      if (file.size > 5 * 1024 * 1024) {
+      setIsProcessing(true);
+      setProcessingProgress(0);
+      setCompressionInfo(null);
+
+      try {
+        // Compress the image with progress tracking
+        const result = await ImageCompressor.compressImage(file, {
+          onProgress: setProcessingProgress,
+        });
+
+        console.log('Image compressed:', result);
+        setCompressionInfo(ImageCompressor.getCompressionInfo(result));
+
+        // Create object URL from compressed blob
+        const newPreviewUrl = URL.createObjectURL(result.blob);
+        
+        // Create a new File from the compressed blob for compatibility
+        const compressedFile = new File([result.blob], file.name, {
+          type: 'image/jpeg',
+          lastModified: Date.now(),
+        });
+        
+        setSelectedFile(compressedFile);
+        setPreviewUrl(newPreviewUrl);
+        setCropModalOpen(true);
+        setImageLoaded(false);
+        setLoadError(null);
+      } catch (error: any) {
+        console.error('Image compression failed:', error);
         toast({
-          title: "File too large",
-          description: "Please select an image smaller than 5MB",
+          title: "Processing failed",
+          description: error.message || "Failed to process the image",
           variant: "destructive",
         });
-        return;
+      } finally {
+        setIsProcessing(false);
+        setProcessingProgress(0);
       }
-
-      // Create object URL and log it
-      const newPreviewUrl = URL.createObjectURL(file);
-      console.log('Generated preview URL:', newPreviewUrl);
-      
-      setSelectedFile(file);
-      setPreviewUrl(newPreviewUrl);
-      setCropModalOpen(true);
-      setImageLoaded(false);
-      setLoadError(null);
     };
 
   const handleUpload = () => {
@@ -310,7 +334,7 @@ export function ProfilePictureUpload() {
           Profile Picture
         </CardTitle>
         <CardDescription>
-          Upload a profile picture for your account. Accepted formats: JPG, PNG, GIF (max 5MB)
+          Upload a profile picture for your account. Accepted formats: JPG, PNG, GIF (max 10MB)
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -328,10 +352,19 @@ export function ProfilePictureUpload() {
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploadImageMutation.isPending}
+                disabled={uploadImageMutation.isPending || isProcessing}
               >
-                <Upload className="h-4 w-4 mr-2" />
-                Choose Image
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Processing... {processingProgress}%
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Choose Image
+                  </>
+                )}
               </Button>
               
               {profile?.avatar_url && !selectedFile && (
@@ -353,7 +386,14 @@ export function ProfilePictureUpload() {
               accept="image/*"
               onChange={handleFileSelect}
               className="hidden"
+              disabled={isProcessing}
             />
+            
+            {compressionInfo && (
+              <p className="text-xs text-muted-foreground mt-1">
+                {compressionInfo}
+              </p>
+            )}
             
           </div>
         </div>
