@@ -17,7 +17,7 @@ export interface CompressionResult {
  * Progressive image compression utility that automatically adjusts quality based on file size
  */
 export class ImageCompressor {
-  private static readonly MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+  private static readonly MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
   private static readonly MAX_DIMENSION = 2048; // Maximum width/height
   
   /**

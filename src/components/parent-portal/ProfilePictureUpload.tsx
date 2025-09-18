@@ -331,7 +331,7 @@ export function ProfilePictureUpload() {
           Profile Picture
         </CardTitle>
         <CardDescription>
-          Upload a profile picture for your account. Accepted formats: JPG, PNG, GIF (max 10MB)
+          Upload a profile picture for your account. Accepted formats: JPG, PNG, GIF (max 25MB)
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

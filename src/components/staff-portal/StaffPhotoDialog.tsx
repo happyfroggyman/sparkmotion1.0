@@ -259,7 +259,7 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
           {!selectedFile ? (
             <div className="text-center space-y-4">
               <p className="text-muted-foreground">
-                Select a photo to upload. Accepted formats: JPG, PNG (max 10MB)
+                Select a photo to upload. Accepted formats: JPG, PNG (max 25MB)
               </p>
               <Button
                 variant="outline"

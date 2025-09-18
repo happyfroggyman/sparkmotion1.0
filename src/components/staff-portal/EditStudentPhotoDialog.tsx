@@ -360,7 +360,7 @@ export function EditStudentPhotoDialog({
           {/* Instructions */}
           <div className="text-xs text-muted-foreground space-y-1">
             <p>• Accepted formats: JPG, PNG</p>
-            <p>• Maximum file size: 10MB</p>
+            <p>• Maximum file size: 25MB</p>
             <p>• Square images work best</p>
           </div>
         </div>

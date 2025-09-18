@@ -233,7 +233,7 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
                 className="cursor-pointer"
               />
               <p className="text-sm text-muted-foreground">
-                Supported formats: JPG, PNG, GIF. Max size: 10MB.
+                Supported formats: JPG, PNG, GIF. Max size: 25MB.
               </p>
               {isProcessing && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
