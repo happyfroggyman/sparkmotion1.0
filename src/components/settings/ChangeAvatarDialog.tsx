@@ -32,7 +32,6 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
   const [isUploading, setIsUploading] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingProgress, setProcessingProgress] = useState(0);
-  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -53,7 +52,6 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
 
     setIsProcessing(true);
     setProcessingProgress(0);
-    setCompressionInfo(null);
 
     try {
       // Compress the image with progress tracking
@@ -62,7 +60,6 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
       });
 
       console.log('Image compressed:', result);
-      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
 
       // Convert compressed blob to data URL
       const reader = new FileReader();
@@ -243,11 +240,6 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Processing image... {processingProgress}%
                 </div>
-              )}
-              {compressionInfo && (
-                <p className="text-xs text-muted-foreground">
-                  {compressionInfo}
-                </p>
               )}
             </div>
           ) : (

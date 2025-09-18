@@ -39,7 +39,6 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingProgress, setProcessingProgress] = useState(0);
-  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
 
   // Get initials for avatar fallback
   const getInitials = (name: string) => {
@@ -70,7 +69,6 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
 
     setIsProcessing(true);
     setProcessingProgress(0);
-    setCompressionInfo(null);
 
     try {
       // Compress the image with progress tracking
@@ -79,7 +77,6 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
       });
 
       console.log('Image compressed:', result);
-      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
 
       // Create preview URL from compressed blob
       const objectUrl = URL.createObjectURL(result.blob);
@@ -300,12 +297,6 @@ export const ProfilePictureUpload: React.FC<ProfilePictureUploadProps> = ({
           </Button>
         )}
       </div>
-
-      {compressionInfo && (
-        <p className="text-xs text-muted-foreground text-center mt-2">
-          {compressionInfo}
-        </p>
-      )}
 
       {/* Image Cropper Dialog */}
       <Dialog open={cropDialogOpen} onOpenChange={(open) => !open && cancelCrop()}>

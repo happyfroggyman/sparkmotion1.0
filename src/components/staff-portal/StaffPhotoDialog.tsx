@@ -31,7 +31,6 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingProgress, setProcessingProgress] = useState(0);
-  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
 
   // Create cropped image blob
   const getCroppedImg = useCallback(async (): Promise<Blob> => {
@@ -141,7 +140,6 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
 
     setIsProcessing(true);
     setProcessingProgress(0);
-    setCompressionInfo(null);
 
     try {
       // Compress the image with progress tracking
@@ -150,7 +148,6 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
       });
 
       console.log('Image compressed:', result);
-      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
 
       // Create object URL from compressed blob
       const newPreviewUrl = URL.createObjectURL(result.blob);
@@ -281,16 +278,11 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
                     Choose Photo
                   </>
                 )}
-              </Button>
-              {compressionInfo && (
-                <p className="text-xs text-muted-foreground">
-                  {compressionInfo}
-                </p>
-              )}
-              <Input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
+               </Button>
+               <Input
+                 ref={fileInputRef}
+                 type="file"
+                 accept="image/*"
                 onChange={handleFileSelect}
                 className="hidden"
               />

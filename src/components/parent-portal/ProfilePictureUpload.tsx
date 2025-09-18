@@ -29,7 +29,6 @@ export function ProfilePictureUpload() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingProgress, setProcessingProgress] = useState(0);
-  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
 
   // Get current avatar URL
   const getCurrentAvatarUrl = () => {
@@ -200,7 +199,6 @@ export function ProfilePictureUpload() {
 
       setIsProcessing(true);
       setProcessingProgress(0);
-      setCompressionInfo(null);
 
       try {
         // Compress the image with progress tracking
@@ -209,7 +207,6 @@ export function ProfilePictureUpload() {
         });
 
         console.log('Image compressed:', result);
-        setCompressionInfo(ImageCompressor.getCompressionInfo(result));
 
         // Create object URL from compressed blob
         const newPreviewUrl = URL.createObjectURL(result.blob);
@@ -388,12 +385,6 @@ export function ProfilePictureUpload() {
               className="hidden"
               disabled={isProcessing}
             />
-            
-            {compressionInfo && (
-              <p className="text-xs text-muted-foreground mt-1">
-                {compressionInfo}
-              </p>
-            )}
             
           </div>
         </div>

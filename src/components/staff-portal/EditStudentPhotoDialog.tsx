@@ -46,7 +46,6 @@ export function EditStudentPhotoDialog({
   const [showCropper, setShowCropper] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingProgress, setProcessingProgress] = useState(0);
-  const [compressionInfo, setCompressionInfo] = useState<string | null>(null);
   
   const imgRef = useRef<HTMLImageElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -136,7 +135,6 @@ export function EditStudentPhotoDialog({
 
     setIsProcessing(true);
     setProcessingProgress(0);
-    setCompressionInfo(null);
 
     try {
       // Compress the image with progress tracking
@@ -145,7 +143,6 @@ export function EditStudentPhotoDialog({
       });
 
       console.log('Image compressed:', result);
-      setCompressionInfo(ImageCompressor.getCompressionInfo(result));
 
       // Create a new File from the compressed blob for compatibility
       const compressedFile = new File([result.blob], file.name, {
@@ -365,9 +362,6 @@ export function EditStudentPhotoDialog({
             <p>• Accepted formats: JPG, PNG</p>
             <p>• Maximum file size: 10MB</p>
             <p>• Square images work best</p>
-            {compressionInfo && (
-              <p>• {compressionInfo}</p>
-            )}
           </div>
         </div>
       </DialogContent>
