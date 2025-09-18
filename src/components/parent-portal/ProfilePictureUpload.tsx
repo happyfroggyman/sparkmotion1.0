@@ -15,7 +15,7 @@ import 'react-image-crop/dist/ReactCrop.css';
 import { ImageCompressor } from "@/utils/imageCompression";
 
 export function ProfilePictureUpload() {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -131,7 +131,7 @@ export function ProfilePictureUpload() {
       }
       
       // Refresh auth context to get updated profile
-      queryClient.invalidateQueries({ queryKey: ['user-profile'] });
+      refreshProfile();
     },
     onError: (error: any) => {
       toast({
@@ -169,7 +169,7 @@ export function ProfilePictureUpload() {
       });
       
       // Refresh auth context
-      queryClient.invalidateQueries({ queryKey: ['user-profile'] });
+      refreshProfile();
     },
     onError: (error: any) => {
       toast({
