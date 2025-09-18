@@ -119,6 +119,13 @@ const CheckoutPage = () => {
         throw new Error('No session ID found');
       }
 
+      // Check if this session has already been processed
+      const processedKey = `enrollment_processed_${sessionId}`;
+      if (sessionStorage.getItem(processedKey)) {
+        console.log('Enrollment already processed for session:', sessionId);
+        return;
+      }
+
       console.log('Processing successful payment for session:', sessionId);
 
       // Call secure edge function to create enrollments for this session
@@ -141,6 +148,9 @@ const CheckoutPage = () => {
 
       console.log('Enrollments created via edge function:', enrollmentResult);
 
+      // Mark this session as processed
+      sessionStorage.setItem(processedKey, 'true');
+
       // Invalidate enrollment cache with the correct query key pattern
       queryClient.invalidateQueries({ queryKey: ['enrollments'] });
       
@@ -159,9 +169,9 @@ const CheckoutPage = () => {
         description: "Your payment has been processed and enrollment is complete. Redirecting to parent portal...",
       });
       
-      // Redirect to parent portal after short delay
+      // Redirect to parent portal after short delay and clear URL parameters
       setTimeout(() => {
-        navigate('/parent-portal');
+        navigate('/parent-portal?tab=enrollment', { replace: true });
       }, 3000);
 
     } catch (error: any) {
@@ -174,7 +184,7 @@ const CheckoutPage = () => {
       
       // Still redirect but with different message
       setTimeout(() => {
-        navigate('/parent-portal');
+        navigate('/parent-portal?tab=enrollment', { replace: true });
       }, 5000);
     }
   };

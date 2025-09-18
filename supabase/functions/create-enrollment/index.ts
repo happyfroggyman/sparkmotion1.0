@@ -84,10 +84,15 @@ Deno.serve(async (req) => {
     }
 
     if (!pendingEnrollments || pendingEnrollments.length === 0) {
+      console.log('No pending enrollments found - likely already processed');
       return new Response(
-        JSON.stringify({ error: 'No pending enrollments found for this session' }),
+        JSON.stringify({ 
+          success: true, 
+          enrollments: [], 
+          message: 'No pending enrollments found - enrollment may have already been processed successfully'
+        }),
         { 
-          status: 404, 
+          status: 200, 
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
         }
       );
