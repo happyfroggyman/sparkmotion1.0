@@ -16,6 +16,7 @@ export function ProfileSettings() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
+  const [avatarCacheBuster, setAvatarCacheBuster] = useState<number | undefined>(undefined);
   const [formData, setFormData] = useState({
     first_name: profile?.first_name || "",
     last_name: profile?.last_name || "",
@@ -73,6 +74,8 @@ export function ProfileSettings() {
   };
 
   const handleAvatarUpdated = async () => {
+    // Add cache buster to force image refresh
+    setAvatarCacheBuster(Date.now());
     // Refresh profile to show the new avatar immediately
     await refreshProfile();
     toast({
@@ -95,7 +98,12 @@ export function ProfileSettings() {
           <Card className="w-full md:w-auto p-6 flex flex-col items-center space-y-4">
             <Avatar className="h-24 w-24">
               <AvatarImage 
-                src={getAvatarUrlWithFallback(profile?.avatar_url, `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim())} 
+                src={getAvatarUrlWithFallback(
+                  profile?.avatar_url, 
+                  `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim(),
+                  128,
+                  avatarCacheBuster
+                )} 
                 alt={`${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || 'User'}
                 onError={handleAvatarError}
               />

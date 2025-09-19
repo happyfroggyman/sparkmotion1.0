@@ -27,18 +27,28 @@ export const generateFallbackAvatarUrl = (
  * @param avatarUrl - Original avatar URL (can be null/undefined)
  * @param userName - User's name for fallback generation
  * @param size - Avatar size (default: 128)
+ * @param cacheBuster - Optional timestamp to bust browser cache
  * @returns Avatar URL (always returns a valid URL)
  */
 export const getAvatarUrlWithFallback = (
   avatarUrl?: string | null,
   userName?: string,
-  size: number = 128
+  size: number = 128,
+  cacheBuster?: number
 ): string => {
   // If we have an uploaded avatar, use Supabase storage URL
   if (avatarUrl) {
     try {
       const { data } = supabase.storage.from('avatars').getPublicUrl(avatarUrl);
-      return data.publicUrl;
+      let url = data.publicUrl;
+      
+      // Add cache buster if provided
+      if (cacheBuster) {
+        const separator = url.includes('?') ? '&' : '?';
+        url = `${url}${separator}cb=${cacheBuster}`;
+      }
+      
+      return url;
     } catch (error) {
       console.warn('Failed to get Supabase avatar URL:', error);
     }
