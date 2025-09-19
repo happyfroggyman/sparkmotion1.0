@@ -13,9 +13,14 @@ interface Parent {
   first_name: string;
   last_name: string;
   email: string;
+  phone_number?: string;
   avatar_url?: string;
   created_at: string;
   children_count?: number;
+  address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
 }
 
 interface Child {
@@ -36,28 +41,56 @@ interface ParentDetailsDialogProps {
 }
 
 export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDetailsDialogProps) {
-  // Fetch children for the selected parent
-  const { data: children } = useQuery({
-    queryKey: ['parent-children', parent?.id, gymId],
+  // Fetch children and parent details (including address from first child)
+  const { data: parentDetails } = useQuery({
+    queryKey: ['parent-details', parent?.id, gymId],
     queryFn: async () => {
-      if (!parent?.id || !gymId) return [];
+      if (!parent?.id || !gymId) return null;
       
-      const { data, error } = await supabase
+      // Get parent details with phone number
+      const { data: parentData, error: parentError } = await supabase
+        .from('users')
+        .select('id, first_name, last_name, email, phone_number, avatar_url, created_at')
+        .eq('id', parent.id)
+        .single();
+
+      if (parentError) {
+        console.error('Error loading parent details:', parentError);
+        return { parent: parent, children: [] };
+      }
+
+      // Get children and use first child's address for parent address
+      const { data: childrenData, error: childrenError } = await supabase
         .from('students')
-        .select('id, first_name, last_name, date_of_birth, gender, skill_level, avatar_url')
+        .select('id, first_name, last_name, date_of_birth, gender, skill_level, avatar_url, address, city, state, zip')
         .eq('parent_id', parent.id)
         .eq('gym_id', gymId)
         .order('first_name', { ascending: true });
 
-      if (error) {
-        console.error('Error loading children:', error);
-        return [];
+      if (childrenError) {
+        console.error('Error loading children:', childrenError);
       }
+
+      // Get address from first child (assuming family shares same address)
+      const firstChild = childrenData?.[0];
       
-      return data || [];
+      return {
+        parent: {
+          ...parentData,
+          children_count: childrenData?.length || 0,
+          address: firstChild?.address,
+          city: firstChild?.city,
+          state: firstChild?.state,
+          zip: firstChild?.zip,
+        },
+        children: childrenData || []
+      };
     },
     enabled: !!parent?.id && !!gymId && isOpen,
   });
+
+  const children = parentDetails?.children || [];
+  const displayParent = parentDetails?.parent || parent;
 
   if (!parent) return null;
 
@@ -131,15 +164,15 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="text-sm text-muted-foreground">Email</p>
-                      <p>{parent.email}</p>
+                      <p>{displayParent.email}</p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Role</p>
-                      <p>Parent</p>
+                      <p className="text-sm text-muted-foreground">Phone Number</p>
+                      <p>{displayParent.phone_number || 'Not provided'}</p>
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Joined</p>
-                      <p>{formatDate(parent.created_at)}</p>
+                      <p>{formatDate(displayParent.created_at)}</p>
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Children Enrolled</p>
@@ -150,6 +183,24 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
                       </p>
                     </div>
                   </div>
+                  
+                  {/* Address Information */}
+                  {(displayParent.address || displayParent.city || displayParent.state || displayParent.zip) && (
+                    <div className="mt-4 pt-4 border-t">
+                      <p className="text-sm text-muted-foreground mb-2">Address</p>
+                      <div className="text-sm">
+                        {displayParent.address && <p>{displayParent.address}</p>}
+                        {(displayParent.city || displayParent.state || displayParent.zip) && (
+                          <p>
+                            {displayParent.city && displayParent.city}
+                            {displayParent.city && displayParent.state && ', '}
+                            {displayParent.state && displayParent.state}
+                            {displayParent.zip && ` ${displayParent.zip}`}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

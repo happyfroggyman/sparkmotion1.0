@@ -29,6 +29,7 @@ interface Parent {
   first_name: string;
   last_name: string;
   email: string;
+  phone_number?: string;
   avatar_url?: string;
   created_at: string;
   children_count?: number;
@@ -59,6 +60,7 @@ export function ParentList({ gymId }: ParentListProps) {
           first_name,
           last_name,
           email,
+          phone_number,
           avatar_url,
           created_at
         `)
