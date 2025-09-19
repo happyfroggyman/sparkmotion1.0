@@ -763,7 +763,12 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           created_at,
           thread_id,
           parent_id,
-          gym_id
+          gym_id,
+          media_type,
+          media_url,
+          media_filename,
+          media_size,
+          thumbnail_url
         `)
         .eq('gym_id', currentUserData.gym_id)
         .order('created_at', { ascending: false });
