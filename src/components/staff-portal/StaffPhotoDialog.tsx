@@ -15,9 +15,10 @@ import { ImageCompressor } from "@/utils/imageCompression";
 interface StaffPhotoDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onPhotoUpdated?: () => void;
 }
 
-export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) {
+export function StaffPhotoDialog({ open, onOpenChange, onPhotoUpdated }: StaffPhotoDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -113,6 +114,9 @@ export function StaffPhotoDialog({ open, onOpenChange }: StaffPhotoDialogProps) 
       handleClose();
       queryClient.invalidateQueries({ queryKey: ['user-data', user.id] });
       queryClient.invalidateQueries({ queryKey: ['user-profile'] });
+      
+      // Refresh auth context profile
+      onPhotoUpdated?.();
     },
     onError: (error: any) => {
       toast({

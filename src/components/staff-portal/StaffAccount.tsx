@@ -33,7 +33,7 @@ import {
 import { StaffPhotoDialog } from './StaffPhotoDialog';
 
 export function StaffAccount() {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, refreshProfile } = useAuth();
   const [formData, setFormData] = useState({
     firstName: profile?.first_name || '',
     lastName: profile?.last_name || '',
@@ -134,6 +134,11 @@ export function StaffAccount() {
       title: "Settings updated",
       description: "Your account settings have been updated",
     });
+  };
+
+  const handlePhotoUpdated = async () => {
+    // Refresh auth context to update profile with new avatar
+    await refreshProfile();
   };
   
   const initials = profile?.first_name && profile?.last_name
@@ -358,7 +363,8 @@ export function StaffAccount() {
 
       <StaffPhotoDialog 
         open={photoDialogOpen} 
-        onOpenChange={setPhotoDialogOpen} 
+        onOpenChange={setPhotoDialogOpen}
+        onPhotoUpdated={handlePhotoUpdated}
       />
     </div>
   );
