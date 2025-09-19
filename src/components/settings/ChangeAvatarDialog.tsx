@@ -284,7 +284,7 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
               </div>
               
               <div className="w-full flex justify-center rounded-lg border bg-muted/20 p-4">
-                <div className="max-w-full max-h-[80vh] overflow-auto">
+                <div className="max-w-2xl max-h-[60vh] overflow-auto">
                   <ReactCrop
                     crop={crop}
                     onChange={(c) => setCrop(c)}
@@ -297,8 +297,7 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
                       ref={imgRef}
                       src={selectedImage}
                       alt="Crop preview"
-                      className="max-w-none w-auto h-auto"
-                      style={{ maxWidth: 'none' }}
+                      className="max-w-full max-h-full object-contain"
                     />
                   </ReactCrop>
                 </div>
