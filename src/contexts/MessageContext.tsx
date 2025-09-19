@@ -314,14 +314,19 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   gym_id: newMessageData.gym_id,
                   sender_name: senderData ? `${senderData.first_name} ${senderData.last_name}`.trim() : 'Unknown User',
                   recipient_name: recipientData ? `${recipientData.first_name} ${recipientData.last_name}`.trim() : undefined,
+                  media_type: (newMessageData as any).media_type || null,
+                  media_url: (newMessageData as any).media_url || null,
+                  media_filename: (newMessageData as any).media_filename || null,
+                  media_size: (newMessageData as any).media_size || null,
+                  thumbnail_url: (newMessageData as any).thumbnail_url || null,
                 };
 
                 console.log('DEBUG: Processed new message:', newMessage);
                 
-                // Only add message if current user is the recipient or it's a group message
-                // Don't add messages sent by current user (they're already added via sendMessage)
-                const isForCurrentUser = (newMessage.recipient_id === currentUserId && newMessage.sender_id !== currentUserId) ||
-                                        (newMessage.group_id && newMessage.sender_id !== currentUserId);
+                // Show messages to current user if they are recipient OR if it's a group message
+                // For groups, show ALL messages regardless of sender
+                const isForCurrentUser = (newMessage.recipient_id === currentUserId) ||
+                                        (newMessage.group_id !== undefined);
                 
                 if (!isForCurrentUser) {
                   console.log('DEBUG: Message not for current user or sent by current user, skipping');
