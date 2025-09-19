@@ -17,6 +17,11 @@ export interface Message {
   gym_id: string;
   sender_name?: string;
   recipient_name?: string;
+  media_type?: 'image' | 'video';
+  media_url?: string;
+  media_filename?: string;
+  media_size?: number;
+  thumbnail_url?: string;
 }
 
 export interface User {
@@ -977,10 +982,11 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (error) throw error;
 
       const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
-      const newMessage = {
+      const newMessage: Message = {
         ...data,
         sender_name: currentUser?.name || 'You',
         recipient_name: allUsers.find(u => u.id === recipientId)?.name || 'Unknown User',
+        media_type: data.media_type as ('image' | 'video') | undefined,
       };
 
       setMessages(prev => [newMessage, ...prev]);
@@ -1030,9 +1036,10 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       if (error) throw error;
 
-      const newMessage = {
+      const newMessage: Message = {
         ...data,
         sender_name: currentUser?.name || 'You',
+        media_type: data.media_type as ('image' | 'video') | undefined,
       };
 
       setMessages(prev => [newMessage, ...prev]);

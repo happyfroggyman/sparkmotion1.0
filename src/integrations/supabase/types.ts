@@ -958,11 +958,16 @@ export type Database = {
           group_id: string | null
           gym_id: string | null
           id: string
+          media_filename: string | null
+          media_size: number | null
+          media_type: string | null
+          media_url: string | null
           parent_id: string | null
           read: boolean
           recipient_id: string | null
           sender_id: string
           thread_id: string | null
+          thumbnail_url: string | null
         }
         Insert: {
           content: string
@@ -970,11 +975,16 @@ export type Database = {
           group_id?: string | null
           gym_id?: string | null
           id?: string
+          media_filename?: string | null
+          media_size?: number | null
+          media_type?: string | null
+          media_url?: string | null
           parent_id?: string | null
           read?: boolean
           recipient_id?: string | null
           sender_id: string
           thread_id?: string | null
+          thumbnail_url?: string | null
         }
         Update: {
           content?: string
@@ -982,11 +992,16 @@ export type Database = {
           group_id?: string | null
           gym_id?: string | null
           id?: string
+          media_filename?: string | null
+          media_size?: number | null
+          media_type?: string | null
+          media_url?: string | null
           parent_id?: string | null
           read?: boolean
           recipient_id?: string | null
           sender_id?: string
           thread_id?: string | null
+          thumbnail_url?: string | null
         }
         Relationships: []
       }

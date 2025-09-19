@@ -53,6 +53,11 @@ import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as
 import { supabase } from '@/integrations/supabase/client';
 import data from '@emoji-mart/data';
 import Picker from '@emoji-mart/react';
+import { MediaUploadButton } from './MediaUploadButton';
+import { MediaPreview } from './MediaPreview';
+import { MediaMessage } from './MediaMessage';
+import { MediaProcessor, ProcessedMedia } from '@/utils/mediaProcessor';
+import { MediaStorageService } from '@/services/mediaStorageService';
 
 export function MessageMenu() {
   const { user } = useAuth();
@@ -109,6 +114,9 @@ export function MessageMenu() {
   const [currentGroup, setCurrentGroup] = useState<string | null>(null);
   const [groupToDelete, setGroupToDelete] = useState<{ id: string; name: string } | null>(null);
   const [deletingGroup, setDeletingGroup] = useState(false);
+  const [mediaFiles, setMediaFiles] = useState<ProcessedMedia[]>([]);
+  const [showMediaPreview, setShowMediaPreview] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<HTMLInputElement>(null);
 
@@ -162,22 +170,36 @@ export function MessageMenu() {
   }, [currentMessages, chatDialogOpen]);
 
   const handleSendMessage = async () => {
-    if ((!selectedUserId && !selectedGroupId) || !messageInput.trim()) return;
+    if ((!selectedUserId && !selectedGroupId) || (!messageInput.trim() && mediaFiles.length === 0)) return;
 
     setSendingMessage(true);
     try {
-      if (selectedGroupId) {
-        await sendGroupMessage(selectedGroupId, messageInput);
-      } else if (selectedUserId) {
-        // Use existing thread if available, or create new one
-        const existingThreadId = selectedThreadId || findExistingThread(user?.id!, selectedUserId);
-        const finalThreadId = await sendMessage(selectedUserId, messageInput, existingThreadId || undefined);
-        
-        // Always update the selected thread to the thread used for the message
-        if (finalThreadId && finalThreadId !== selectedThreadId) {
-          setSelectedThreadId(finalThreadId);
+      // Handle media messages
+      if (mediaFiles.length > 0) {
+        for (const mediaFile of mediaFiles) {
+          await sendMediaMessage(mediaFile);
+        }
+        // Clear media files after sending
+        setMediaFiles([]);
+        setShowMediaPreview(false);
+      }
+
+      // Handle text message
+      if (messageInput.trim()) {
+        if (selectedGroupId) {
+          await sendGroupMessage(selectedGroupId, messageInput);
+        } else if (selectedUserId) {
+          // Use existing thread if available, or create new one
+          const existingThreadId = selectedThreadId || findExistingThread(user?.id!, selectedUserId);
+          const finalThreadId = await sendMessage(selectedUserId, messageInput, existingThreadId || undefined);
+          
+          // Always update the selected thread to the thread used for the message
+          if (finalThreadId && finalThreadId !== selectedThreadId) {
+            setSelectedThreadId(finalThreadId);
+          }
         }
       }
+      
       setMessageInput('');
       
       // Scroll to bottom after sending message
@@ -198,6 +220,104 @@ export function MessageMenu() {
       });
     } finally {
       setSendingMessage(false);
+    }
+  };
+
+  const sendMediaMessage = async (mediaFile: ProcessedMedia) => {
+    if (!user?.id || (!selectedUserId && !selectedGroupId)) return;
+
+    try {
+      setUploadingMedia(true);
+
+      // Get user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        throw new Error('Failed to get gym information');
+      }
+
+      // Upload media file
+      const uploadResult = await MediaStorageService.uploadMedia(
+        mediaFile.processedFile,
+        user.id,
+        currentUserData.gym_id,
+        mediaFile.thumbnail ? new File([await fetch(mediaFile.thumbnail).then(r => r.blob())], 'thumbnail.jpg') : undefined
+      );
+
+      // Prepare message data
+      const messageData = {
+        sender_id: user.id,
+        recipient_id: selectedGroupId ? null : selectedUserId,
+        group_id: selectedGroupId || null,
+        content: '', // Empty content for media messages
+        gym_id: currentUserData.gym_id,
+        thread_id: selectedGroupId || selectedThreadId || `${user.id}-${selectedUserId}`,
+        media_type: mediaFile.type,
+        media_url: uploadResult.url,
+        media_filename: uploadResult.filename,
+        media_size: uploadResult.size,
+        thumbnail_url: uploadResult.thumbnailUrl
+      };
+
+      // Insert message into database
+      const { data, error } = await supabase
+        .from('messages')
+        .insert([messageData])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Update local state would be handled by the context's real-time subscription
+      
+    } catch (error) {
+      console.error('Failed to send media message:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to send media. Please try again.',
+        variant: 'destructive',
+      });
+      throw error;
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const handleMediaSelect = async (files: File[]) => {
+    try {
+      setUploadingMedia(true);
+      const processedFiles = await MediaProcessor.processFiles(files);
+      setMediaFiles(processedFiles);
+      setShowMediaPreview(true);
+    } catch (error) {
+      console.error('Error processing media files:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to process media files. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const handleMediaPreviewSend = async () => {
+    await handleSendMessage();
+  };
+
+  const handleMediaPreviewCancel = () => {
+    setMediaFiles([]);
+    setShowMediaPreview(false);
+  };
+
+  const removeMediaFile = (index: number) => {
+    setMediaFiles(prev => prev.filter((_, i) => i !== index));
+    if (mediaFiles.length === 1) {
+      setShowMediaPreview(false);
     }
   };
 
@@ -827,25 +947,36 @@ export function MessageMenu() {
                              </AvatarFallback>
                            </Avatar>
                          )}
-                        <div className={`max-w-[80%] p-3 rounded-lg ${
-                          isOwnMessage 
-                            ? 'bg-primary text-primary-foreground' 
-                            : 'bg-muted'
-                        }`}>
-                          {selectedGroupId && !isOwnMessage && (
-                            <p className="text-xs font-medium mb-1 opacity-70">
-                              {message.sender_name}
-                            </p>
-                          )}
-                          <p className="text-sm">{message.content}</p>
-                          <p className={`text-xs mt-1 ${
-                            isOwnMessage 
-                              ? 'text-primary-foreground/70' 
-                              : 'text-muted-foreground'
-                          }`}>
-                            {formatMessageDate(message.created_at)}
-                          </p>
-                        </div>
+                         <div className={`max-w-[80%] p-3 rounded-lg ${
+                           isOwnMessage 
+                             ? 'bg-primary text-primary-foreground' 
+                             : 'bg-muted'
+                         }`}>
+                           {selectedGroupId && !isOwnMessage && (
+                             <p className="text-xs font-medium mb-1 opacity-70">
+                               {message.sender_name}
+                             </p>
+                           )}
+                           {message.media_type && message.media_url ? (
+                             <MediaMessage
+                               mediaUrl={message.media_url}
+                               mediaType={message.media_type}
+                               filename={message.media_filename}
+                               fileSize={message.media_size}
+                               thumbnailUrl={message.thumbnail_url}
+                               className="mb-2"
+                             />
+                           ) : (
+                             <p className="text-sm">{message.content}</p>
+                           )}
+                           <p className={`text-xs mt-1 ${
+                             isOwnMessage 
+                               ? 'text-primary-foreground/70' 
+                               : 'text-muted-foreground'
+                           }`}>
+                             {formatMessageDate(message.created_at)}
+                           </p>
+                         </div>
                          {isOwnMessage && (
                             <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
                               <AvatarImage 
@@ -867,7 +998,27 @@ export function MessageMenu() {
                 )}
               </ScrollArea>
               
+              {/* Media Preview */}
+              {showMediaPreview && mediaFiles.length > 0 && (
+                <MediaPreview
+                  mediaFiles={mediaFiles.map(mf => ({
+                    file: mf.processedFile,
+                    preview: mf.preview,
+                    type: mf.type
+                  }))}
+                  onRemove={removeMediaFile}
+                  onSend={handleMediaPreviewSend}
+                  onCancel={handleMediaPreviewCancel}
+                  loading={sendingMessage || uploadingMedia}
+                />
+              )}
+              
               <DialogFooter className="flex-row gap-2 p-0">
+                <MediaUploadButton
+                  onMediaSelect={handleMediaSelect}
+                  disabled={sendingMessage || uploadingMedia}
+                  loading={uploadingMedia}
+                />
                 <Input
                   ref={messageInputRef}
                   value={messageInput}
@@ -875,7 +1026,7 @@ export function MessageMenu() {
                   onKeyPress={handleKeyPress}
                   placeholder="Type a message..."
                   className="flex-1"
-                  disabled={sendingMessage}
+                  disabled={sendingMessage || uploadingMedia}
                 />
                 <Popover open={emojiPickerOpen} onOpenChange={setEmojiPickerOpen}>
                   <PopoverTrigger asChild>
@@ -883,7 +1034,7 @@ export function MessageMenu() {
                       variant="ghost"
                       size="icon"
                       type="button"
-                      disabled={sendingMessage}
+                      disabled={sendingMessage || uploadingMedia}
                     >
                       <Smile className="h-4 w-4" />
                     </Button>
@@ -910,10 +1061,10 @@ export function MessageMenu() {
                 </Popover>
                 <Button 
                   onClick={handleSendMessage} 
-                  disabled={!messageInput.trim() || (!selectedUserId && !selectedGroupId) || sendingMessage}
+                  disabled={(!messageInput.trim() && mediaFiles.length === 0) || (!selectedUserId && !selectedGroupId) || sendingMessage || uploadingMedia}
                   size="icon"
                 >
-                  {sendingMessage ? (
+                  {(sendingMessage || uploadingMedia) ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <Send className="h-4 w-4" />
