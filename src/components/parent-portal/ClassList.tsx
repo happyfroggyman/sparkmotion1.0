@@ -15,6 +15,7 @@ interface ClassInfo {
   schedule: string;
   maxStudents: number;
   ageRange: string;
+  price: number;
 }
 
 interface ClassListProps {
@@ -49,6 +50,7 @@ export const ClassList = ({
           <TableHead>Instructor</TableHead>
           <TableHead>Age Range</TableHead>
           <TableHead>Capacity</TableHead>
+          <TableHead>Price</TableHead>
           <TableHead></TableHead>
         </TableRow>
       </TableHeader>
@@ -71,6 +73,11 @@ export const ClassList = ({
             </TableCell>
             <TableCell>
               {cls.maxStudents} students
+            </TableCell>
+            <TableCell>
+              <span className="font-medium">
+                {cls.price > 0 ? `$${cls.price.toFixed(2)}` : 'Free'}
+              </span>
             </TableCell>
             <TableCell>
               <Button 

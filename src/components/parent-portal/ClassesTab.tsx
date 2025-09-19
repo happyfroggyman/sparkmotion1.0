@@ -23,6 +23,7 @@ interface ClassInfo {
   minAge: number | null;
   maxAge: number | null;
   ageRange: string;
+  price: number;
   gym_id?: string; // Added gym_id
 }
 
@@ -50,6 +51,7 @@ interface ClassData {
   max_students: number;
   min_age: number | null;
   max_age: number | null;
+  price: number | null;
   gym_id: string; // Added gym_id
 }
 
@@ -91,7 +93,7 @@ export function ClassesTab() {
       console.log('Fetching classes with age ranges for gym_id:', profile.gym_id);
       const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, gym_id')
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id')
         .eq('gym_id', profile.gym_id);
         
       if (classError) throw classError;
@@ -145,6 +147,7 @@ export function ClassesTab() {
           minAge: cls.min_age,
           maxAge: cls.max_age,
           ageRange,
+          price: cls.price || 0,
           gym_id: cls.gym_id // Include gym_id
         };
       }));
@@ -220,7 +223,7 @@ export function ClassesTab() {
         id: classItem.id,
         type: 'class',
         name: classItem.name,
-        price: 0, // Assuming classes are free or price is determined later
+        price: classItem.price || 0,
         schedule: classItem.schedule,
         gym_id: classItem.gym_id // Include gym_id
       });
