@@ -4,8 +4,10 @@ import { useOutletContext } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { StudentForm } from '@/components/students/StudentForm';
 import { StudentList } from '@/components/students/StudentList';
+import { ParentList } from '@/components/students/ParentList';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserPlus, Search } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -15,6 +17,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 const Students = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('students');
   const { toast } = useToast();
   const context = useOutletContext<{ gymId?: string }>();
   const gymId = context?.gymId;
@@ -88,34 +91,56 @@ const Students = () => {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 mt-2">
         <div>
-          <h1 className="text-3xl font-bold">Students</h1>
-          <p className="text-muted-foreground">Manage your class roster</p>
+          <h1 className="text-3xl font-bold">Students & Parents</h1>
+          <p className="text-muted-foreground">Manage your class roster and parent directory</p>
         </div>
         
-        <Button 
-          onClick={handleAddStudent} 
-          className="mt-4 md:mt-0"
-        >
-          <UserPlus className="mr-2 h-4 w-4" />
-          Add New Student
-        </Button>
+        {activeTab === 'students' && (
+          <Button 
+            onClick={handleAddStudent} 
+            className="mt-4 md:mt-0"
+          >
+            <UserPlus className="mr-2 h-4 w-4" />
+            Add New Student
+          </Button>
+        )}
       </div>
       
-      {/* Search Bar */}
-      <div className="mb-6">
-        <div className="relative">
-          <Input
-            placeholder="Search students by name, email, phone or skill level..."
-            value={searchTerm}
-            onChange={handleSearchChange}
-            className="pl-10"
-          />
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        </div>
-      </div>
-      
-      {/* Student List */}
-      <StudentList students={filteredStudents} isLoading={isLoading} />
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="students">Students</TabsTrigger>
+          <TabsTrigger value="parents">Parents</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="students" className="space-y-6">
+          {/* Search Bar */}
+          <div>
+            <div className="relative">
+              <Input
+                placeholder="Search students by name, email, phone or skill level..."
+                value={searchTerm}
+                onChange={handleSearchChange}
+                className="pl-10"
+              />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            </div>
+          </div>
+          
+          {/* Student List */}
+          <StudentList students={filteredStudents} isLoading={isLoading} />
+        </TabsContent>
+        
+        <TabsContent value="parents">
+          {gymId ? (
+            <ParentList gymId={gymId} />
+          ) : (
+            <div className="text-center py-10">
+              <p className="text-muted-foreground">No gym ID found</p>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
       
       {/* New Student Dialog */}
       <Dialog open={isAddingStudent} onOpenChange={setIsAddingStudent}>
