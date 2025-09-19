@@ -55,7 +55,7 @@ import data from '@emoji-mart/data';
 import Picker from '@emoji-mart/react';
 
 export function MessageMenu() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { toast } = useToast();
   const { 
     messages, 
@@ -352,24 +352,22 @@ export function MessageMenu() {
 
   // Helper function to get user avatar with enhanced fallback strategy
   const getUserAvatar = (userId: string): { avatarUrl: string; name: string } => {
+    // Use current user's avatar if looking up own messages
+    if (userId === user?.id && profile) {
+      const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || user.email || 'User';
+      const avatarUrl = getAvatarUrlWithFallback(profile.avatar_url, name, 128, Date.now());
+      return { avatarUrl, name };
+    }
+
     const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
     const foundUser = allUsers.find(u => u.id === userId);
     
     if (!foundUser) {
-      console.log('[MessageMenu] User not found for avatar:', userId);
       const fallbackUrl = getAvatarUrlWithFallback(null, 'Unknown User');
       return { avatarUrl: fallbackUrl, name: 'Unknown User' };
     }
     
     const avatarUrl = getAvatarUrlWithFallback(foundUser.avatar_url, foundUser.name);
-    console.log('[MessageMenu] getUserAvatar result:', {
-      userId,
-      userName: foundUser.name,
-      rawAvatarUrl: foundUser.avatar_url,
-      processedAvatarUrl: avatarUrl,
-      strategy: 'UI Avatars primary'
-    });
-    
     return {
       avatarUrl,
       name: foundUser.name || 'User'

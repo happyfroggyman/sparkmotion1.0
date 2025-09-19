@@ -609,7 +609,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                                 bucket = 'avatars';
                                 path = user.avatar_url.replace(/^avatars\//, '');
                               } else {
-                                bucket = user.role === 'staff' ? 'profile-photos' : 'avatars';
+                                // For bare paths, staff/admin users use profile-photos, others use avatars
+                                bucket = (user.role === 'staff' || user.role === 'admin') ? 'profile-photos' : 'avatars';
+                                path = user.avatar_url;
                               }
                               return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
                             })()
@@ -725,6 +727,10 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   } else if (u.avatar_url.startsWith('avatars/')) {
                     bucket = 'avatars';
                     path = u.avatar_url.replace(/^avatars\//, '');
+                  } else {
+                    // For bare paths, staff/admin users use profile-photos, others use avatars
+                    bucket = (u.role === 'staff' || u.role === 'admin') ? 'profile-photos' : 'avatars';
+                    path = u.avatar_url;
                   }
                   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
                 })()
