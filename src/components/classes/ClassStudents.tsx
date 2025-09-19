@@ -227,6 +227,12 @@ const ClassStudents = () => {
     return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
   };
 
+  // Format price for display
+  const formatPrice = (price?: number | null) => {
+    if (!price || price === 0) return 'Free';
+    return `$${price.toFixed(2)}`;
+  };
+
   // Handle click on student row to navigate to student details
   const handleStudentClick = (studentId: string) => {
     navigate(`/students/${studentId}`);
@@ -462,6 +468,10 @@ const ClassStudents = () => {
               <div>
                 <p className="text-sm font-medium mb-1">Capacity</p>
                 <p className="text-lg">{`${students.length} / ${classDetails.max_students} students`}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium mb-1">Price</p>
+                <p className="text-lg">{formatPrice(classDetails.price)}</p>
               </div>
             </div>
           </CardContent>
