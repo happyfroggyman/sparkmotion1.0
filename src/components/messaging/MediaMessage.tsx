@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Download, FileImage, FileVideo, Play, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { MediaStorageService } from '@/services/mediaStorageService';
 
 interface MediaMessageProps {
   mediaUrl: string;
@@ -24,6 +26,7 @@ export const MediaMessage: React.FC<MediaMessageProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const { toast } = useToast();
 
   const formatFileSize = (bytes?: number): string => {
@@ -62,8 +65,29 @@ export const MediaMessage: React.FC<MediaMessageProps> = ({
     setHasError(false);
   };
 
-  const handleImageError = () => {
+  const handleImageError = async () => {
     setIsLoading(false);
+    
+    // Try to generate a signed URL as fallback if we haven't tried yet
+    if (!fallbackUrl && mediaUrl.includes('/storage/v1/object/public/message-media/')) {
+      try {
+        const filePath = MediaStorageService.getFilePathFromUrl(mediaUrl);
+        if (filePath) {
+          const { data, error } = await supabase.storage
+            .from('message-media')
+            .createSignedUrl(filePath, 3600);
+          
+          if (!error && data.signedUrl) {
+            setFallbackUrl(data.signedUrl);
+            setIsLoading(true); // Try loading again
+            return;
+          }
+        }
+      } catch (error) {
+        console.error('Failed to generate signed URL fallback:', error);
+      }
+    }
+    
     setHasError(true);
   };
 
@@ -105,7 +129,7 @@ export const MediaMessage: React.FC<MediaMessageProps> = ({
             </div>
           )}
           <img
-            src={thumbnailUrl || mediaUrl}
+            src={fallbackUrl || thumbnailUrl || mediaUrl}
             alt={filename || 'Image'}
             onLoad={handleImageLoad}
             onError={handleImageError}
@@ -140,7 +164,7 @@ export const MediaMessage: React.FC<MediaMessageProps> = ({
               {filename || 'Image preview'}
             </DialogTitle>
             <img
-              src={mediaUrl}
+              src={fallbackUrl || mediaUrl}
               alt={filename || 'Image'}
               className="w-full h-full object-contain rounded-lg"
             />
