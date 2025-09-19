@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -7,6 +7,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from '@/integrations/supabase/client';
 import { getAvatarUrlWithFallback } from '@/utils/avatarUtils';
+import { StudentDetailsDialog } from './StudentDetailsDialog';
+import { Student } from '@/types/supabase';
 
 interface Parent {
   id: string;
@@ -23,15 +25,7 @@ interface Parent {
   zip?: string;
 }
 
-interface Child {
-  id: string;
-  first_name: string;
-  last_name: string;
-  date_of_birth?: string;
-  gender?: string;
-  skill_level?: string;
-  avatar_url?: string;
-}
+// Using Student type directly since StudentDetailsDialog expects it
 
 interface ParentDetailsDialogProps {
   parent: Parent | null;
@@ -41,6 +35,9 @@ interface ParentDetailsDialogProps {
 }
 
 export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDetailsDialogProps) {
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [isStudentDialogOpen, setIsStudentDialogOpen] = useState(false);
+
   // Fetch children and parent details (including address from first child)
   const { data: parentDetails } = useQuery({
     queryKey: ['parent-details', parent?.id, gymId],
@@ -62,7 +59,7 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
       // Get children and use first child's address for parent address
       const { data: childrenData, error: childrenError } = await supabase
         .from('students')
-        .select('id, first_name, last_name, date_of_birth, gender, skill_level, avatar_url, address, city, state, zip')
+        .select('id, gym_id, parent_id, first_name, last_name, date_of_birth, gender, skill_level, avatar_url, address, city, state, zip, phone, email, medical_info, created_at')
         .eq('parent_id', parent.id)
         .eq('gym_id', gymId)
         .order('first_name', { ascending: true });
@@ -91,6 +88,16 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
 
   const children = parentDetails?.children || [];
   const displayParent = parentDetails?.parent || parent;
+
+  const handleChildClick = (child: Student) => {
+    setSelectedStudent(child);
+    setIsStudentDialogOpen(true);
+  };
+
+  const handleStudentDialogClose = () => {
+    setIsStudentDialogOpen(false);
+    setSelectedStudent(null);
+  };
 
   if (!parent) return null;
 
@@ -210,8 +217,12 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
               <h3 className="font-medium text-lg mb-3">Enrolled Children</h3>
               {children && children.length > 0 ? (
                 <div className="space-y-3">
-                  {children.map((child: Child) => (
-                    <Card key={child.id}>
+                  {children.map((child: Student) => (
+                    <Card 
+                      key={child.id} 
+                      className="cursor-pointer hover:bg-accent/50 transition-colors"
+                      onClick={() => handleChildClick(child)}
+                    >
                       <CardHeader className="pb-3">
                         <CardTitle className="text-base flex items-center space-x-3">
                           <Avatar className="h-10 w-10">
@@ -260,6 +271,13 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
           </div>
         </ScrollArea>
       </DialogContent>
+      
+      {/* Student Details Dialog */}
+      <StudentDetailsDialog
+        student={selectedStudent}
+        isOpen={isStudentDialogOpen}
+        onClose={handleStudentDialogClose}
+      />
     </Dialog>
   );
 }
