@@ -23,10 +23,10 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [crop, setCrop] = useState<Crop>({
     unit: '%',
-    width: 80,
-    height: 80,
-    x: 10,
-    y: 10,
+    width: 30,
+    height: 30,
+    x: 35,
+    y: 35,
   });
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [isUploading, setIsUploading] = useState(false);
@@ -173,10 +173,10 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
       setSelectedImage(null);
       setCrop({
         unit: '%',
-        width: 80,
-        height: 80,
-        x: 10,
-        y: 10,
+        width: 30,
+        height: 30,
+        x: 35,
+        y: 35,
       });
       setCompletedCrop(undefined);
       
@@ -201,10 +201,10 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
     setSelectedImage(null);
     setCrop({
       unit: '%',
-      width: 80,
-      height: 80,
-      x: 10,
-      y: 10,
+      width: 30,
+      height: 30,
+      x: 35,
+      y: 35,
     });
     setCompletedCrop(undefined);
     onOpenChange(false);
@@ -252,40 +252,60 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
                   <CropIcon className="h-4 w-4" />
                   Crop Your Image
                 </Label>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedImage(null);
-                    if (fileInputRef.current) {
-                      fileInputRef.current.value = '';
-                    }
-                  }}
-                >
-                  Select Different Image
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setCrop({
+                        unit: '%',
+                        width: 30,
+                        height: 30,
+                        x: 35,
+                        y: 35,
+                      });
+                    }}
+                  >
+                    Fit to View
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedImage(null);
+                      if (fileInputRef.current) {
+                        fileInputRef.current.value = '';
+                      }
+                    }}
+                  >
+                    Select Different Image
+                  </Button>
+                </div>
               </div>
               
-              <div className="max-h-[32rem] overflow-hidden rounded-lg border">
-                <ReactCrop
-                  crop={crop}
-                  onChange={(c) => setCrop(c)}
-                  onComplete={(c) => setCompletedCrop(c)}
-                  aspect={1}
-                  minWidth={50}
-                  minHeight={50}
-                >
-                  <img
-                    ref={imgRef}
-                    src={selectedImage}
-                    alt="Crop preview"
-                    className="max-w-full h-auto object-contain"
-                  />
-                </ReactCrop>
+              <div className="w-full flex justify-center rounded-lg border bg-muted/20 p-4">
+                <div className="max-w-full max-h-[80vh] overflow-auto">
+                  <ReactCrop
+                    crop={crop}
+                    onChange={(c) => setCrop(c)}
+                    onComplete={(c) => setCompletedCrop(c)}
+                    aspect={1}
+                    minWidth={50}
+                    minHeight={50}
+                  >
+                    <img
+                      ref={imgRef}
+                      src={selectedImage}
+                      alt="Crop preview"
+                      className="max-w-none w-auto h-auto"
+                      style={{ maxWidth: 'none' }}
+                    />
+                  </ReactCrop>
+                </div>
               </div>
               
               <p className="text-sm text-muted-foreground">
-                Drag to adjust the crop area. The image will be saved as a square.
+                Drag to adjust the crop area. The image will be saved as a square. Use "Fit to View" to see the entire image.
               </p>
             </div>
           )}
