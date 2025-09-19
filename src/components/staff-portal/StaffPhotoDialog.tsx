@@ -98,7 +98,7 @@ export function StaffPhotoDialog({ open, onOpenChange, onPhotoUpdated }: StaffPh
 
       const { error: updateError } = await supabase
         .from('users')
-        .update({ avatar_url: `profile-photos/${uploadData.path}` })
+        .update({ avatar_url: uploadData.path })
         .eq('id', user.id);
 
       if (updateError) throw updateError;

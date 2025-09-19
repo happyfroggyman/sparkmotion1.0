@@ -58,31 +58,6 @@ export const getAvatarUrlWithFallback = (
       } else if (avatarUrl.startsWith('avatars/')) {
         bucket = 'avatars';
         path = avatarUrl.replace(/^avatars\//, '');
-      } else if (avatarUrl.startsWith('profile-photos/')) {
-        bucket = 'profile-photos';
-        path = avatarUrl.replace(/^profile-photos\//, '');
-      } else {
-        // For bare paths, try profile-photos first (for staff/admin), then avatars
-        const buckets = ['profile-photos', 'avatars'];
-        for (const testBucket of buckets) {
-          try {
-            const { data } = supabase.storage.from(testBucket).getPublicUrl(avatarUrl);
-            if (data.publicUrl) {
-              let url = data.publicUrl;
-              if (cacheBuster) {
-                const separator = url.includes('?') ? '&' : '?';
-                url = `${url}${separator}cb=${cacheBuster}`;
-              }
-              return url;
-            }
-          } catch (bucketError) {
-            // Continue to next bucket
-            continue;
-          }
-        }
-        // If no bucket worked, default to avatars
-        bucket = 'avatars';
-        path = avatarUrl;
       }
 
       const { data } = supabase.storage.from(bucket).getPublicUrl(path);

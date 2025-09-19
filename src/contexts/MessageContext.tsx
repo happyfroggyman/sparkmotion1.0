@@ -506,22 +506,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // Process current user data with proper avatar URL
       let currentUserData = userData;
       if (userData?.avatar_url && !userData.avatar_url.startsWith('http')) {
-        const rawPath = userData.avatar_url;
-        let bucket = 'avatars';
-        let path = rawPath;
-        if (rawPath.startsWith('profile-photos/')) {
-          bucket = 'profile-photos';
-          path = rawPath.replace(/^profile-photos\//, '');
-        } else if (rawPath.startsWith('avatars/')) {
-          bucket = 'avatars';
-          path = rawPath.replace(/^avatars\//, '');
-        } else {
-          // Assume staff uploads go to profile-photos; others to avatars
-          bucket = data.role === 'staff' ? 'profile-photos' : 'avatars';
-        }
         const { data: avatarData } = supabase.storage
-          .from(bucket)
-          .getPublicUrl(path);
+          .from('avatars')
+          .getPublicUrl(userData.avatar_url);
         currentUserData = {
           ...userData,
           avatar_url: avatarData.publicUrl
@@ -599,22 +586,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                         ...user,
                         name: `${user.first_name} ${user.last_name}`,
                         avatar_url: user.avatar_url && !user.avatar_url.startsWith('http')
-                          ? (() => {
-                              let bucket = 'avatars';
-                              let path = user.avatar_url;
-                              if (user.avatar_url.startsWith('profile-photos/')) {
-                                bucket = 'profile-photos';
-                                path = user.avatar_url.replace(/^profile-photos\//, '');
-                              } else if (user.avatar_url.startsWith('avatars/')) {
-                                bucket = 'avatars';
-                                path = user.avatar_url.replace(/^avatars\//, '');
-                              } else {
-                                // For bare paths, staff/admin users use profile-photos, others use avatars
-                                bucket = (user.role === 'staff' || user.role === 'admin') ? 'profile-photos' : 'avatars';
-                                path = user.avatar_url;
-                              }
-                              return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
-                            })()
+                          ? supabase.storage.from('avatars').getPublicUrl(user.avatar_url).data.publicUrl
                           : user.avatar_url
                       };
 
@@ -717,24 +689,6 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           acc[category].push({
             ...u,
             name: `${u.first_name} ${u.last_name}`,
-            avatar_url: u.avatar_url && !u.avatar_url.startsWith('http')
-              ? (() => {
-                  let bucket = 'avatars';
-                  let path = u.avatar_url;
-                  if (u.avatar_url.startsWith('profile-photos/')) {
-                    bucket = 'profile-photos';
-                    path = u.avatar_url.replace(/^profile-photos\//, '');
-                  } else if (u.avatar_url.startsWith('avatars/')) {
-                    bucket = 'avatars';
-                    path = u.avatar_url.replace(/^avatars\//, '');
-                  } else {
-                    // For bare paths, staff/admin users use profile-photos, others use avatars
-                    bucket = (u.role === 'staff' || u.role === 'admin') ? 'profile-photos' : 'avatars';
-                    path = u.avatar_url;
-                  }
-                  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
-                })()
-              : u.avatar_url
           });
           return acc;
         }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);

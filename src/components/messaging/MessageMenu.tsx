@@ -55,7 +55,7 @@ import data from '@emoji-mart/data';
 import Picker from '@emoji-mart/react';
 
 export function MessageMenu() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const { 
     messages, 
@@ -352,22 +352,24 @@ export function MessageMenu() {
 
   // Helper function to get user avatar with enhanced fallback strategy
   const getUserAvatar = (userId: string): { avatarUrl: string; name: string } => {
-    // Use current user's avatar if looking up own messages
-    if (userId === user?.id && profile) {
-      const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || user.email || 'User';
-      const avatarUrl = getAvatarUrlWithFallback(profile.avatar_url, name, 128, Date.now());
-      return { avatarUrl, name };
-    }
-
     const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
     const foundUser = allUsers.find(u => u.id === userId);
     
     if (!foundUser) {
+      console.log('[MessageMenu] User not found for avatar:', userId);
       const fallbackUrl = getAvatarUrlWithFallback(null, 'Unknown User');
       return { avatarUrl: fallbackUrl, name: 'Unknown User' };
     }
     
     const avatarUrl = getAvatarUrlWithFallback(foundUser.avatar_url, foundUser.name);
+    console.log('[MessageMenu] getUserAvatar result:', {
+      userId,
+      userName: foundUser.name,
+      rawAvatarUrl: foundUser.avatar_url,
+      processedAvatarUrl: avatarUrl,
+      strategy: 'UI Avatars primary'
+    });
+    
     return {
       avatarUrl,
       name: foundUser.name || 'User'
@@ -523,10 +525,10 @@ export function MessageMenu() {
                 No conversations yet
               </div>
             ) : (
-              <div>
+              <>
                 {/* Groups without messages */}
                 {groupsWithoutMessages.length > 0 && (
-                  <div>
+                  <>
                     <div className="px-3 py-2">
                       <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         Groups
@@ -580,12 +582,12 @@ export function MessageMenu() {
                        </DropdownMenuItem>
                      ))}
                     {allConversations.length > 0 && <DropdownMenuSeparator />}
-                  </div>
+                  </>
                 )}
                 
                 {/* Recent conversations */}
                 {allConversations.length > 0 && (
-                  <div>
+                  <>
                     <div className="px-3 py-2">
                       <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         Recent Conversations
@@ -696,9 +698,9 @@ export function MessageMenu() {
                   </DropdownMenuItem>
                     );
                   })}
-                </div>
+                </>
                 )}
-              </div>
+              </>
             )}
           </ScrollArea>
         </DropdownMenuContent>
@@ -711,10 +713,10 @@ export function MessageMenu() {
             <DialogTitle className="flex items-center justify-between">
               <span>
                 {selectedGroupId ? (
-                    <span className="inline-flex items-center gap-2">
-                      <Users className="inline mr-0 h-4 w-4" />
-                      {selectedGroup?.name || 'Group Chat'}
-                    </span>
+                  <>
+                    <Users className="inline mr-2 h-4 w-4" />
+                    {selectedGroup?.name || 'Group Chat'}
+                  </>
                 ) : selectedUserId ? (() => {
                   const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
                   const selectedUser = allUsers.find(u => u.id === selectedUserId);
@@ -780,7 +782,7 @@ export function MessageMenu() {
                   ) : (
                     Object.entries(availableUsers).map(([role, users]) => (
                       users.length > 0 && (
-                        <div key={role}>
+                        <React.Fragment key={role}>
                           <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
                             {role}
                           </div>
@@ -789,7 +791,7 @@ export function MessageMenu() {
                               {availableUser.name} ({availableUser.role})
                             </SelectItem>
                           ))}
-                        </div>
+                        </React.Fragment>
                       )
                     ))
                   )}
@@ -805,8 +807,8 @@ export function MessageMenu() {
                   </div>
                 ) : (
                   currentMessages.map((message) => {
+                    const senderInfo = getUserAvatar(message.sender_id);
                     const isOwnMessage = message.sender_id === user?.id;
-                    const senderInfo = !isOwnMessage ? getUserAvatar(message.sender_id) : { avatarUrl: '', name: currentUser?.name || 'You' };
                     
                     return (
                       <div key={message.id} className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'} mb-3`}>
@@ -816,6 +818,9 @@ export function MessageMenu() {
                                 src={senderInfo.avatarUrl} 
                                 alt={senderInfo.name || message.sender_name || 'User'}
                                 onError={handleAvatarError}
+                                onLoad={() => {
+                                  console.log(`[MessageMenu] Avatar loaded successfully for ${message.sender_id}:`, senderInfo.avatarUrl);
+                                }}
                               />
                              <AvatarFallback className="bg-secondary text-secondary-foreground text-xs font-semibold">
                                {getInitials(senderInfo.name || message.sender_name || 'User')}
@@ -844,9 +849,12 @@ export function MessageMenu() {
                          {isOwnMessage && (
                             <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
                               <AvatarImage 
-                                src={getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name, 128, Date.now())} 
+                                src={getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name)} 
                                 alt={currentUser?.name || 'You'}
                                 onError={handleAvatarError}
+                                onLoad={() => {
+                                  console.log(`[MessageMenu] Current user avatar loaded successfully:`, getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name));
+                                }}
                               />
                               <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
                                 {getInitials(currentUser?.name || 'You')}
