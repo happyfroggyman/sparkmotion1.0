@@ -689,6 +689,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
           acc[category].push({
             ...u,
             name: `${u.first_name} ${u.last_name}`,
+            avatar_url: u.avatar_url && !u.avatar_url.startsWith('http')
+              ? supabase.storage.from('avatars').getPublicUrl(u.avatar_url).data.publicUrl
+              : u.avatar_url
           });
           return acc;
         }, { Staff: [], Parent: [], Admin: [] } as CategorizedUsers);
