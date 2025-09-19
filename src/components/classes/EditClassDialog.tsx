@@ -35,6 +35,11 @@ interface Staff {
   last_name: string;
 }
 
+interface ClassType {
+  id: string;
+  name: string;
+}
+
 const DAYS_OF_WEEK = [
   'Monday',
   'Tuesday',
@@ -62,6 +67,10 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
     day_of_week: '',
     instructor_id: '',
     max_students: 10,
+    price: 0,
+    min_age: '',
+    max_age: '',
+    class_type_id: '',
   });
   const [loading, setLoading] = useState(false);
 
@@ -83,6 +92,23 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
     enabled: !!profile?.gym_id && open,
   });
 
+  // Fetch class types for the gym
+  const { data: classTypes, isLoading: classTypesLoading } = useQuery({
+    queryKey: ['class-types', profile?.gym_id],
+    queryFn: async () => {
+      if (!profile?.gym_id) return [];
+      
+      const { data, error } = await supabase
+        .from('class_types')
+        .select('id, name')
+        .eq('gym_id', profile.gym_id);
+        
+      if (error) throw error;
+      return data as ClassType[];
+    },
+    enabled: !!profile?.gym_id && open,
+  });
+
   // Update form data when classData changes
   useEffect(() => {
     if (classData) {
@@ -93,6 +119,10 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
         day_of_week: classData.day_of_week || '',
         instructor_id: classData.instructor || '',
         max_students: classData.max_students || 10,
+        price: classData.price || 0,
+        min_age: classData.min_age?.toString() || '',
+        max_age: classData.max_age?.toString() || '',
+        class_type_id: classData.class_type_id || '',
       });
     }
   }, [classData]);
@@ -123,6 +153,29 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
       return;
     }
 
+    // Validate age range
+    const minAge = formData.min_age ? parseInt(formData.min_age) : null;
+    const maxAge = formData.max_age ? parseInt(formData.max_age) : null;
+    
+    if (minAge && maxAge && minAge > maxAge) {
+      toast({
+        title: 'Error',
+        description: 'Minimum age cannot be greater than maximum age',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Validate price
+    if (formData.price < 0) {
+      toast({
+        title: 'Error',
+        description: 'Price cannot be negative',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await supabase
@@ -134,6 +187,10 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
           day_of_week: formData.day_of_week || null,
           instructor: formData.instructor_id || null,
           max_students: formData.max_students,
+          price: formData.price,
+          min_age: minAge,
+          max_age: maxAge,
+          class_type_id: formData.class_type_id || null,
         })
         .eq('id', classData.id)
         .eq('gym_id', profile?.gym_id); // Ensure user can only update classes in their gym
@@ -184,6 +241,36 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
               onChange={(e) => handleInputChange('name', e.target.value)}
               placeholder="Enter class name"
             />
+          </div>
+
+          {/* Class Type */}
+          <div>
+            <Label htmlFor="class_type">Class Type</Label>
+            <Select
+              value={formData.class_type_id}
+              onValueChange={(value) => handleInputChange('class_type_id', value)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select class type" />
+              </SelectTrigger>
+              <SelectContent>
+                {classTypesLoading ? (
+                  <div className="p-2 text-center text-sm text-muted-foreground">
+                    Loading class types...
+                  </div>
+                ) : classTypes && classTypes.length > 0 ? (
+                  classTypes.map((type) => (
+                    <SelectItem key={type.id} value={type.id}>
+                      {type.name}
+                    </SelectItem>
+                  ))
+                ) : (
+                  <div className="p-2 text-center text-sm text-muted-foreground">
+                    No class types found
+                  </div>
+                )}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Start Time */}
@@ -256,6 +343,48 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
                 )}
               </SelectContent>
             </Select>
+          </div>
+
+          {/* Price */}
+          <div>
+            <Label htmlFor="price">Price ($)</Label>
+            <Input
+              id="price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={formData.price}
+              onChange={(e) => handleInputChange('price', parseFloat(e.target.value) || 0)}
+              placeholder="0.00"
+            />
+          </div>
+
+          {/* Age Range */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="min_age">Min Age</Label>
+              <Input
+                id="min_age"
+                type="number"
+                min="1"
+                max="99"
+                value={formData.min_age}
+                onChange={(e) => handleInputChange('min_age', e.target.value)}
+                placeholder="Any"
+              />
+            </div>
+            <div>
+              <Label htmlFor="max_age">Max Age</Label>
+              <Input
+                id="max_age"
+                type="number"
+                min="1"
+                max="99"
+                value={formData.max_age}
+                onChange={(e) => handleInputChange('max_age', e.target.value)}
+                placeholder="Any"
+              />
+            </div>
           </div>
 
           {/* Max Students */}
