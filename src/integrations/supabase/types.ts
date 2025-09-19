@@ -269,6 +269,7 @@ export type Database = {
           max_students: number
           min_age: number | null
           name: string
+          price: number | null
           program_id: string | null
           start_time: string
         }
@@ -286,6 +287,7 @@ export type Database = {
           max_students?: number
           min_age?: number | null
           name: string
+          price?: number | null
           program_id?: string | null
           start_time: string
         }
@@ -303,6 +305,7 @@ export type Database = {
           max_students?: number
           min_age?: number | null
           name?: string
+          price?: number | null
           program_id?: string | null
           start_time?: string
         }

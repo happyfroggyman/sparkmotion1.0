@@ -20,6 +20,7 @@ export interface Class {
   day_of_week: string; // Changed from optional to required
   min_age?: number; // Age range support
   max_age?: number; // Age range support
+  price?: number; // Class price
   
   // For compatibility with the legacy schema
   title?: string;

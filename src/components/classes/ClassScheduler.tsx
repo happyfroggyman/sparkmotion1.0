@@ -47,7 +47,8 @@ export function ClassScheduler() {
     is_recurring: true,
     day_of_week: undefined as string | undefined,
     min_age: '',
-    max_age: ''
+    max_age: '',
+    price: '0.00'
   });
 
   // New state for search functionality - moved to the top
@@ -291,7 +292,8 @@ export function ClassScheduler() {
           ...classData,
           max_students: parseInt(classData.max_students as unknown as string),
           min_age: classData.min_age ? parseInt(classData.min_age as unknown as string) : null,
-          max_age: classData.max_age ? parseInt(classData.max_age as unknown as string) : null
+          max_age: classData.max_age ? parseInt(classData.max_age as unknown as string) : null,
+          price: parseFloat(classData.price as unknown as string) || 0.0
         } as any)
         .select()
         .single() as { data: Class | null; error: any };
@@ -331,7 +333,8 @@ export function ClassScheduler() {
           ...data,
           max_students: parseInt(data.max_students as unknown as string),
           min_age: data.min_age ? parseInt(data.min_age as unknown as string) : null,
-          max_age: data.max_age ? parseInt(data.max_age as unknown as string) : null
+          max_age: data.max_age ? parseInt(data.max_age as unknown as string) : null,
+          price: data.price ? parseFloat(data.price as unknown as string) : null
         } as any)
         .eq('id', id) as { data: null; error: any };
 
@@ -421,7 +424,8 @@ export function ClassScheduler() {
       is_recurring: cls.is_recurring,
       day_of_week: cls.day_of_week,
       min_age: cls.min_age?.toString() || '',
-      max_age: cls.max_age?.toString() || ''
+      max_age: cls.max_age?.toString() || '',
+      price: cls.price?.toString() || '0.00'
     });
     setAddClassDialogOpen(true);
   };
@@ -441,7 +445,8 @@ export function ClassScheduler() {
       is_recurring: true,
       day_of_week: undefined,
       min_age: '',
-      max_age: ''
+      max_age: '',
+      price: '0.00'
     });
   };
 
@@ -494,6 +499,12 @@ export function ClassScheduler() {
       errors.push('Minimum age cannot be greater than maximum age');
     }
 
+    // Validate price
+    const price = parseFloat(classForm.price);
+    if (isNaN(price) || price < 0) {
+      errors.push('Please enter a valid price (must be 0 or greater)');
+    }
+
     return errors;
   };
 
@@ -531,7 +542,8 @@ export function ClassScheduler() {
       is_recurring: classForm.is_recurring,
       day_of_week: dayOfWeek,
       min_age: classForm.min_age ? parseInt(classForm.min_age) : undefined,
-      max_age: classForm.max_age ? parseInt(classForm.max_age) : undefined
+      max_age: classForm.max_age ? parseInt(classForm.max_age) : undefined,
+      price: parseFloat(classForm.price)
     };
 
     console.log('Submitting class form with data:', classData);
@@ -661,13 +673,14 @@ export function ClassScheduler() {
                   <TableHead>Instructor</TableHead>
                   <TableHead>Age Range</TableHead>
                   <TableHead>Max Students</TableHead>
+                  <TableHead>Price</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {classesLoading || staffLoading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
+                    <TableCell colSpan={8} className="text-center py-8">
                       <div className="flex justify-center items-center">
                         <Loader2 className="h-6 w-6 text-primary animate-spin mr-2" />
                         <span>Loading classes...</span>
@@ -697,6 +710,9 @@ export function ClassScheduler() {
                       </TableCell>
                       <TableCell onClick={() => handleViewStudents(cls.id)}>
                         {cls.max_students}
+                      </TableCell>
+                      <TableCell onClick={() => handleViewStudents(cls.id)}>
+                        {cls.price ? `$${cls.price.toFixed(2)}` : 'Free'}
                       </TableCell>
                       <TableCell>
                         <div className="flex space-x-2">
@@ -733,7 +749,7 @@ export function ClassScheduler() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
+                    <TableCell colSpan={8} className="text-center py-8">
                       {searchTerm ? (
                         <div className="text-muted-foreground">
                           No classes found matching "{searchTerm}". Try a different search term.
@@ -875,6 +891,18 @@ export function ClassScheduler() {
                 type="number"
                 value={classForm.max_students}
                 onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="price">Price ($)</Label>
+              <Input
+                id="price"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                value={classForm.price}
+                onChange={(e) => setClassForm({ ...classForm, price: e.target.value })}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
