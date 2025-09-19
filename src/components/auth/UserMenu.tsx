@@ -1,8 +1,8 @@
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError } from '@/utils/avatarUtils';
+import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError, generateFallbackAvatarUrl } from '@/utils/avatarUtils';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -35,6 +35,49 @@ export function UserMenu() {
   const handleAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const userName = `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || user?.email || 'User';
     utilsHandleAvatarError(e, userName);
+  };
+
+  // Candidate avatar URL handling
+  const name = `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || user?.email || 'User';
+  const [avatarIndex, setAvatarIndex] = useState(0);
+  const avatarCandidates = useMemo(() => {
+    const candidates: string[] = [];
+    const raw = profile?.avatar_url || null;
+
+    if (raw) {
+      if (/^https?:\/\//i.test(raw)) {
+        candidates.push(raw);
+      } else if (raw.startsWith('profile-photos/')) {
+        const path = raw.replace(/^profile-photos\//, '');
+        candidates.push(supabase.storage.from('profile-photos').getPublicUrl(path).data.publicUrl);
+      } else if (raw.startsWith('avatars/')) {
+        const path = raw.replace(/^avatars\//, '');
+        candidates.push(supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl);
+      } else if (raw.startsWith('student-avatars/')) {
+        const path = raw.replace(/^student-avatars\//, '');
+        candidates.push(supabase.storage.from('student-avatars').getPublicUrl(path).data.publicUrl);
+      } else {
+        // Bare storage path: try likely buckets
+        candidates.push(supabase.storage.from('profile-photos').getPublicUrl(raw).data.publicUrl);
+        candidates.push(supabase.storage.from('avatars').getPublicUrl(raw).data.publicUrl);
+      }
+    }
+
+    // Final fallback to UI Avatars
+    candidates.push(generateFallbackAvatarUrl(name, 128));
+    return candidates;
+  }, [profile?.avatar_url, name]);
+
+  useEffect(() => {
+    setAvatarIndex(0);
+  }, [profile?.avatar_url]);
+
+  const onAvatarError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    if (avatarIndex + 1 < avatarCandidates.length) {
+      setAvatarIndex((i) => i + 1);
+      return;
+    }
+    utilsHandleAvatarError(e, name);
   };
 
   // Format display name
@@ -138,9 +181,9 @@ export function UserMenu() {
       <DropdownMenuTrigger className="focus:outline-none">
         <Avatar className="h-9 w-9 cursor-pointer">
           <AvatarImage 
-            src={getAvatarUrlWithFallback(profile?.avatar_url, `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim())} 
+            src={avatarCandidates[avatarIndex] ? `${avatarCandidates[avatarIndex]}${avatarCandidates[avatarIndex].includes('?') ? '&' : '?'}cb=${Date.now()}` : undefined} 
             alt={`${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || 'User'}
-            onError={handleAvatarError}
+            onError={onAvatarError}
           />
           <AvatarFallback>{getInitials()}</AvatarFallback>
         </Avatar>
