@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { format, isToday } from 'date-fns';
 import { 
   MessageSquare, 
@@ -9,7 +9,8 @@ import {
   Settings,
   Loader2,
   Trash2,
-  Smile
+  Smile,
+  ArrowDown
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -117,6 +118,9 @@ export function MessageMenu() {
   const [mediaFiles, setMediaFiles] = useState<ProcessedMedia[]>([]);
   const [showMediaPreview, setShowMediaPreview] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [isUserNearBottom, setIsUserNearBottom] = useState(true);
+  const [showNewMessageIndicator, setShowNewMessageIndicator] = useState(false);
+  const [lastMessageCount, setLastMessageCount] = useState(0);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<HTMLInputElement>(null);
 
@@ -155,19 +159,67 @@ export function MessageMenu() {
 
   const selectedGroup = selectedGroupId ? groups.find(g => g.id === selectedGroupId) : null;
 
-  // Auto-scroll to bottom when messages change
+  // Check if user is near the bottom of the chat
+  const checkIfNearBottom = useCallback(() => {
+    if (scrollAreaRef.current) {
+      const scrollElement = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+      if (scrollElement) {
+        const { scrollTop, scrollHeight, clientHeight } = scrollElement;
+        const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+        setIsUserNearBottom(isNearBottom);
+        return isNearBottom;
+      }
+    }
+    return true;
+  }, []);
+
+  // Smart auto-scroll: only scroll to bottom if user is near bottom or sent a message
   useEffect(() => {
     if (chatDialogOpen && currentMessages.length > 0) {
-      setTimeout(() => {
-        if (scrollAreaRef.current) {
-          const scrollElement = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
-          if (scrollElement) {
-            scrollElement.scrollTop = scrollElement.scrollHeight;
-          }
+      const messageCountIncreased = currentMessages.length > lastMessageCount;
+      setLastMessageCount(currentMessages.length);
+      
+      if (messageCountIncreased) {
+        const wasNearBottom = checkIfNearBottom();
+        
+        if (wasNearBottom) {
+          // User is near bottom, auto-scroll
+          setTimeout(() => {
+            if (scrollAreaRef.current) {
+              const scrollElement = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+              if (scrollElement) {
+                scrollElement.scrollTop = scrollElement.scrollHeight;
+              }
+            }
+          }, 100);
+          setShowNewMessageIndicator(false);
+        } else {
+          // User has scrolled up, show new message indicator
+          setShowNewMessageIndicator(true);
         }
-      }, 100);
+      }
     }
-  }, [currentMessages, chatDialogOpen]);
+  }, [currentMessages, chatDialogOpen, checkIfNearBottom, lastMessageCount]);
+
+  // Handle manual scroll to track user position
+  const handleScroll = useCallback(() => {
+    const isNearBottom = checkIfNearBottom();
+    if (isNearBottom && showNewMessageIndicator) {
+      setShowNewMessageIndicator(false);
+    }
+  }, [checkIfNearBottom, showNewMessageIndicator]);
+
+  // Scroll to bottom function
+  const scrollToBottom = useCallback(() => {
+    if (scrollAreaRef.current) {
+      const scrollElement = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+      if (scrollElement) {
+        scrollElement.scrollTop = scrollElement.scrollHeight;
+        setShowNewMessageIndicator(false);
+        setIsUserNearBottom(true);
+      }
+    }
+  }, []);
 
   const handleSendMessage = async () => {
     if ((!selectedUserId && !selectedGroupId) || (!messageInput.trim() && mediaFiles.length === 0)) return;
@@ -202,14 +254,9 @@ export function MessageMenu() {
       
       setMessageInput('');
       
-      // Scroll to bottom after sending message
+      // Always scroll to bottom after sending message
       setTimeout(() => {
-        if (scrollAreaRef.current) {
-          const scrollElement = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
-          if (scrollElement) {
-            scrollElement.scrollTop = scrollElement.scrollHeight;
-          }
-        }
+        scrollToBottom();
       }, 100);
     } catch (err) {
       console.error('Failed to send message:', err);
@@ -920,11 +967,16 @@ export function MessageMenu() {
             </div>
           ) : (
             <>
-              <ScrollArea ref={scrollAreaRef} className="h-[300px] pr-4">
-                {currentMessages.length === 0 ? (
-                  <div className="py-6 text-center text-muted-foreground text-sm">
-                    Start a conversation...
-                  </div>
+              <div className="flex-1 relative">
+                <ScrollArea 
+                  ref={scrollAreaRef} 
+                  className="h-[300px] pr-4"
+                  onScrollCapture={handleScroll}
+                >
+                  {currentMessages.length === 0 ? (
+                    <div className="py-6 text-center text-muted-foreground text-sm">
+                      Start a conversation...
+                    </div>
                 ) : (
                   currentMessages.map((message) => {
                     const senderInfo = getUserAvatar(message.sender_id);
@@ -995,8 +1047,23 @@ export function MessageMenu() {
                       </div>
                     );
                   })
+                  )}
+                </ScrollArea>
+                
+                {/* New message indicator */}
+                {showNewMessageIndicator && (
+                  <div className="absolute bottom-2 right-4 z-10">
+                    <Button
+                      size="sm"
+                      onClick={scrollToBottom}
+                      className="rounded-full shadow-lg bg-primary hover:bg-primary/90 text-white"
+                    >
+                      <ArrowDown className="h-4 w-4 mr-1" />
+                      New messages
+                    </Button>
+                  </div>
                 )}
-              </ScrollArea>
+              </div>
               
               {/* Media Preview */}
               {showMediaPreview && mediaFiles.length > 0 && (
