@@ -245,7 +245,7 @@ export function MessageMenu() {
         mediaFile.processedFile,
         user.id,
         currentUserData.gym_id,
-        mediaFile.thumbnail ? new File([await fetch(mediaFile.thumbnail).then(r => r.blob())], 'thumbnail.jpg') : undefined
+        mediaFile.thumbnail ? new File([await fetch(mediaFile.thumbnail).then(r => r.blob())], 'thumbnail.jpg', { type: 'image/jpeg' }) : undefined
       );
 
       // Prepare message data

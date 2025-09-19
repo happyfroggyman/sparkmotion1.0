@@ -26,7 +26,10 @@ export class MediaStorageService {
       // Upload main file
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from(this.BUCKET_NAME)
-        .upload(filePath, file);
+        .upload(filePath, file, {
+          contentType: file.type || 'image/jpeg',
+          cacheControl: '3600'
+        });
 
       if (uploadError) {
         throw new Error(`Upload failed: ${uploadError.message}`);
@@ -47,7 +50,10 @@ export class MediaStorageService {
 
         const { error: thumbnailError } = await supabase.storage
           .from(this.BUCKET_NAME)
-          .upload(thumbnailPath, thumbnail);
+          .upload(thumbnailPath, thumbnail, {
+            contentType: thumbnail.type || 'image/jpeg',
+            cacheControl: '3600'
+          });
 
         if (!thumbnailError) {
           const { data: thumbnailUrlData } = supabase.storage
