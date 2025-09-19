@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from '@/integrations/supabase/client';
-import { getAvatarUrlWithFallback } from '@/utils/avatarUtils';
+import { getAvatarUrlWithFallback, getInitials } from '@/utils/avatarUtils';
 import { StudentDetailsDialog } from './StudentDetailsDialog';
 import { Student } from '@/types/supabase';
 
