@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlusCircle, Pencil, Trash2 } from "lucide-react";
 import { StudentForm } from "@/components/students/StudentForm";
+import { StudentEditForm } from "@/components/students/StudentEditForm";
 import { Student } from "@/types/supabase";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -149,16 +150,19 @@ export function StudentsTab() {
   }
 
   if (showEditForm && selectedStudent) {
-    // In a real implementation, you would create an EditStudentForm component
-    // For now, we'll just show a message
     return (
       <Card>
         <CardHeader>
           <CardTitle>Edit Student</CardTitle>
         </CardHeader>
         <CardContent>
-          <p>Edit functionality would be implemented here.</p>
-          <Button onClick={handleCancel} className="mt-4">Back to Students</Button>
+          <ScrollArea className="h-[65vh] pr-4">
+            <StudentEditForm 
+              student={selectedStudent} 
+              onSuccess={handleFormSuccess} 
+              onCancel={handleCancel} 
+            />
+          </ScrollArea>
         </CardContent>
       </Card>
     );
