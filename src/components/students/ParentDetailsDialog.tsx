@@ -226,10 +226,22 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
                       <CardHeader className="pb-3">
                         <CardTitle className="text-base flex items-center space-x-3">
                           <Avatar className="h-10 w-10">
-                            <AvatarImage 
-                              src={getAvatarUrlWithFallback(child.avatar_url, `${child.first_name} ${child.last_name}`)} 
-                              alt={`${child.first_name} ${child.last_name}`} 
-                            />
+                            {(() => {
+                              const avatarUrl = getAvatarUrlWithFallback(child.avatar_url, `${child.first_name} ${child.last_name}`, 40);
+                              console.log('Child avatar URL for', child.first_name, child.last_name, ':', avatarUrl);
+                              return (
+                                <AvatarImage 
+                                  src={avatarUrl} 
+                                  alt={`${child.first_name} ${child.last_name}`}
+                                  onError={(e) => {
+                                    console.log('Avatar failed to load for:', child.first_name, child.last_name, 'URL:', e.currentTarget.src);
+                                  }}
+                                  onLoad={() => {
+                                    console.log('Avatar loaded successfully for:', child.first_name, child.last_name);
+                                  }}
+                                />
+                              );
+                            })()}
                             <AvatarFallback>
                               {getInitials(child.first_name, child.last_name)}
                             </AvatarFallback>
