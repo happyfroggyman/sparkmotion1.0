@@ -9,6 +9,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { LayoutProvider } from './contexts/LayoutContext';
 import { Toaster } from './components/ui/toaster';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { HelmetProvider } from 'react-helmet-async';
 
 // Create a client
 const queryClient = new QueryClient({
@@ -26,8 +27,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <LayoutProvider>
-            <App />
-            <Toaster />
+            <HelmetProvider>
+              <App />
+              <Toaster />
+            </HelmetProvider>
           </LayoutProvider>
         </ThemeProvider>
       </QueryClientProvider>

@@ -49,7 +49,7 @@ export function UserMenu() {
       if (rawAvatar && /^https?:\/\//i.test(rawAvatar)) return;
       // Fetch from users table for the most up-to-date avatar
       const { data } = await supabase
-        .from('users')
+        .from('profiles')
         .select('avatar_url')
         .eq('id', user.id)
         .maybeSingle();

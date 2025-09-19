@@ -12,7 +12,7 @@ import { StudentsTab } from "@/components/parent-portal/StudentsTab";
 import { RatingForm } from "@/components/parent-portal/RatingForm";
 import { SettingsManager } from "@/components/parent-portal/SettingsManager";
 import { useState, useEffect, useRef } from "react";
-import { Helmet } from "react-helmet";
+import { Helmet } from "react-helmet-async";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";

@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useDebounceResizeObserver } from '@/hooks/useDebounceResizeObserver';
 import { GripVertical } from 'lucide-react';
 
@@ -22,21 +22,19 @@ export const WidgetWrapper: React.FC<WidgetWrapperProps> = ({
 }) => {
   const [ref, dimensions] = useDebounceResizeObserver(150);
   const [isHovered, setIsHovered] = useState(false);
+  const lastHeightRef = useRef<number | null>(null);
   
   useEffect(() => {
-    if (dimensions?.height) {
-      // Calculate the equivalent grid height units based on rendered pixel height
-      // Formula: h = ceil((renderedHeight + marginY) / (rowHeight + marginY))
-      const calculatedH = Math.max(1, Math.ceil((dimensions.height + marginY) / (rowHeight + marginY)));
-      
-      // Only log in debug mode and debounce to prevent spam
-      if (process.env.NODE_ENV === 'development' && Math.random() < 0.01) {
-        console.log(`Widget height: ${dimensions.height}px → ${calculatedH} grid units`);
-      }
-      
+    const height = dimensions?.height;
+    if (!height) return;
+
+    const calculatedH = Math.max(1, Math.ceil((height + marginY) / (rowHeight + marginY)));
+
+    if (lastHeightRef.current !== calculatedH) {
+      lastHeightRef.current = calculatedH;
       onHeightChange(calculatedH);
     }
-  }, [dimensions, rowHeight, marginY, onHeightChange]);
+  }, [dimensions?.height, rowHeight, marginY, onHeightChange]);
 
   return (
     <div 
