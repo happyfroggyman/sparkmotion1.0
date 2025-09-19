@@ -807,8 +807,8 @@ export function MessageMenu() {
                   </div>
                 ) : (
                   currentMessages.map((message) => {
-                    const senderInfo = getUserAvatar(message.sender_id);
                     const isOwnMessage = message.sender_id === user?.id;
+                    const senderInfo = !isOwnMessage ? getUserAvatar(message.sender_id) : { avatarUrl: '', name: currentUser?.name || 'You' };
                     
                     return (
                       <div key={message.id} className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'} mb-3`}>
@@ -849,7 +849,7 @@ export function MessageMenu() {
                          {isOwnMessage && (
                             <Avatar className="h-8 w-8 ml-2 mt-1 flex-shrink-0">
                               <AvatarImage 
-                                src={getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name)} 
+                                src={getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name, 128, Date.now())} 
                                 alt={currentUser?.name || 'You'}
                                 onError={handleAvatarError}
                                 onLoad={() => {

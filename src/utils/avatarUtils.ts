@@ -58,6 +58,9 @@ export const getAvatarUrlWithFallback = (
       } else if (avatarUrl.startsWith('avatars/')) {
         bucket = 'avatars';
         path = avatarUrl.replace(/^avatars\//, '');
+      } else if (avatarUrl.startsWith('profile-photos/')) {
+        bucket = 'profile-photos';
+        path = avatarUrl.replace(/^profile-photos\//, '');
       }
 
       const { data } = supabase.storage.from(bucket).getPublicUrl(path);
