@@ -322,14 +322,19 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 };
 
                 console.log('DEBUG: Processed new message:', newMessage);
+                console.log('DEBUG: Current user ID:', currentUserId);
+                console.log('DEBUG: Message group_id:', newMessage.group_id);
+                console.log('DEBUG: Message recipient_id:', newMessage.recipient_id);
                 
                 // Show messages to current user if they are recipient OR if it's a group message
                 // For groups, show ALL messages regardless of sender
                 const isForCurrentUser = (newMessage.recipient_id === currentUserId) ||
                                         (newMessage.group_id !== undefined);
                 
+                console.log('DEBUG: isForCurrentUser result:', isForCurrentUser);
+                
                 if (!isForCurrentUser) {
-                  console.log('DEBUG: Message not for current user or sent by current user, skipping');
+                  console.log('DEBUG: Message not for current user, skipping');
                   return;
                 }
 
