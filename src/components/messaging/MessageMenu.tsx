@@ -523,10 +523,10 @@ export function MessageMenu() {
                 No conversations yet
               </div>
             ) : (
-              <>
+              <div>
                 {/* Groups without messages */}
                 {groupsWithoutMessages.length > 0 && (
-                  <>
+                  <div>
                     <div className="px-3 py-2">
                       <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         Groups
@@ -580,12 +580,12 @@ export function MessageMenu() {
                        </DropdownMenuItem>
                      ))}
                     {allConversations.length > 0 && <DropdownMenuSeparator />}
-                  </>
+                  </div>
                 )}
                 
                 {/* Recent conversations */}
                 {allConversations.length > 0 && (
-                  <>
+                  <div>
                     <div className="px-3 py-2">
                       <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         Recent Conversations
@@ -696,9 +696,9 @@ export function MessageMenu() {
                   </DropdownMenuItem>
                     );
                   })}
-                </>
+                </div>
                 )}
-              </>
+              </div>
             )}
           </ScrollArea>
         </DropdownMenuContent>
@@ -711,10 +711,10 @@ export function MessageMenu() {
             <DialogTitle className="flex items-center justify-between">
               <span>
                 {selectedGroupId ? (
-                  <>
-                    <Users className="inline mr-2 h-4 w-4" />
-                    {selectedGroup?.name || 'Group Chat'}
-                  </>
+                    <span className="inline-flex items-center gap-2">
+                      <Users className="inline mr-0 h-4 w-4" />
+                      {selectedGroup?.name || 'Group Chat'}
+                    </span>
                 ) : selectedUserId ? (() => {
                   const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
                   const selectedUser = allUsers.find(u => u.id === selectedUserId);
@@ -780,7 +780,7 @@ export function MessageMenu() {
                   ) : (
                     Object.entries(availableUsers).map(([role, users]) => (
                       users.length > 0 && (
-                        <React.Fragment key={role}>
+                        <div key={role}>
                           <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
                             {role}
                           </div>
@@ -789,7 +789,7 @@ export function MessageMenu() {
                               {availableUser.name} ({availableUser.role})
                             </SelectItem>
                           ))}
-                        </React.Fragment>
+                        </div>
                       )
                     ))
                   )}
@@ -816,9 +816,6 @@ export function MessageMenu() {
                                 src={senderInfo.avatarUrl} 
                                 alt={senderInfo.name || message.sender_name || 'User'}
                                 onError={handleAvatarError}
-                                onLoad={() => {
-                                  console.log(`[MessageMenu] Avatar loaded successfully for ${message.sender_id}:`, senderInfo.avatarUrl);
-                                }}
                               />
                              <AvatarFallback className="bg-secondary text-secondary-foreground text-xs font-semibold">
                                {getInitials(senderInfo.name || message.sender_name || 'User')}
@@ -850,9 +847,6 @@ export function MessageMenu() {
                                 src={getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name, 128, Date.now())} 
                                 alt={currentUser?.name || 'You'}
                                 onError={handleAvatarError}
-                                onLoad={() => {
-                                  console.log(`[MessageMenu] Current user avatar loaded successfully:`, getAvatarUrlWithFallback(currentUser?.avatar_url, currentUser?.name));
-                                }}
                               />
                               <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
                                 {getInitials(currentUser?.name || 'You')}

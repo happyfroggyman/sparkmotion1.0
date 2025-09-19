@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError, generateFallbackAvatarUrl } from '@/utils/avatarUtils';
+import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError } from '@/utils/avatarUtils';
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -37,11 +37,36 @@ export function UserMenu() {
     utilsHandleAvatarError(e, userName);
   };
 
-  // Simplified avatar URL handling with cache busting
+  // Avatar resolution: prefer users.avatar_url if available, then profile, then metadata
   const name = `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim() || user?.email || 'User';
+  const [rawAvatar, setRawAvatar] = useState<string | null>(profile?.avatar_url || user?.user_metadata?.avatar_url || null);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      if (!user?.id) return;
+      // If we already have a full URL, keep it
+      if (rawAvatar && /^https?:\/\//i.test(rawAvatar)) return;
+      // Fetch from users table for the most up-to-date avatar
+      const { data } = await supabase
+        .from('users')
+        .select('avatar_url')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (mounted && data?.avatar_url) setRawAvatar(data.avatar_url);
+    };
+    load();
+    return () => { mounted = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    // Update when profile changes
+    if (profile?.avatar_url) setRawAvatar(profile.avatar_url);
+  }, [profile?.avatar_url]);
+
   const avatarUrl = useMemo(() => {
-    return getAvatarUrlWithFallback(profile?.avatar_url, name, 128, Date.now());
-  }, [profile?.avatar_url, name]);
+    return getAvatarUrlWithFallback(rawAvatar || profile?.avatar_url || user?.user_metadata?.avatar_url, name, 128, Date.now());
+  }, [rawAvatar, profile?.avatar_url, user?.user_metadata?.avatar_url, name]);
 
   const handleAvatarLoadError = (e: React.SyntheticEvent<HTMLImageElement>) => {
     utilsHandleAvatarError(e, name);
