@@ -36,25 +36,42 @@ export const getAvatarUrlWithFallback = (
   size: number = 128,
   cacheBuster?: number
 ): string => {
-  // If we have an uploaded avatar, use Supabase storage URL
   if (avatarUrl) {
     try {
-      const { data } = supabase.storage.from('avatars').getPublicUrl(avatarUrl);
+      // 1) If it's already an absolute URL, use it as-is
+      if (/^https?:\/\//i.test(avatarUrl)) {
+        let url = avatarUrl;
+        if (cacheBuster) {
+          const separator = url.includes('?') ? '&' : '?';
+          url = `${url}${separator}cb=${cacheBuster}`;
+        }
+        return url;
+      }
+
+      // 2) Otherwise, treat it as a storage path and pick the correct bucket
+      let bucket = 'avatars';
+      let path = avatarUrl;
+
+      if (avatarUrl.startsWith('student-avatars/')) {
+        bucket = 'student-avatars';
+        path = avatarUrl.replace(/^student-avatars\//, '');
+      } else if (avatarUrl.startsWith('avatars/')) {
+        bucket = 'avatars';
+        path = avatarUrl.replace(/^avatars\//, '');
+      }
+
+      const { data } = supabase.storage.from(bucket).getPublicUrl(path);
       let url = data.publicUrl;
-      
-      // Add cache buster if provided
       if (cacheBuster) {
         const separator = url.includes('?') ? '&' : '?';
         url = `${url}${separator}cb=${cacheBuster}`;
       }
-      
       return url;
     } catch (error) {
-      console.warn('Failed to get Supabase avatar URL:', error);
+      console.warn('Failed to build avatar URL:', error);
     }
   }
-  
-  // Fallback to UI Avatars when no uploaded avatar or error
+  // 3) Fallback to UI Avatars when no uploaded avatar or on error
   return generateFallbackAvatarUrl(userName || 'User', size);
 };
 
