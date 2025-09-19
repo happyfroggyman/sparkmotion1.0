@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ChangeAvatarDialog } from "./ChangeAvatarDialog";
 
 export function ProfileSettings() {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
@@ -72,12 +72,12 @@ export function ProfileSettings() {
     utilsHandleAvatarError(e, userName);
   };
 
-  const handleAvatarUpdated = () => {
-    // Force a re-render to show the new avatar
-    // The context will be updated automatically via real-time subscriptions
+  const handleAvatarUpdated = async () => {
+    // Refresh profile to show the new avatar immediately
+    await refreshProfile();
     toast({
       title: "Avatar Updated",
-      description: "Your profile picture will be updated shortly.",
+      description: "Your profile picture has been updated successfully.",
     });
   };
 

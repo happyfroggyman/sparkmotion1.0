@@ -18,15 +18,15 @@ interface ChangeAvatarDialogProps {
 }
 
 export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: ChangeAvatarDialogProps) {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const { toast } = useToast();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [crop, setCrop] = useState<Crop>({
     unit: '%',
-    width: 50,
-    height: 50,
-    x: 25,
-    y: 25,
+    width: 80,
+    height: 80,
+    x: 10,
+    y: 10,
   });
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [isUploading, setIsUploading] = useState(false);
@@ -173,12 +173,15 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
       setSelectedImage(null);
       setCrop({
         unit: '%',
-        width: 50,
-        height: 50,
-        x: 25,
-        y: 25,
+        width: 80,
+        height: 80,
+        x: 10,
+        y: 10,
       });
       setCompletedCrop(undefined);
+      
+      // Refresh profile to show updated avatar immediately
+      await refreshProfile();
       onAvatarUpdated?.();
       onOpenChange(false);
 
@@ -198,10 +201,10 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
     setSelectedImage(null);
     setCrop({
       unit: '%',
-      width: 50,
-      height: 50,
-      x: 25,
-      y: 25,
+      width: 80,
+      height: 80,
+      x: 10,
+      y: 10,
     });
     setCompletedCrop(undefined);
     onOpenChange(false);
@@ -263,7 +266,7 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
                 </Button>
               </div>
               
-              <div className="max-h-96 overflow-hidden rounded-lg border">
+              <div className="max-h-[32rem] overflow-hidden rounded-lg border">
                 <ReactCrop
                   crop={crop}
                   onChange={(c) => setCrop(c)}
@@ -276,7 +279,7 @@ export function ChangeAvatarDialog({ open, onOpenChange, onAvatarUpdated }: Chan
                     ref={imgRef}
                     src={selectedImage}
                     alt="Crop preview"
-                    className="max-w-full h-auto"
+                    className="max-w-full h-auto object-contain"
                   />
                 </ReactCrop>
               </div>
