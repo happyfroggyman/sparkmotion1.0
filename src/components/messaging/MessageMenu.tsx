@@ -523,19 +523,11 @@ export function MessageMenu() {
     const foundUser = allUsers.find(u => u.id === userId);
     
     if (!foundUser) {
-      console.log('[MessageMenu] User not found for avatar:', userId);
       const fallbackUrl = getAvatarUrlWithFallback(null, 'Unknown User');
       return { avatarUrl: fallbackUrl, name: 'Unknown User' };
     }
     
     const avatarUrl = getAvatarUrlWithFallback(foundUser.avatar_url, foundUser.name);
-    console.log('[MessageMenu] getUserAvatar result:', {
-      userId,
-      userName: foundUser.name,
-      rawAvatarUrl: foundUser.avatar_url,
-      processedAvatarUrl: avatarUrl,
-      strategy: 'UI Avatars primary'
-    });
     
     return {
       avatarUrl,
