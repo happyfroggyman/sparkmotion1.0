@@ -159,14 +159,14 @@ export const MediaMessage: React.FC<MediaMessageProps> = ({
         </div>
 
         <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
-          <DialogContent className="max-w-3xl max-h-[80vh] p-6 flex items-center justify-center">
+          <DialogContent className="max-w-2xl max-h-[70vh] p-4 flex items-center justify-center !grid-cols-1">
             <DialogTitle className="sr-only">
               {filename || 'Image preview'}
             </DialogTitle>
             <img
               src={fallbackUrl || mediaUrl}
               alt={filename || 'Image'}
-              className="max-w-full max-h-full object-contain rounded-lg"
+              className="max-w-[90vw] max-h-[60vh] w-auto h-auto object-contain rounded-lg"
             />
           </DialogContent>
         </Dialog>
