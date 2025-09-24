@@ -216,7 +216,11 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
             {/* Gym Credits */}
             <div>
               <h3 className="font-medium text-lg mb-3">Gym Credits</h3>
-              <ParentCreditDisplay parentId={parent.id} />
+              <ParentCreditDisplay 
+                parentId={parent.id} 
+                parentName={`${parent.first_name} ${parent.last_name}`}
+                showEditButton={true}
+              />
             </div>
             
             {/* Children Information */}

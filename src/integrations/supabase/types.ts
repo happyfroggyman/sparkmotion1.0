@@ -683,6 +683,8 @@ export type Database = {
       }
       gym_credits: {
         Row: {
+          admin_reason: string | null
+          admin_user_id: string | null
           amount: number
           created_at: string
           description: string | null
@@ -694,6 +696,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          admin_reason?: string | null
+          admin_user_id?: string | null
           amount: number
           created_at?: string
           description?: string | null
@@ -705,6 +709,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          admin_reason?: string | null
+          admin_user_id?: string | null
           amount?: number
           created_at?: string
           description?: string | null
@@ -715,7 +721,15 @@ export type Database = {
           type?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "gym_credits_admin_user_id_fkey"
+            columns: ["admin_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       gym_credits_balance: {
         Row: {
