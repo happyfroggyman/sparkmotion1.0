@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Coins, Plus, Minus, Edit3 } from "lucide-react";
 import { supabase } from '@/integrations/supabase/client';
 import { AdminCreditEditor } from "@/components/admin/AdminCreditEditor";
-import { useAuthContext } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface CreditTransaction {
   id: string;
@@ -31,7 +31,7 @@ interface ParentCreditDisplayProps {
 
 export function ParentCreditDisplay({ parentId, parentName = "Parent", showEditButton = false }: ParentCreditDisplayProps) {
   const [showCreditEditor, setShowCreditEditor] = useState(false);
-  const { profile } = useAuthContext();
+  const { profile } = useAuth();
   const { data: creditData, isLoading, error } = useQuery<CreditBalance>({
     queryKey: ['parent-credit-balance', parentId],
     queryFn: async () => {
