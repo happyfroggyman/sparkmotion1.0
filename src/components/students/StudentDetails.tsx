@@ -1305,7 +1305,7 @@ const StudentDetails: React.FC = () => {
                                       enrollment.class.name,
                                       originalPrice
                                     )}
-                                    className="mt-2"
+                                    className="mt-2 h-7 text-xs px-2"
                                   >
                                     <Percent className="w-3 h-3 mr-1" />
                                     Apply Discount
@@ -1350,7 +1350,7 @@ const StudentDetails: React.FC = () => {
                                       registration.event.name,
                                       originalPrice
                                     )}
-                                    className="mt-2"
+                                    className="mt-2 h-7 text-xs px-2"
                                   >
                                     <Percent className="w-3 h-3 mr-1" />
                                     Apply Discount
