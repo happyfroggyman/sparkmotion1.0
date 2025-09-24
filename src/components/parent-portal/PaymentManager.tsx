@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from '@tanstack/react-query';
+import { GymCreditsWidget } from "./GymCreditsWidget";
 
 interface Transaction {
   id: string;
@@ -247,75 +248,79 @@ export function PaymentManager() {
         </TabsList>
 
         <TabsContent value="dashboard">
-          <div className="grid gap-6 md:grid-cols-2">
-            {/* Upcoming Payments */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Receipt className="h-5 w-5" />
-                  Upcoming Payments
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {loadingUpcomingPayments ? (
-                  <p className="text-center py-4 text-muted-foreground">Loading upcoming payments...</p>
-                ) : upcomingPaymentsError ? (
-                  <p className="text-center py-4 text-red-500">Failed to load upcoming payments</p>
-                ) : upcomingPayments.length > 0 ? (
-                  <div className="space-y-3">
-                    {upcomingPayments.map((payment) => (
-                      <div key={payment.id} className="flex justify-between items-center p-3 border rounded-lg">
-                        <div>
-                          <p className="font-medium">{payment.description}</p>
-                          <p className="text-sm text-muted-foreground">Due: {formatDate(payment.dueDate)}</p>
+          <div className="space-y-6">
+            {/* Gym Credits Widget */}
+            <GymCreditsWidget />
+            
+            <div className="grid gap-6 md:grid-cols-2">
+              {/* Upcoming Payments */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Receipt className="h-5 w-5" />
+                    Upcoming Payments
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {loadingUpcomingPayments ? (
+                    <p className="text-center py-4 text-muted-foreground">Loading upcoming payments...</p>
+                  ) : upcomingPaymentsError ? (
+                    <p className="text-center py-4 text-red-500">Failed to load upcoming payments</p>
+                  ) : upcomingPayments.length > 0 ? (
+                    <div className="space-y-3">
+                      {upcomingPayments.map((payment) => (
+                        <div key={payment.id} className="flex justify-between items-center p-3 border rounded-lg">
+                          <div>
+                            <p className="font-medium">{payment.description}</p>
+                            <p className="text-sm text-muted-foreground">Due: {formatDate(payment.dueDate)}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold">{formatCurrency(payment.amount)}</p>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <p className="font-semibold">{formatCurrency(payment.amount)}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground text-center py-4">No upcoming payments</p>
-                )}
-              </CardContent>
-            </Card>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground text-center py-4">No upcoming payments</p>
+                  )}
+                </CardContent>
+              </Card>
 
-            {/* Recent Transactions */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Receipt className="h-5 w-5" />
-                  Recent Transactions
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {loadingPayments ? (
-                  <p className="text-center py-4 text-muted-foreground">Loading transactions...</p>
-                ) : payments && payments.length > 0 ? (
-                  <div className="space-y-3">
-                    {payments.slice(0, 3).map((payment) => (
-                      <div key={payment.id} className="flex justify-between items-center p-3 border rounded-lg">
-                        <div>
-                          <p className="font-medium">Payment</p>
-                          <p className="text-sm text-muted-foreground">{formatDate(payment.created_at)}</p>
+              {/* Recent Transactions */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Receipt className="h-5 w-5" />
+                    Recent Transactions
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {loadingPayments ? (
+                    <p className="text-center py-4 text-muted-foreground">Loading transactions...</p>
+                  ) : payments && payments.length > 0 ? (
+                    <div className="space-y-3">
+                      {payments.slice(0, 3).map((payment) => (
+                        <div key={payment.id} className="flex justify-between items-center p-3 border rounded-lg">
+                          <div>
+                            <p className="font-medium">Payment</p>
+                            <p className="text-sm text-muted-foreground">{formatDate(payment.created_at)}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold">{formatCurrency(payment.amount_total || 0)}</p>
+                            <Badge className={getStatusBadgeColor(payment.status || 'unknown')}>
+                              {(payment.status || 'unknown').charAt(0).toUpperCase() + 
+                               (payment.status || 'unknown').slice(1)}
+                            </Badge>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <p className="font-semibold">{formatCurrency(payment.amount_total || 0)}</p>
-                          <Badge className={getStatusBadgeColor(payment.status || 'unknown')}>
-                            {(payment.status || 'unknown').charAt(0).toUpperCase() + 
-                             (payment.status || 'unknown').slice(1)}
-                          </Badge>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground text-center py-4">No recent transactions</p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground text-center py-4">No recent transactions</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
 
           {/* Make Payment Section */}
           <Card>
@@ -401,6 +406,7 @@ export function PaymentManager() {
               )}
             </CardContent>
           </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="methods">

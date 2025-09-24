@@ -681,6 +681,63 @@ export type Database = {
         }
         Relationships: []
       }
+      gym_credits: {
+        Row: {
+          amount: number
+          created_at: string
+          description: string | null
+          gym_id: string
+          id: string
+          order_id: string | null
+          source: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          description?: string | null
+          gym_id: string
+          id?: string
+          order_id?: string | null
+          source: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          description?: string | null
+          gym_id?: string
+          id?: string
+          order_id?: string | null
+          source?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gym_credits_balance: {
+        Row: {
+          balance: number
+          gym_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          balance?: number
+          gym_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance?: number
+          gym_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       gym_paypal_accounts: {
         Row: {
           account_status: string | null
@@ -2092,6 +2149,10 @@ export type Database = {
           id: string
           name: string
         }[]
+      }
+      get_user_credit_balance: {
+        Args: { user_uuid: string }
+        Returns: number
       }
       get_user_gym_id: {
         Args: Record<PropertyKey, never>
