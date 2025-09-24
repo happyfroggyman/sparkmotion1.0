@@ -79,14 +79,15 @@ export const ApplyDiscountDialog = ({
     try {
       const tableName = itemType === 'enrollment' ? 'enrollments' : 'event_registrations';
       
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from(tableName)
         .update({
           discount_amount: parseFloat(discountAmount),
           discount_type: discountType,
           discount_reason: discountReason || null,
         })
-        .eq('id', itemId);
+        .eq('id', itemId)
+        .select('id, discount_amount, discount_type, discount_reason');
 
       if (error) throw error;
 

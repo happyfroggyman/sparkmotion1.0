@@ -358,9 +358,9 @@ const StudentDetails: React.FC = () => {
         
         return {
           id: enrollment.id,
-          discount_amount: enrollment.discount_amount || undefined,
-          discount_type: enrollment.discount_type || undefined,
-          discount_reason: enrollment.discount_reason || undefined,
+          discount_amount: enrollment.discount_amount !== null && enrollment.discount_amount !== 0 ? enrollment.discount_amount : undefined,
+          discount_type: enrollment.discount_type !== null ? enrollment.discount_type : undefined,
+          discount_reason: enrollment.discount_reason !== null ? enrollment.discount_reason : undefined,
           class: {
             id: classData.id,
             name: classData.name,
@@ -431,9 +431,9 @@ const StudentDetails: React.FC = () => {
           attended: registration.attended,
           registration_date: registration.registration_date,
           notes: registration.notes,
-          discount_amount: registration.discount_amount || undefined,
-          discount_type: registration.discount_type || undefined,
-          discount_reason: registration.discount_reason || undefined,
+          discount_amount: registration.discount_amount !== null && registration.discount_amount !== 0 ? registration.discount_amount : undefined,
+          discount_type: registration.discount_type !== null ? registration.discount_type : undefined,
+          discount_reason: registration.discount_reason !== null ? registration.discount_reason : undefined,
           event: {
             id: instance.events.id,
             name: instance.events.name,
@@ -571,7 +571,7 @@ const StudentDetails: React.FC = () => {
         console.log(`  - Discount type: ${enrollment.discount_type}`);
         
         // Calculate discount value
-        if (enrollment.discount_amount && enrollment.discount_type) {
+        if (enrollment.discount_amount && enrollment.discount_amount > 0 && enrollment.discount_type) {
           const discountValue = enrollment.discount_type === 'percentage' 
             ? originalPrice * (enrollment.discount_amount / 100)
             : Math.min(enrollment.discount_amount, originalPrice);
@@ -597,7 +597,7 @@ const StudentDetails: React.FC = () => {
         console.log(`  - Discount type: ${registration.discount_type}`);
         
         // Calculate discount value
-        if (registration.discount_amount && registration.discount_type) {
+        if (registration.discount_amount && registration.discount_amount > 0 && registration.discount_type) {
           const discountValue = registration.discount_type === 'percentage' 
             ? originalPrice * (registration.discount_amount / 100)
             : Math.min(registration.discount_amount, originalPrice);
@@ -1352,7 +1352,7 @@ const StudentDetails: React.FC = () => {
                          <div className="space-y-3">
                           {classes?.map((enrollment) => {
                             const originalPrice = enrollment.class.price || 0;
-                            const existingDiscount = enrollment.discount_amount && enrollment.discount_type ? {
+                            const existingDiscount = enrollment.discount_amount && enrollment.discount_amount > 0 && enrollment.discount_type ? {
                               amount: enrollment.discount_amount,
                               type: enrollment.discount_type,
                               reason: enrollment.discount_reason || ''
@@ -1412,7 +1412,7 @@ const StudentDetails: React.FC = () => {
                          <div className="space-y-3">
                           {events?.map((registration) => {
                             const originalPrice = registration.event.price || 0;
-                            const existingDiscount = registration.discount_amount && registration.discount_type ? {
+                            const existingDiscount = registration.discount_amount && registration.discount_amount > 0 && registration.discount_type ? {
                               amount: registration.discount_amount,
                               type: registration.discount_type,
                               reason: registration.discount_reason || ''
