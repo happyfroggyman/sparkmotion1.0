@@ -33,11 +33,45 @@ serve(async (req) => {
       );
     }
 
+    // Get the target user ID from query params or use authenticated user
+    const url = new URL(req.url);
+    const targetUserId = url.searchParams.get('user_id') || user.id;
+
+    // If requesting another user's data, check if the authenticated user is an admin
+    if (targetUserId !== user.id) {
+      const { data: userData, error: userError } = await supabaseClient
+        .from('users')
+        .select('role, gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (userError || !userData || userData.role !== 'admin') {
+        return new Response(
+          JSON.stringify({ error: 'Forbidden' }),
+          { status: 403, headers: corsHeaders }
+        );
+      }
+
+      // Verify that the target user is in the same gym
+      const { data: targetUser, error: targetUserError } = await supabaseClient
+        .from('users')
+        .select('gym_id')
+        .eq('id', targetUserId)
+        .single();
+
+      if (targetUserError || !targetUser || targetUser.gym_id !== userData.gym_id) {
+        return new Response(
+          JSON.stringify({ error: 'User not found in your gym' }),
+          { status: 404, headers: corsHeaders }
+        );
+      }
+    }
+
     // Get credit balance
     const { data: balanceData, error: balanceError } = await supabaseClient
       .from('gym_credits_balance')
       .select('balance, updated_at')
-      .eq('user_id', user.id)
+      .eq('user_id', targetUserId)
       .maybeSingle();
 
     if (balanceError) {
@@ -52,9 +86,9 @@ serve(async (req) => {
     const { data: transactionsData, error: transactionsError } = await supabaseClient
       .from('gym_credits')
       .select('*')
-      .eq('user_id', user.id)
+      .eq('user_id', targetUserId)
       .order('created_at', { ascending: false })
-      .limit(10);
+      .limit(5);
 
     if (transactionsError) {
       console.error('Error fetching credit transactions:', transactionsError);

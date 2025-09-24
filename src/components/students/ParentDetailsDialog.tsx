@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getAvatarUrlWithFallback, getInitials } from '@/utils/avatarUtils';
 import { StudentDetailsDialog } from './StudentDetailsDialog';
 import { Student } from '@/types/supabase';
+import { ParentCreditDisplay } from '@/components/parent-portal/ParentCreditDisplay';
 
 interface Parent {
   id: string;
@@ -210,6 +211,12 @@ export function ParentDetailsDialog({ parent, isOpen, onClose, gymId }: ParentDe
                   )}
                 </div>
               </div>
+            </div>
+            
+            {/* Gym Credits */}
+            <div>
+              <h3 className="font-medium text-lg mb-3">Gym Credits</h3>
+              <ParentCreditDisplay parentId={parent.id} />
             </div>
             
             {/* Children Information */}
