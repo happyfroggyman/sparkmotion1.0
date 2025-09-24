@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
-import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX, DollarSign } from 'lucide-react';
+import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX, DollarSign, Edit, Percent } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
@@ -35,6 +35,8 @@ import { SkillsTrackingDialog } from './SkillsTrackingDialog';
 import { ParentDetailsDialog } from './ParentDetailsDialog';
 import { getAvailableClasses, enrollStudentInClass, getAvailableEvents, registerStudentForEvent } from '@/utils/enrollmentUtils';
 import { formatCurrency } from '@/components/staff/StaffListUtils';
+import { ApplyDiscountDialog } from './ApplyDiscountDialog';
+import { DiscountBadge } from './DiscountBadge';
 
 const supabase = getSupabase();
 
@@ -141,6 +143,9 @@ interface EventRegistration {
 interface TuitionSummary {
   totalClassCosts: number;
   totalEventCosts: number;
+  classDiscountTotal: number;
+  eventDiscountTotal: number;
+  totalDiscounts: number;
   grandTotal: number;
   classCount: number;
   eventCount: number;
@@ -157,6 +162,14 @@ const StudentDetails: React.FC = () => {
   const [isSkillsDialogOpen, setIsSkillsDialogOpen] = useState(false);
   const [enrollDialogOpen, setEnrollDialogOpen] = useState(false);
   const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
+  const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
+  const [selectedDiscountItem, setSelectedDiscountItem] = useState<{
+    id: string;
+    type: 'enrollment' | 'event_registration';
+    name: string;
+    price: number;
+    existingDiscount?: { amount: number; type: string; reason: string; };
+  } | null>(null);
   const [showAddParentDialog, setShowAddParentDialog] = useState(false);
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedEvent, setSelectedEvent] = useState('');
@@ -487,15 +500,62 @@ const StudentDetails: React.FC = () => {
     setIsEditDialogOpen(false);
   };
 
+  const handleApplyDiscount = (
+    itemId: string, 
+    itemType: 'enrollment' | 'event_registration', 
+    itemName: string, 
+    originalPrice: number
+  ) => {
+    setSelectedDiscountItem({
+      id: itemId,
+      type: itemType,
+      name: itemName,
+      price: originalPrice
+    });
+    setDiscountDialogOpen(true);
+  };
+
+  const handleDiscountSuccess = () => {
+    // Refresh student data to show updated discount information
+    if (studentId) {
+      fetchStudentDetails(studentId);
+    }
+    setDiscountDialogOpen(false);
+    setSelectedDiscountItem(null);
+  };
+
   // Calculate tuition costs
   const calculateTuitionSummary = (): TuitionSummary => {
-    const totalClassCosts = classes ? classes.reduce((sum, enrollment) => sum + (enrollment.class.price || 0), 0) : 0;
-    const totalEventCosts = events ? events.reduce((sum, registration) => sum + (registration.event.price || 0), 0) : 0;
+    let totalClassCosts = 0;
+    let classDiscountTotal = 0;
+    
+    if (classes) {
+      classes.forEach(enrollment => {
+        const originalPrice = enrollment.class.price || 0;
+        totalClassCosts += originalPrice;
+      });
+    }
+
+    let totalEventCosts = 0;
+    let eventDiscountTotal = 0;
+    
+    if (events) {
+      events.forEach(registration => {
+        const originalPrice = registration.event.price || 0;
+        totalEventCosts += originalPrice;
+      });
+    }
+    
+    const totalDiscounts = classDiscountTotal + eventDiscountTotal;
+    const grandTotal = (totalClassCosts - classDiscountTotal) + (totalEventCosts - eventDiscountTotal);
     
     return {
-      totalClassCosts,
-      totalEventCosts,
-      grandTotal: totalClassCosts + totalEventCosts,
+      totalClassCosts: totalClassCosts - classDiscountTotal,
+      totalEventCosts: totalEventCosts - eventDiscountTotal,
+      classDiscountTotal,
+      eventDiscountTotal,
+      totalDiscounts,
+      grandTotal,
       classCount: classes?.length || 0,
       eventCount: events?.length || 0,
     };
@@ -1199,7 +1259,7 @@ const StudentDetails: React.FC = () => {
               <DollarSign className="h-5 w-5 mr-2" />
               Tuition Costs
             </CardTitle>
-            <CardDescription>Student's current class and event pricing</CardDescription>
+            <CardDescription>Student's current class and event pricing with discount management</CardDescription>
           </CardHeader>
           <CardContent>
             {classes && events ? (
@@ -1221,23 +1281,42 @@ const StudentDetails: React.FC = () => {
                     {tuitionSummary.classCount > 0 && (
                       <div>
                         <h4 className="font-medium mb-3">Class Enrollments</h4>
-                        <div className="space-y-2">
-                          {classes?.map((enrollment) => (
-                            <div key={enrollment.id} className="flex justify-between items-center py-2 border-b border-border/50 last:border-0">
-                              <div>
-                                <p className="font-medium">{enrollment.class.name}</p>
-                                <p className="text-sm text-muted-foreground">
-                                  {formatTimeTo12Hour(enrollment.class.start_time)} - {formatTimeTo12Hour(enrollment.class.end_time)}
-                                </p>
+                        <div className="space-y-3">
+                          {classes?.map((enrollment) => {
+                            const originalPrice = enrollment.class.price || 0;
+                            
+                            return (
+                              <div key={enrollment.id} className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
+                                <div className="flex-1">
+                                  <p className="font-medium">{enrollment.class.name}</p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {formatTimeTo12Hour(enrollment.class.start_time)} - {formatTimeTo12Hour(enrollment.class.end_time)}
+                                  </p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="text-lg font-semibold">{formatCurrency(originalPrice)}</p>
+                                  <p className="text-sm text-muted-foreground">per month</p>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleApplyDiscount(
+                                      enrollment.id,
+                                      'enrollment',
+                                      enrollment.class.name,
+                                      originalPrice
+                                    )}
+                                    className="mt-2"
+                                  >
+                                    <Percent className="w-3 h-3 mr-1" />
+                                    Apply Discount
+                                  </Button>
+                                </div>
                               </div>
-                              <span className="font-medium">
-                                {formatCurrency(enrollment.class.price || 0)}
-                              </span>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                         <div className="flex justify-between items-center pt-3 mt-3 border-t border-border font-medium">
-                          <span>Classes Subtotal ({tuitionSummary.classCount})</span>
+                          <span>Classes Total ({tuitionSummary.classCount})</span>
                           <span>{formatCurrency(tuitionSummary.totalClassCosts)}</span>
                         </div>
                       </div>
@@ -1247,23 +1326,42 @@ const StudentDetails: React.FC = () => {
                     {tuitionSummary.eventCount > 0 && (
                       <div>
                         <h4 className="font-medium mb-3">Event Registrations</h4>
-                        <div className="space-y-2">
-                          {events?.map((registration) => (
-                            <div key={registration.id} className="flex justify-between items-center py-2 border-b border-border/50 last:border-0">
-                              <div>
-                                <p className="font-medium">{registration.event.name}</p>
-                                <p className="text-sm text-muted-foreground">
-                                  {formatDateWithDayOfWeek(registration.event.date)} • {formatEventType(registration.event.type)}
-                                </p>
+                        <div className="space-y-3">
+                          {events?.map((registration) => {
+                            const originalPrice = registration.event.price || 0;
+                            
+                            return (
+                              <div key={registration.id} className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
+                                <div className="flex-1">
+                                  <p className="font-medium">{registration.event.name}</p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {formatDateWithDayOfWeek(registration.event.date)} • {formatEventType(registration.event.type)}
+                                  </p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="text-lg font-semibold">{formatCurrency(originalPrice)}</p>
+                                  <p className="text-sm text-muted-foreground">one-time</p>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleApplyDiscount(
+                                      registration.id,
+                                      'event_registration',
+                                      registration.event.name,
+                                      originalPrice
+                                    )}
+                                    className="mt-2"
+                                  >
+                                    <Percent className="w-3 h-3 mr-1" />
+                                    Apply Discount
+                                  </Button>
+                                </div>
                               </div>
-                              <span className="font-medium">
-                                {formatCurrency(registration.event.price || 0)}
-                              </span>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                         <div className="flex justify-between items-center pt-3 mt-3 border-t border-border font-medium">
-                          <span>Events Subtotal ({tuitionSummary.eventCount})</span>
+                          <span>Events Total ({tuitionSummary.eventCount})</span>
                           <span>{formatCurrency(tuitionSummary.totalEventCosts)}</span>
                         </div>
                       </div>
@@ -1732,6 +1830,23 @@ const StudentDetails: React.FC = () => {
           onClose={() => setShowParentDetailsDialog(false)}
           gymId={gymId || ''}
         />
+
+        {/* Apply Discount Dialog */}
+        {selectedDiscountItem && (
+          <ApplyDiscountDialog
+            isOpen={discountDialogOpen}
+            onClose={() => {
+              setDiscountDialogOpen(false);
+              setSelectedDiscountItem(null);
+            }}
+            onSuccess={handleDiscountSuccess}
+            itemId={selectedDiscountItem.id}
+            itemType={selectedDiscountItem.type}
+            itemName={selectedDiscountItem.name}
+            originalPrice={selectedDiscountItem.price}
+            existingDiscount={selectedDiscountItem.existingDiscount}
+          />
+        )}
       </div>
     </DashboardLayout>
   );

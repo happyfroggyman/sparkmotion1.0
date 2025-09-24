@@ -411,6 +411,9 @@ export type Database = {
           active: boolean | null
           class_id: string
           created_at: string
+          discount_amount: number | null
+          discount_reason: string | null
+          discount_type: string | null
           drop_date: string | null
           drop_reason: string | null
           end_date: string | null
@@ -423,6 +426,9 @@ export type Database = {
           active?: boolean | null
           class_id: string
           created_at?: string
+          discount_amount?: number | null
+          discount_reason?: string | null
+          discount_type?: string | null
           drop_date?: string | null
           drop_reason?: string | null
           end_date?: string | null
@@ -435,6 +441,9 @@ export type Database = {
           active?: boolean | null
           class_id?: string
           created_at?: string
+          discount_amount?: number | null
+          discount_reason?: string | null
+          discount_type?: string | null
           drop_date?: string | null
           drop_reason?: string | null
           end_date?: string | null
@@ -505,6 +514,9 @@ export type Database = {
       event_registrations: {
         Row: {
           attended: boolean | null
+          discount_amount: number | null
+          discount_reason: string | null
+          discount_type: string | null
           event_instance_id: string
           id: string
           notes: string | null
@@ -513,6 +525,9 @@ export type Database = {
         }
         Insert: {
           attended?: boolean | null
+          discount_amount?: number | null
+          discount_reason?: string | null
+          discount_type?: string | null
           event_instance_id: string
           id?: string
           notes?: string | null
@@ -521,6 +536,9 @@ export type Database = {
         }
         Update: {
           attended?: boolean | null
+          discount_amount?: number | null
+          discount_reason?: string | null
+          discount_type?: string | null
           event_instance_id?: string
           id?: string
           notes?: string | null
