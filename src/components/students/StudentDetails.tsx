@@ -110,6 +110,9 @@ interface Instructor {
 
 interface ClassEnrollment {
   id: string;
+  discount_amount?: number;
+  discount_type?: 'percentage' | 'fixed';
+  discount_reason?: string;
   class: {
     id: string;
     name: string;
@@ -128,6 +131,9 @@ interface EventRegistration {
   attended: boolean | null;
   registration_date: string;
   notes: string | null;
+  discount_amount?: number;
+  discount_type?: 'percentage' | 'fixed';
+  discount_reason?: string;
   event: {
     id: string;
     name: string;
@@ -289,7 +295,7 @@ const StudentDetails: React.FC = () => {
     try {
       const response = await supabase
         .from('enrollments')
-        .select('id, class_id')
+        .select('id, class_id, discount_amount, discount_type, discount_reason')
         .eq('student_id', studentId);
           
       if (response.error) throw response.error;
@@ -345,6 +351,9 @@ const StudentDetails: React.FC = () => {
         
         return {
           id: enrollment.id,
+          discount_amount: enrollment.discount_amount || undefined,
+          discount_type: enrollment.discount_type || undefined,
+          discount_reason: enrollment.discount_reason || undefined,
           class: {
             id: classData.id,
             name: classData.name,
@@ -374,7 +383,7 @@ const StudentDetails: React.FC = () => {
       // Get event registrations for the student
       const { data: registrations, error: registrationsError } = await supabase
         .from('event_registrations')
-        .select('id, registration_date, attended, notes, event_instance_id')
+        .select('id, registration_date, attended, notes, event_instance_id, discount_amount, discount_type, discount_reason')
         .eq('student_id', studentId);
         
       if (registrationsError) throw registrationsError;
@@ -408,6 +417,9 @@ const StudentDetails: React.FC = () => {
           attended: registration.attended,
           registration_date: registration.registration_date,
           notes: registration.notes,
+          discount_amount: registration.discount_amount || undefined,
+          discount_type: registration.discount_type || undefined,
+          discount_reason: registration.discount_reason || undefined,
           event: {
             id: instance.events.id,
             name: instance.events.name,
@@ -504,13 +516,15 @@ const StudentDetails: React.FC = () => {
     itemId: string, 
     itemType: 'enrollment' | 'event_registration', 
     itemName: string, 
-    originalPrice: number
+    originalPrice: number,
+    existingDiscount?: { amount: number; type: string; reason: string; }
   ) => {
     setSelectedDiscountItem({
       id: itemId,
       type: itemType,
       name: itemName,
-      price: originalPrice
+      price: originalPrice,
+      existingDiscount
     });
     setDiscountDialogOpen(true);
   };
@@ -518,7 +532,8 @@ const StudentDetails: React.FC = () => {
   const handleDiscountSuccess = () => {
     // Refresh student data to show updated discount information
     if (studentId) {
-      fetchStudentDetails(studentId);
+      fetchStudentClasses(studentId);
+      fetchStudentEvents(studentId);
     }
     setDiscountDialogOpen(false);
     setSelectedDiscountItem(null);
@@ -533,6 +548,14 @@ const StudentDetails: React.FC = () => {
       classes.forEach(enrollment => {
         const originalPrice = enrollment.class.price || 0;
         totalClassCosts += originalPrice;
+        
+        // Calculate discount value
+        if (enrollment.discount_amount && enrollment.discount_type) {
+          const discountValue = enrollment.discount_type === 'percentage' 
+            ? originalPrice * (enrollment.discount_amount / 100)
+            : Math.min(enrollment.discount_amount, originalPrice);
+          classDiscountTotal += discountValue;
+        }
       });
     }
 
@@ -543,6 +566,14 @@ const StudentDetails: React.FC = () => {
       events.forEach(registration => {
         const originalPrice = registration.event.price || 0;
         totalEventCosts += originalPrice;
+        
+        // Calculate discount value
+        if (registration.discount_amount && registration.discount_type) {
+          const discountValue = registration.discount_type === 'percentage' 
+            ? originalPrice * (registration.discount_amount / 100)
+            : Math.min(registration.discount_amount, originalPrice);
+          eventDiscountTotal += discountValue;
+        }
       });
     }
     
@@ -1281,9 +1312,14 @@ const StudentDetails: React.FC = () => {
                     {tuitionSummary.classCount > 0 && (
                       <div>
                         <h4 className="font-medium mb-3">Class Enrollments</h4>
-                        <div className="space-y-3">
+                         <div className="space-y-3">
                           {classes?.map((enrollment) => {
                             const originalPrice = enrollment.class.price || 0;
+                            const existingDiscount = enrollment.discount_amount && enrollment.discount_type ? {
+                              amount: enrollment.discount_amount,
+                              type: enrollment.discount_type,
+                              reason: enrollment.discount_reason || ''
+                            } : undefined;
                             
                             return (
                               <div key={enrollment.id} className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
@@ -1292,6 +1328,15 @@ const StudentDetails: React.FC = () => {
                                   <p className="text-sm text-muted-foreground">
                                     {formatTimeTo12Hour(enrollment.class.start_time)} - {formatTimeTo12Hour(enrollment.class.end_time)}
                                   </p>
+                                  {existingDiscount && (
+                                    <div className="mt-1">
+                                      <DiscountBadge
+                                        discountType={existingDiscount.type as 'percentage' | 'fixed'}
+                                        discountAmount={existingDiscount.amount}
+                                        originalPrice={originalPrice}
+                                      />
+                                    </div>
+                                  )}
                                 </div>
                                 <div className="text-right">
                                   <p className="text-lg font-semibold">{formatCurrency(originalPrice)}</p>
@@ -1303,12 +1348,13 @@ const StudentDetails: React.FC = () => {
                                       enrollment.id,
                                       'enrollment',
                                       enrollment.class.name,
-                                      originalPrice
+                                      originalPrice,
+                                      existingDiscount
                                     )}
                                     className="mt-2 h-7 text-xs px-2"
                                   >
                                     <Percent className="w-3 h-3 mr-1" />
-                                    Apply Discount
+                                    {existingDiscount ? 'Edit Discount' : 'Apply Discount'}
                                   </Button>
                                 </div>
                               </div>
@@ -1326,9 +1372,14 @@ const StudentDetails: React.FC = () => {
                     {tuitionSummary.eventCount > 0 && (
                       <div>
                         <h4 className="font-medium mb-3">Event Registrations</h4>
-                        <div className="space-y-3">
+                         <div className="space-y-3">
                           {events?.map((registration) => {
                             const originalPrice = registration.event.price || 0;
+                            const existingDiscount = registration.discount_amount && registration.discount_type ? {
+                              amount: registration.discount_amount,
+                              type: registration.discount_type,
+                              reason: registration.discount_reason || ''
+                            } : undefined;
                             
                             return (
                               <div key={registration.id} className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
@@ -1337,6 +1388,15 @@ const StudentDetails: React.FC = () => {
                                   <p className="text-sm text-muted-foreground">
                                     {formatDateWithDayOfWeek(registration.event.date)} • {formatEventType(registration.event.type)}
                                   </p>
+                                  {existingDiscount && (
+                                    <div className="mt-1">
+                                      <DiscountBadge
+                                        discountType={existingDiscount.type as 'percentage' | 'fixed'}
+                                        discountAmount={existingDiscount.amount}
+                                        originalPrice={originalPrice}
+                                      />
+                                    </div>
+                                  )}
                                 </div>
                                 <div className="text-right">
                                   <p className="text-lg font-semibold">{formatCurrency(originalPrice)}</p>
@@ -1348,12 +1408,13 @@ const StudentDetails: React.FC = () => {
                                       registration.id,
                                       'event_registration',
                                       registration.event.name,
-                                      originalPrice
+                                      originalPrice,
+                                      existingDiscount
                                     )}
                                     className="mt-2 h-7 text-xs px-2"
                                   >
                                     <Percent className="w-3 h-3 mr-1" />
-                                    Apply Discount
+                                    {existingDiscount ? 'Edit Discount' : 'Apply Discount'}
                                   </Button>
                                 </div>
                               </div>
