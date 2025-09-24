@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
-import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX } from 'lucide-react';
+import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX, DollarSign } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
@@ -34,6 +34,7 @@ import { StudentEditForm } from './StudentEditForm';
 import { SkillsTrackingDialog } from './SkillsTrackingDialog';
 import { ParentDetailsDialog } from './ParentDetailsDialog';
 import { getAvailableClasses, enrollStudentInClass, getAvailableEvents, registerStudentForEvent } from '@/utils/enrollmentUtils';
+import { formatCurrency } from '@/components/staff/StaffListUtils';
 
 const supabase = getSupabase();
 
@@ -116,6 +117,7 @@ interface ClassEnrollment {
     day_of_week?: string;
     instructor: string;
     instructor_details?: Instructor;
+    price?: number;
   };
 }
 
@@ -132,7 +134,16 @@ interface EventRegistration {
     end_time: string;
     location: string;
     type: string;
+    price?: number;
   };
+}
+
+interface TuitionSummary {
+  totalClassCosts: number;
+  totalEventCosts: number;
+  grandTotal: number;
+  classCount: number;
+  eventCount: number;
 }
 
 const StudentDetails: React.FC = () => {
@@ -284,7 +295,7 @@ const StudentDetails: React.FC = () => {
       // Fetch classes data
       const classesResponse = await supabase
         .from('classes')
-        .select('*')
+        .select('id, name, start_time, end_time, date, day_of_week, instructor, price')
         .in('id', classIds);
           
       if (classesResponse.error) throw classesResponse.error;
@@ -328,7 +339,8 @@ const StudentDetails: React.FC = () => {
             end_time: classData.end_time,
             date: classData.date,
             instructor: classData.instructor,
-            instructor_details: instructorDetails || undefined
+            instructor_details: instructorDetails || undefined,
+            price: classData.price || 0
           }
         };
       }).filter(Boolean) as ClassEnrollment[];
@@ -367,7 +379,7 @@ const StudentDetails: React.FC = () => {
       // Fetch event instances with their associated event data
       const { data: instances, error: instancesError } = await supabase
         .from('event_instances')
-        .select('id, date, start_time, end_time, event_id, events(id, name, location, type)')
+        .select('id, date, start_time, end_time, event_id, events(id, name, location, type, price)')
         .in('id', instanceIds);
         
       if (instancesError) throw instancesError;
@@ -390,7 +402,8 @@ const StudentDetails: React.FC = () => {
             start_time: instance.start_time,
             end_time: instance.end_time,
             location: instance.events.location,
-            type: instance.events.type
+            type: instance.events.type,
+            price: instance.events.price || 0
           }
         };
       }).filter(Boolean) as EventRegistration[];
@@ -472,6 +485,20 @@ const StudentDetails: React.FC = () => {
   // Handle edit cancel
   const handleEditCancel = () => {
     setIsEditDialogOpen(false);
+  };
+
+  // Calculate tuition costs
+  const calculateTuitionSummary = (): TuitionSummary => {
+    const totalClassCosts = classes ? classes.reduce((sum, enrollment) => sum + (enrollment.class.price || 0), 0) : 0;
+    const totalEventCosts = events ? events.reduce((sum, registration) => sum + (registration.event.price || 0), 0) : 0;
+    
+    return {
+      totalClassCosts,
+      totalEventCosts,
+      grandTotal: totalClassCosts + totalEventCosts,
+      classCount: classes?.length || 0,
+      eventCount: events?.length || 0,
+    };
   };
 
   // React Query hooks for fetching available classes and events
@@ -1082,6 +1109,105 @@ const StudentDetails: React.FC = () => {
                   <UserPlus className="h-4 w-4 mr-2" />
                   Link Parent Account
                 </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        
+        {/* Tuition Costs Card */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center">
+              <DollarSign className="h-5 w-5 mr-2" />
+              Tuition Costs
+            </CardTitle>
+            <CardDescription>Student's current class and event pricing</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {classes && events ? (
+              (() => {
+                const tuitionSummary = calculateTuitionSummary();
+                
+                if (tuitionSummary.classCount === 0 && tuitionSummary.eventCount === 0) {
+                  return (
+                    <div className="text-center py-8">
+                      <DollarSign className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                      <p className="text-muted-foreground">No enrolled classes or events with pricing</p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-6">
+                    {/* Class Costs */}
+                    {tuitionSummary.classCount > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-3">Class Enrollments</h4>
+                        <div className="space-y-2">
+                          {classes?.map((enrollment) => (
+                            <div key={enrollment.id} className="flex justify-between items-center py-2 border-b border-border/50 last:border-0">
+                              <div>
+                                <p className="font-medium">{enrollment.class.name}</p>
+                                <p className="text-sm text-muted-foreground">
+                                  {formatTimeTo12Hour(enrollment.class.start_time)} - {formatTimeTo12Hour(enrollment.class.end_time)}
+                                </p>
+                              </div>
+                              <span className="font-medium">
+                                {formatCurrency(enrollment.class.price || 0)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex justify-between items-center pt-3 mt-3 border-t border-border font-medium">
+                          <span>Classes Subtotal ({tuitionSummary.classCount})</span>
+                          <span>{formatCurrency(tuitionSummary.totalClassCosts)}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Event Costs */}
+                    {tuitionSummary.eventCount > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-3">Event Registrations</h4>
+                        <div className="space-y-2">
+                          {events?.map((registration) => (
+                            <div key={registration.id} className="flex justify-between items-center py-2 border-b border-border/50 last:border-0">
+                              <div>
+                                <p className="font-medium">{registration.event.name}</p>
+                                <p className="text-sm text-muted-foreground">
+                                  {formatDateWithDayOfWeek(registration.event.date)} • {formatEventType(registration.event.type)}
+                                </p>
+                              </div>
+                              <span className="font-medium">
+                                {formatCurrency(registration.event.price || 0)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex justify-between items-center pt-3 mt-3 border-t border-border font-medium">
+                          <span>Events Subtotal ({tuitionSummary.eventCount})</span>
+                          <span>{formatCurrency(tuitionSummary.totalEventCosts)}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Grand Total */}
+                    <div className="bg-accent/50 p-4 rounded-lg">
+                      <div className="flex justify-between items-center text-lg font-semibold">
+                        <span>Total Tuition</span>
+                        <span>{formatCurrency(tuitionSummary.grandTotal)}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {tuitionSummary.classCount} class{tuitionSummary.classCount !== 1 ? 'es' : ''} + {tuitionSummary.eventCount} event{tuitionSummary.eventCount !== 1 ? 's' : ''}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                <span className="ml-2 text-muted-foreground">Loading tuition information...</span>
               </div>
             )}
           </CardContent>
