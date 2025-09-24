@@ -32,6 +32,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getInitials, getFullName, formatEventType, formatTimeTo12Hour, formatDateWithDayOfWeek } from '@/lib/utils';
 import { StudentEditForm } from './StudentEditForm';
 import { SkillsTrackingDialog } from './SkillsTrackingDialog';
+import { ParentDetailsDialog } from './ParentDetailsDialog';
 import { getAvailableClasses, enrollStudentInClass, getAvailableEvents, registerStudentForEvent } from '@/utils/enrollmentUtils';
 
 const supabase = getSupabase();
@@ -155,6 +156,7 @@ const StudentDetails: React.FC = () => {
   const [showUnlinkDialog, setShowUnlinkDialog] = useState(false);
   const [showCreateParentDialog, setShowCreateParentDialog] = useState(false);
   const [isCreatingParent, setIsCreatingParent] = useState(false);
+  const [showParentDetailsDialog, setShowParentDetailsDialog] = useState(false);
   const { profile } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -1037,7 +1039,10 @@ const StudentDetails: React.FC = () => {
           <CardContent>
             {parentUser ? (
               <div className="space-y-4">
-                <div className="flex items-center space-x-4">
+                <div 
+                  className="flex items-center space-x-4 cursor-pointer hover:bg-accent/50 p-3 rounded-lg transition-colors"
+                  onClick={() => setShowParentDetailsDialog(true)}
+                >
                   <Avatar className="h-12 w-12">
                     <AvatarFallback>
                       <User className="h-6 w-6" />
@@ -1586,6 +1591,21 @@ const StudentDetails: React.FC = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* Parent Details Dialog */}
+        <ParentDetailsDialog
+          parent={parentUser ? {
+            id: parentUser.id,
+            first_name: parentUser.first_name,
+            last_name: parentUser.last_name,
+            email: parentUser.email,
+            avatar_url: '', // ParentUser doesn't have avatar_url
+            created_at: '',
+          } : null}
+          isOpen={showParentDetailsDialog}
+          onClose={() => setShowParentDetailsDialog(false)}
+          gymId={gymId || ''}
+        />
       </div>
     </DashboardLayout>
   );
