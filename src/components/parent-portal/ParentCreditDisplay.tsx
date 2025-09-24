@@ -1,9 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Coins, Plus, Minus } from "lucide-react";
+import { Coins, Plus, Minus, Edit3 } from "lucide-react";
 import { supabase } from '@/integrations/supabase/client';
+import { AdminCreditEditor } from "@/components/admin/AdminCreditEditor";
+import { useAuthContext } from "@/contexts/AuthContext";
 
 interface CreditTransaction {
   id: string;
@@ -22,9 +25,13 @@ interface CreditBalance {
 
 interface ParentCreditDisplayProps {
   parentId: string;
+  parentName?: string;
+  showEditButton?: boolean;
 }
 
-export function ParentCreditDisplay({ parentId }: ParentCreditDisplayProps) {
+export function ParentCreditDisplay({ parentId, parentName = "Parent", showEditButton = false }: ParentCreditDisplayProps) {
+  const [showCreditEditor, setShowCreditEditor] = useState(false);
+  const { profile } = useAuthContext();
   const { data: creditData, isLoading, error } = useQuery<CreditBalance>({
     queryKey: ['parent-credit-balance', parentId],
     queryFn: async () => {
@@ -108,9 +115,21 @@ export function ParentCreditDisplay({ parentId }: ParentCreditDisplayProps) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center space-x-2">
-          <Coins className="h-4 w-4" />
-          <span>Gym Credits</span>
+        <CardTitle className="text-base flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Coins className="h-4 w-4" />
+            <span>Gym Credits</span>
+          </div>
+          {showEditButton && profile?.role === 'admin' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowCreditEditor(true)}
+              className="h-8 w-8 p-0"
+            >
+              <Edit3 className="h-4 w-4" />
+            </Button>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -160,6 +179,17 @@ export function ParentCreditDisplay({ parentId }: ParentCreditDisplayProps) {
           )}
         </div>
       </CardContent>
+
+      {/* Admin Credit Editor Dialog */}
+      {showEditButton && profile?.role === 'admin' && (
+        <AdminCreditEditor
+          isOpen={showCreditEditor}
+          onClose={() => setShowCreditEditor(false)}
+          parentId={parentId}
+          parentName={parentName}
+          currentBalance={creditData?.balance || 0}
+        />
+      )}
     </Card>
   );
 }
