@@ -1114,6 +1114,84 @@ const StudentDetails: React.FC = () => {
           </CardContent>
         </Card>
         
+        {/* Address Card */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Address</CardTitle>
+            <CardDescription>Student's address information</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-12">
+              <div className="col-span-2">
+                <p className="text-sm font-medium text-muted-foreground mb-1">Street Address</p>
+                <p className="text-base">{student.address || 'Not provided'}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-muted-foreground mb-1">City</p>
+                <p className="text-base">{student.city || 'Not provided'}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-muted-foreground mb-1">State</p>
+                <p className="text-base">{student.state || 'Not provided'}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-muted-foreground mb-1">ZIP Code</p>
+                <p className="text-base">{student.zip || 'Not provided'}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        {/* Class Enrollments Card */}
+        <Card className="mb-6">
+          <CardHeader className="flex flex-row justify-between items-start">
+            <div>
+              <CardTitle>Class Enrollments</CardTitle>
+              <CardDescription>Classes the student is registered for</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => setEnrollDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Enroll in Class
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {classes && classes.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Class Name</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Instructor</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {classes.map((enrollment) => (
+                    <TableRow 
+                      key={enrollment.id}
+                      onClick={() => handleClassClick(enrollment.class.id)}
+                      className="cursor-pointer hover:bg-muted/50"
+                    >
+                      <TableCell>{enrollment.class.name}</TableCell>
+                      <TableCell>
+                        {formatDateWithDayOfWeek(
+                          enrollment.class.date, 
+                          false, // Don't use UTC for classes
+                          enrollment.class.day_of_week // Use the explicit day_of_week if available
+                        )}
+                      </TableCell>
+                      <TableCell>{`${formatTimeTo12Hour(enrollment.class.start_time)} - ${formatTimeTo12Hour(enrollment.class.end_time)}`}</TableCell>
+                      <TableCell>{getInstructorName(enrollment)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p>No classes enrolled.</p>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Tuition Costs Card */}
         <Card className="mb-6">
           <CardHeader>
@@ -1209,84 +1287,6 @@ const StudentDetails: React.FC = () => {
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                 <span className="ml-2 text-muted-foreground">Loading tuition information...</span>
               </div>
-            )}
-          </CardContent>
-        </Card>
-        
-        {/* Address Card */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Address</CardTitle>
-            <CardDescription>Student's address information</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-12">
-              <div className="col-span-2">
-                <p className="text-sm font-medium text-muted-foreground mb-1">Street Address</p>
-                <p className="text-base">{student.address || 'Not provided'}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">City</p>
-                <p className="text-base">{student.city || 'Not provided'}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">State</p>
-                <p className="text-base">{student.state || 'Not provided'}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">ZIP Code</p>
-                <p className="text-base">{student.zip || 'Not provided'}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        {/* Class Enrollments Card */}
-        <Card className="mb-6">
-          <CardHeader className="flex flex-row justify-between items-start">
-            <div>
-              <CardTitle>Class Enrollments</CardTitle>
-              <CardDescription>Classes the student is registered for</CardDescription>
-            </div>
-            <Button size="sm" onClick={() => setEnrollDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-1" />
-              Enroll in Class
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {classes && classes.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Class Name</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Time</TableHead>
-                    <TableHead>Instructor</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {classes.map((enrollment) => (
-                    <TableRow 
-                      key={enrollment.id}
-                      onClick={() => handleClassClick(enrollment.class.id)}
-                      className="cursor-pointer hover:bg-muted/50"
-                    >
-                      <TableCell>{enrollment.class.name}</TableCell>
-                      <TableCell>
-                        {formatDateWithDayOfWeek(
-                          enrollment.class.date, 
-                          false, // Don't use UTC for classes
-                          enrollment.class.day_of_week // Use the explicit day_of_week if available
-                        )}
-                      </TableCell>
-                      <TableCell>{`${formatTimeTo12Hour(enrollment.class.start_time)} - ${formatTimeTo12Hour(enrollment.class.end_time)}`}</TableCell>
-                      <TableCell>{getInstructorName(enrollment)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <p>No classes enrolled.</p>
             )}
           </CardContent>
         </Card>
