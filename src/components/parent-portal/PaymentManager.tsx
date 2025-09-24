@@ -249,9 +249,6 @@ export function PaymentManager() {
 
         <TabsContent value="dashboard">
           <div className="space-y-6">
-            {/* Gym Credits Widget */}
-            <GymCreditsWidget />
-            
             <div className="grid gap-6 md:grid-cols-2">
               {/* Upcoming Payments */}
               <Card>
@@ -406,6 +403,9 @@ export function PaymentManager() {
               )}
             </CardContent>
           </Card>
+
+            {/* Gym Credits Widget */}
+            <GymCreditsWidget />
           </div>
         </TabsContent>
 
