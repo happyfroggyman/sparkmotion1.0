@@ -941,7 +941,7 @@ export function MessageMenu() {
                   ) : (
                     Object.entries(availableUsers).map(([role, users]) => (
                       users.length > 0 && (
-                        <React.Fragment key={role}>
+                        <div key={role}>
                           <div className="px-2 py-1 text-sm font-medium text-muted-foreground border-b">
                             {role}
                           </div>
@@ -950,7 +950,7 @@ export function MessageMenu() {
                               {availableUser.name} ({availableUser.role})
                             </SelectItem>
                           ))}
-                        </React.Fragment>
+                        </div>
                       )
                     ))
                   )}

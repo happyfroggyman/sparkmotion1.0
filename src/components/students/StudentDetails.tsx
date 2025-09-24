@@ -349,6 +349,13 @@ const StudentDetails: React.FC = () => {
         // Find instructor details if applicable
         const instructorDetails = instructorsData.find(i => i.id === classData.instructor);
         
+        console.log("Processing enrollment:", enrollment);
+        console.log("Discount data:", {
+          discount_amount: enrollment.discount_amount,
+          discount_type: enrollment.discount_type,
+          discount_reason: enrollment.discount_reason
+        });
+        
         return {
           id: enrollment.id,
           discount_amount: enrollment.discount_amount || undefined,
@@ -411,6 +418,13 @@ const StudentDetails: React.FC = () => {
       const formattedEvents: EventRegistration[] = registrations.map(registration => {
         const instance = instances.find(inst => inst.id === registration.event_instance_id);
         if (!instance) return null;
+        
+        console.log("Processing event registration:", registration);
+        console.log("Event discount data:", {
+          discount_amount: registration.discount_amount,
+          discount_type: registration.discount_type,
+          discount_reason: registration.discount_reason
+        });
         
         return {
           id: registration.id,
@@ -544,10 +558,17 @@ const StudentDetails: React.FC = () => {
     let totalClassCosts = 0;
     let classDiscountTotal = 0;
     
+    console.log("Calculating tuition with classes:", classes);
+    
     if (classes) {
       classes.forEach(enrollment => {
         const originalPrice = enrollment.class.price || 0;
         totalClassCosts += originalPrice;
+        
+        console.log(`Class ${enrollment.class.name}:`);
+        console.log(`  - Original price: ${originalPrice}`);
+        console.log(`  - Discount amount: ${enrollment.discount_amount}`);
+        console.log(`  - Discount type: ${enrollment.discount_type}`);
         
         // Calculate discount value
         if (enrollment.discount_amount && enrollment.discount_type) {
@@ -555,6 +576,7 @@ const StudentDetails: React.FC = () => {
             ? originalPrice * (enrollment.discount_amount / 100)
             : Math.min(enrollment.discount_amount, originalPrice);
           classDiscountTotal += discountValue;
+          console.log(`  - Discount value: ${discountValue}`);
         }
       });
     }
@@ -562,10 +584,17 @@ const StudentDetails: React.FC = () => {
     let totalEventCosts = 0;
     let eventDiscountTotal = 0;
     
+    console.log("Calculating tuition with events:", events);
+    
     if (events) {
       events.forEach(registration => {
         const originalPrice = registration.event.price || 0;
         totalEventCosts += originalPrice;
+        
+        console.log(`Event ${registration.event.name}:`);
+        console.log(`  - Original price: ${originalPrice}`);
+        console.log(`  - Discount amount: ${registration.discount_amount}`);
+        console.log(`  - Discount type: ${registration.discount_type}`);
         
         // Calculate discount value
         if (registration.discount_amount && registration.discount_type) {
@@ -573,12 +602,20 @@ const StudentDetails: React.FC = () => {
             ? originalPrice * (registration.discount_amount / 100)
             : Math.min(registration.discount_amount, originalPrice);
           eventDiscountTotal += discountValue;
+          console.log(`  - Discount value: ${discountValue}`);
         }
       });
     }
     
     const totalDiscounts = classDiscountTotal + eventDiscountTotal;
     const grandTotal = (totalClassCosts - classDiscountTotal) + (totalEventCosts - eventDiscountTotal);
+    
+    console.log("Tuition Summary:");
+    console.log(`  - Total class costs: ${totalClassCosts}`);
+    console.log(`  - Class discounts: ${classDiscountTotal}`);
+    console.log(`  - Total event costs: ${totalEventCosts}`);
+    console.log(`  - Event discounts: ${eventDiscountTotal}`);
+    console.log(`  - Grand total: ${grandTotal}`);
     
     return {
       totalClassCosts: totalClassCosts - classDiscountTotal,
