@@ -394,21 +394,29 @@ const CheckoutPage = () => {
           <CardContent>
             <ul className="space-y-6">
               {cartItems.map((item, index) => (
-                <li key={index} className="border-b pb-4 space-y-3">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="font-medium">{item.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.schedule || ''}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-semibold">${item.price.toFixed(2)}</p>
-                    </div>
-                  </div>
+                 <li key={index} className="border-b pb-4 space-y-3">
+                   <div className="flex justify-between items-start">
+                     <div>
+                       <p className="font-medium">{item.name}</p>
+                       <p className="text-sm text-muted-foreground">
+                         {item.schedule || ''}
+                       </p>
+                       <p className="text-sm text-muted-foreground">
+                         {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
+                       </p>
+                       {item.type === 'registration_fee' && item.description && (
+                         <p className="text-xs text-orange-600 mt-1">
+                           {item.description}
+                         </p>
+                       )}
+                     </div>
+                     <div>
+                       <p className="font-semibold">${item.price.toFixed(2)}</p>
+                       {item.type === 'registration_fee' && (
+                         <p className="text-xs text-muted-foreground">One-time fee</p>
+                       )}
+                     </div>
+                   </div>
                   
                   {/* Child selection for classes only */}
                   {item.type === 'class' && (

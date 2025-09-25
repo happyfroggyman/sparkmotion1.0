@@ -89,6 +89,13 @@ serve(async (req) => {
     const user = userData.user;
     console.log("User authenticated:", user.id);
     
+    // Create Supabase client with service role key for admin operations
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      { auth: { persistSession: false } }
+    );
+    
     // Initialize Stripe with your secret key
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) {
@@ -114,19 +121,74 @@ serve(async (req) => {
     }
 
     // Create line items for checkout
-    const lineItems = items.map(item => ({
-      price_data: {
-        currency: "usd",
-        product_data: { name: item.name },
-        unit_amount: Math.round(item.price * 100), // Convert to cents
-      },
-      quantity: 1,
-    }));
+    const lineItems = [];
+    
+    // Track items to check for registration fees
+    const classItems = items.filter(item => item.type === 'class');
+    
+    // Process all items (including registration fees)
+    for (const item of items) {
+      lineItems.push({
+        price_data: {
+          currency: "usd",
+          product_data: { name: item.name },
+          unit_amount: Math.round(item.price * 100), // Convert to cents
+        },
+        quantity: 1,
+      });
+    }
+
+    // Check for registration fees needed
+    for (const classItem of classItems) {
+      if (!classItem.studentId) continue;
+      
+      // Get class details to check for registration fee
+      const { data: classData, error: classError } = await supabaseAdmin
+        .from('classes')
+        .select('registration_fee, registration_fee_required, registration_fee_description')
+        .eq('id', classItem.id)
+        .single();
+        
+      if (classError) {
+        console.error('Error fetching class data:', classError);
+        continue;
+      }
+      
+      if (classData.registration_fee_required && classData.registration_fee > 0) {
+        // Check if student has already paid registration fee for this class
+        const { data: existingReg, error: regError } = await supabaseAdmin
+          .from('student_class_registrations')
+          .select('id')
+          .eq('student_id', classItem.studentId)
+          .eq('class_id', classItem.id)
+          .single();
+          
+        if (regError && regError.code !== 'PGRST116') { // PGRST116 is "not found"
+          console.error('Error checking existing registration:', regError);
+          continue;
+        }
+        
+        // If no existing registration, add registration fee to line items
+        if (!existingReg) {
+          lineItems.push({
+            price_data: {
+              currency: "usd",
+              product_data: { 
+                name: `Registration Fee - ${classItem.name}`,
+                description: classData.registration_fee_description || 'One-time registration fee'
+              },
+              unit_amount: Math.round(classData.registration_fee * 100),
+            },
+            quantity: 1,
+          });
+        }
+      }
+    }
 
     console.log("Creating checkout session with", lineItems.length, "items");
 
-    // Calculate total amount
-    const totalAmount = items.reduce((sum, item) => sum + item.price * 100, 0);
+    // Calculate total amount (including potential registration fees)
+    const totalAmount = lineItems.reduce((sum, item) => sum + item.price_data.unit_amount, 0);
 
     // Create metadata with class-student mappings (for debugging/fallback)
     const classStudentMap: { [key: string]: string } = {};
@@ -157,13 +219,6 @@ serve(async (req) => {
 
     console.log("Created checkout session:", session.id);
     console.log("Session metadata set:", session.metadata);
-
-    // Create Supabase client with service role key for writing to the database
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { persistSession: false } }
-    );
 
     // Get the user's gym_id
     const { data: userProfile, error: profileError } = await supabaseAdmin

@@ -71,6 +71,9 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
     min_age: '',
     max_age: '',
     class_type_id: '',
+    registration_fee: 0,
+    registration_fee_required: false,
+    registration_fee_description: '',
   });
   const [loading, setLoading] = useState(false);
 
@@ -123,11 +126,14 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
         min_age: classData.min_age?.toString() || '',
         max_age: classData.max_age?.toString() || '',
         class_type_id: classData.class_type_id || '',
+        registration_fee: (classData as any).registration_fee || 0,
+        registration_fee_required: (classData as any).registration_fee_required || false,
+        registration_fee_description: (classData as any).registration_fee_description || '',
       });
     }
   }, [classData]);
 
-  const handleInputChange = (field: string, value: string | number) => {
+  const handleInputChange = (field: string, value: string | number | boolean) => {
     setFormData(prev => ({
       ...prev,
       [field]: value,
@@ -176,6 +182,16 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
       return;
     }
 
+    // Validate registration fee
+    if (formData.registration_fee < 0) {
+      toast({
+        title: 'Error',
+        description: 'Registration fee cannot be negative',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await supabase
@@ -191,6 +207,9 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
           min_age: minAge,
           max_age: maxAge,
           class_type_id: formData.class_type_id || null,
+          registration_fee: formData.registration_fee,
+          registration_fee_required: formData.registration_fee_required,
+          registration_fee_description: formData.registration_fee_description || null,
         })
         .eq('id', classData.id)
         .eq('gym_id', profile?.gym_id); // Ensure user can only update classes in their gym
@@ -398,6 +417,49 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
               value={formData.max_students}
               onChange={(e) => handleInputChange('max_students', parseInt(e.target.value) || 10)}
             />
+          </div>
+
+          {/* Registration Fee Section */}
+          <div className="space-y-4 border-t pt-4">
+            <h4 className="font-medium text-sm">Registration Fee (Optional)</h4>
+            
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="registration_fee_required"
+                checked={formData.registration_fee_required}
+                onChange={(e) => handleInputChange('registration_fee_required', e.target.checked)}
+                className="rounded border-gray-300"
+              />
+              <Label htmlFor="registration_fee_required">Require registration fee for this class</Label>
+            </div>
+
+            {formData.registration_fee_required && (
+              <div className="space-y-3 pl-6">
+                <div>
+                  <Label htmlFor="registration_fee">Registration Fee Amount ($)</Label>
+                  <Input
+                    id="registration_fee"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={formData.registration_fee}
+                    onChange={(e) => handleInputChange('registration_fee', parseFloat(e.target.value) || 0)}
+                    placeholder="0.00"
+                  />
+                </div>
+                
+                <div>
+                  <Label htmlFor="registration_fee_description">Description (Optional)</Label>
+                  <Input
+                    id="registration_fee_description"
+                    value={formData.registration_fee_description}
+                    onChange={(e) => handleInputChange('registration_fee_description', e.target.value)}
+                    placeholder="e.g., One-time registration fee for new students"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

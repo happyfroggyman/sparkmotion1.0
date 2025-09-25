@@ -206,6 +206,57 @@ Deno.serve(async (req) => {
 
     console.log('Successfully created enrollments:', createdEnrollments?.length);
 
+    // Check if any registration fees need to be recorded
+    const pendingWithRegFees = pendingEnrollments.filter(pe => {
+      // Check if this was a class enrollment that might have had a registration fee
+      return enrollmentsToCreate.some(etc => 
+        etc.student_id === pe.student_id && etc.class_id === pe.class_id
+      );
+    });
+
+    // For each successful enrollment, check if there was a registration fee charged
+    for (const enrollment of pendingWithRegFees) {
+      // Get class details to check for registration fee
+      const { data: classData, error: classError } = await supabaseServiceRole
+        .from('classes')
+        .select('registration_fee, registration_fee_required')
+        .eq('id', enrollment.class_id)
+        .single();
+        
+      if (classError || !classData.registration_fee_required) {
+        continue;
+      }
+
+      // Check if student already has a registration record
+      const { data: existingReg } = await supabaseServiceRole
+        .from('student_class_registrations')
+        .select('id')
+        .eq('student_id', enrollment.student_id)
+        .eq('class_id', enrollment.class_id)
+        .single();
+
+      // If no existing registration and fee was required, create the record
+      if (!existingReg && classData.registration_fee > 0) {
+        const { error: regError } = await supabaseServiceRole
+          .from('student_class_registrations')
+          .insert({
+            student_id: enrollment.student_id,
+            class_id: enrollment.class_id,
+            gym_id: enrollment.gym_id,
+            amount_paid: classData.registration_fee,
+            session_id: session_id,
+            paid_at: new Date().toISOString()
+          });
+
+        if (regError) {
+          console.error('Error recording registration fee payment:', regError);
+          // Don't fail the whole process, just log the error
+        } else {
+          console.log(`Recorded registration fee payment: ${classData.registration_fee} for student ${enrollment.student_id} in class ${enrollment.class_id}`);
+        }
+      }
+    }
+
     // Clean up pending enrollments
     const { error: cleanupError } = await supabaseServiceRole
       .from('pending_enrollments')

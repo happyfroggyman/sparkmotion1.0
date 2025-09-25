@@ -16,6 +16,9 @@ interface ClassInfo {
   maxStudents: number;
   ageRange: string;
   price: number;
+  registration_fee?: number;
+  registration_fee_required?: boolean;
+  registration_fee_description?: string;
 }
 
 interface ClassListProps {
@@ -51,6 +54,7 @@ export const ClassList = ({
           <TableHead>Age Range</TableHead>
           <TableHead>Capacity</TableHead>
           <TableHead>Price</TableHead>
+          <TableHead>Registration Fee</TableHead>
           <TableHead></TableHead>
         </TableRow>
       </TableHeader>
@@ -78,6 +82,25 @@ export const ClassList = ({
               <span className="font-medium">
                 {cls.price > 0 ? `$${cls.price.toFixed(2)}` : 'Free'}
               </span>
+            </TableCell>
+            <TableCell>
+              {cls.registration_fee_required && cls.registration_fee && cls.registration_fee > 0 ? (
+                <div className="space-y-1">
+                  <span className="font-medium text-orange-600">
+                    ${cls.registration_fee.toFixed(2)}
+                  </span>
+                  {cls.registration_fee_description && (
+                    <p className="text-xs text-muted-foreground">
+                      {cls.registration_fee_description}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    One-time fee
+                  </p>
+                </div>
+              ) : (
+                <span className="text-sm text-muted-foreground">None</span>
+              )}
             </TableCell>
             <TableCell>
               <Button 

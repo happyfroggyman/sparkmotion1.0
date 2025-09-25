@@ -271,6 +271,9 @@ export type Database = {
           name: string
           price: number | null
           program_id: string | null
+          registration_fee: number | null
+          registration_fee_description: string | null
+          registration_fee_required: boolean | null
           start_time: string
         }
         Insert: {
@@ -289,6 +292,9 @@ export type Database = {
           name: string
           price?: number | null
           program_id?: string | null
+          registration_fee?: number | null
+          registration_fee_description?: string | null
+          registration_fee_required?: boolean | null
           start_time: string
         }
         Update: {
@@ -307,6 +313,9 @@ export type Database = {
           name?: string
           price?: number | null
           program_id?: string | null
+          registration_fee?: number | null
+          registration_fee_description?: string | null
+          registration_fee_required?: boolean | null
           start_time?: string
         }
         Relationships: [
@@ -1739,6 +1748,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      student_class_registrations: {
+        Row: {
+          amount_paid: number
+          class_id: string
+          created_at: string
+          gym_id: string
+          id: string
+          paid_at: string
+          session_id: string | null
+          student_id: string
+        }
+        Insert: {
+          amount_paid: number
+          class_id: string
+          created_at?: string
+          gym_id: string
+          id?: string
+          paid_at?: string
+          session_id?: string | null
+          student_id: string
+        }
+        Update: {
+          amount_paid?: number
+          class_id?: string
+          created_at?: string
+          gym_id?: string
+          id?: string
+          paid_at?: string
+          session_id?: string | null
+          student_id?: string
+        }
+        Relationships: []
       }
       student_skills: {
         Row: {

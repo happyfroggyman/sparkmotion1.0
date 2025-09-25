@@ -4,18 +4,20 @@ import React, { createContext, useContext, useState, ReactNode } from "react";
 
 export interface CartItem {
   id: string;
-  type: 'class' | 'event';
+  type: 'class' | 'event' | 'registration_fee';
   name: string;
   price: number;
   schedule?: string;
   gym_id?: string; // Added to store gym_id for each item
   studentId?: string; // Added to store the selected child for each item
+  class_id?: string; // For registration fees, link to the class
+  description?: string; // For registration fees description
 }
 
 interface CartContextType {
   items: CartItem[];
   addItem: (item: CartItem) => void;
-  removeItem: (id: string, type: 'class' | 'event') => void;
+  removeItem: (id: string, type: 'class' | 'event' | 'registration_fee') => void;
   clearCart: () => void;
   itemCount: number;
   totalAmount: number;
@@ -34,7 +36,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const removeItem = (id: string, type: 'class' | 'event') => {
+  const removeItem = (id: string, type: 'class' | 'event' | 'registration_fee') => {
     setItems(items.filter(item => !(item.id === id && item.type === type)));
     console.log("Removed item from cart:", { id, type });
   };
