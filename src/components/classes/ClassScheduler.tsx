@@ -48,7 +48,10 @@ export function ClassScheduler() {
     day_of_week: undefined as string | undefined,
     min_age: '',
     max_age: '',
-    price: '0.00'
+    price: '0.00',
+    registration_fee_required: false,
+    registration_fee: '0.00',
+    registration_fee_description: ''
   });
 
   // New state for search functionality - moved to the top
@@ -425,7 +428,10 @@ export function ClassScheduler() {
       day_of_week: cls.day_of_week,
       min_age: cls.min_age?.toString() || '',
       max_age: cls.max_age?.toString() || '',
-      price: cls.price?.toString() || '0.00'
+      price: cls.price?.toString() || '0.00',
+      registration_fee_required: cls.registration_fee_required || false,
+      registration_fee: cls.registration_fee?.toString() || '0.00',
+      registration_fee_description: cls.registration_fee_description || ''
     });
     setAddClassDialogOpen(true);
   };
@@ -446,7 +452,10 @@ export function ClassScheduler() {
       day_of_week: undefined,
       min_age: '',
       max_age: '',
-      price: '0.00'
+      price: '0.00',
+      registration_fee_required: false,
+      registration_fee: '0.00',
+      registration_fee_description: ''
     });
   };
 
@@ -543,7 +552,10 @@ export function ClassScheduler() {
       day_of_week: dayOfWeek,
       min_age: classForm.min_age ? parseInt(classForm.min_age) : undefined,
       max_age: classForm.max_age ? parseInt(classForm.max_age) : undefined,
-      price: parseFloat(classForm.price)
+      price: parseFloat(classForm.price),
+      registration_fee_required: classForm.registration_fee_required,
+      registration_fee: classForm.registration_fee_required ? parseFloat(classForm.registration_fee) : null,
+      registration_fee_description: classForm.registration_fee_required ? classForm.registration_fee_description : null
     };
 
     console.log('Submitting class form with data:', classData);
@@ -940,6 +952,47 @@ export function ClassScheduler() {
                 }
               />
               <Label htmlFor="is_recurring">Recurring weekly class</Label>
+            </div>
+
+            {/* Registration Fee Section */}
+            <div className="space-y-4 border-t pt-4">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="registration_fee_required"
+                  checked={classForm.registration_fee_required}
+                  onCheckedChange={(checked) => 
+                    setClassForm({ ...classForm, registration_fee_required: checked as boolean })
+                  }
+                />
+                <Label htmlFor="registration_fee_required">Require registration fee</Label>
+              </div>
+              
+              {classForm.registration_fee_required && (
+                <div className="space-y-4 ml-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="registration_fee">Registration Fee Amount ($)</Label>
+                    <Input
+                      id="registration_fee"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={classForm.registration_fee}
+                      onChange={(e) => setClassForm({ ...classForm, registration_fee: e.target.value })}
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="registration_fee_description">Registration Fee Description (Optional)</Label>
+                    <Input
+                      id="registration_fee_description"
+                      placeholder="e.g., One-time registration fee for new students"
+                      value={classForm.registration_fee_description}
+                      onChange={(e) => setClassForm({ ...classForm, registration_fee_description: e.target.value })}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>
