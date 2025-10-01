@@ -8,16 +8,11 @@ import { TrendingDown, AlertCircle, TrendingUp } from 'lucide-react';
 import { getDropRates, getComparisonData, DropRateData, ComparisonData } from '@/utils/dropUtils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { StudentDropListDialog } from './StudentDropListDialog';
-import { StudentEnrollmentListDialog } from './StudentEnrollmentListDialog';
 
 export function DropRatesReport() {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [activePeriod, setActivePeriod] = useState<'week' | 'month' | 'year'>('month');
-  const [dropDialogOpen, setDropDialogOpen] = useState(false);
-  const [enrollmentDialogOpen, setEnrollmentDialogOpen] = useState(false);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>('');
   
   const gymId = profile?.gym_id;
 
@@ -26,7 +21,7 @@ export function DropRatesReport() {
     queryFn: () => getDropRates(gymId!, activePeriod),
     enabled: !!gymId,
     retry: 1,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   const { data: comparisonData, isLoading: comparisonLoading, error: comparisonError } = useQuery({
@@ -34,9 +29,10 @@ export function DropRatesReport() {
     queryFn: () => getComparisonData(gymId!, activePeriod),
     enabled: !!gymId,
     retry: 1,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
+  // Handle error state with toast
   if (error && !isLoading) {
     toast({
       title: 'Error Loading Drop Rates',
@@ -77,36 +73,6 @@ export function DropRatesReport() {
 
   const totalDrops = dropRatesData?.reduce((sum, item) => sum + item.count, 0) || 0;
 
-  const handleBarClick = (data: any) => {
-    if (data && data.activePayload && data.activePayload[0]) {
-      const clickedData = data.activePayload[0].payload;
-      if (clickedData.fullPeriod && gymId) {
-        setSelectedPeriod(clickedData.fullPeriod);
-        setDropDialogOpen(true);
-      }
-    }
-  };
-
-  const handleEnrollmentClick = (data: any) => {
-    if (data && data.activePayload) {
-      const enrollmentPoint = data.activePayload.find((p: any) => p.dataKey === 'enrollments');
-      if (enrollmentPoint && enrollmentPoint.payload.fullPeriod && gymId) {
-        setSelectedPeriod(enrollmentPoint.payload.fullPeriod);
-        setEnrollmentDialogOpen(true);
-      }
-    }
-  };
-
-  const handleDropFromComparisonClick = (data: any) => {
-    if (data && data.activePayload) {
-      const dropPoint = data.activePayload.find((p: any) => p.dataKey === 'drops');
-      if (dropPoint && dropPoint.payload.fullPeriod && gymId) {
-        setSelectedPeriod(dropPoint.payload.fullPeriod);
-        setDropDialogOpen(true);
-      }
-    }
-  };
-
   if (!gymId) {
     return (
       <Alert variant="destructive">
@@ -119,6 +85,7 @@ export function DropRatesReport() {
     );
   }
 
+  // Format comparison data for chart
   const formattedComparisonData = comparisonData?.map((item: ComparisonData) => ({
     period: formatPeriodLabel(item.period),
     enrollments: item.enrollments,
@@ -135,7 +102,7 @@ export function DropRatesReport() {
           <div>
             <CardTitle>Student Drop Rates</CardTitle>
             <CardDescription>
-              Track student dropouts by {activePeriod} • Total drops: {totalDrops} • Click bars to view students
+              Track student dropouts by {activePeriod} • Total drops: {totalDrops}
             </CardDescription>
           </div>
         </div>
@@ -168,7 +135,7 @@ export function DropRatesReport() {
           ) : chartData.length > 0 ? (
             <div className="space-y-4">
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={chartData} onClick={handleBarClick}>
+                <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                   <XAxis 
                     dataKey="period" 
@@ -186,7 +153,7 @@ export function DropRatesReport() {
                       borderRadius: '6px'
                     }}
                     labelFormatter={(label) => `Period: ${label}`}
-                    formatter={(value, name) => [value, 'Drops (click to view students)']}
+                    formatter={(value, name) => [value, 'Drops']}
                   />
                   <Legend />
                   <Bar 
@@ -194,17 +161,15 @@ export function DropRatesReport() {
                     fill="hsl(var(--destructive))" 
                     name="Student Drops"
                     radius={[4, 4, 0, 0]}
-                    cursor="pointer"
-                    className="hover:opacity-80 transition-opacity"
                   />
                 </BarChart>
               </ResponsiveContainer>
               
+              {/* Summary stats */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-                <div className="text-center p-3 bg-muted/30 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors" 
-                     onClick={() => chartData.length > 0 && chartData[chartData.length - 1].fullPeriod && handleBarClick({ activePayload: [{ payload: chartData[chartData.length - 1] }] })}>
+                <div className="text-center p-3 bg-muted/30 rounded-lg">
                   <div className="text-2xl font-bold text-destructive">{totalDrops}</div>
-                  <div className="text-sm text-muted-foreground">Total Drops (click)</div>
+                  <div className="text-sm text-muted-foreground">Total Drops</div>
                 </div>
                 <div className="text-center p-3 bg-muted/30 rounded-lg">
                   <div className="text-2xl font-bold">{Math.round((totalDrops / Math.max(chartData.length, 1)) * 100) / 100}</div>
@@ -229,6 +194,7 @@ export function DropRatesReport() {
       </CardContent>
     </Card>
 
+    {/* Comparison Chart */}
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
@@ -236,7 +202,7 @@ export function DropRatesReport() {
           <div>
             <CardTitle>Enrollment vs Drop Rates Comparison</CardTitle>
             <CardDescription>
-              Compare new enrollments with student drops by {activePeriod} • Click lines to view students
+              Compare new enrollments with student drops by {activePeriod}
             </CardDescription>
           </div>
         </div>
@@ -260,7 +226,7 @@ export function DropRatesReport() {
         ) : formattedComparisonData.length > 0 ? (
           <div className="space-y-4">
             <ResponsiveContainer width="100%" height={350}>
-              <LineChart data={formattedComparisonData} onClick={handleEnrollmentClick}>
+              <LineChart data={formattedComparisonData}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis 
                   dataKey="period" 
@@ -277,7 +243,7 @@ export function DropRatesReport() {
                     border: '1px solid hsl(var(--border))',
                     borderRadius: '6px'
                   }}
-                  labelFormatter={(label) => `Period: ${label} (click to view)`}
+                  labelFormatter={(label) => `Period: ${label}`}
                 />
                 <Legend />
                 <Line 
@@ -287,7 +253,7 @@ export function DropRatesReport() {
                   strokeWidth={3}
                   name="New Enrollments"
                   dot={{ fill: 'hsl(var(--primary))', strokeWidth: 2, r: 4 }}
-                  activeDot={{ r: 6, stroke: 'hsl(var(--primary))', strokeWidth: 2, cursor: 'pointer' }}
+                  activeDot={{ r: 6, stroke: 'hsl(var(--primary))', strokeWidth: 2 }}
                 />
                 <Line 
                   type="monotone"
@@ -296,25 +262,24 @@ export function DropRatesReport() {
                   strokeWidth={3}
                   name="Student Drops"
                   dot={{ fill: 'hsl(var(--destructive))', strokeWidth: 2, r: 4 }}
-                  activeDot={{ r: 6, stroke: 'hsl(var(--destructive))', strokeWidth: 2, cursor: 'pointer' }}
+                  activeDot={{ r: 6, stroke: 'hsl(var(--destructive))', strokeWidth: 2 }}
                 />
               </LineChart>
             </ResponsiveContainer>
             
+            {/* Summary stats for comparison */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4">
-              <div className="text-center p-3 bg-muted/30 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
-                   onClick={() => formattedComparisonData.length > 0 && handleEnrollmentClick({ activePayload: [{ dataKey: 'enrollments', payload: formattedComparisonData[formattedComparisonData.length - 1] }] })}>
+              <div className="text-center p-3 bg-muted/30 rounded-lg">
                 <div className="text-2xl font-bold text-primary">
                   {formattedComparisonData.reduce((sum, item) => sum + item.enrollments, 0)}
                 </div>
-                <div className="text-sm text-muted-foreground">Total Enrollments (click)</div>
+                <div className="text-sm text-muted-foreground">Total Enrollments</div>
               </div>
-              <div className="text-center p-3 bg-muted/30 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
-                   onClick={() => formattedComparisonData.length > 0 && handleDropFromComparisonClick({ activePayload: [{ dataKey: 'drops', payload: formattedComparisonData[formattedComparisonData.length - 1] }] })}>
+              <div className="text-center p-3 bg-muted/30 rounded-lg">
                 <div className="text-2xl font-bold text-destructive">
                   {formattedComparisonData.reduce((sum, item) => sum + item.drops, 0)}
                 </div>
-                <div className="text-sm text-muted-foreground">Total Drops (click)</div>
+                <div className="text-sm text-muted-foreground">Total Drops</div>
               </div>
               <div className="text-center p-3 bg-muted/30 rounded-lg">
                 <div className="text-2xl font-bold">
@@ -349,25 +314,6 @@ export function DropRatesReport() {
         )}
       </CardContent>
     </Card>
-
-    {gymId && (
-      <>
-        <StudentDropListDialog
-          open={dropDialogOpen}
-          onOpenChange={setDropDialogOpen}
-          gymId={gymId}
-          period={selectedPeriod}
-          periodType={activePeriod}
-        />
-        <StudentEnrollmentListDialog
-          open={enrollmentDialogOpen}
-          onOpenChange={setEnrollmentDialogOpen}
-          gymId={gymId}
-          period={selectedPeriod}
-          periodType={activePeriod}
-        />
-      </>
-    )}
     </div>
   );
 }
