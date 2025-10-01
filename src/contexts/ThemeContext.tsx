@@ -9,6 +9,9 @@ interface CustomColors {
   primary: string; // HSL format: "hue saturation lightness"
   secondary: string;
   accent: string;
+  sidebarBackground: string;
+  sidebarForeground: string;
+  sidebarAccent: string;
 }
 
 interface ThemeContextType {
@@ -53,6 +56,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       primary: "262 83% 58%", // Default purple
       secondary: "217 91% 60%", // Default blue
       accent: "280 89% 65%", // Default pink
+      sidebarBackground: "262 83% 58%", // Default purple
+      sidebarForeground: "0 0% 100%", // White
+      sidebarAccent: "0 0% 100%", // White for active state
     };
   });
 
@@ -89,6 +95,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.style.setProperty("--secondary-foreground", "0 0% 100%");
       root.style.setProperty("--accent", customColors.accent);
       root.style.setProperty("--accent-foreground", "0 0% 100%");
+      
+      // Sidebar colors
+      root.style.setProperty("--sidebar-background", customColors.sidebarBackground);
+      root.style.setProperty("--sidebar-foreground", customColors.sidebarForeground);
+      root.style.setProperty("--sidebar-primary", customColors.sidebarBackground);
+      root.style.setProperty("--sidebar-primary-foreground", customColors.sidebarForeground);
+      root.style.setProperty("--sidebar-accent", customColors.sidebarAccent);
+      root.style.setProperty("--sidebar-accent-foreground", customColors.sidebarBackground);
     }
   }, [customColors, colorScheme]);
 

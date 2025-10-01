@@ -92,7 +92,7 @@ export function Sidebar({ expanded, setExpanded }: SidebarProps) {
       
       <aside 
         className={cn(
-          "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md",
+          "bg-sidebar text-sidebar-foreground fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md",
           "sidebar-responsive"
         )}
         style={{
@@ -101,7 +101,7 @@ export function Sidebar({ expanded, setExpanded }: SidebarProps) {
         }}
       >
         <div className={cn(
-          "flex items-center h-16 px-4 text-white",
+          "flex items-center h-16 px-4",
           expanded ? "justify-between" : "justify-center"
         )}>
           {expanded && (
@@ -117,7 +117,7 @@ export function Sidebar({ expanded, setExpanded }: SidebarProps) {
               variant="ghost"
               size="icon"
               onClick={toggleSidebar}
-              className="text-white hover:bg-white/10 transition-colors"
+              className="hover:bg-sidebar-accent/10 transition-colors"
             >
               {expanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
@@ -136,8 +136,8 @@ export function Sidebar({ expanded, setExpanded }: SidebarProps) {
                     className={({ isActive }) => cn(
                       "flex items-center rounded-lg transition-all duration-200",
                       isActive 
-                        ? "bg-white/20 text-white scale-110" 
-                        : "text-white/80 hover:bg-white/10 hover:text-white hover:scale-110",
+                        ? "bg-sidebar-accent/20 text-sidebar-accent scale-110" 
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent/10 hover:text-sidebar-foreground hover:scale-110",
                       expanded ? "py-3 px-3" : "py-2 px-2 justify-center",
                       isTablet && !expanded ? "mx-1" : ""
                     )}

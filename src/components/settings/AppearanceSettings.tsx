@@ -24,6 +24,9 @@ export function AppearanceSettings() {
     primary: "262 83% 58%",
     secondary: "217 91% 60%",
     accent: "280 89% 65%",
+    sidebarBackground: "262 83% 58%",
+    sidebarForeground: "0 0% 100%",
+    sidebarAccent: "0 0% 100%",
   };
 
   const handleThemeChange = (value: string) => {
@@ -149,26 +152,51 @@ export function AppearanceSettings() {
             <div className="space-y-6 pt-4 border-t">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="space-y-6">
-                  <CustomColorPicker
-                    label="Primary Color"
-                    color={customColors.primary}
-                    onChange={(value) => handleCustomColorChange("primary", value)}
-                    onReset={() => handleResetColor("primary")}
-                  />
-                  
-                  <CustomColorPicker
-                    label="Secondary Color"
-                    color={customColors.secondary}
-                    onChange={(value) => handleCustomColorChange("secondary", value)}
-                    onReset={() => handleResetColor("secondary")}
-                  />
-                  
-                  <CustomColorPicker
-                    label="Accent Color"
-                    color={customColors.accent}
-                    onChange={(value) => handleCustomColorChange("accent", value)}
-                    onReset={() => handleResetColor("accent")}
-                  />
+                  <div className="space-y-4">
+                    <h4 className="text-sm font-medium">Main Colors</h4>
+                    <CustomColorPicker
+                      label="Primary Color"
+                      color={customColors.primary}
+                      onChange={(value) => handleCustomColorChange("primary", value)}
+                      onReset={() => handleResetColor("primary")}
+                    />
+                    
+                    <CustomColorPicker
+                      label="Secondary Color"
+                      color={customColors.secondary}
+                      onChange={(value) => handleCustomColorChange("secondary", value)}
+                      onReset={() => handleResetColor("secondary")}
+                    />
+                    
+                    <CustomColorPicker
+                      label="Accent Color"
+                      color={customColors.accent}
+                      onChange={(value) => handleCustomColorChange("accent", value)}
+                      onReset={() => handleResetColor("accent")}
+                    />
+                  </div>
+
+                  <div className="space-y-4 pt-4 border-t">
+                    <h4 className="text-sm font-medium">Sidebar Colors</h4>
+                    <CustomColorPicker
+                      label="Sidebar Background"
+                      color={customColors.sidebarBackground}
+                      onChange={(value) => handleCustomColorChange("sidebarBackground", value)}
+                      onReset={() => handleResetColor("sidebarBackground")}
+                    />
+                    <CustomColorPicker
+                      label="Sidebar Text"
+                      color={customColors.sidebarForeground}
+                      onChange={(value) => handleCustomColorChange("sidebarForeground", value)}
+                      onReset={() => handleResetColor("sidebarForeground")}
+                    />
+                    <CustomColorPicker
+                      label="Sidebar Active/Accent"
+                      color={customColors.sidebarAccent}
+                      onChange={(value) => handleCustomColorChange("sidebarAccent", value)}
+                      onReset={() => handleResetColor("sidebarAccent")}
+                    />
+                  </div>
                 </div>
 
                 <div className="lg:sticky lg:top-4">
