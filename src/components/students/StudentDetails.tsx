@@ -33,7 +33,7 @@ import { getInitials, getFullName, formatEventType, formatTimeTo12Hour, formatDa
 import { StudentEditForm } from './StudentEditForm';
 import { SkillsTrackingDialog } from './SkillsTrackingDialog';
 import { ParentDetailsDialog } from './ParentDetailsDialog';
-import { getAvailableClasses, enrollStudentInClass, getAvailableEvents, registerStudentForEvent } from '@/utils/enrollmentUtils';
+import { getAvailableClasses, enrollStudentInClass, getAvailableEventInstances, registerStudentForEventInstance } from '@/utils/enrollmentUtils';
 import { formatCurrency } from '@/components/staff/StaffListUtils';
 import { ApplyDiscountDialog } from './ApplyDiscountDialog';
 import { DiscountBadge } from './DiscountBadge';
@@ -636,9 +636,9 @@ const StudentDetails: React.FC = () => {
     enabled: enrollDialogOpen && !!gymId,
   });
 
-  const { data: availableEvents, isLoading: eventsLoading } = useQuery({
-    queryKey: ['available-events', gymId],
-    queryFn: () => getAvailableEvents(gymId!),
+  const { data: availableEventInstances, isLoading: eventsLoading } = useQuery({
+    queryKey: ['available-event-instances', gymId],
+    queryFn: () => getAvailableEventInstances(gymId!),
     enabled: registerDialogOpen && !!gymId,
   });
 
@@ -677,12 +677,10 @@ const StudentDetails: React.FC = () => {
 
   // Mutation for registering student for event
   const registerMutation = useMutation({
-    mutationFn: () => registerStudentForEvent({
+    mutationFn: () => registerStudentForEventInstance({
       student_id: studentId!,
-      event_id: selectedEvent,
-      gym_id: gymId!,
+      event_instance_id: selectedEvent, // This now holds event_instance_id
       registration_date: new Date().toISOString(),
-      status: 'registered',
     }),
     onSuccess: () => {
       toast({
@@ -1657,9 +1655,9 @@ const StudentDetails: React.FC = () => {
                       <SelectValue placeholder="Select an event" />
                     </SelectTrigger>
                     <SelectContent>
-                      {availableEvents?.map(evt => (
-                        <SelectItem key={evt.id} value={evt.id}>
-                          {evt.name} - {formatDate(evt.date)} at {formatTimeTo12Hour(evt.start_time)}
+                      {availableEventInstances?.map(instance => (
+                        <SelectItem key={instance.id} value={instance.id}>
+                          {instance.events.name} - {formatDate(instance.date)} at {formatTimeTo12Hour(instance.start_time)}
                         </SelectItem>
                       ))}
                     </SelectContent>

@@ -112,25 +112,42 @@ export const enrollStudentInClass = async (enrollmentData: {
   return data;
 };
 
-export const getAvailableEvents = async (gymId: string) => {
+// Get available event instances for student registration
+export const getAvailableEventInstances = async (gymId: string) => {
+  // Get current date to filter future events
+  const today = new Date().toISOString().split('T')[0];
+  
   const { data, error } = await supabase
-    .from('events')
-    .select('*')
-    .eq('gym_id', gymId)
-    .order('name');
+    .from('event_instances')
+    .select(`
+      id,
+      date,
+      start_time,
+      end_time,
+      event_id,
+      events!inner (
+        id,
+        name,
+        type,
+        location,
+        gym_id
+      )
+    `)
+    .eq('events.gym_id', gymId)
+    .gte('date', today)
+    .order('date', { ascending: true });
+    
   if (error) throw error;
   return data;
 };
 
-export const registerStudentForEvent = async (registrationData: {
+export const registerStudentForEventInstance = async (registrationData: {
   student_id: string;
-  event_id: string;
-  gym_id: string;
+  event_instance_id: string;
   registration_date: string;
-  status: string;
 }) => {
   const { data, error } = await supabase
-    .from('registrations')
+    .from('event_registrations')
     .insert(registrationData)
     .select();
   if (error) throw error;
