@@ -254,7 +254,7 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
                 start_time,
                 end_time,
                 created_at,
-                events:event_id (
+                events!inner (
                   id,
                   gym_id,
                   name,
@@ -266,9 +266,9 @@ export function ClassCalendar({ filterInstructor, onUpdateInstructors, showEvent
                   day_of_week
                 )
               `)
+              .eq('events.gym_id', gymId)
               .gte('date', startDateStr)
-              .lte('date', endDateStr)
-              .eq('events.gym_id', gymId),
+              .lte('date', endDateStr),
             20000
           ),
           
