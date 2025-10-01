@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -31,11 +32,14 @@ import {
   MapPin,
   Users,
   Tent,
-  Camera
+  Camera,
+  Check,
+  X
 } from 'lucide-react';
 import { Class } from '@/types/Class';
 import { Camp, Event } from '@/types/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
 import { StudentDetailsDialog } from '@/components/students/StudentDetailsDialog';
 import { AttendanceDialog } from '@/components/staff-portal/AttendanceDialog';
 import { SkillsTrackingDialog } from '@/components/students/SkillsTrackingDialog';
@@ -58,7 +62,39 @@ export function StaffSearch() {
   const [showEditPhotoDialog, setShowEditPhotoDialog] = useState(false);
   const [editPhotoStudent, setEditPhotoStudent] = useState<any | null>(null);
   const { profile } = useAuth();
+  const { toast } = useToast();
   const gymId = profile?.gym_id;
+  const [isEditingNotes, setIsEditingNotes] = useState(false);
+  const [notesDraft, setNotesDraft] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
+
+  useEffect(() => {
+    if (selectedStudent) {
+      setNotesDraft(selectedStudent.notes || '');
+    } else {
+      setIsEditingNotes(false);
+    }
+  }, [selectedStudent]);
+
+  const handleSaveStudentNotes = async () => {
+    if (!selectedStudent) return;
+    setSavingNotes(true);
+    try {
+      const { error } = await supabase
+        .from('students')
+        .update({ notes: notesDraft })
+        .eq('id', selectedStudent.id);
+      if (error) throw error;
+      setSelectedStudent({ ...selectedStudent, notes: notesDraft });
+      setIsEditingNotes(false);
+      toast({ title: 'Saved', description: 'Notes updated' });
+    } catch (err) {
+      console.error('Failed to update notes', err);
+      toast({ title: 'Error', description: 'Failed to update notes', variant: 'destructive' });
+    } finally {
+      setSavingNotes(false);
+    }
+  };
   
   // Fetch students
   const { data: students, isLoading: studentsLoading, error: studentsError } = useQuery({
@@ -412,15 +448,34 @@ export function StaffSearch() {
                 )}
                 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium">Notes</p>
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                      <Edit className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    No notes available for this student.
-                  </p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">Notes</p>
+                      {!isEditingNotes ? (
+                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setIsEditingNotes(true)} aria-label="Edit notes">
+                          <Edit className="h-3 w-3" />
+                        </Button>
+                      ) : (
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { setIsEditingNotes(false); setNotesDraft(selectedStudent?.notes || ''); }} disabled={savingNotes} aria-label="Cancel edit">
+                            <X className="h-3 w-3" />
+                          </Button>
+                          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={handleSaveStudentNotes} disabled={savingNotes} aria-label="Save notes">
+                            <Check className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    {isEditingNotes ? (
+                      <Textarea
+                        value={notesDraft}
+                        onChange={(e) => setNotesDraft(e.target.value)}
+                        placeholder="Add notes about this student..."
+                      />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {selectedStudent.notes || 'No notes available for this student.'}
+                      </p>
+                    )}
                 </div>
               </div>
               
