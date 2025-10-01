@@ -7,16 +7,24 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLayout } from "@/contexts/LayoutContext";
-import { Moon, Sun, LayoutGrid, Layers, AlignJustify, Palette, Sparkles } from "lucide-react";
+import { Moon, Sun, LayoutGrid, Layers, AlignJustify, Palette, Sparkles, Pipette } from "lucide-react";
+import { CustomColorPicker } from "./CustomColorPicker";
+import { ColorPreview } from "./ColorPreview";
 
 export function AppearanceSettings() {
   const { toast } = useToast();
-  const { theme, setTheme, colorScheme, setColorScheme } = useTheme();
+  const { theme, setTheme, colorScheme, setColorScheme, customColors, setCustomColors } = useTheme();
   const { density, setDensity } = useLayout();
   const [isLoading, setIsLoading] = useState(false);
   const [settings, setSettings] = useState({
     fontSize: "medium",
   });
+
+  const defaultColors = {
+    primary: "262 83% 58%",
+    secondary: "217 91% 60%",
+    accent: "280 89% 65%",
+  };
 
   const handleThemeChange = (value: string) => {
     // Update theme in ThemeContext
@@ -25,7 +33,21 @@ export function AppearanceSettings() {
 
   const handleColorSchemeChange = (value: string) => {
     // Update color scheme in ThemeContext
-    setColorScheme(value as "brand" | "basic");
+    setColorScheme(value as "brand" | "basic" | "custom");
+  };
+
+  const handleCustomColorChange = (colorKey: keyof typeof customColors, value: string) => {
+    setCustomColors({
+      ...customColors,
+      [colorKey]: value,
+    });
+  };
+
+  const handleResetColor = (colorKey: keyof typeof customColors) => {
+    setCustomColors({
+      ...customColors,
+      [colorKey]: defaultColors[colorKey],
+    });
   };
 
   const handleDensityChange = (value: string) => {
@@ -112,8 +134,49 @@ export function AppearanceSettings() {
                   <span className="text-xs text-muted-foreground">- Neutral grays and blues</span>
                 </Label>
               </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="custom" id="color-custom" />
+                <Label htmlFor="color-custom" className="font-normal flex items-center gap-2">
+                  <Pipette className="h-4 w-4" />
+                  Custom Colors
+                  <span className="text-xs text-muted-foreground">- Pick any color</span>
+                </Label>
+              </div>
             </RadioGroup>
           </div>
+
+          {colorScheme === "custom" && (
+            <div className="space-y-6 pt-4 border-t">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="space-y-6">
+                  <CustomColorPicker
+                    label="Primary Color"
+                    color={customColors.primary}
+                    onChange={(value) => handleCustomColorChange("primary", value)}
+                    onReset={() => handleResetColor("primary")}
+                  />
+                  
+                  <CustomColorPicker
+                    label="Secondary Color"
+                    color={customColors.secondary}
+                    onChange={(value) => handleCustomColorChange("secondary", value)}
+                    onReset={() => handleResetColor("secondary")}
+                  />
+                  
+                  <CustomColorPicker
+                    label="Accent Color"
+                    color={customColors.accent}
+                    onChange={(value) => handleCustomColorChange("accent", value)}
+                    onReset={() => handleResetColor("accent")}
+                  />
+                </div>
+
+                <div className="lg:sticky lg:top-4">
+                  <ColorPreview colors={customColors} />
+                </div>
+              </div>
+            </div>
+          )}
           
           <div className="space-y-2">
             <Label htmlFor="font-size">Font Size</Label>
