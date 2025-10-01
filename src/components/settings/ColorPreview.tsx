@@ -1,16 +1,12 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Home, Users, Calendar, Settings } from "lucide-react";
 
 interface ColorPreviewProps {
   colors: {
     primary: string;
     secondary: string;
     accent: string;
-    sidebarBackground: string;
-    sidebarForeground: string;
-    sidebarAccent: string;
   };
 }
 
@@ -98,46 +94,6 @@ export function ColorPreview({ colors }: ColorPreviewProps) {
               This shows how your custom colors will look across the dashboard.
             </p>
           </Card>
-        </div>
-
-        {/* Sidebar Preview */}
-        <div className="space-y-2 pt-4 border-t">
-          <p className="text-xs text-muted-foreground">Sidebar Preview</p>
-          <div 
-            className="rounded-lg overflow-hidden border"
-            style={{
-              backgroundColor: `hsl(${colors.sidebarBackground})`,
-              color: `hsl(${colors.sidebarForeground})`,
-            }}
-          >
-            <div className="p-3 border-b border-white/10">
-              <div className="font-bold text-sm">SparkMotion</div>
-            </div>
-            <nav className="p-2 space-y-1">
-              {[
-                { name: "Dashboard", icon: Home, active: true },
-                { name: "Calendar", icon: Calendar, active: false },
-                { name: "Students", icon: Users, active: false },
-                { name: "Settings", icon: Settings, active: false },
-              ].map((item) => (
-                <div
-                  key={item.name}
-                  className="flex items-center gap-2 px-2 py-1.5 rounded text-xs"
-                  style={{
-                    backgroundColor: item.active 
-                      ? `hsl(${colors.sidebarAccent} / 0.2)` 
-                      : "transparent",
-                    color: item.active 
-                      ? `hsl(${colors.sidebarAccent})` 
-                      : `hsl(${colors.sidebarForeground} / 0.8)`,
-                  }}
-                >
-                  <item.icon className="h-3 w-3" />
-                  <span>{item.name}</span>
-                </div>
-              ))}
-            </nav>
-          </div>
         </div>
       </div>
     </Card>

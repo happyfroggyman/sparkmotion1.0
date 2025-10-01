@@ -9,9 +9,6 @@ interface CustomColors {
   primary: string; // HSL format: "hue saturation lightness"
   secondary: string;
   accent: string;
-  sidebarBackground: string;
-  sidebarForeground: string;
-  sidebarAccent: string;
 }
 
 interface ThemeContextType {
@@ -43,27 +40,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [customColors, setCustomColors] = useState<CustomColors>(() => {
-    // Defaults
-    const defaults: CustomColors = {
-      primary: "262 83% 58%", // Default purple
-      secondary: "217 91% 60%", // Default blue
-      accent: "280 89% 65%", // Default pink
-      sidebarBackground: "262 83% 58%", // Default purple
-      sidebarForeground: "0 0% 100%", // White
-      sidebarAccent: "0 0% 100%", // White for active state
-    };
-
     // Get saved custom colors from localStorage or use defaults
     const savedColors = localStorage.getItem("customColors");
     if (savedColors) {
       try {
-        const parsed = JSON.parse(savedColors);
-        return { ...defaults, ...parsed } as CustomColors; // merge to include any new keys
+        return JSON.parse(savedColors);
       } catch (e) {
         console.error("Failed to parse custom colors", e);
       }
     }
-    return defaults;
+    return {
+      primary: "262 83% 58%", // Default purple
+      secondary: "217 91% 60%", // Default blue
+      accent: "280 89% 65%", // Default pink
+    };
   });
 
   useEffect(() => {
@@ -93,31 +83,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Apply custom colors as CSS variables when custom scheme is active
     if (colorScheme === "custom") {
       const root = window.document.documentElement;
-      const defaults: CustomColors = {
-        primary: "262 83% 58%",
-        secondary: "217 91% 60%",
-        accent: "280 89% 65%",
-        sidebarBackground: "262 83% 58%",
-        sidebarForeground: "0 0% 100%",
-        sidebarAccent: "0 0% 100%",
-      };
-      const filled = { ...defaults, ...customColors } as CustomColors;
-
-      root.style.setProperty("--primary", filled.primary);
+      root.style.setProperty("--primary", customColors.primary);
       root.style.setProperty("--primary-foreground", "0 0% 100%");
-      root.style.setProperty("--secondary", filled.secondary);
+      root.style.setProperty("--secondary", customColors.secondary);
       root.style.setProperty("--secondary-foreground", "0 0% 100%");
-      root.style.setProperty("--accent", filled.accent);
+      root.style.setProperty("--accent", customColors.accent);
       root.style.setProperty("--accent-foreground", "0 0% 100%");
-      
-      // Sidebar colors
-      root.style.setProperty("--sidebar-background", filled.sidebarBackground);
-      root.style.setProperty("--sidebar-foreground", filled.sidebarForeground);
-      root.style.setProperty("--sidebar-primary", filled.sidebarBackground);
-      root.style.setProperty("--sidebar-primary-foreground", filled.sidebarForeground);
-      root.style.setProperty("--sidebar-accent", filled.sidebarAccent);
-      // accent-foreground uses background for contrast in our theme
-      root.style.setProperty("--sidebar-accent-foreground", filled.sidebarBackground);
     }
   }, [customColors, colorScheme]);
 
