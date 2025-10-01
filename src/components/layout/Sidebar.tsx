@@ -43,6 +43,8 @@ export function Sidebar({ expanded, setExpanded }: SidebarProps) {
   const [showChatbox, setShowChatbox] = useState(false);
   const { breakpoint, isMobile, isTablet, isDesktop } = useResponsiveBreakpoints();
   const location = useLocation();
+  // read scheme class from documentElement to ensure correct scheme styles
+  const colorSchemeClass = typeof window !== 'undefined' ? Array.from(document.documentElement.classList).find((c) => c.endsWith('-scheme')) ?? '' : '';
   
   // Auto-collapse on tablet by default
   useEffect(() => {
@@ -93,7 +95,8 @@ export function Sidebar({ expanded, setExpanded }: SidebarProps) {
       <aside 
         className={cn(
           "bg-sidebar text-sidebar-foreground fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md",
-          "sidebar-responsive"
+          "sidebar-responsive",
+          `${colorSchemeClass}`
         )}
         style={{
           width: expanded ? `${expandedWidth}px` : `${collapsedWidth}px`,

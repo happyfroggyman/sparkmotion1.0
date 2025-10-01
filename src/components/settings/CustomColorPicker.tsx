@@ -19,8 +19,11 @@ interface CustomColorPickerProps {
 }
 
 // Convert "hue saturation lightness" string to HslColor object
-const parseHslString = (hslString: string): HslColor => {
-  const [h, s, l] = hslString.split(" ");
+const parseHslString = (hslString?: string): HslColor => {
+  const safe = hslString && typeof hslString === "string" && hslString.trim().length > 0
+    ? hslString
+    : "262 83% 58%"; // fallback
+  const [h, s, l] = safe.split(" ");
   return {
     h: parseInt(h),
     s: parseInt(s.replace("%", "")),
@@ -43,6 +46,7 @@ export function CustomColorPicker({ label, color, onChange, onReset }: CustomCol
 
   const handleReset = () => {
     onReset();
+    // Use fallback when color is temporarily undefined during parent re-render
     setHslColor(parseHslString(color));
   };
 

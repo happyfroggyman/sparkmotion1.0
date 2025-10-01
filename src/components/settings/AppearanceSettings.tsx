@@ -46,12 +46,13 @@ export function AppearanceSettings() {
     });
   };
 
-  const handleResetColor = (colorKey: keyof typeof customColors) => {
-    setCustomColors({
-      ...customColors,
-      [colorKey]: defaultColors[colorKey],
-    });
-  };
+const handleResetColor = (colorKey: keyof typeof customColors) => {
+  const fallback = (defaultColors as any)[colorKey] ?? "262 83% 58%";
+  setCustomColors({
+    ...customColors,
+    [colorKey]: fallback,
+  });
+};
 
   const handleDensityChange = (value: string) => {
     // Update density in LayoutContext
@@ -154,45 +155,45 @@ export function AppearanceSettings() {
                 <div className="space-y-6">
                   <div className="space-y-4">
                     <h4 className="text-sm font-medium">Main Colors</h4>
-                    <CustomColorPicker
-                      label="Primary Color"
-                      color={customColors.primary}
-                      onChange={(value) => handleCustomColorChange("primary", value)}
-                      onReset={() => handleResetColor("primary")}
-                    />
-                    
-                    <CustomColorPicker
-                      label="Secondary Color"
-                      color={customColors.secondary}
-                      onChange={(value) => handleCustomColorChange("secondary", value)}
-                      onReset={() => handleResetColor("secondary")}
-                    />
-                    
-                    <CustomColorPicker
-                      label="Accent Color"
-                      color={customColors.accent}
-                      onChange={(value) => handleCustomColorChange("accent", value)}
-                      onReset={() => handleResetColor("accent")}
-                    />
+                  <CustomColorPicker
+                    label="Primary Color"
+                    color={customColors.primary ?? defaultColors.primary}
+                    onChange={(value) => handleCustomColorChange("primary", value)}
+                    onReset={() => handleResetColor("primary")}
+                  />
+                  
+                  <CustomColorPicker
+                    label="Secondary Color"
+                    color={customColors.secondary ?? defaultColors.secondary}
+                    onChange={(value) => handleCustomColorChange("secondary", value)}
+                    onReset={() => handleResetColor("secondary")}
+                  />
+                  
+                  <CustomColorPicker
+                    label="Accent Color"
+                    color={customColors.accent ?? defaultColors.accent}
+                    onChange={(value) => handleCustomColorChange("accent", value)}
+                    onReset={() => handleResetColor("accent")}
+                  />
                   </div>
 
                   <div className="space-y-4 pt-4 border-t">
                     <h4 className="text-sm font-medium">Sidebar Colors</h4>
                     <CustomColorPicker
                       label="Sidebar Background"
-                      color={customColors.sidebarBackground}
+                      color={customColors.sidebarBackground ?? defaultColors.sidebarBackground}
                       onChange={(value) => handleCustomColorChange("sidebarBackground", value)}
                       onReset={() => handleResetColor("sidebarBackground")}
                     />
                     <CustomColorPicker
                       label="Sidebar Text"
-                      color={customColors.sidebarForeground}
+                      color={customColors.sidebarForeground ?? defaultColors.sidebarForeground}
                       onChange={(value) => handleCustomColorChange("sidebarForeground", value)}
                       onReset={() => handleResetColor("sidebarForeground")}
                     />
                     <CustomColorPicker
                       label="Sidebar Active/Accent"
-                      color={customColors.sidebarAccent}
+                      color={customColors.sidebarAccent ?? defaultColors.sidebarAccent}
                       onChange={(value) => handleCustomColorChange("sidebarAccent", value)}
                       onReset={() => handleResetColor("sidebarAccent")}
                     />
