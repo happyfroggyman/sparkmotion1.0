@@ -1,10 +1,14 @@
-
-import React from "react";
+import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Student } from "@/types/supabase";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { Pencil, X, Check } from "lucide-react";
 
 interface StudentDetailsDialogProps {
   student: Student | null;
@@ -13,7 +17,47 @@ interface StudentDetailsDialogProps {
 }
 
 export function StudentDetailsDialog({ student, isOpen, onClose }: StudentDetailsDialogProps) {
+  const [isEditingNotes, setIsEditingNotes] = useState(false);
+  const [editedNotes, setEditedNotes] = useState(student?.notes || '');
+  const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
+
   if (!student) return null;
+
+  const handleSaveNotes = async () => {
+    setIsSaving(true);
+    try {
+      const { error } = await supabase
+        .from('students')
+        .update({ notes: editedNotes })
+        .eq('id', student.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Notes updated successfully",
+      });
+      
+      setIsEditingNotes(false);
+      // Update the local student object
+      student.notes = editedNotes;
+    } catch (error) {
+      console.error('Error updating notes:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update notes",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditedNotes(student.notes || '');
+    setIsEditingNotes(false);
+  };
 
   // Format date for display
   const formatDate = (dateString?: string): string => {
@@ -131,12 +175,56 @@ export function StudentDetailsDialog({ student, isOpen, onClose }: StudentDetail
             )}
             
             {/* Additional Notes */}
-            {student.notes && (
-              <div>
-                <h3 className="font-medium text-lg mb-2">Additional Notes</h3>
-                <p>{student.notes}</p>
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="font-medium text-lg">Additional Notes</h3>
+                {!isEditingNotes ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsEditingNotes(true)}
+                  >
+                    <Pencil className="h-4 w-4 mr-1" />
+                    Edit
+                  </Button>
+                ) : (
+                  <div className="flex gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleCancelEdit}
+                      disabled={isSaving}
+                    >
+                      <X className="h-4 w-4 mr-1" />
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={handleSaveNotes}
+                      disabled={isSaving}
+                    >
+                      <Check className="h-4 w-4 mr-1" />
+                      Save
+                    </Button>
+                  </div>
+                )}
               </div>
-            )}
+              
+              {isEditingNotes ? (
+                <Textarea
+                  value={editedNotes}
+                  onChange={(e) => setEditedNotes(e.target.value)}
+                  placeholder="Add notes about this student..."
+                  className="min-h-[100px]"
+                  disabled={isSaving}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {student.notes || 'No notes added yet'}
+                </p>
+              )}
+            </div>
           </div>
         </ScrollArea>
       </DialogContent>

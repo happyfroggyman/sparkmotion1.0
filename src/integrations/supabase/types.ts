@@ -1837,6 +1837,7 @@ export type Database = {
           id: string
           last_name: string
           medical_info: string | null
+          notes: string | null
           parent_id: string | null
           parent_name: string | null
           phone: string | null
@@ -1858,6 +1859,7 @@ export type Database = {
           id?: string
           last_name: string
           medical_info?: string | null
+          notes?: string | null
           parent_id?: string | null
           parent_name?: string | null
           phone?: string | null
@@ -1879,6 +1881,7 @@ export type Database = {
           id?: string
           last_name?: string
           medical_info?: string | null
+          notes?: string | null
           parent_id?: string | null
           parent_name?: string | null
           phone?: string | null
