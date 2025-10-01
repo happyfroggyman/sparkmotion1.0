@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 type Theme = "light" | "dark";
-type ColorScheme = "brand" | "basic" | "ocean" | "forest" | "sunset" | "galaxy" | "coral" | "monochrome";
+type ColorScheme = "brand" | "basic";
 
 interface ThemeContextType {
   theme: Theme;
@@ -47,7 +47,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     
     // Apply the color scheme to the document
     const root = window.document.documentElement;
-    root.classList.remove("brand-scheme", "basic-scheme", "ocean-scheme", "forest-scheme", "sunset-scheme", "galaxy-scheme", "coral-scheme", "monochrome-scheme");
+    root.classList.remove("brand-scheme", "basic-scheme");
     root.classList.add(`${colorScheme}-scheme`);
   }, [colorScheme]);
 
