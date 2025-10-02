@@ -337,8 +337,16 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   // Check if user has the required role (if allowedRoles is specified)
   if (allowedRoles && allowedRoles.length > 0) {
     if (!allowedRoles.includes(userRole)) {
-      console.log(`ProtectedRoute: User role ${userRole} not allowed, redirecting to dashboard`);
-      return <Navigate to="/dashboard" replace />;
+      console.log(`ProtectedRoute: User role ${userRole} not allowed, redirecting`);
+      
+      // Redirect based on user role
+      if (userRole === 'staff') {
+        return <Navigate to="/staff-portal" replace />;
+      } else if (userRole === 'parent') {
+        return <Navigate to="/parent-portal" replace />;
+      } else {
+        return <Navigate to="/auth" replace />;
+      }
     }
   }
 

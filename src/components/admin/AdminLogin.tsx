@@ -84,18 +84,39 @@ const AdminLogin = () => {
         throw error;
       }
 
-      console.log("Login successful, checking user role...");
-      const { data: { session } } = await supabase.auth.getSession();
-      const userRole = session?.user?.user_metadata?.role;
-      
-      if (userRole !== 'admin') {
-        console.log("User is not an admin, signing out...");
+      console.log("Login successful, checking user role from database...");
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', data.user.id)
+        .single();
+
+      if (userError || !userData) {
+        console.error("Failed to fetch user data:", userError);
         await supabase.auth.signOut();
-        throw new Error('You do not have admin permissions. Please use the appropriate login page.');
+        throw new Error('Failed to verify user permissions.');
+      }
+
+      // Check if user is admin
+      if (userData.role !== 'admin') {
+        console.log("User is not an admin (role:", userData.role, "), signing out...");
+        await supabase.auth.signOut();
+        
+        toast({
+          title: "Access Denied",
+          description: "Only administrators can access this portal. Staff users should use the Staff Portal.",
+          variant: "destructive",
+        });
+        
+        // Redirect staff to staff auth
+        if (userData.role === 'staff') {
+          navigate('/staff/auth');
+        }
+        return;
       }
 
       console.log("Admin role verified, checking subscription status...");
-      const hasActiveSubscription = await checkSubscriptionStatus(session.user.id);
+      const hasActiveSubscription = await checkSubscriptionStatus(data.user.id);
 
       const elapsedTime = Date.now() - startTime;
       if (elapsedTime < minimumLoadingDuration) {

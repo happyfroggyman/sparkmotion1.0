@@ -75,8 +75,8 @@ function App() {
             <Route path="/admin/auth" element={<Navigate to="/admin/login" replace />} />
             <Route path="/login" element={<Navigate to="/auth" replace />} />
 
-            {/* Protected routes for admin and staff */}
-            <Route element={<ProtectedRoute />}>
+            {/* Admin-only routes */}
+            <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/calendar" element={<Calendar />} />
               <Route path="/students" element={<Students />} />
@@ -90,6 +90,10 @@ function App() {
               <Route path="/staff" element={<StaffManagement />} />
               <Route path="/settings/*" element={<Settings />} />
               <Route path="/support" element={<Support />} />
+            </Route>
+            
+            {/* Staff portal - accessible by both admin and staff */}
+            <Route element={<ProtectedRoute allowedRoles={['admin', 'staff']} />}>
               <Route path="/staff-portal" element={<StaffPortal />} />
             </Route>
             
