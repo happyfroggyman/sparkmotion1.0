@@ -448,7 +448,7 @@ export function ProfileManager() {
                 <iframe
                   src={`https://iaxqiebomkbwebxhzqcb.supabase.co/storage/v1/object/public/policies/${selectedPolicy?.file_path}`}
                   width="100%"
-                  height="400"
+                  height="550"
                   title={selectedPolicy?.title}
                   className="border rounded"
                 />
