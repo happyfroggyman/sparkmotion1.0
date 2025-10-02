@@ -22,7 +22,7 @@ interface Policy {
 }
 
 export const PoliciesTab: React.FC = () => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
@@ -284,7 +284,8 @@ export const PoliciesTab: React.FC = () => {
                     >
                       View
                     </Button>
-                    {!policy.accepted_by[user?.id || ''] && (
+                    {/* Only show Accept button for non-admins who haven't accepted */}
+                    {profile?.role !== 'admin' && !policy.accepted_by[user?.id || ''] && (
                       <Button
                         size="sm"
                         onClick={() => acceptMutation.mutate(policy.id)}
@@ -369,7 +370,8 @@ export const PoliciesTab: React.FC = () => {
                     <p>Uploaded: {formatDate(selectedPolicy.uploaded_at)}</p>
                     <p>Accepted by: {Object.keys(selectedPolicy.accepted_by).length} people</p>
                   </div>
-                  {!selectedPolicy.accepted_by[user?.id || ''] && (
+                  {/* Only show Accept button for non-admins */}
+                  {profile?.role !== 'admin' && !selectedPolicy.accepted_by[user?.id || ''] && (
                     <Button
                       onClick={() => acceptMutation.mutate(selectedPolicy.id)}
                       disabled={acceptMutation.isPending}
