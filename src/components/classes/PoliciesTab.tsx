@@ -9,6 +9,7 @@ import { Upload, FileText, Clock, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { PolicyAcceptanceDialog } from './PolicyAcceptanceDialog';
 
 interface Policy {
   id: string;
@@ -27,6 +28,7 @@ export const PoliciesTab: React.FC = () => {
   const queryClient = useQueryClient();
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [acceptanceDialogOpen, setAcceptanceDialogOpen] = useState(false);
   const [selectedPolicy, setSelectedPolicy] = useState<Policy | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -197,6 +199,12 @@ export const PoliciesTab: React.FC = () => {
     setViewDialogOpen(true);
   };
 
+  const handleViewAcceptance = (policy: Policy, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedPolicy(policy);
+    setAcceptanceDialogOpen(true);
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -270,7 +278,11 @@ export const PoliciesTab: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-1">
                         <Users className="h-4 w-4" />
-                        <Badge variant="secondary">
+                        <Badge 
+                          variant="secondary"
+                          className="cursor-pointer hover:bg-brand-primary/10 transition-colors"
+                          onClick={(e) => handleViewAcceptance(policy, e)}
+                        >
                           {Object.keys(policy.accepted_by).length} accepted
                         </Badge>
                       </div>
@@ -391,6 +403,14 @@ export const PoliciesTab: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Policy Acceptance Dialog */}
+      <PolicyAcceptanceDialog
+        open={acceptanceDialogOpen}
+        onOpenChange={setAcceptanceDialogOpen}
+        policy={selectedPolicy}
+        gymId={gymId || ""}
+      />
     </div>
   );
 };
