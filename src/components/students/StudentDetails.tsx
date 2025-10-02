@@ -146,15 +146,28 @@ interface EventRegistration {
   };
 }
 
+interface Payment {
+  id: string;
+  amount: number;
+  description: string;
+  due_date: string | null;
+  paid: boolean;
+  created_at: string;
+  batch_id: string | null;
+  notes: string | null;
+}
+
 interface TuitionSummary {
   totalClassCosts: number;
   totalEventCosts: number;
+  totalPaymentCharges: number;
   classDiscountTotal: number;
   eventDiscountTotal: number;
   totalDiscounts: number;
   grandTotal: number;
   classCount: number;
   eventCount: number;
+  paymentCount: number;
 }
 
 const StudentDetails: React.FC = () => {
@@ -163,6 +176,7 @@ const StudentDetails: React.FC = () => {
   const [parentUser, setParentUser] = useState<ParentUser | null>(null);
   const [classes, setClasses] = useState<ClassEnrollment[] | null>(null);
   const [events, setEvents] = useState<EventRegistration[] | null>(null);
+  const [payments, setPayments] = useState<Payment[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isSkillsDialogOpen, setIsSkillsDialogOpen] = useState(false);
@@ -215,6 +229,7 @@ const StudentDetails: React.FC = () => {
       fetchStudentDetails(studentId);
       fetchStudentClasses(studentId);
       fetchStudentEvents(studentId);
+      fetchStudentPayments(studentId);
     }
   }, [studentId]);
 
@@ -553,6 +568,27 @@ const StudentDetails: React.FC = () => {
     setSelectedDiscountItem(null);
   };
 
+  const fetchStudentPayments = async (studentId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('payments')
+        .select('id, amount, description, due_date, paid, created_at, batch_id, notes')
+        .eq('student_id', studentId)
+        .eq('is_balance_charge', true)
+        .order('created_at', { ascending: false });
+        
+      if (error) throw error;
+      setPayments(data || []);
+    } catch (error) {
+      console.error("Error fetching student payments:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load student's charges.",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Calculate tuition costs
   const calculateTuitionSummary = (): TuitionSummary => {
     let totalClassCosts = 0;
@@ -607,25 +643,40 @@ const StudentDetails: React.FC = () => {
       });
     }
     
+    // Calculate payment charges
+    let totalPaymentCharges = 0;
+    
+    if (payments) {
+      payments.forEach(payment => {
+        // Only include unpaid charges in the total
+        if (!payment.paid) {
+          totalPaymentCharges += payment.amount;
+        }
+      });
+    }
+    
     const totalDiscounts = classDiscountTotal + eventDiscountTotal;
-    const grandTotal = (totalClassCosts - classDiscountTotal) + (totalEventCosts - eventDiscountTotal);
+    const grandTotal = (totalClassCosts - classDiscountTotal) + (totalEventCosts - eventDiscountTotal) + totalPaymentCharges;
     
     console.log("Tuition Summary:");
     console.log(`  - Total class costs: ${totalClassCosts}`);
     console.log(`  - Class discounts: ${classDiscountTotal}`);
     console.log(`  - Total event costs: ${totalEventCosts}`);
     console.log(`  - Event discounts: ${eventDiscountTotal}`);
+    console.log(`  - Total payment charges: ${totalPaymentCharges}`);
     console.log(`  - Grand total: ${grandTotal}`);
     
     return {
       totalClassCosts: totalClassCosts - classDiscountTotal,
       totalEventCosts: totalEventCosts - eventDiscountTotal,
+      totalPaymentCharges,
       classDiscountTotal,
       eventDiscountTotal,
       totalDiscounts,
       grandTotal,
       classCount: classes?.length || 0,
       eventCount: events?.length || 0,
+      paymentCount: payments?.filter(p => !p.paid).length || 0,
     };
   };
 
@@ -1463,6 +1514,53 @@ const StudentDetails: React.FC = () => {
                       </div>
                     )}
 
+                    {/* Payment Charges Section */}
+                    {tuitionSummary.paymentCount > 0 && (
+                      <div>
+                        <h4 className="font-medium mb-3">Additional Charges</h4>
+                        <div className="space-y-3">
+                          {payments?.filter(p => !p.paid).map((payment) => (
+                            <div 
+                              key={payment.id}
+                              className="flex justify-between items-start p-3 bg-accent/30 rounded-lg"
+                            >
+                              <div className="flex-1">
+                                <p className="font-medium">{payment.description}</p>
+                                <div className="flex gap-4 text-sm text-muted-foreground mt-1">
+                                  <span>Added: {new Date(payment.created_at).toLocaleDateString()}</span>
+                                  {payment.due_date && (
+                                    <span>Due: {new Date(payment.due_date).toLocaleDateString()}</span>
+                                  )}
+                                  {payment.batch_id && (
+                                    <Badge variant="outline" className="text-xs ml-2">
+                                      Mass Charge
+                                    </Badge>
+                                  )}
+                                </div>
+                                {payment.notes && (
+                                  <p className="text-sm text-muted-foreground mt-1">
+                                    {payment.notes}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex flex-col items-end ml-4">
+                                <span className="font-medium">
+                                  {formatCurrency(payment.amount)}
+                                </span>
+                                <Badge variant="secondary" className="mt-1">
+                                  Unpaid
+                                </Badge>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex justify-between items-center pt-3 mt-3 border-t border-border font-medium">
+                          <span>Additional Charges ({tuitionSummary.paymentCount})</span>
+                          <span>{formatCurrency(tuitionSummary.totalPaymentCharges)}</span>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Grand Total */}
                     <div className="bg-accent/50 p-4 rounded-lg">
                       <div className="flex justify-between items-center text-lg font-semibold">
@@ -1471,6 +1569,7 @@ const StudentDetails: React.FC = () => {
                       </div>
                       <p className="text-sm text-muted-foreground mt-1">
                         {tuitionSummary.classCount} class{tuitionSummary.classCount !== 1 ? 'es' : ''} + {tuitionSummary.eventCount} event{tuitionSummary.eventCount !== 1 ? 's' : ''}
+                        {tuitionSummary.paymentCount > 0 && ` + ${tuitionSummary.paymentCount} charge${tuitionSummary.paymentCount !== 1 ? 's' : ''}`}
                       </p>
                     </div>
                   </div>
