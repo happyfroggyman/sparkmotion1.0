@@ -349,14 +349,14 @@ export const PoliciesTab: React.FC = () => {
 
       {/* View Policy Dialog */}
       <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[80vh]">
+        <DialogContent className="max-w-5xl h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>{selectedPolicy?.title}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="flex-1 flex flex-col space-y-4 overflow-hidden">
             {selectedPolicy && (
               <>
-                <div className="aspect-[4/5] w-full border rounded-lg overflow-hidden">
+                <div className="flex-1 w-full border rounded-lg overflow-hidden">
                   <iframe
                     src={getFileUrl(selectedPolicy.file_path)}
                     width="100%"
@@ -386,7 +386,7 @@ export const PoliciesTab: React.FC = () => {
               </>
             )}
           </div>
-          <DialogFooter>
+          <DialogFooter className="mt-4">
             <Button onClick={() => setViewDialogOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
