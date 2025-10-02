@@ -1383,7 +1383,7 @@ const StudentDetails: React.FC = () => {
               (() => {
                 const tuitionSummary = calculateTuitionSummary();
                 
-                if (tuitionSummary.classCount === 0 && tuitionSummary.eventCount === 0) {
+                if (tuitionSummary.classCount === 0 && tuitionSummary.eventCount === 0 && tuitionSummary.paymentCount === 0) {
                   return (
                     <div className="text-center py-8">
                       <DollarSign className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
