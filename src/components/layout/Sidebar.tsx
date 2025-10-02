@@ -15,7 +15,6 @@ import {
   Home,
   DollarSign,
   ClipboardList,
-  CreditCard,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -28,7 +27,6 @@ const navItems = [
   { name: 'Classes', href: '/classes', icon: ClipboardList },
   { name: 'Students', href: '/students', icon: Users },
   { name: 'Staff', href: '/staff', icon: DollarSign },
-  { name: 'Billing', href: '/billing', icon: CreditCard },
   { name: 'Progress', href: '/progress', icon: Star },
   { name: 'Inventory', href: '/inventory', icon: ShoppingCart },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
