@@ -174,6 +174,66 @@ export type Database = {
           },
         ]
       }
+      charge_batches: {
+        Row: {
+          batch_name: string
+          charge_amount: number
+          charge_description: string
+          charge_type: string
+          created_at: string
+          created_by: string
+          gym_id: string
+          id: string
+          status: string
+          student_count: number
+          student_ids: string[]
+          total_amount: number
+        }
+        Insert: {
+          batch_name: string
+          charge_amount: number
+          charge_description: string
+          charge_type?: string
+          created_at?: string
+          created_by: string
+          gym_id: string
+          id?: string
+          status?: string
+          student_count?: number
+          student_ids: string[]
+          total_amount: number
+        }
+        Update: {
+          batch_name?: string
+          charge_amount?: number
+          charge_description?: string
+          charge_type?: string
+          created_at?: string
+          created_by?: string
+          gym_id?: string
+          id?: string
+          status?: string
+          student_count?: number
+          student_ids?: string[]
+          total_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "charge_batches_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "charge_batches_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_logs: {
         Row: {
           created_at: string
@@ -744,22 +804,33 @@ export type Database = {
         Row: {
           balance: number
           gym_id: string
+          parent_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           balance?: number
           gym_id: string
+          parent_id?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           balance?: number
           gym_id?: string
+          parent_id?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "gym_credits_balance_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       gym_paypal_accounts: {
         Row: {
@@ -1147,6 +1218,7 @@ export type Database = {
       payments: {
         Row: {
           amount: number
+          batch_id: string | null
           class_id: string | null
           created_at: string
           description: string | null
@@ -1154,15 +1226,20 @@ export type Database = {
           event_id: string | null
           gym_id: string
           id: string
+          is_balance_charge: boolean | null
+          notes: string | null
           paid: boolean | null
+          parent_id: string | null
           payment_date: string
           recurring: boolean | null
+          recurring_charge_id: string | null
           stripe_customer_id: string | null
           stripe_payment_intent_id: string | null
           student_id: string | null
         }
         Insert: {
           amount: number
+          batch_id?: string | null
           class_id?: string | null
           created_at?: string
           description?: string | null
@@ -1170,15 +1247,20 @@ export type Database = {
           event_id?: string | null
           gym_id: string
           id?: string
+          is_balance_charge?: boolean | null
+          notes?: string | null
           paid?: boolean | null
+          parent_id?: string | null
           payment_date?: string
           recurring?: boolean | null
+          recurring_charge_id?: string | null
           stripe_customer_id?: string | null
           stripe_payment_intent_id?: string | null
           student_id?: string | null
         }
         Update: {
           amount?: number
+          batch_id?: string | null
           class_id?: string | null
           created_at?: string
           description?: string | null
@@ -1186,14 +1268,39 @@ export type Database = {
           event_id?: string | null
           gym_id?: string
           id?: string
+          is_balance_charge?: boolean | null
+          notes?: string | null
           paid?: boolean | null
+          parent_id?: string | null
           payment_date?: string
           recurring?: boolean | null
+          recurring_charge_id?: string | null
           stripe_customer_id?: string | null
           stripe_payment_intent_id?: string | null
           student_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "payments_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "charge_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_recurring_charge_id_fkey"
+            columns: ["recurring_charge_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_charges"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payments_student_id_fkey"
             columns: ["student_id"]
@@ -1460,6 +1567,69 @@ export type Database = {
           student_id?: string
         }
         Relationships: []
+      }
+      recurring_charges: {
+        Row: {
+          active: boolean
+          amount: number
+          charge_description: string | null
+          charge_name: string
+          created_at: string
+          created_by: string
+          end_date: string | null
+          frequency: string
+          gym_id: string
+          id: string
+          last_processed_at: string | null
+          next_charge_date: string
+          student_ids: string[]
+        }
+        Insert: {
+          active?: boolean
+          amount: number
+          charge_description?: string | null
+          charge_name: string
+          created_at?: string
+          created_by: string
+          end_date?: string | null
+          frequency: string
+          gym_id: string
+          id?: string
+          last_processed_at?: string | null
+          next_charge_date: string
+          student_ids: string[]
+        }
+        Update: {
+          active?: boolean
+          amount?: number
+          charge_description?: string | null
+          charge_name?: string
+          created_at?: string
+          created_by?: string
+          end_date?: string | null
+          frequency?: string
+          gym_id?: string
+          id?: string
+          last_processed_at?: string | null
+          next_charge_date?: string
+          student_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_charges_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_charges_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       registrations: {
         Row: {
@@ -2209,6 +2379,10 @@ export type Database = {
           name: string
         }[]
       }
+      get_student_parent_balance: {
+        Args: { student_uuid: string }
+        Returns: number
+      }
       get_user_credit_balance: {
         Args: { user_uuid: string }
         Returns: number
@@ -2244,6 +2418,17 @@ export type Database = {
       migrate_event_registrations_to_instances: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      process_mass_charge: {
+        Args: {
+          p_amount: number
+          p_created_by: string
+          p_description: string
+          p_due_date?: string
+          p_gym_id: string
+          p_student_ids: string[]
+        }
+        Returns: string
       }
       test_staff_access: {
         Args: { test_gym_id: string; test_role: string }

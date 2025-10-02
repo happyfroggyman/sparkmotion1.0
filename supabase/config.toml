@@ -91,3 +91,6 @@ verify_jwt = true
 
 [functions.get-gym-info]
 verify_jwt = true
+
+[functions.create-mass-charge]
+verify_jwt = true

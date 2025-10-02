@@ -33,6 +33,7 @@ import About from '@/pages/About';
 import Contact from '@/pages/Contact';
 import TermsOfService from '@/pages/TermsOfService';
 import PrivacyPolicy from '@/pages/PrivacyPolicy';
+import Billing from '@/pages/Billing';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { CartProvider } from '@/contexts/CartContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
@@ -84,6 +85,7 @@ function App() {
               <Route path="/classes" element={<ClassScheduling />} />
               <Route path="/classes/:classId/students" element={<ClassStudents />} />
               <Route path="/events/:eventId" element={<EventDetails />} />
+              <Route path="/billing" element={<Billing />} />
               <Route path="/progress" element={<Progress />} />
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/reports" element={<Reports />} />
