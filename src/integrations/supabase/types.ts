@@ -184,6 +184,7 @@ export type Database = {
           created_by: string
           gym_id: string
           id: string
+          recurring_charge_id: string | null
           status: string
           student_count: number
           student_ids: string[]
@@ -198,6 +199,7 @@ export type Database = {
           created_by: string
           gym_id: string
           id?: string
+          recurring_charge_id?: string | null
           status?: string
           student_count?: number
           student_ids: string[]
@@ -212,6 +214,7 @@ export type Database = {
           created_by?: string
           gym_id?: string
           id?: string
+          recurring_charge_id?: string | null
           status?: string
           student_count?: number
           student_ids?: string[]
@@ -230,6 +233,13 @@ export type Database = {
             columns: ["gym_id"]
             isOneToOne: false
             referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "charge_batches_recurring_charge_id_fkey"
+            columns: ["recurring_charge_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_charges"
             referencedColumns: ["id"]
           },
         ]
@@ -1295,13 +1305,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "payments_recurring_charge_id_fkey"
-            columns: ["recurring_charge_id"]
-            isOneToOne: false
-            referencedRelation: "recurring_charges"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "payments_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
@@ -1570,58 +1573,60 @@ export type Database = {
       }
       recurring_charges: {
         Row: {
-          active: boolean
           amount: number
-          charge_description: string | null
           charge_name: string
           created_at: string
           created_by: string
+          custom_interval_days: number | null
+          description: string | null
           end_date: string | null
           frequency: string
           gym_id: string
           id: string
-          last_processed_at: string | null
+          is_active: boolean
+          last_charged_date: string | null
           next_charge_date: string
+          start_date: string
           student_ids: string[]
+          updated_at: string
         }
         Insert: {
-          active?: boolean
           amount: number
-          charge_description?: string | null
           charge_name: string
           created_at?: string
           created_by: string
+          custom_interval_days?: number | null
+          description?: string | null
           end_date?: string | null
           frequency: string
           gym_id: string
           id?: string
-          last_processed_at?: string | null
+          is_active?: boolean
+          last_charged_date?: string | null
           next_charge_date: string
-          student_ids: string[]
+          start_date: string
+          student_ids?: string[]
+          updated_at?: string
         }
         Update: {
-          active?: boolean
           amount?: number
-          charge_description?: string | null
           charge_name?: string
           created_at?: string
           created_by?: string
+          custom_interval_days?: number | null
+          description?: string | null
           end_date?: string | null
           frequency?: string
           gym_id?: string
           id?: string
-          last_processed_at?: string | null
+          is_active?: boolean
+          last_charged_date?: string | null
           next_charge_date?: string
+          start_date?: string
           student_ids?: string[]
+          updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "recurring_charges_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "recurring_charges_gym_id_fkey"
             columns: ["gym_id"]
@@ -2306,6 +2311,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      calculate_next_charge_date: {
+        Args: {
+          p_custom_interval_days: number
+          p_date: string
+          p_frequency: string
+        }
+        Returns: string
+      }
       delete_event_registration: {
         Args: { registration_id: string }
         Returns: undefined
@@ -2419,6 +2432,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      process_all_due_recurring_charges: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          batch_id: string
+          charge_name: string
+          error_message: string
+          recurring_charge_id: string
+          success: boolean
+        }[]
+      }
       process_mass_charge: {
         Args: {
           p_amount: number
@@ -2428,6 +2451,10 @@ export type Database = {
           p_gym_id: string
           p_student_ids: string[]
         }
+        Returns: string
+      }
+      process_recurring_charge: {
+        Args: { p_recurring_charge_id: string }
         Returns: string
       }
       test_staff_access: {
