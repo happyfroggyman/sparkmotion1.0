@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
-import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX, DollarSign, Edit, Percent } from 'lucide-react';
+import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX, DollarSign, Edit, Percent, Trash2 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
@@ -201,6 +201,7 @@ const StudentDetails: React.FC = () => {
   const [showCreateParentDialog, setShowCreateParentDialog] = useState(false);
   const [isCreatingParent, setIsCreatingParent] = useState(false);
   const [showParentDetailsDialog, setShowParentDetailsDialog] = useState(false);
+  const [paymentToDelete, setPaymentToDelete] = useState<Payment | null>(null);
   const { profile } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -755,6 +756,43 @@ const StudentDetails: React.FC = () => {
       });
     },
   });
+
+  // Delete payment mutation
+  const deletePaymentMutation = useMutation({
+    mutationFn: async (paymentId: string) => {
+      const { error } = await supabase
+        .from('payments')
+        .delete()
+        .eq('id', paymentId);
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({
+        title: 'Success',
+        description: 'Additional charge deleted successfully.',
+      });
+      if (studentId) {
+        fetchStudentPayments(studentId);
+      }
+      setPaymentToDelete(null);
+    },
+    onError: (error) => {
+      console.error('Delete error:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to delete additional charge. Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Handle payment deletion
+  const handleDeletePayment = () => {
+    if (paymentToDelete) {
+      deletePaymentMutation.mutate(paymentToDelete.id);
+    }
+  };
 
   // Handle enrollment dialog
   const handleEnroll = () => {
@@ -1543,13 +1581,25 @@ const StudentDetails: React.FC = () => {
                                   </p>
                                 )}
                               </div>
-                              <div className="flex flex-col items-end ml-4">
-                                <span className="font-medium">
-                                  {formatCurrency(payment.amount)}
-                                </span>
-                                <Badge variant="secondary" className="mt-1">
-                                  Unpaid
-                                </Badge>
+                              <div className="flex items-center gap-2 ml-4">
+                                <div className="flex flex-col items-end">
+                                  <span className="font-medium">
+                                    {formatCurrency(payment.amount)}
+                                  </span>
+                                  <Badge variant="secondary" className="mt-1">
+                                    Unpaid
+                                  </Badge>
+                                </div>
+                                {profile?.role === 'admin' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => setPaymentToDelete(payment)}
+                                    className="h-8 w-8 text-destructive hover:text-destructive"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -2006,6 +2056,34 @@ const StudentDetails: React.FC = () => {
                 className="bg-red-600 text-white hover:bg-red-700 focus:ring-red-500"
               >
                 Yes, unlink
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Delete Payment Confirmation Dialog */}
+        <AlertDialog open={!!paymentToDelete} onOpenChange={(open) => !open && setPaymentToDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Additional Charge</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete this charge? This action cannot be undone.
+                {paymentToDelete && (
+                  <div className="mt-4 p-3 bg-accent/30 rounded-lg">
+                    <p className="font-medium">{paymentToDelete.description}</p>
+                    <p className="text-sm mt-1">Amount: {formatCurrency(paymentToDelete.amount)}</p>
+                  </div>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deletePaymentMutation.isPending}>Cancel</AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={handleDeletePayment}
+                disabled={deletePaymentMutation.isPending}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deletePaymentMutation.isPending ? 'Deleting...' : 'Delete'}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
