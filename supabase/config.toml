@@ -94,3 +94,15 @@ verify_jwt = true
 
 [functions.create-mass-charge]
 verify_jwt = true
+
+[functions.create-recurring-charge]
+verify_jwt = true
+
+[functions.update-recurring-charge]
+verify_jwt = true
+
+[functions.delete-recurring-charge]
+verify_jwt = true
+
+[functions.process-recurring-charges]
+verify_jwt = true

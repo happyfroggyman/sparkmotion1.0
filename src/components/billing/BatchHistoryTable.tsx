@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Eye } from "lucide-react";
+import { Eye, Repeat } from "lucide-react";
 import { format } from "date-fns";
 import { useState } from "react";
 import { BatchDetailsDialog } from "./BatchDetailsDialog";
@@ -26,6 +26,8 @@ interface ChargeBatch {
   status: string;
   created_by: string;
   student_ids: string[];
+  charge_type: string;
+  recurring_charge_id: string | null;
   users?: {
     first_name: string;
     last_name: string;
@@ -62,6 +64,8 @@ export const BatchHistoryTable = () => {
           status,
           created_by,
           student_ids,
+          charge_type,
+          recurring_charge_id,
           users:created_by (
             first_name,
             last_name
@@ -112,7 +116,17 @@ export const BatchHistoryTable = () => {
           <TableBody>
             {batches.map((batch) => (
               <TableRow key={batch.id}>
-                <TableCell className="font-medium">{batch.batch_name}</TableCell>
+                <TableCell className="font-medium">
+                  <div className="flex items-center gap-2">
+                    {batch.batch_name}
+                    {batch.charge_type === 'recurring' && (
+                      <Badge variant="outline" className="gap-1">
+                        <Repeat className="h-3 w-3" />
+                        Recurring
+                      </Badge>
+                    )}
+                  </div>
+                </TableCell>
                 <TableCell>{batch.charge_description}</TableCell>
                 <TableCell className="text-right">
                   ${batch.charge_amount.toFixed(2)}

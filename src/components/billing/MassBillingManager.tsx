@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DollarSign, History, Repeat } from "lucide-react";
 import { OneTimeMassCharge } from "./OneTimeMassCharge";
 import { BatchHistoryTable } from "./BatchHistoryTable";
+import { RecurringChargesManager } from "./RecurringChargesManager";
 
 export const MassBillingManager = () => {
   return (
@@ -19,7 +20,7 @@ export const MassBillingManager = () => {
             <DollarSign className="h-4 w-4" />
             One-Time Mass Charge
           </TabsTrigger>
-          <TabsTrigger value="recurring" className="gap-2" disabled>
+          <TabsTrigger value="recurring" className="gap-2">
             <Repeat className="h-4 w-4" />
             Recurring Charges
           </TabsTrigger>
@@ -34,9 +35,7 @@ export const MassBillingManager = () => {
         </TabsContent>
 
         <TabsContent value="recurring" className="space-y-4">
-          <div className="text-center py-12 text-muted-foreground">
-            Recurring charges coming soon
-          </div>
+          <RecurringChargesManager />
         </TabsContent>
 
         <TabsContent value="history" className="space-y-4">
