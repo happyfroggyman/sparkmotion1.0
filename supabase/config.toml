@@ -106,3 +106,6 @@ verify_jwt = true
 
 [functions.process-recurring-charges]
 verify_jwt = true
+
+[functions.refresh-stripe-account]
+verify_jwt = true

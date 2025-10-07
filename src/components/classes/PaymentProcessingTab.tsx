@@ -254,6 +254,47 @@ export function PaymentProcessingTab() {
     updateProcessorMutation.mutate(processor);
   };
 
+  const handleRefreshStripeStatus = async () => {
+    if (!profile?.gym_id) return;
+    
+    setIsLoading(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionToken = sessionData.session?.access_token;
+
+      if (!sessionToken) {
+        throw new Error('Not authenticated - please log in again');
+      }
+
+      const { data, error } = await supabase.functions.invoke('refresh-stripe-account', {
+        body: { gymId: profile.gym_id },
+        headers: {
+          Authorization: `Bearer ${sessionToken}`
+        }
+      });
+
+      if (error) throw error;
+
+      // Refetch the stripe data to update UI
+      await refetchStripe();
+
+      toast({
+        title: "Status Updated",
+        description: "Your Stripe account status has been refreshed.",
+        variant: "default"
+      });
+    } catch (error: any) {
+      console.error('Error refreshing Stripe status:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to refresh Stripe status",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
     // Check for stripe_success parameter in URL
     const urlParams = new URLSearchParams(window.location.search);
@@ -266,7 +307,9 @@ export function PaymentProcessingTab() {
       // Remove the parameter from URL
       const newUrl = window.location.pathname + '?tab=payment';
       window.history.replaceState({}, document.title, newUrl);
-      refetchStripe(); // Refresh connection status
+      
+      // Refresh Stripe account status after successful onboarding
+      handleRefreshStripeStatus();
     }
     
     // Check for paypal_success parameter in URL
@@ -817,14 +860,26 @@ export function PaymentProcessingTab() {
                         </AlertDescription>
                       </Alert>
                       
-                      <Button 
-                        onClick={handleCompleteOnboarding}
-                        disabled={isLoading}
-                        className="flex items-center gap-2"
-                      >
-                        <CreditCard className="h-4 w-4" />
-                        {isLoading ? "Loading..." : "Complete Onboarding"}
-                      </Button>
+                      <div className="flex gap-3">
+                        <Button 
+                          onClick={handleCompleteOnboarding}
+                          disabled={isLoading}
+                          className="flex items-center gap-2"
+                        >
+                          <CreditCard className="h-4 w-4" />
+                          {isLoading ? "Loading..." : "Complete Onboarding"}
+                        </Button>
+                        
+                        <Button 
+                          onClick={handleRefreshStripeStatus}
+                          disabled={isLoading}
+                          variant="outline"
+                          className="flex items-center gap-2"
+                        >
+                          <Settings className="h-4 w-4" />
+                          {isLoading ? "Refreshing..." : "Refresh Status"}
+                        </Button>
+                      </div>
                     </div>
                   ) : (
                     <div className="space-y-6 py-4">
