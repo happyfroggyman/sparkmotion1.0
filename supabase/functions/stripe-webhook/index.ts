@@ -143,6 +143,61 @@ serve(async (req) => {
       logStep("Subscription updated successfully", { userId, subscriptionId });
     }
 
+    // Handle Connect account updates (onboarding completion)
+    if (event.type === 'account.updated') {
+      const account = event.data.object as Stripe.Account;
+      
+      logStep("Processing account.updated", { 
+        accountId: account.id,
+        chargesEnabled: account.charges_enabled,
+        payoutsEnabled: account.payouts_enabled,
+        detailsSubmitted: account.details_submitted
+      });
+
+      // Find the gym associated with this Stripe account
+      const { data: gymStripeAccount, error: lookupError } = await supabaseAdmin
+        .from('gym_stripe_accounts')
+        .select('gym_id')
+        .eq('stripe_account_id', account.id)
+        .single();
+
+      if (lookupError || !gymStripeAccount) {
+        logStep("Stripe account not found in database", { accountId: account.id });
+        return new Response('Stripe account not found', { 
+          status: 404,
+          headers: corsHeaders 
+        });
+      }
+
+      // Update the account status
+      const updateData = {
+        account_status: account.charges_enabled ? 'active' : 'pending',
+        onboarding_completed: account.details_submitted || false,
+        payouts_enabled: account.payouts_enabled || false,
+        updated_at: new Date().toISOString()
+      };
+
+      logStep("Updating gym_stripe_accounts", updateData);
+
+      const { error: updateError } = await supabaseAdmin
+        .from('gym_stripe_accounts')
+        .update(updateData)
+        .eq('stripe_account_id', account.id);
+
+      if (updateError) {
+        logStep("Error updating gym stripe account", { error: updateError.message });
+        return new Response('Error updating account', { 
+          status: 500,
+          headers: corsHeaders 
+        });
+      }
+
+      logStep("Gym Stripe account updated successfully", { 
+        accountId: account.id,
+        gymId: gymStripeAccount.gym_id 
+      });
+    }
+
     return new Response('Webhook received', { 
       status: 200,
       headers: corsHeaders 
