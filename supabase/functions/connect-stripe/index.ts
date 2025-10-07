@@ -135,10 +135,9 @@ serve(async (req) => {
     if (!accountId) {
       // Create a new Stripe Connect account
       try {
-        console.log("Creating new Stripe account for gym:", gymId);
+        console.log("Creating new Stripe Express account for gym (no email pre-filled):", gymId);
         const account = await stripe.accounts.create({
           type: "express",
-          email: user.email,
           metadata: {
             gym_id: gymId,
           },

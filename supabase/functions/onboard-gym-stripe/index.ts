@@ -198,13 +198,12 @@ serve(async (req) => {
     }
 
     // Create new Stripe Connect account
-    logStep("Creating new Stripe account", { email: userEmail, gymName: gymData.name, type });
+    logStep("Creating new Stripe account", { email: type === "express" ? "not provided" : userEmail, gymName: gymData.name, type });
     let account;
     try {
-      const accountData = {
+      const accountData: any = {
         type: type === "express" ? "express" : "custom",
         country: "US",
-        email: userEmail,
         capabilities: {
           card_payments: { requested: true },
           transfers: { requested: true },
@@ -215,8 +214,9 @@ serve(async (req) => {
         },
       };
 
-      // Add business details for company accounts
+      // Only include email for non-Express accounts
       if (type !== "express") {
+        accountData.email = userEmail;
         accountData.business_type = "company";
         accountData.company = {
           name: gymData.name,
