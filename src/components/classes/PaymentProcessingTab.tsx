@@ -317,7 +317,7 @@ export function PaymentProcessingTab() {
 
         const requestBody = { 
           gymId: profile.gym_id,
-          type: "custom"
+          type: "express"
         };
         console.log('PaymentProcessingTab - Request body:', requestBody);
 

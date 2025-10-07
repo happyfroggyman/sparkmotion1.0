@@ -137,12 +137,8 @@ serve(async (req) => {
       try {
         console.log("Creating new Stripe account for gym:", gymId);
         const account = await stripe.accounts.create({
-          type: "standard",
+          type: "express",
           email: user.email,
-          business_type: "company",
-          company: {
-            name: gymData.name,
-          },
           metadata: {
             gym_id: gymId,
           },
