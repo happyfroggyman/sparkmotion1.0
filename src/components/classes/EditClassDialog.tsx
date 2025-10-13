@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Class } from '@/types/Class';
 
 interface EditClassDialogProps {
@@ -245,225 +246,227 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Edit Class</DialogTitle>
         </DialogHeader>
         
-        <div className="space-y-4">
-          {/* Class Name */}
-          <div>
-            <Label htmlFor="name">Class Name *</Label>
-            <Input
-              id="name"
-              value={formData.name}
-              onChange={(e) => handleInputChange('name', e.target.value)}
-              placeholder="Enter class name"
-            />
-          </div>
-
-          {/* Class Type */}
-          <div>
-            <Label htmlFor="class_type">Class Type</Label>
-            <Select
-              value={formData.class_type_id}
-              onValueChange={(value) => handleInputChange('class_type_id', value)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select class type" />
-              </SelectTrigger>
-              <SelectContent>
-                {classTypesLoading ? (
-                  <div className="p-2 text-center text-sm text-muted-foreground">
-                    Loading class types...
-                  </div>
-                ) : classTypes && classTypes.length > 0 ? (
-                  classTypes.map((type) => (
-                    <SelectItem key={type.id} value={type.id}>
-                      {type.name}
-                    </SelectItem>
-                  ))
-                ) : (
-                  <div className="p-2 text-center text-sm text-muted-foreground">
-                    No class types found
-                  </div>
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Start Time */}
-          <div>
-            <Label htmlFor="start_time">Start Time *</Label>
-            <Input
-              id="start_time"
-              type="time"
-              value={formData.start_time}
-              onChange={(e) => handleInputChange('start_time', e.target.value)}
-            />
-          </div>
-
-          {/* End Time */}
-          <div>
-            <Label htmlFor="end_time">End Time *</Label>
-            <Input
-              id="end_time"
-              type="time"
-              value={formData.end_time}
-              onChange={(e) => handleInputChange('end_time', e.target.value)}
-            />
-          </div>
-
-          {/* Day of Week */}
-          <div>
-            <Label htmlFor="day_of_week">Day of Week</Label>
-            <Select
-              value={formData.day_of_week}
-              onValueChange={(value) => handleInputChange('day_of_week', value)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select day of week" />
-              </SelectTrigger>
-              <SelectContent>
-                {DAYS_OF_WEEK.map((day) => (
-                  <SelectItem key={day} value={day}>
-                    {day}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Instructor */}
-          <div>
-            <Label htmlFor="instructor">Instructor</Label>
-            <Select
-              value={formData.instructor_id}
-              onValueChange={(value) => handleInputChange('instructor_id', value)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select instructor" />
-              </SelectTrigger>
-              <SelectContent>
-                {staffLoading ? (
-                  <div className="p-2 text-center text-sm text-muted-foreground">
-                    Loading staff...
-                  </div>
-                ) : staff && staff.length > 0 ? (
-                  staff.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {member.first_name} {member.last_name}
-                    </SelectItem>
-                  ))
-                ) : (
-                  <div className="p-2 text-center text-sm text-muted-foreground">
-                    No staff members found
-                  </div>
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Price */}
-          <div>
-            <Label htmlFor="price">Price ($)</Label>
-            <Input
-              id="price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={formData.price}
-              onChange={(e) => handleInputChange('price', parseFloat(e.target.value) || 0)}
-              placeholder="0.00"
-            />
-          </div>
-
-          {/* Age Range */}
-          <div className="grid grid-cols-2 gap-4">
+        <ScrollArea className="flex-1 pr-4">
+          <div className="space-y-4">
+            {/* Class Name */}
             <div>
-              <Label htmlFor="min_age">Min Age</Label>
+              <Label htmlFor="name">Class Name *</Label>
               <Input
-                id="min_age"
-                type="number"
-                min="1"
-                max="99"
-                value={formData.min_age}
-                onChange={(e) => handleInputChange('min_age', e.target.value)}
-                placeholder="Any"
+                id="name"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                placeholder="Enter class name"
               />
             </div>
+
+            {/* Class Type */}
             <div>
-              <Label htmlFor="max_age">Max Age</Label>
+              <Label htmlFor="class_type">Class Type</Label>
+              <Select
+                value={formData.class_type_id}
+                onValueChange={(value) => handleInputChange('class_type_id', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select class type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {classTypesLoading ? (
+                    <div className="p-2 text-center text-sm text-muted-foreground">
+                      Loading class types...
+                    </div>
+                  ) : classTypes && classTypes.length > 0 ? (
+                    classTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>
+                        {type.name}
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <div className="p-2 text-center text-sm text-muted-foreground">
+                      No class types found
+                    </div>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Start Time */}
+            <div>
+              <Label htmlFor="start_time">Start Time *</Label>
               <Input
-                id="max_age"
+                id="start_time"
+                type="time"
+                value={formData.start_time}
+                onChange={(e) => handleInputChange('start_time', e.target.value)}
+              />
+            </div>
+
+            {/* End Time */}
+            <div>
+              <Label htmlFor="end_time">End Time *</Label>
+              <Input
+                id="end_time"
+                type="time"
+                value={formData.end_time}
+                onChange={(e) => handleInputChange('end_time', e.target.value)}
+              />
+            </div>
+
+            {/* Day of Week */}
+            <div>
+              <Label htmlFor="day_of_week">Day of Week</Label>
+              <Select
+                value={formData.day_of_week}
+                onValueChange={(value) => handleInputChange('day_of_week', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select day of week" />
+                </SelectTrigger>
+                <SelectContent>
+                  {DAYS_OF_WEEK.map((day) => (
+                    <SelectItem key={day} value={day}>
+                      {day}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Instructor */}
+            <div>
+              <Label htmlFor="instructor">Instructor</Label>
+              <Select
+                value={formData.instructor_id}
+                onValueChange={(value) => handleInputChange('instructor_id', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select instructor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {staffLoading ? (
+                    <div className="p-2 text-center text-sm text-muted-foreground">
+                      Loading staff...
+                    </div>
+                  ) : staff && staff.length > 0 ? (
+                    staff.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.first_name} {member.last_name}
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <div className="p-2 text-center text-sm text-muted-foreground">
+                      No staff members found
+                    </div>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Price */}
+            <div>
+              <Label htmlFor="price">Price ($)</Label>
+              <Input
+                id="price"
                 type="number"
-                min="1"
-                max="99"
-                value={formData.max_age}
-                onChange={(e) => handleInputChange('max_age', e.target.value)}
-                placeholder="Any"
+                min="0"
+                step="0.01"
+                value={formData.price}
+                onChange={(e) => handleInputChange('price', parseFloat(e.target.value) || 0)}
+                placeholder="0.00"
               />
             </div>
-          </div>
 
-          {/* Max Students */}
-          <div>
-            <Label htmlFor="max_students">Maximum Students</Label>
-            <Input
-              id="max_students"
-              type="number"
-              min="1"
-              max="100"
-              value={formData.max_students}
-              onChange={(e) => handleInputChange('max_students', parseInt(e.target.value) || 10)}
-            />
-          </div>
-
-          {/* Registration Fee Section */}
-          <div className="space-y-4 border-t pt-4">
-            <h4 className="font-medium text-sm">Registration Fee (Optional)</h4>
-            
-            <div className="flex items-center space-x-2">
-              <input
-                type="checkbox"
-                id="registration_fee_required"
-                checked={formData.registration_fee_required}
-                onChange={(e) => handleInputChange('registration_fee_required', e.target.checked)}
-                className="rounded border-gray-300"
-              />
-              <Label htmlFor="registration_fee_required">Require registration fee for this class</Label>
-            </div>
-
-            {formData.registration_fee_required && (
-              <div className="space-y-3 pl-6">
-                <div>
-                  <Label htmlFor="registration_fee">Registration Fee Amount ($)</Label>
-                  <Input
-                    id="registration_fee"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={formData.registration_fee}
-                    onChange={(e) => handleInputChange('registration_fee', parseFloat(e.target.value) || 0)}
-                    placeholder="0.00"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="registration_fee_description">Description (Optional)</Label>
-                  <Input
-                    id="registration_fee_description"
-                    value={formData.registration_fee_description}
-                    onChange={(e) => handleInputChange('registration_fee_description', e.target.value)}
-                    placeholder="e.g., One-time registration fee for new students"
-                  />
-                </div>
+            {/* Age Range */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="min_age">Min Age</Label>
+                <Input
+                  id="min_age"
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={formData.min_age}
+                  onChange={(e) => handleInputChange('min_age', e.target.value)}
+                  placeholder="Any"
+                />
               </div>
-            )}
-          </div>
-        </div>
+              <div>
+                <Label htmlFor="max_age">Max Age</Label>
+                <Input
+                  id="max_age"
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={formData.max_age}
+                  onChange={(e) => handleInputChange('max_age', e.target.value)}
+                  placeholder="Any"
+                />
+              </div>
+            </div>
 
-        <DialogFooter>
+            {/* Max Students */}
+            <div>
+              <Label htmlFor="max_students">Maximum Students</Label>
+              <Input
+                id="max_students"
+                type="number"
+                min="1"
+                max="100"
+                value={formData.max_students}
+                onChange={(e) => handleInputChange('max_students', parseInt(e.target.value) || 10)}
+              />
+            </div>
+
+            {/* Registration Fee Section */}
+            <div className="space-y-4 border-t pt-4">
+              <h4 className="font-medium text-sm">Registration Fee (Optional)</h4>
+              
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="registration_fee_required"
+                  checked={formData.registration_fee_required}
+                  onChange={(e) => handleInputChange('registration_fee_required', e.target.checked)}
+                  className="rounded border-gray-300"
+                />
+                <Label htmlFor="registration_fee_required">Require registration fee for this class</Label>
+              </div>
+
+              {formData.registration_fee_required && (
+                <div className="space-y-3 pl-6">
+                  <div>
+                    <Label htmlFor="registration_fee">Registration Fee Amount ($)</Label>
+                    <Input
+                      id="registration_fee"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={formData.registration_fee}
+                      onChange={(e) => handleInputChange('registration_fee', parseFloat(e.target.value) || 0)}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="registration_fee_description">Description (Optional)</Label>
+                    <Input
+                      id="registration_fee_description"
+                      value={formData.registration_fee_description}
+                      onChange={(e) => handleInputChange('registration_fee_description', e.target.value)}
+                      placeholder="e.g., One-time registration fee for new students"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </ScrollArea>
+
+        <DialogFooter className="mt-4">
           <Button variant="outline" onClick={handleCancel} disabled={loading}>
             Cancel
           </Button>
