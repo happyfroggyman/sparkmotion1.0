@@ -251,8 +251,8 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
           <DialogTitle>Edit Class</DialogTitle>
         </DialogHeader>
         
-        <ScrollArea className="flex-1 pr-4">
-          <div className="space-y-4">
+        <ScrollArea className="h-[60vh] pr-4">
+          <div className="space-y-4 pb-4">
             {/* Class Name */}
             <div>
               <Label htmlFor="name">Class Name *</Label>
