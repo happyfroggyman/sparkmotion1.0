@@ -2235,6 +2235,56 @@ export type Database = {
           },
         ]
       }
+      report_builder_settings: {
+        Row: {
+          created_at: string
+          currency_format: string
+          date_format: string
+          default_date_range: string
+          default_report_type: string
+          default_result_limit: number
+          gym_id: string
+          id: string
+          number_decimals: number
+          time_format: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          currency_format?: string
+          date_format?: string
+          default_date_range?: string
+          default_report_type?: string
+          default_result_limit?: number
+          gym_id: string
+          id?: string
+          number_decimals?: number
+          time_format?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency_format?: string
+          date_format?: string
+          default_date_range?: string
+          default_report_type?: string
+          default_result_limit?: number
+          gym_id?: string
+          id?: string
+          number_decimals?: number
+          time_format?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_builder_settings_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: true
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       report_schedules: {
         Row: {
           created_at: string

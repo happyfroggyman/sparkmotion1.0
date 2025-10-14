@@ -10,6 +10,7 @@ import { CustomReportsGallery } from "@/components/reports/builder/CustomReports
 import { ReportTemplatesGallery } from "@/components/reports/builder/ReportTemplatesGallery";
 import { ScheduledReportsManager } from "@/components/reports/builder/ScheduledReportsManager";
 import { ReportBuilderWizard } from "@/components/reports/builder/ReportBuilderWizard";
+import { ReportBuilderSettings } from "@/components/reports/builder/ReportBuilderSettings";
 
 export default function ReportBuilder() {
   const navigate = useNavigate();
@@ -103,19 +104,7 @@ export default function ReportBuilder() {
           </TabsContent>
 
           <TabsContent value="settings" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Report Settings</CardTitle>
-                <CardDescription>
-                  Configure report builder preferences and defaults
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground text-center py-8">
-                  Settings coming soon...
-                </p>
-              </CardContent>
-            </Card>
+            <ReportBuilderSettings />
           </TabsContent>
         </Tabs>
       </div>
