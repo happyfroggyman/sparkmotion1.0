@@ -38,7 +38,7 @@ export function StudentsTab() {
         .select('*')
         .eq('parent_id', profile.id);
       if (error) throw error;
-      setStudents(data || []);
+      setStudents((data || []) as Student[]);
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } finally {

@@ -332,24 +332,18 @@ export default function ParentPortal() {
             </Alert>
           )}
 
-          <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); setSearchParams({ tab }); }} className="w-full">
+          <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
             <TabsList className={isMobile ? "flex flex-wrap h-auto" : "grid grid-cols-5"}>
               <TabsTrigger value="family">Family</TabsTrigger>
               <TabsTrigger value="classes">Enroll in Classes</TabsTrigger>
               <TabsTrigger value="students">Children</TabsTrigger>
-              <TabsTrigger value="payments" className={isMobile ? 'w-full justify-start' : ''}>Payments</TabsTrigger>
-              <TabsTrigger value="progress" className={isMobile ? 'w-full justify-start' : ''}>Progress</TabsTrigger>
-              <TabsTrigger value="profile" className={isMobile ? 'w-full justify-start' : ''}>Profile</TabsTrigger>
-              <TabsTrigger value="settings" className={isMobile ? 'w-full justify-start' : ''}>Settings</TabsTrigger>
+              <TabsTrigger value="payments">Payments</TabsTrigger>
+              <TabsTrigger value="progress">Progress</TabsTrigger>
             </TabsList>
             
             <Card className="mt-6">
-              <TabsContent value="dashboard" className="p-4 md:p-6">
-                <ParentDashboard onNavigateToTab={handleTabNavigation} />
-              </TabsContent>
-              
-              <TabsContent value="enrollment" className="p-4 md:p-6">
-                <EnrollmentManager />
+              <TabsContent value="family" className="p-4 md:p-6">
+                <FamilyHub onNavigateToTab={handleTabNavigation} />
               </TabsContent>
               
               <TabsContent value="classes" className="p-4 md:p-6">
@@ -367,14 +361,6 @@ export default function ParentPortal() {
               <TabsContent value="progress" className="p-4 md:p-6">
                 <SkillProgress />
                 <RatingForm />
-              </TabsContent>
-              
-              <TabsContent value="profile" className="p-4 md:p-6">
-                <ProfileManager />
-              </TabsContent>
-              
-              <TabsContent value="settings" className="p-4 md:p-6">
-                <SettingsManager />
               </TabsContent>
             </Card>
           </Tabs>

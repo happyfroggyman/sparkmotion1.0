@@ -224,48 +224,4 @@ export function EnrollmentManager() {
       <EnrollmentDetailsDialog open={dialogOpen} onOpenChange={setDialogOpen} enrollment={selectedEnrollment} />
     </>
   );
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Class</TableHead>
-                  <TableHead>Student</TableHead>
-                  <TableHead>Schedule</TableHead>
-                  <TableHead>Start Date</TableHead>
-                  <TableHead>End Date</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {enrollments.map((enrollment) => (
-                  <TableRow 
-                    key={enrollment.id}
-                    className="cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => handleRowClick(enrollment)}
-                  >
-                    <TableCell className="font-medium">{enrollment.className}</TableCell>
-                    <TableCell>{enrollment.student}</TableCell>
-                    <TableCell>{enrollment.schedule}</TableCell>
-                    <TableCell>{enrollment.startDate}</TableCell>
-                    <TableCell>{enrollment.endDate}</TableCell>
-                    <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        enrollment.status === 'active' ? 'bg-success/10 text-success-foreground' : 'bg-muted text-muted-foreground'
-                      }`}>
-                        {enrollment.status.charAt(0).toUpperCase() + enrollment.status.slice(1)}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      <EnrollmentDetailsDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        enrollment={selectedEnrollment}
-      />
-    </div>
-  );
 }
