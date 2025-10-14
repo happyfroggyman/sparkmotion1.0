@@ -23,8 +23,7 @@ const countClassesForWeek = async (
       .from('classes')
       .select('*', { count: 'estimated', head: true })
       .eq('gym_id', gymId)
-      .eq('is_recurring', true)
-      .in('day_of_week', dayNames),
+      .eq('is_recurring', true),
     8000
   ) as any;
   
@@ -52,7 +51,7 @@ const countClassesForWeek = async (
 export const getClassesThisWeekWithTrend = async (gymId: string) => {
   try {
     // Check cache first
-    const cached = getCache(`classes_this_week_${gymId}`);
+    const cached = getCache(`classes_this_week_v2_${gymId}`);
     if (cached) {
       console.debug('[ClassUtils] Using cached data');
       return cached;
@@ -97,13 +96,13 @@ export const getClassesThisWeekWithTrend = async (gymId: string) => {
     };
 
     // Cache the result
-    setCache(`classes_this_week_${gymId}`, result);
+    setCache(`classes_this_week_v2_${gymId}`, result);
     return result;
   } catch (error) {
     console.error('[ClassUtils] Error:', error);
     
     // Try to return cached data as fallback
-    const cached = getCache(`classes_this_week_${gymId}`);
+    const cached = getCache(`classes_this_week_v2_${gymId}`);
     if (cached) {
       console.debug('[ClassUtils] Using cached data as fallback');
       return cached;

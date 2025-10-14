@@ -255,7 +255,7 @@ const ClassesThisWeekWidget = () => {
   const gymId = profile?.gym_id;
 
   const { data: classData, isLoading, error } = useQuery({
-    queryKey: ['classesThisWeekWithTrend', gymId],
+    queryKey: ['classesThisWeekWithTrendV2', gymId],
     queryFn: async () => {
       if (!gymId) throw new Error('No gym ID available');
       
