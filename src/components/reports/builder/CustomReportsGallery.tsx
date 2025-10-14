@@ -88,6 +88,54 @@ export function CustomReportsGallery({ onEditReport }: CustomReportsGalleryProps
     }
   });
 
+  const duplicateMutation = useMutation({
+    mutationFn: async (report: CustomReportConfig) => {
+      const { data: userData } = await supabase.auth.getUser();
+      const { data: userGym } = await supabase
+        .from("users")
+        .select("gym_id")
+        .eq("id", userData.user?.id)
+        .single();
+
+      const duplicateData = {
+        name: `${report.name} (Copy)`,
+        description: report.description,
+        report_type: report.report_type,
+        data_sources: report.data_sources,
+        columns: report.columns,
+        filters: report.filters,
+        grouping: report.grouping,
+        sorting: report.sorting,
+        chart_config: report.chart_config,
+        schedule: report.schedule,
+        is_template: false,
+        is_favorite: false,
+        gym_id: userGym?.gym_id,
+        created_by: userData.user?.id,
+      };
+
+      const { error } = await supabase
+        .from("custom_reports")
+        .insert(duplicateData as any);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['custom-reports'] });
+      toast({
+        title: "Report duplicated",
+        description: "The report has been successfully duplicated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to duplicate report. Please try again.",
+        variant: "destructive",
+      });
+    }
+  });
+
   const filteredReports = reports?.filter(report => 
     report.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     report.description?.toLowerCase().includes(searchQuery.toLowerCase())
@@ -172,10 +220,7 @@ export function CustomReportsGallery({ onEditReport }: CustomReportsGalleryProps
                       <Star className="h-4 w-4 mr-2" />
                       {report.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => {
-                      // TODO: Implement duplicate
-                      toast({ title: "Coming soon", description: "Duplicate feature coming soon" });
-                    }}>
+                    <DropdownMenuItem onClick={() => duplicateMutation.mutate(report)}>
                       <Copy className="h-4 w-4 mr-2" />
                       Duplicate
                     </DropdownMenuItem>
