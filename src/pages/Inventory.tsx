@@ -5,8 +5,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InventoryTracker } from "@/components/inventory/InventoryTracker";
 import { POSSystem } from "@/components/inventory/POSSystem";
 import { InventoryTransactionLog } from "@/components/inventory/InventoryTransactionLog";
+import { InventoryCountManager } from "@/components/inventory/InventoryCountManager";
+import { CountHistory } from "@/components/inventory/CountHistory";
+import { VarianceResolution } from "@/components/inventory/VarianceResolution";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Package, ShoppingCart, History } from "lucide-react";
+import { Package, ShoppingCart, History, ClipboardCheck, FileCheck, AlertCircle } from "lucide-react";
 
 const Inventory = () => {
   const [activeTab, setActiveTab] = useState("inventory");
@@ -39,18 +42,30 @@ const Inventory = () => {
               onValueChange={setActiveTab}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-3 mb-6">
+              <TabsList className="grid w-full grid-cols-6 mb-6">
                 <TabsTrigger value="inventory" className="flex items-center gap-2">
                   <Package className="h-4 w-4" />
-                  <span>Inventory Tracking</span>
+                  <span>Inventory</span>
                 </TabsTrigger>
                 <TabsTrigger value="pos" className="flex items-center gap-2">
                   <ShoppingCart className="h-4 w-4" />
-                  <span>Point of Sale</span>
+                  <span>POS</span>
+                </TabsTrigger>
+                <TabsTrigger value="count" className="flex items-center gap-2">
+                  <ClipboardCheck className="h-4 w-4" />
+                  <span>Count</span>
+                </TabsTrigger>
+                <TabsTrigger value="variances" className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4" />
+                  <span>Variances</span>
+                </TabsTrigger>
+                <TabsTrigger value="history" className="flex items-center gap-2">
+                  <FileCheck className="h-4 w-4" />
+                  <span>History</span>
                 </TabsTrigger>
                 <TabsTrigger value="transactions" className="flex items-center gap-2">
                   <History className="h-4 w-4" />
-                  <span>Transaction History</span>
+                  <span>Transactions</span>
                 </TabsTrigger>
               </TabsList>
               
@@ -60,6 +75,18 @@ const Inventory = () => {
               
               <TabsContent value="pos" className="w-full">
                 <POSSystem />
+              </TabsContent>
+              
+              <TabsContent value="count" className="w-full">
+                <InventoryCountManager />
+              </TabsContent>
+              
+              <TabsContent value="variances" className="w-full">
+                <VarianceResolution />
+              </TabsContent>
+              
+              <TabsContent value="history" className="w-full">
+                <CountHistory />
               </TabsContent>
               
               <TabsContent value="transactions" className="w-full">
