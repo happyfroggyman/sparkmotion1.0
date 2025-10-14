@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { CustomReportConfig } from "@/types/CustomReport";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
+import { ReportViewer } from "./ReportViewer";
 
 interface CustomReportsGalleryProps {
   onEditReport: (report: CustomReportConfig) => void;
@@ -31,6 +32,7 @@ interface CustomReportsGalleryProps {
 
 export function CustomReportsGallery({ onEditReport }: CustomReportsGalleryProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewingReport, setViewingReport] = useState<CustomReportConfig | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -90,6 +92,10 @@ export function CustomReportsGallery({ onEditReport }: CustomReportsGalleryProps
     report.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     report.description?.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  if (viewingReport) {
+    return <ReportViewer report={viewingReport} onBack={() => setViewingReport(null)} />;
+  }
 
   if (isLoading) {
     return (
@@ -201,10 +207,7 @@ export function CustomReportsGallery({ onEditReport }: CustomReportsGalleryProps
                   variant="default" 
                   size="sm" 
                   className="flex-1"
-                  onClick={() => {
-                    // TODO: Implement run report
-                    toast({ title: "Coming soon", description: "Run report feature coming soon" });
-                  }}
+                  onClick={() => setViewingReport(report)}
                 >
                   <Play className="h-3 w-3 mr-1" />
                   Run Report
