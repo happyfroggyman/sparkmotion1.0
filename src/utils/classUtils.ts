@@ -2,6 +2,53 @@ import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { withTimeout, getCache, setCache } from './queryHelpers';
 
+// Helper to get day names for a week range
+const getDayNamesInWeek = (weekStart: Date): string[] => {
+  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  return dayNames;
+};
+
+// Helper to count classes for a week
+const countClassesForWeek = async (
+  gymId: string,
+  weekStart: Date,
+  weekEnd: Date
+): Promise<number> => {
+  // Get all day names (since a full week includes all 7 days)
+  const dayNames = getDayNamesInWeek(weekStart);
+  
+  // Query recurring classes that match any day of the week
+  const recurringResult = await withTimeout(
+    supabase
+      .from('classes')
+      .select('*', { count: 'estimated', head: true })
+      .eq('gym_id', gymId)
+      .eq('is_recurring', true)
+      .in('day_of_week', dayNames),
+    8000
+  ) as any;
+  
+  if (recurringResult.error) throw recurringResult.error;
+  const recurringCount = recurringResult.count || 0;
+  
+  // Query non-recurring classes within the date range
+  const nonRecurringResult = await withTimeout(
+    supabase
+      .from('classes')
+      .select('*', { count: 'estimated', head: true })
+      .eq('gym_id', gymId)
+      .eq('is_recurring', false)
+      .gte('date', weekStart.toISOString().split('T')[0])
+      .lte('date', weekEnd.toISOString().split('T')[0]),
+    8000
+  ) as any;
+  
+  if (nonRecurringResult.error) throw nonRecurringResult.error;
+  const nonRecurringCount = nonRecurringResult.count || 0;
+  
+  return recurringCount + nonRecurringCount;
+};
+
 export const getClassesThisWeekWithTrend = async (gymId: string) => {
   try {
     // Check cache first
@@ -31,40 +78,18 @@ export const getClassesThisWeekWithTrend = async (gymId: string) => {
     const previousWeekEnd = new Date(currentWeekEnd);
     previousWeekEnd.setDate(currentWeekEnd.getDate() - 7);
 
-    // Get current week class count with timeout
-    const currentResult = await withTimeout(
-      supabase
-        .from('classes')
-        .select('*', { count: 'estimated', head: true })
-        .eq('gym_id', gymId)
-        .gte('date', currentWeekStart.toISOString().split('T')[0])
-        .lte('date', currentWeekEnd.toISOString().split('T')[0]),
-      8000
-    ) as any;
-    
-    if (currentResult.error) throw currentResult.error;
-    const currentCount = currentResult.count;
-
-    // Get previous week class count with timeout
-    const previousResult = await withTimeout(
-      supabase
-        .from('classes')
-        .select('*', { count: 'estimated', head: true })
-        .eq('gym_id', gymId)
-        .gte('date', previousWeekStart.toISOString().split('T')[0])
-        .lte('date', previousWeekEnd.toISOString().split('T')[0]),
-      8000
-    ) as any;
-    
-    if (previousResult.error) throw previousResult.error;
-    const previousCount = previousResult.count;
+    // Get counts for current and previous weeks
+    const [currentCount, previousCount] = await Promise.all([
+      countClassesForWeek(gymId, currentWeekStart, currentWeekEnd),
+      countClassesForWeek(gymId, previousWeekStart, previousWeekEnd)
+    ]);
 
     // Calculate trend (difference between current and previous week)
-    const trendValue = (currentCount || 0) - (previousCount || 0);
+    const trendValue = currentCount - previousCount;
     const isPositive = trendValue >= 0;
 
     const result = {
-      value: currentCount || 0,
+      value: currentCount,
       trend: { 
         value: `${isPositive ? '+' : ''}${trendValue}`, 
         isPositive 
