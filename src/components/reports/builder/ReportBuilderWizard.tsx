@@ -4,6 +4,14 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight, Save, X } from "lucide-react";
 import { CustomReportConfig } from "@/types/CustomReport";
 import { Progress } from "@/components/ui/progress";
+import { ReportDetailsStep } from "./steps/ReportDetailsStep";
+import { DataSourcesStep } from "./steps/DataSourcesStep";
+import { ColumnsStep } from "./steps/ColumnsStep";
+import { FiltersStep } from "./steps/FiltersStep";
+import { VisualizationStep } from "./steps/VisualizationStep";
+import { PreviewStep } from "./steps/PreviewStep";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface ReportBuilderWizardProps {
   initialConfig: CustomReportConfig | null;
@@ -46,10 +54,97 @@ export function ReportBuilderWizard({ initialConfig, onClose }: ReportBuilderWiz
     }
   };
 
-  const handleSave = () => {
-    // TODO: Implement save functionality
-    console.log("Saving report:", config);
-    onClose();
+  const { toast } = useToast();
+
+  const updateConfig = (updates: Partial<CustomReportConfig>) => {
+    setConfig({ ...config, ...updates });
+  };
+
+  const handleSave = async () => {
+    if (!config.name) {
+      toast({
+        title: "Error",
+        description: "Please enter a report name",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!config.data_sources || config.data_sources.length === 0) {
+      toast({
+        title: "Error",
+        description: "Please select at least one data source",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!config.columns || config.columns.length === 0) {
+      toast({
+        title: "Error",
+        description: "Please add at least one column",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData.user?.id;
+
+      const { data: userGym } = await supabase
+        .from("users")
+        .select("gym_id")
+        .eq("id", userId)
+        .single();
+
+      const reportData = {
+        name: config.name!,
+        description: config.description,
+        report_type: config.report_type!,
+        data_sources: config.data_sources as any,
+        columns: config.columns as any,
+        filters: config.filters as any,
+        grouping: config.grouping as any,
+        sorting: config.sorting as any,
+        chart_config: config.chart_config as any,
+        schedule: config.schedule as any,
+        is_template: config.is_template || false,
+        is_favorite: config.is_favorite || false,
+        gym_id: userGym?.gym_id!,
+        created_by: userId!,
+      };
+
+      if (initialConfig?.id) {
+        await supabase
+          .from("custom_reports")
+          .update(reportData)
+          .eq("id", initialConfig.id);
+        
+        toast({
+          title: "Success",
+          description: "Report updated successfully",
+        });
+      } else {
+        await supabase
+          .from("custom_reports")
+          .insert(reportData);
+        
+        toast({
+          title: "Success",
+          description: "Report created successfully",
+        });
+      }
+
+      onClose();
+    } catch (error) {
+      console.error("Error saving report:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save report",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -101,10 +196,12 @@ export function ReportBuilderWizard({ initialConfig, onClose }: ReportBuilderWiz
               <CardDescription>{steps[step - 1].description}</CardDescription>
             </CardHeader>
             <CardContent className="min-h-[400px]">
-              {/* TODO: Implement step-specific components */}
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                <p>Step {step} content coming soon...</p>
-              </div>
+              {step === 1 && <ReportDetailsStep config={config} onUpdate={updateConfig} />}
+              {step === 2 && <DataSourcesStep config={config} onUpdate={updateConfig} />}
+              {step === 3 && <ColumnsStep config={config} onUpdate={updateConfig} />}
+              {step === 4 && <FiltersStep config={config} onUpdate={updateConfig} />}
+              {step === 5 && <VisualizationStep config={config} onUpdate={updateConfig} />}
+              {step === 6 && <PreviewStep config={config} />}
             </CardContent>
           </Card>
 
