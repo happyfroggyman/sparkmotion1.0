@@ -2,13 +2,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, AreaChart, Area, ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Legend, Cell, ResponsiveContainer } from "recharts";
 import { ChartConfig } from "@/types/CustomReport";
+import { useReportBuilderSettings } from "@/hooks/useReportBuilderSettings";
 
 interface ReportChartProps {
   data: any[];
   config: ChartConfig;
 }
 
-const COLORS = [
+const DEFAULT_COLORS = [
   "hsl(var(--chart-1))",
   "hsl(var(--chart-2))",
   "hsl(var(--chart-3))",
@@ -17,6 +18,11 @@ const COLORS = [
 ];
 
 export function ReportChart({ data, config }: ReportChartProps) {
+  const { settings } = useReportBuilderSettings();
+  
+  // Use colors from config, then settings, then defaults
+  const COLORS = config.colors || settings?.chart_color_scheme || DEFAULT_COLORS;
+
   if (!data || data.length === 0) {
     return (
       <Card>

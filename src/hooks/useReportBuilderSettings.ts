@@ -13,6 +13,12 @@ export interface ReportBuilderSettings {
   time_format: string;
   currency_format: string;
   number_decimals: number;
+  default_email_recipients: string[];
+  email_format: string;
+  include_report_link: boolean;
+  default_chart_type: string;
+  chart_color_scheme: string[];
+  data_source_preferences: Record<string, any>;
 }
 
 const defaultSettings: Omit<ReportBuilderSettings, 'id' | 'gym_id'> = {
@@ -23,6 +29,12 @@ const defaultSettings: Omit<ReportBuilderSettings, 'id' | 'gym_id'> = {
   time_format: '12h',
   currency_format: 'USD',
   number_decimals: 2,
+  default_email_recipients: [],
+  email_format: 'html',
+  include_report_link: true,
+  default_chart_type: 'bar',
+  chart_color_scheme: ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4'],
+  data_source_preferences: {},
 };
 
 export const useReportBuilderSettings = () => {
@@ -58,7 +70,11 @@ export const useReportBuilderSettings = () => {
           throw error;
         }
       } else {
-        setSettings(data);
+        setSettings({
+          ...data,
+          chart_color_scheme: Array.isArray(data.chart_color_scheme) ? data.chart_color_scheme as string[] : [],
+          data_source_preferences: typeof data.data_source_preferences === 'object' ? data.data_source_preferences as Record<string, any> : {},
+        } as ReportBuilderSettings);
       }
     } catch (error) {
       console.error('Error fetching report builder settings:', error);
@@ -88,7 +104,11 @@ export const useReportBuilderSettings = () => {
         .single();
 
       if (error) throw error;
-      setSettings(data);
+      setSettings({
+        ...data,
+        chart_color_scheme: Array.isArray(data.chart_color_scheme) ? data.chart_color_scheme as string[] : [],
+        data_source_preferences: typeof data.data_source_preferences === 'object' ? data.data_source_preferences as Record<string, any> : {},
+      } as ReportBuilderSettings);
     } catch (error) {
       console.error('Error creating default settings:', error);
     }
@@ -108,7 +128,11 @@ export const useReportBuilderSettings = () => {
 
       if (error) throw error;
 
-      setSettings(data);
+      setSettings({
+        ...data,
+        chart_color_scheme: Array.isArray(data.chart_color_scheme) ? data.chart_color_scheme as string[] : [],
+        data_source_preferences: typeof data.data_source_preferences === 'object' ? data.data_source_preferences as Record<string, any> : {},
+      } as ReportBuilderSettings);
       toast({
         title: "Success",
         description: "Settings saved successfully",
@@ -139,7 +163,11 @@ export const useReportBuilderSettings = () => {
 
       if (error) throw error;
 
-      setSettings(data);
+      setSettings({
+        ...data,
+        chart_color_scheme: Array.isArray(data.chart_color_scheme) ? data.chart_color_scheme as string[] : [],
+        data_source_preferences: typeof data.data_source_preferences === 'object' ? data.data_source_preferences as Record<string, any> : {},
+      } as ReportBuilderSettings);
       toast({
         title: "Success",
         description: "Settings reset to defaults",

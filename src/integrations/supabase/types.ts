@@ -2237,40 +2237,58 @@ export type Database = {
       }
       report_builder_settings: {
         Row: {
+          chart_color_scheme: Json | null
           created_at: string
           currency_format: string
+          data_source_preferences: Json | null
           date_format: string
+          default_chart_type: string | null
           default_date_range: string
+          default_email_recipients: string[] | null
           default_report_type: string
           default_result_limit: number
+          email_format: string | null
           gym_id: string
           id: string
+          include_report_link: boolean | null
           number_decimals: number
           time_format: string
           updated_at: string
         }
         Insert: {
+          chart_color_scheme?: Json | null
           created_at?: string
           currency_format?: string
+          data_source_preferences?: Json | null
           date_format?: string
+          default_chart_type?: string | null
           default_date_range?: string
+          default_email_recipients?: string[] | null
           default_report_type?: string
           default_result_limit?: number
+          email_format?: string | null
           gym_id: string
           id?: string
+          include_report_link?: boolean | null
           number_decimals?: number
           time_format?: string
           updated_at?: string
         }
         Update: {
+          chart_color_scheme?: Json | null
           created_at?: string
           currency_format?: string
+          data_source_preferences?: Json | null
           date_format?: string
+          default_chart_type?: string | null
           default_date_range?: string
+          default_email_recipients?: string[] | null
           default_report_type?: string
           default_result_limit?: number
+          email_format?: string | null
           gym_id?: string
           id?: string
+          include_report_link?: boolean | null
           number_decimals?: number
           time_format?: string
           updated_at?: string

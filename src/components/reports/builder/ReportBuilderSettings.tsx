@@ -6,8 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, RotateCcw } from "lucide-react";
+import { Loader2, RotateCcw, Plus, X } from "lucide-react";
 import { useReportBuilderSettings } from "@/hooks/useReportBuilderSettings";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +33,16 @@ export const ReportBuilderSettings = () => {
     time_format: '12h',
     currency_format: 'USD',
     number_decimals: 2,
+    default_email_recipients: [] as string[],
+    email_format: 'html',
+    include_report_link: true,
+    default_chart_type: 'bar',
+    chart_color_scheme: ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4'],
+    data_source_preferences: {} as Record<string, any>,
   });
+
+  const [newEmail, setNewEmail] = useState('');
+  const [newColor, setNewColor] = useState('#3b82f6');
 
   useEffect(() => {
     if (settings) {
@@ -43,9 +54,49 @@ export const ReportBuilderSettings = () => {
         time_format: settings.time_format,
         currency_format: settings.currency_format,
         number_decimals: settings.number_decimals,
+        default_email_recipients: settings.default_email_recipients || [],
+        email_format: settings.email_format || 'html',
+        include_report_link: settings.include_report_link ?? true,
+        default_chart_type: settings.default_chart_type || 'bar',
+        chart_color_scheme: settings.chart_color_scheme || ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4'],
+        data_source_preferences: settings.data_source_preferences || {},
       });
     }
   }, [settings]);
+
+  const addEmail = () => {
+    if (newEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      setFormData({
+        ...formData,
+        default_email_recipients: [...formData.default_email_recipients, newEmail],
+      });
+      setNewEmail('');
+    }
+  };
+
+  const removeEmail = (email: string) => {
+    setFormData({
+      ...formData,
+      default_email_recipients: formData.default_email_recipients.filter(e => e !== email),
+    });
+  };
+
+  const addColor = () => {
+    if (newColor && /^#[0-9A-F]{6}$/i.test(newColor)) {
+      setFormData({
+        ...formData,
+        chart_color_scheme: [...formData.chart_color_scheme, newColor],
+      });
+      setNewColor('#3b82f6');
+    }
+  };
+
+  const removeColor = (index: number) => {
+    setFormData({
+      ...formData,
+      chart_color_scheme: formData.chart_color_scheme.filter((_, i) => i !== index),
+    });
+  };
 
   const handleSave = async () => {
     await updateSettings(formData);
@@ -218,6 +269,151 @@ export const ReportBuilderSettings = () => {
             <p className="text-sm text-muted-foreground">
               Number of decimal places to show (0-10)
             </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Email Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Email Settings</CardTitle>
+          <CardDescription>
+            Configure email delivery preferences for scheduled reports
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-2">
+            <Label>Default Email Recipients</Label>
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <Input
+                  type="email"
+                  placeholder="Enter email address"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && addEmail()}
+                />
+                <Button type="button" onClick={addEmail} size="icon">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {formData.default_email_recipients.map((email) => (
+                  <Badge key={email} variant="secondary" className="gap-1">
+                    {email}
+                    <X
+                      className="h-3 w-3 cursor-pointer"
+                      onClick={() => removeEmail(email)}
+                    />
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email_format">Email Format</Label>
+            <Select
+              value={formData.email_format}
+              onValueChange={(value) => setFormData({ ...formData, email_format: value })}
+            >
+              <SelectTrigger id="email_format">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="html">HTML (Rich Format)</SelectItem>
+                <SelectItem value="plain">Plain Text</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="include_report_link">Include Report Link</Label>
+              <p className="text-sm text-muted-foreground">
+                Add a link to view the full report online
+              </p>
+            </div>
+            <Switch
+              id="include_report_link"
+              checked={formData.include_report_link}
+              onCheckedChange={(checked) => setFormData({ ...formData, include_report_link: checked })}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Visualization Defaults */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Visualization Defaults</CardTitle>
+          <CardDescription>
+            Set default chart types and color schemes
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="default_chart_type">Default Chart Type</Label>
+            <Select
+              value={formData.default_chart_type}
+              onValueChange={(value) => setFormData({ ...formData, default_chart_type: value })}
+            >
+              <SelectTrigger id="default_chart_type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="bar">Bar Chart</SelectItem>
+                <SelectItem value="line">Line Chart</SelectItem>
+                <SelectItem value="pie">Pie Chart</SelectItem>
+                <SelectItem value="area">Area Chart</SelectItem>
+                <SelectItem value="scatter">Scatter Plot</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Chart Color Scheme</Label>
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <Input
+                  type="color"
+                  value={newColor}
+                  onChange={(e) => setNewColor(e.target.value)}
+                  className="w-20 h-10"
+                />
+                <Input
+                  type="text"
+                  value={newColor}
+                  onChange={(e) => setNewColor(e.target.value)}
+                  placeholder="#3b82f6"
+                  className="flex-1"
+                />
+                <Button type="button" onClick={addColor} size="icon">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {formData.chart_color_scheme.map((color, index) => (
+                  <div
+                    key={index}
+                    className="relative group"
+                  >
+                    <div
+                      className="w-10 h-10 rounded border-2 border-border cursor-pointer"
+                      style={{ backgroundColor: color }}
+                      title={color}
+                    />
+                    <X
+                      className="absolute -top-1 -right-1 h-4 w-4 bg-destructive text-destructive-foreground rounded-full cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => removeColor(index)}
+                    />
+                  </div>
+                ))}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                These colors will be used in charts. Click a color to remove it.
+              </p>
+            </div>
           </div>
         </CardContent>
       </Card>

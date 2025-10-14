@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { CustomReportConfig, ChartType } from "@/types/CustomReport";
 import { BarChart, LineChart, PieChart, AreaChart, ScatterChart } from "lucide-react";
+import { useReportBuilderSettings } from "@/hooks/useReportBuilderSettings";
 
 interface VisualizationStepProps {
   config: Partial<CustomReportConfig>;
@@ -19,6 +20,7 @@ const chartTypes: { value: ChartType; label: string; icon: any }[] = [
 ];
 
 export function VisualizationStep({ config, onUpdate }: VisualizationStepProps) {
+  const { settings } = useReportBuilderSettings();
   const chartConfig = config.chart_config || null;
   const columns = config.columns || [];
 
@@ -26,9 +28,10 @@ export function VisualizationStep({ config, onUpdate }: VisualizationStepProps) 
     if (enabled) {
       onUpdate({
         chart_config: {
-          type: "bar",
+          type: (settings?.default_chart_type as ChartType) || "bar",
           xAxis: "",
           yAxis: "",
+          colors: settings?.chart_color_scheme,
         },
       });
     } else {
