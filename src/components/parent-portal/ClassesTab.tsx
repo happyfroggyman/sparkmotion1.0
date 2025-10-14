@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate, formatTime } from "@/utils/enrollment";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Search } from "lucide-react";
 import { ClassList } from "./ClassList";
 import { EventList } from "./EventList";
 import { EnrollmentDialog } from "./EnrollmentDialog";
@@ -60,6 +62,7 @@ export function ClassesTab() {
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [activeTab, setActiveTab] = useState("classes");
+  const [searchQuery, setSearchQuery] = useState("");
   const { profile } = useAuth();
   const { toast } = useToast();
 
@@ -240,6 +243,20 @@ export function ClassesTab() {
     });
   };
 
+  // Filter classes based on search query
+  const filteredClasses = classes.filter(classItem => 
+    classItem.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    classItem.instructor.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    classItem.dayOfWeek.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // Filter events based on search query
+  const filteredEvents = events.filter(event => 
+    event.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    event.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    event.location.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div className="space-y-6">
       <Card>
@@ -247,6 +264,16 @@ export function ClassesTab() {
           <CardTitle>Browse Classes & Events</CardTitle>
         </CardHeader>
         <CardContent>
+          <div className="relative mb-6">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, instructor, day, or location..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+
           <Tabs defaultValue="classes" value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid grid-cols-2 mb-6">
               <TabsTrigger value="classes">Classes</TabsTrigger>
@@ -255,7 +282,7 @@ export function ClassesTab() {
             
             <TabsContent value="classes">
               <ClassList 
-                classes={classes}
+                classes={filteredClasses}
                 loading={loadingClasses}
                 onEnroll={handleEnroll}
               />
@@ -263,7 +290,7 @@ export function ClassesTab() {
             
             <TabsContent value="events">
               <EventList 
-                events={events}
+                events={filteredEvents}
                 loading={loadingEvents}
                 onAddToCart={handleAddEventToCart}
                 getEventSchedule={getEventSchedule}
