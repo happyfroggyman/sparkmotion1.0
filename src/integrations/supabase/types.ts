@@ -476,6 +476,77 @@ export type Database = {
           },
         ]
       }
+      custom_reports: {
+        Row: {
+          chart_config: Json | null
+          columns: Json
+          created_at: string
+          created_by: string
+          data_sources: Json
+          description: string | null
+          filters: Json
+          grouping: Json | null
+          gym_id: string
+          id: string
+          is_favorite: boolean
+          is_template: boolean
+          last_run_at: string | null
+          name: string
+          report_type: string
+          schedule: Json | null
+          sorting: Json | null
+          updated_at: string
+        }
+        Insert: {
+          chart_config?: Json | null
+          columns?: Json
+          created_at?: string
+          created_by: string
+          data_sources?: Json
+          description?: string | null
+          filters?: Json
+          grouping?: Json | null
+          gym_id: string
+          id?: string
+          is_favorite?: boolean
+          is_template?: boolean
+          last_run_at?: string | null
+          name: string
+          report_type?: string
+          schedule?: Json | null
+          sorting?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          chart_config?: Json | null
+          columns?: Json
+          created_at?: string
+          created_by?: string
+          data_sources?: Json
+          description?: string | null
+          filters?: Json
+          grouping?: Json | null
+          gym_id?: string
+          id?: string
+          is_favorite?: boolean
+          is_template?: boolean
+          last_run_at?: string | null
+          name?: string
+          report_type?: string
+          schedule?: Json | null
+          sorting?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_reports_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_payment_methods: {
         Row: {
           card_brand: string | null
@@ -1765,6 +1836,114 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      report_schedules: {
+        Row: {
+          created_at: string
+          custom_report_id: string
+          day_of_month: number | null
+          day_of_week: number | null
+          email_recipients: string[]
+          frequency: string
+          gym_id: string
+          id: string
+          is_active: boolean
+          last_run_at: string | null
+          next_run_at: string | null
+          time_of_day: string
+        }
+        Insert: {
+          created_at?: string
+          custom_report_id: string
+          day_of_month?: number | null
+          day_of_week?: number | null
+          email_recipients?: string[]
+          frequency: string
+          gym_id: string
+          id?: string
+          is_active?: boolean
+          last_run_at?: string | null
+          next_run_at?: string | null
+          time_of_day?: string
+        }
+        Update: {
+          created_at?: string
+          custom_report_id?: string
+          day_of_month?: number | null
+          day_of_week?: number | null
+          email_recipients?: string[]
+          frequency?: string
+          gym_id?: string
+          id?: string
+          is_active?: boolean
+          last_run_at?: string | null
+          next_run_at?: string | null
+          time_of_day?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_schedules_custom_report_id_fkey"
+            columns: ["custom_report_id"]
+            isOneToOne: false
+            referencedRelation: "custom_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_schedules_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saved_report_results: {
+        Row: {
+          created_at: string
+          custom_report_id: string
+          generated_at: string
+          generated_by: string
+          gym_id: string
+          id: string
+          parameters: Json | null
+          result_data: Json
+        }
+        Insert: {
+          created_at?: string
+          custom_report_id: string
+          generated_at?: string
+          generated_by: string
+          gym_id: string
+          id?: string
+          parameters?: Json | null
+          result_data: Json
+        }
+        Update: {
+          created_at?: string
+          custom_report_id?: string
+          generated_at?: string
+          generated_by?: string
+          gym_id?: string
+          id?: string
+          parameters?: Json | null
+          result_data?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_report_results_custom_report_id_fkey"
+            columns: ["custom_report_id"]
+            isOneToOne: false
+            referencedRelation: "custom_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_report_results_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
             referencedColumns: ["id"]
           },
         ]

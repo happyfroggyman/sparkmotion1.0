@@ -9,6 +9,7 @@ import ClassScheduling from '@/pages/ClassScheduling';
 import Progress from '@/pages/Progress';
 import Inventory from '@/pages/Inventory';
 import Reports from '@/pages/Reports';
+import ReportBuilder from '@/pages/ReportBuilder';
 import StaffManagement from '@/pages/StaffManagement';
 import Settings from '@/pages/Settings';
 import Support from '@/pages/Support';
@@ -87,6 +88,7 @@ function App() {
               <Route path="/progress" element={<Progress />} />
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/reports" element={<Reports />} />
+              <Route path="/report-builder" element={<ReportBuilder />} />
               <Route path="/staff" element={<StaffManagement />} />
               <Route path="/settings/*" element={<Settings />} />
               <Route path="/support" element={<Support />} />
