@@ -6,7 +6,8 @@ import { RevenueReport } from "@/components/reports/RevenueReport";
 import { PerformanceReport } from "@/components/reports/PerformanceReport";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, DollarSign, TrendingUp } from "lucide-react";
+import { Users, DollarSign, TrendingUp, Landmark } from "lucide-react";
+import { BankDepositReport } from "@/components/reports/BankDepositReport";
 
 export function ReportsDashboard() {
   const [activeTab, setActiveTab] = useState("enrollment");
@@ -26,7 +27,7 @@ export function ReportsDashboard() {
           onValueChange={setActiveTab}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-3 mb-6">
+          <TabsList className="grid w-full grid-cols-4 mb-6">
             <TabsTrigger value="enrollment" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
               <span>Enrollment</span>
@@ -38,6 +39,10 @@ export function ReportsDashboard() {
             <TabsTrigger value="performance" className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
               <span>Performance</span>
+            </TabsTrigger>
+            <TabsTrigger value="deposits" className="flex items-center gap-2">
+              <Landmark className="h-4 w-4" />
+              <span>Bank Deposits</span>
             </TabsTrigger>
           </TabsList>
           
@@ -51,6 +56,10 @@ export function ReportsDashboard() {
           
           <TabsContent value="performance" className="w-full">
             <PerformanceReport />
+          </TabsContent>
+          
+          <TabsContent value="deposits" className="w-full">
+            <BankDepositReport />
           </TabsContent>
         </Tabs>
       </CardContent>

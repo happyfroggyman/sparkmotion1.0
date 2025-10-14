@@ -103,6 +103,63 @@ export type Database = {
           },
         ]
       }
+      bank_deposits: {
+        Row: {
+          cash_amount: number
+          check_amount: number
+          created_at: string | null
+          created_by: string | null
+          deposit_date: string
+          gym_id: string
+          id: string
+          notes: string | null
+          payment_ids: string[] | null
+          sale_ids: string[] | null
+          total_amount: number
+        }
+        Insert: {
+          cash_amount?: number
+          check_amount?: number
+          created_at?: string | null
+          created_by?: string | null
+          deposit_date: string
+          gym_id: string
+          id?: string
+          notes?: string | null
+          payment_ids?: string[] | null
+          sale_ids?: string[] | null
+          total_amount?: number
+        }
+        Update: {
+          cash_amount?: number
+          check_amount?: number
+          created_at?: string | null
+          created_by?: string | null
+          deposit_date?: string
+          gym_id?: string
+          id?: string
+          notes?: string | null
+          payment_ids?: string[] | null
+          sale_ids?: string[] | null
+          total_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_deposits_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_deposits_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       calendar_settings: {
         Row: {
           color: string
@@ -1082,22 +1139,34 @@ export type Database = {
       inventory_sales: {
         Row: {
           created_at: string
+          deposit_batch_id: string | null
+          deposit_date: string | null
+          deposited: boolean | null
           gym_id: string
           id: string
+          payment_method: string | null
           sale_amount: number
           sale_date: string
         }
         Insert: {
           created_at?: string
+          deposit_batch_id?: string | null
+          deposit_date?: string | null
+          deposited?: boolean | null
           gym_id: string
           id?: string
+          payment_method?: string | null
           sale_amount: number
           sale_date?: string
         }
         Update: {
           created_at?: string
+          deposit_batch_id?: string | null
+          deposit_date?: string | null
+          deposited?: boolean | null
           gym_id?: string
           id?: string
+          payment_method?: string | null
           sale_amount?: number
           sale_date?: string
         }
@@ -1231,6 +1300,9 @@ export type Database = {
           batch_id: string | null
           class_id: string | null
           created_at: string
+          deposit_batch_id: string | null
+          deposit_date: string | null
+          deposited: boolean | null
           description: string | null
           due_date: string | null
           event_id: string | null
@@ -1241,6 +1313,8 @@ export type Database = {
           paid: boolean | null
           parent_id: string | null
           payment_date: string
+          payment_method: string | null
+          payment_notes: string | null
           recurring: boolean | null
           recurring_charge_id: string | null
           stripe_customer_id: string | null
@@ -1252,6 +1326,9 @@ export type Database = {
           batch_id?: string | null
           class_id?: string | null
           created_at?: string
+          deposit_batch_id?: string | null
+          deposit_date?: string | null
+          deposited?: boolean | null
           description?: string | null
           due_date?: string | null
           event_id?: string | null
@@ -1262,6 +1339,8 @@ export type Database = {
           paid?: boolean | null
           parent_id?: string | null
           payment_date?: string
+          payment_method?: string | null
+          payment_notes?: string | null
           recurring?: boolean | null
           recurring_charge_id?: string | null
           stripe_customer_id?: string | null
@@ -1273,6 +1352,9 @@ export type Database = {
           batch_id?: string | null
           class_id?: string | null
           created_at?: string
+          deposit_batch_id?: string | null
+          deposit_date?: string | null
+          deposited?: boolean | null
           description?: string | null
           due_date?: string | null
           event_id?: string | null
@@ -1283,6 +1365,8 @@ export type Database = {
           paid?: boolean | null
           parent_id?: string | null
           payment_date?: string
+          payment_method?: string | null
+          payment_notes?: string | null
           recurring?: boolean | null
           recurring_charge_id?: string | null
           stripe_customer_id?: string | null
