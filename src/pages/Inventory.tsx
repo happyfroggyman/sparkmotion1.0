@@ -12,8 +12,9 @@ import { SupplierManager } from "@/components/inventory/SupplierManager";
 import { ReorderAlerts } from "@/components/inventory/ReorderAlerts";
 import { InventoryValuation } from "@/components/inventory/InventoryValuation";
 import { InventoryAdjustment } from "@/components/inventory/InventoryAdjustment";
+import { PurchaseOrderManager } from "@/components/inventory/PurchaseOrderManager";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Package, ShoppingCart, History, ClipboardCheck, FileCheck, AlertCircle, Building2, Bell, DollarSign, Settings } from "lucide-react";
+import { Package, ShoppingCart, History, ClipboardCheck, FileCheck, AlertCircle, Building2, Bell, DollarSign, Settings, FileText } from "lucide-react";
 
 const Inventory = () => {
   const [activeTab, setActiveTab] = useState("inventory");
@@ -46,7 +47,7 @@ const Inventory = () => {
               onValueChange={setActiveTab}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-5 lg:grid-cols-10 mb-6">
+              <TabsList className="grid w-full grid-cols-5 lg:grid-cols-11 mb-6">
                 <TabsTrigger value="inventory" className="flex items-center gap-2">
                   <Package className="h-4 w-4" />
                   <span className="hidden sm:inline">Inventory</span>
@@ -86,6 +87,10 @@ const Inventory = () => {
                 <TabsTrigger value="adjust" className="flex items-center gap-2">
                   <Settings className="h-4 w-4" />
                   <span className="hidden sm:inline">Adjust</span>
+                </TabsTrigger>
+                <TabsTrigger value="purchase-orders" className="flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  <span className="hidden sm:inline">PO</span>
                 </TabsTrigger>
               </TabsList>
               
@@ -127,6 +132,10 @@ const Inventory = () => {
               
               <TabsContent value="adjust" className="w-full">
                 <InventoryAdjustment />
+              </TabsContent>
+              
+              <TabsContent value="purchase-orders" className="w-full">
+                <PurchaseOrderManager />
               </TabsContent>
             </Tabs>
           </CardContent>
