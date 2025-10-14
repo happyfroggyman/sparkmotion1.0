@@ -1,15 +1,17 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Plus, FileText, LayoutTemplate, Calendar, Settings } from "lucide-react";
+import { Plus, FileText, LayoutTemplate, Calendar, Settings, ArrowLeft } from "lucide-react";
 import { CustomReportConfig } from "@/types/CustomReport";
 import { CustomReportsGallery } from "@/components/reports/builder/CustomReportsGallery";
 import { ReportTemplatesGallery } from "@/components/reports/builder/ReportTemplatesGallery";
 import { ReportBuilderWizard } from "@/components/reports/builder/ReportBuilderWizard";
 
 export default function ReportBuilder() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>("gallery");
   const [showWizard, setShowWizard] = useState(false);
   const [editingReport, setEditingReport] = useState<CustomReportConfig | null>(null);
@@ -46,11 +48,20 @@ export default function ReportBuilder() {
     <DashboardLayout>
       <div className="container py-6 space-y-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold">Report Builder</h1>
-            <p className="text-muted-foreground mt-2">
-              Create custom reports, use templates, and schedule automated reports
-            </p>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate('/reports')}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-3xl font-bold">Report Builder</h1>
+              <p className="text-muted-foreground mt-2">
+                Create custom reports, use templates, and schedule automated reports
+              </p>
+            </div>
           </div>
           <Button onClick={handleCreateNew} size="lg">
             <Plus className="h-4 w-4 mr-2" />
