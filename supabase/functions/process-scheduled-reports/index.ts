@@ -103,6 +103,7 @@ serve(async (req) => {
                 reportName: report.name,
                 reportData: executeResponse.data,
                 recipients: schedule.email_recipients,
+                gymName: report.gym_name || "Your Gym",
               },
             }
           );

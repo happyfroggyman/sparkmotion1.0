@@ -3,8 +3,9 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { CustomReportConfig, ScheduleFrequency } from "@/types/CustomReport";
-import { Plus, X } from "lucide-react";
+import { Plus, X, Mail } from "lucide-react";
 import { useState } from "react";
 
 interface ScheduleStepProps {
@@ -74,12 +75,15 @@ export function ScheduleStep({ config, onUpdate }: ScheduleStepProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="space-y-0.5">
-          <Label>Enable Scheduled Delivery</Label>
-          <p className="text-sm text-muted-foreground">
-            Automatically run and email this report on a schedule
-          </p>
+      <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+        <div className="flex items-center gap-3">
+          <Mail className="h-5 w-5 text-primary" />
+          <div className="space-y-0.5">
+            <Label>Schedule Automated Reports</Label>
+            <p className="text-sm text-muted-foreground">
+              Automatically run and email this report on a schedule
+            </p>
+          </div>
         </div>
         <Switch checked={!!schedule} onCheckedChange={enableSchedule} />
       </div>
@@ -163,7 +167,11 @@ export function ScheduleStep({ config, onUpdate }: ScheduleStepProps) {
           </div>
 
           <div className="space-y-2">
-            <Label>Email Recipients</Label>
+            <div className="flex items-center justify-between">
+              <Label>Email Recipients</Label>
+              <Badge variant="secondary">{schedule.email_recipients?.length || 0} recipient(s)</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">Add email addresses to receive this report</p>
             <div className="flex gap-2">
               <Input
                 type="email"
@@ -173,20 +181,24 @@ export function ScheduleStep({ config, onUpdate }: ScheduleStepProps) {
                 onKeyPress={(e) => e.key === "Enter" && addEmailRecipient()}
               />
               <Button onClick={addEmailRecipient} size="sm">
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4 mr-1" />
+                Add
               </Button>
             </div>
             {schedule.email_recipients && schedule.email_recipients.length > 0 && (
-              <div className="space-y-2 mt-2">
+              <div className="space-y-2 mt-3">
                 {schedule.email_recipients.map((email) => (
                   <div
                     key={email}
-                    className="flex items-center justify-between p-2 border rounded"
+                    className="flex items-center justify-between p-3 bg-muted rounded-lg"
                   >
-                    <span className="text-sm">{email}</span>
+                    <div className="flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm">{email}</span>
+                    </div>
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="sm"
                       onClick={() => removeEmailRecipient(email)}
                     >
                       <X className="h-4 w-4" />

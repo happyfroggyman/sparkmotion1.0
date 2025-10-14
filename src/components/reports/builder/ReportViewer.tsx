@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Play, Loader2 } from "lucide-react";
+import { ArrowLeft, Play, Loader2, Mail } from "lucide-react";
 import { CustomReportConfig } from "@/types/CustomReport";
 import { ReportResults } from "./ReportResults";
 import { ReportChart } from "./ReportChart";
+import { EmailPreviewDialog } from "./EmailPreviewDialog";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -24,6 +25,7 @@ interface ReportData {
 }
 
 export function ReportViewer({ report, onBack }: ReportViewerProps) {
+  const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const { toast } = useToast();
@@ -79,19 +81,30 @@ export function ReportViewer({ report, onBack }: ReportViewerProps) {
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Reports
         </Button>
-        <Button onClick={executeReport} disabled={loading}>
-          {loading ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              Running...
-            </>
-          ) : (
-            <>
-              <Play className="h-4 w-4 mr-2" />
-              Run Report
-            </>
+        <div className="flex gap-2">
+          <Button onClick={executeReport} disabled={loading}>
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Running...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4 mr-2" />
+                Run Report
+              </>
+            )}
+          </Button>
+          {reportData && (
+            <Button
+              onClick={() => setEmailPreviewOpen(true)}
+              variant="outline"
+            >
+              <Mail className="h-4 w-4 mr-2" />
+              Email Preview
+            </Button>
           )}
-        </Button>
+        </div>
       </div>
 
       {loading && !reportData && (
@@ -112,6 +125,16 @@ export function ReportViewer({ report, onBack }: ReportViewerProps) {
             reportInfo={reportData.report_info}
           />
         </div>
+      )}
+
+      {reportData && (
+        <EmailPreviewDialog
+          open={emailPreviewOpen}
+          onOpenChange={setEmailPreviewOpen}
+          reportName={report.name}
+          reportData={reportData}
+          scheduleRecipients={report.schedule?.email_recipients}
+        />
       )}
     </div>
   );
