@@ -8,7 +8,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
@@ -213,16 +212,6 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
                   }
                 }}
               >
-                <Checkbox
-                  checked={selectedStudents.includes(student.id)}
-                  disabled={student.isEnrolled || !student.isEligible}
-                  onCheckedChange={() => {
-                    if (!student.isEnrolled && student.isEligible) {
-                      toggleStudent(student.id);
-                    }
-                  }}
-                />
-
                 <Avatar className="h-12 w-12">
                   <AvatarImage src={student.avatar_url} />
                   <AvatarFallback>
