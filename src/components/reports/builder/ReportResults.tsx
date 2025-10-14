@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Download, Calendar } from "lucide-react";
 import { FormatType } from "@/types/CustomReport";
+import { useReportBuilderSettings } from "@/hooks/useReportBuilderSettings";
+import { format as formatDate } from "date-fns";
 
 interface ReportResultsProps {
   data: any[];
@@ -22,24 +24,69 @@ interface ReportResultsProps {
 }
 
 export function ReportResults({ data, columns, reportInfo, onExport }: ReportResultsProps) {
+  const { settings } = useReportBuilderSettings();
+
   const formatValue = (value: any, format?: FormatType) => {
     if (value === null || value === undefined) return "-";
 
     switch (format) {
-      case "currency":
+      case "currency": {
+        const currency = settings?.currency_format || "USD";
+        const decimals = settings?.number_decimals ?? 2;
         return new Intl.NumberFormat("en-US", {
           style: "currency",
-          currency: "USD",
+          currency: currency,
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
         }).format(value);
-      case "percentage":
-        return `${(value * 100).toFixed(2)}%`;
-      case "number":
-        return new Intl.NumberFormat("en-US").format(value);
-      case "date":
-        return new Date(value).toLocaleDateString();
+      }
+      case "percentage": {
+        const decimals = settings?.number_decimals ?? 2;
+        return `${(value * 100).toFixed(decimals)}%`;
+      }
+      case "number": {
+        const decimals = settings?.number_decimals ?? 2;
+        return new Intl.NumberFormat("en-US", {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        }).format(value);
+      }
+      case "date": {
+        const dateFormat = settings?.date_format || "MM/DD/YYYY";
+        const dateValue = new Date(value);
+        
+        // Convert our format to date-fns format
+        let fnsFormat = dateFormat
+          .replace(/DD/g, "dd")
+          .replace(/YYYY/g, "yyyy")
+          .replace(/MMM/g, "MMM");
+        
+        return formatDate(dateValue, fnsFormat);
+      }
       default:
         return String(value);
     }
+  };
+
+  const formatDateTime = (dateString: string) => {
+    const date = new Date(dateString);
+    const dateFormat = settings?.date_format || "MM/DD/YYYY";
+    const timeFormat = settings?.time_format || "12h";
+
+    // Convert date format
+    let fnsFormat = dateFormat
+      .replace(/DD/g, "dd")
+      .replace(/YYYY/g, "yyyy")
+      .replace(/MMM/g, "MMM");
+
+    // Add time format
+    if (timeFormat === "12h") {
+      fnsFormat += " h:mm a";
+    } else {
+      fnsFormat += " HH:mm";
+    }
+
+    return formatDate(date, fnsFormat);
   };
 
   const exportToCSV = () => {
@@ -83,7 +130,7 @@ export function ReportResults({ data, columns, reportInfo, onExport }: ReportRes
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-1">
             <Calendar className="h-4 w-4" />
-            {new Date(reportInfo.executed_at).toLocaleString()}
+            {formatDateTime(reportInfo.executed_at)}
           </div>
           <Badge variant="secondary">{reportInfo.row_count} rows</Badge>
         </div>

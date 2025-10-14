@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight, Save, X } from "lucide-react";
@@ -13,6 +13,7 @@ import { ScheduleStep } from "./steps/ScheduleStep";
 import { PreviewStep } from "./steps/PreviewStep";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useReportBuilderSettings } from "@/hooks/useReportBuilderSettings";
 
 interface ReportBuilderWizardProps {
   initialConfig: CustomReportConfig | null;
@@ -20,6 +21,7 @@ interface ReportBuilderWizardProps {
 }
 
 export function ReportBuilderWizard({ initialConfig, onClose }: ReportBuilderWizardProps) {
+  const { settings } = useReportBuilderSettings();
   const [step, setStep] = useState(1);
   const [config, setConfig] = useState<Partial<CustomReportConfig>>(
     initialConfig || {
@@ -30,6 +32,16 @@ export function ReportBuilderWizard({ initialConfig, onClose }: ReportBuilderWiz
       filters: [],
     }
   );
+
+  // Apply default settings when creating a new report
+  useEffect(() => {
+    if (!initialConfig && settings) {
+      setConfig((prev) => ({
+        ...prev,
+        report_type: settings.default_report_type as any,
+      }));
+    }
+  }, [settings, initialConfig]);
 
   const totalSteps = 7;
   const progress = (step / totalSteps) * 100;

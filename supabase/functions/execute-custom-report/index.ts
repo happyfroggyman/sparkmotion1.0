@@ -75,6 +75,15 @@ serve(async (req) => {
 async function executeReport(supabaseClient: any, report: any, gymId: string) {
   const { data_sources, columns, filters, grouping, sorting } = report;
 
+  // Fetch settings to get result limit
+  const { data: settings } = await supabaseClient
+    .from("report_builder_settings")
+    .select("default_result_limit")
+    .eq("gym_id", gymId)
+    .maybeSingle();
+
+  const resultLimit = settings?.default_result_limit || 1000;
+
   // Determine if sorting must be done client-side (e.g., on aggregated/aliased fields)
   const hasAggregations = Array.isArray(columns) && columns.some((c: any) => c.aggregation && c.aggregation !== 'none');
   const sortingOnAlias = Array.isArray(sorting) && sorting.some((s: any) => !columns?.some((c: any) => c.field === s.field));
@@ -85,6 +94,9 @@ async function executeReport(supabaseClient: any, report: any, gymId: string) {
 
   // Add gym_id filter for security
   query = query.eq("gym_id", gymId);
+
+  // Apply result limit
+  query = query.limit(resultLimit);
 
   // Apply filters
   if (filters && filters.length > 0) {
