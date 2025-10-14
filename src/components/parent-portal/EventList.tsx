@@ -1,8 +1,7 @@
 
 import React from "react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { ShoppingCart } from "lucide-react";
+import { EventCard } from "./EventCard";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface EventInfo {
   id: string;
@@ -32,59 +31,32 @@ export const EventList = ({
 }: EventListProps) => {
   if (loading) {
     return (
-      <div className="flex justify-center py-6">
-        <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <Skeleton key={i} className="h-[380px]" />
+        ))}
       </div>
     );
   }
 
   if (events.length === 0) {
-    return <p className="text-muted-foreground">No events available for registration.</p>;
+    return (
+      <div className="text-center py-12">
+        <p className="text-muted-foreground text-lg">No events available for registration.</p>
+      </div>
+    );
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Event Name</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead>Schedule</TableHead>
-          <TableHead>Location</TableHead>
-          <TableHead>Price</TableHead>
-          <TableHead></TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {events.map((event) => (
-          <TableRow key={event.id} className="hover:bg-muted/50">
-            <TableCell>
-              {event.name}
-            </TableCell>
-            <TableCell>
-              {event.type}
-            </TableCell>
-            <TableCell>
-              {getEventSchedule(event)}
-            </TableCell>
-            <TableCell>
-              {event.location}
-            </TableCell>
-            <TableCell>
-              ${event.price.toFixed(2)}
-            </TableCell>
-            <TableCell>
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => onAddToCart(event.id)}
-              >
-                <ShoppingCart className="h-4 w-4 mr-2" />
-                Add to Cart
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {events.map((event) => (
+        <EventCard
+          key={event.id}
+          event={event}
+          schedule={getEventSchedule(event)}
+          onEnroll={onAddToCart}
+        />
+      ))}
+    </div>
   );
 };
