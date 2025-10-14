@@ -1351,6 +1351,54 @@ export type Database = {
           },
         ]
       }
+      inventory_po_items: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          po_id: string
+          quantity_ordered: number
+          quantity_received: number
+          unit_cost: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          po_id: string
+          quantity_ordered: number
+          quantity_received?: number
+          unit_cost: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          po_id?: string
+          quantity_ordered?: number
+          quantity_received?: number
+          unit_cost?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_po_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_po_items_po_id_fkey"
+            columns: ["po_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_purchase_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_purchase_orders: {
         Row: {
           actual_delivery_date: string | null

@@ -20,15 +20,17 @@ interface PurchaseOrder {
   status: string;
   order_date: string;
   expected_delivery_date: string | null;
-  received_date: string | null;
-  total_items: number;
-  total_cost: number;
+  actual_delivery_date: string | null;
+  total_items: number | null;
+  total_cost: number | null;
   notes: string | null;
   created_by: string;
+  approved_by: string | null;
   suppliers?: { name: string };
 }
 
 interface POItem {
+  id: string;
   item_id: string;
   quantity_ordered: number;
   quantity_received: number;
@@ -86,7 +88,7 @@ export const PurchaseOrderManager = () => {
         .order("order_date", { ascending: false });
 
       if (error) throw error;
-      setOrders(data || []);
+      setOrders((data as any) || []);
     } catch (error: any) {
       toast({
         title: "Error",
@@ -126,7 +128,7 @@ export const PurchaseOrderManager = () => {
       `)
       .eq("po_id", poId);
     
-    setPOItems(data || []);
+    setPOItems((data as any) || []);
   };
 
   const generatePONumber = () => {
@@ -179,7 +181,7 @@ export const PurchaseOrderManager = () => {
             quantity_ordered: item.quantity,
             quantity_received: 0,
             unit_cost: item.cost
-          }))
+          })) as any
         );
 
       if (itemsError) throw itemsError;
@@ -212,7 +214,7 @@ export const PurchaseOrderManager = () => {
       if (!items) return;
 
       // Update inventory quantities
-      for (const item of items) {
+      for (const item of items as any[]) {
         const { data: currentItem } = await supabase
           .from("inventory_items")
           .select("quantity")
@@ -229,7 +231,7 @@ export const PurchaseOrderManager = () => {
         // Update PO item as received
         await supabase
           .from("inventory_po_items")
-          .update({ quantity_received: item.quantity_ordered })
+          .update({ quantity_received: item.quantity_ordered } as any)
           .eq("id", item.id);
       }
 
@@ -238,8 +240,8 @@ export const PurchaseOrderManager = () => {
         .from("inventory_purchase_orders")
         .update({
           status: "received",
-          received_date: new Date().toISOString().split('T')[0]
-        })
+          actual_delivery_date: new Date().toISOString().split('T')[0]
+        } as any)
         .eq("id", poId);
 
       toast({
@@ -471,7 +473,7 @@ export const PurchaseOrderManager = () => {
                         : "-"}
                     </TableCell>
                     <TableCell>{order.total_items}</TableCell>
-                    <TableCell>${order.total_cost.toFixed(2)}</TableCell>
+                    <TableCell>${order.total_cost?.toFixed(2) || '0.00'}</TableCell>
                     <TableCell>{getStatusBadge(order.status)}</TableCell>
                     <TableCell>
                       <div className="flex gap-2">
