@@ -177,22 +177,53 @@ export function EnrollmentManager() {
   };
 
   return (
-    <div className="space-y-6">
+    <>
       <Card>
-        <CardHeader>
-          <CardTitle>Your Current Enrollments</CardTitle>
-        </CardHeader>
+        <CardHeader><CardTitle>Your Class Enrollments</CardTitle></CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex justify-center py-6">
-              <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((i) => (<div key={i} className="h-48 bg-secondary/50 animate-pulse rounded-lg" />))}
             </div>
-          ) : enrollments.length === 0 ? (
-            <p className="text-center py-6 text-muted-foreground">
-              You don't have any active enrollments. Visit the Classes & Events tab to enroll.
-            </p>
+          ) : !enrollments || enrollments.length === 0 ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground text-lg mb-4">You have no active class enrollments.</p>
+              <p className="text-sm text-muted-foreground">Visit the Classes tab to browse available classes</p>
+            </div>
           ) : (
-            <Table>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {enrollments.map((enrollment) => (
+                <Card key={enrollment.id} className="cursor-pointer hover:shadow-lg transition-all hover:-translate-y-1" onClick={() => { setSelectedEnrollment(enrollment); setDialogOpen(true); }}>
+                  <CardContent className="p-6">
+                    <div className="mb-4">
+                      <h3 className="font-bold text-lg mb-1">{enrollment.className}</h3>
+                      <p className="text-sm text-muted-foreground">{enrollment.student}</p>
+                    </div>
+                    <div className="space-y-2 mb-4">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Schedule</span>
+                        <span className="font-medium">{enrollment.schedule}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Start Date</span>
+                        <span>{enrollment.startDate}</span>
+                      </div>
+                    </div>
+                    <div className="pt-3 border-t">
+                      <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${enrollment.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                        {enrollment.status.charAt(0).toUpperCase() + enrollment.status.slice(1)}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <EnrollmentDetailsDialog open={dialogOpen} onOpenChange={setDialogOpen} enrollment={selectedEnrollment} />
+    </>
+  );
               <TableHeader>
                 <TableRow>
                   <TableHead>Class</TableHead>

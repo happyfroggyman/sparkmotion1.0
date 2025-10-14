@@ -8,8 +8,7 @@ import { formatDate, formatTime } from "@/utils/enrollment";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClassList } from "./ClassList";
 import { EventList } from "./EventList";
-import { CartSummary } from "./CartSummary";
-import { useCart } from "@/contexts/CartContext";
+import { EnrollmentDialog } from "./EnrollmentDialog";
 
 interface ClassInfo {
   id: string;
@@ -63,7 +62,6 @@ export function ClassesTab() {
   const [activeTab, setActiveTab] = useState("classes");
   const { profile } = useAuth();
   const { toast } = useToast();
-  const { addItem } = useCart();
 
   // Helper function to format age range
   const getAgeRange = (minAge: number | null, maxAge: number | null): string => {
@@ -216,81 +214,71 @@ export function ClassesTab() {
     return `${event.startTime} - ${event.endTime}`;
   };
 
-  const handleAddClassToCart = (classId: string) => {
+  const [selectedClass, setSelectedClass] = useState<ClassInfo | null>(null);
+  const [enrollmentDialogOpen, setEnrollmentDialogOpen] = useState(false);
+
+  const handleEnroll = (classId: string) => {
     const classItem = classes.find(c => c.id === classId);
     if (classItem) {
-      addItem({
-        id: classItem.id,
-        type: 'class',
-        name: classItem.name,
-        price: classItem.price || 0,
-        schedule: classItem.schedule,
-        gym_id: classItem.gym_id // Include gym_id
-      });
-      toast({
-        title: "Added to Cart",
-        description: `${classItem.name} has been added to your cart.`
-      });
+      setSelectedClass(classItem);
+      setEnrollmentDialogOpen(true);
     }
   };
 
+  const handleEnrollmentSuccess = () => {
+    fetchClasses();
+    toast({
+      title: "Enrollment Successful",
+      description: "Your students have been enrolled in the class"
+    });
+  };
+
   const handleAddEventToCart = (eventId: string) => {
-    const eventItem = events.find(e => e.id === eventId);
-    if (eventItem) {
-      addItem({
-        id: eventItem.id,
-        type: 'event',
-        name: eventItem.name,
-        price: eventItem.price,
-        schedule: getEventSchedule(eventItem)
-      });
-      toast({
-        title: "Added to Cart",
-        description: `${eventItem.name} has been added to your cart.`
-      });
-    }
+    toast({
+      title: "Coming Soon",
+      description: "Event enrollment will be available soon"
+    });
   };
 
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Available Classes & Events</CardTitle>
+        <CardHeader>
+          <CardTitle>Browse Classes & Events</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="md:col-span-2">
-              <Tabs defaultValue="classes" value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid grid-cols-2 mb-4">
-                  <TabsTrigger value="classes">Classes</TabsTrigger>
-                  <TabsTrigger value="events">Events</TabsTrigger>
-                </TabsList>
-                
-                <TabsContent value="classes">
-                  <ClassList 
-                    classes={classes}
-                    loading={loadingClasses}
-                    onAddToCart={handleAddClassToCart}
-                  />
-                </TabsContent>
-                
-                <TabsContent value="events">
-                  <EventList 
-                    events={events}
-                    loading={loadingEvents}
-                    onAddToCart={handleAddEventToCart}
-                    getEventSchedule={getEventSchedule}
-                  />
-                </TabsContent>
-              </Tabs>
-            </div>
+          <Tabs defaultValue="classes" value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid grid-cols-2 mb-6">
+              <TabsTrigger value="classes">Classes</TabsTrigger>
+              <TabsTrigger value="events">Events</TabsTrigger>
+            </TabsList>
             
-            <div>
-              <CartSummary />
-            </div>
-          </div>
+            <TabsContent value="classes">
+              <ClassList 
+                classes={classes}
+                loading={loadingClasses}
+                onEnroll={handleEnroll}
+              />
+            </TabsContent>
+            
+            <TabsContent value="events">
+              <EventList 
+                events={events}
+                loading={loadingEvents}
+                onAddToCart={handleAddEventToCart}
+                getEventSchedule={getEventSchedule}
+              />
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
+
+      <EnrollmentDialog
+        isOpen={enrollmentDialogOpen}
+        onClose={() => setEnrollmentDialogOpen(false)}
+        classInfo={selectedClass}
+        onSuccess={handleEnrollmentSuccess}
+      />
     </div>
   );
 }

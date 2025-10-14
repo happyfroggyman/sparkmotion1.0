@@ -1,23 +1,23 @@
-import React, { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, Pencil, Trash2 } from "lucide-react";
-import { StudentForm } from "@/components/students/StudentForm";
-import { StudentEditForm } from "@/components/students/StudentEditForm";
-import { Student } from "@/types/supabase";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { StudentDetailsDialog } from "@/components/students/StudentDetailsDialog";
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { Student } from '@/types/supabase';
+import { StudentEditForm } from '@/components/students/StudentEditForm';
+import { StudentDetailsDialog } from '@/components/students/StudentDetailsDialog';
+import { StudentRegistrationWizard } from './StudentRegistrationWizard';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Pencil, Trash2, Plus, Users } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 export function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showWizard, setShowWizard] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -31,49 +31,39 @@ export function StudentsTab() {
 
   const fetchStudents = async () => {
     if (!profile?.id) return;
-
     setLoading(true);
     try {
       const { data, error } = await supabase
         .from('students')
         .select('*')
         .eq('parent_id', profile.id);
-        
       if (error) throw error;
-      
-      // Map database fields to Student interface
-      const mappedStudents = (data || []).map((student: any) => ({
-        ...student,
-        dob: student.date_of_birth || null
-      }));
-      setStudents(mappedStudents);
+      setStudents(data || []);
     } catch (error: any) {
-      console.error('Error fetching students:', error.message);
-      toast({
-        title: "Error",
-        description: "Failed to fetch students. Please try again.",
-        variant: "destructive"
-      });
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
-  // Get student initials for avatar fallback
-  const getStudentInitials = (firstName: string, lastName: string) => {
-    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  const handleAddStudent = () => setShowWizard(true);
+  
+  const handleFormSuccess = () => {
+    fetchStudents();
+    setShowWizard(false);
+    setShowEditForm(false);
+    setSelectedStudent(null);
   };
 
-  const handleAddStudent = () => {
-    setSelectedStudent(null);
-    setShowAddForm(true);
+  const handleCancel = () => {
+    setShowWizard(false);
     setShowEditForm(false);
+    setSelectedStudent(null);
   };
 
   const handleEditStudent = (student: Student) => {
     setSelectedStudent(student);
     setShowEditForm(true);
-    setShowAddForm(false);
   };
 
   const handleViewStudentDetails = (student: Student) => {
@@ -83,202 +73,113 @@ export function StudentsTab() {
 
   const handleDeleteStudent = async () => {
     if (!selectedStudent) return;
-
     try {
-      const { error } = await supabase
-        .from('students')
-        .delete()
-        .eq('id', selectedStudent.id);
-
+      const { error } = await supabase.from('students').delete().eq('id', selectedStudent.id);
       if (error) throw error;
-
-      toast({
-        title: "Student deleted",
-        description: "The student has been removed from your account.",
-      });
-
-      // Close dialogs and refresh student list
-      setShowDeleteConfirm(false);
+      toast({ title: "Success", description: "Student deleted successfully" });
       fetchStudents();
-      setSelectedStudent(null);
     } catch (error: any) {
-      console.error('Error deleting student:', error.message);
-      toast({
-        title: "Error",
-        description: "Failed to delete student. Please try again.",
-        variant: "destructive"
-      });
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setShowDeleteConfirm(false);
+      setSelectedStudent(null);
     }
   };
 
-  const handleFormSuccess = () => {
-    setShowAddForm(false);
-    setShowEditForm(false);
-    fetchStudents();
+  const getStudentInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
   };
 
-  const handleCancel = () => {
-    setShowAddForm(false);
-    setShowEditForm(false);
-  };
-
-  const closeDetailsDialog = () => {
-    setShowDetailsDialog(false);
+  const calculateAge = (dateOfBirth?: string) => {
+    if (!dateOfBirth) return null;
+    const dob = new Date(dateOfBirth);
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const monthDiff = today.getMonth() - dob.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) age--;
+    return age;
   };
 
   if (loading) {
     return (
-      <div className="flex justify-center py-6">
-        <div className="animate-spin h-6 w-6 border-4 border-primary border-t-transparent rounded-full"></div>
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[1, 2, 3].map((i) => (<Skeleton key={i} className="h-64" />))}
       </div>
     );
   }
 
-  if (showAddForm) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Register New Student</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-[65vh] pr-4">
-            <StudentForm onSuccess={handleFormSuccess} onCancel={handleCancel} />
-          </ScrollArea>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (showEditForm && selectedStudent) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Edit Student</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-[65vh] pr-4">
-            <StudentEditForm 
-              student={selectedStudent} 
-              onSuccess={handleFormSuccess} 
-              onCancel={handleCancel} 
-            />
-          </ScrollArea>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Student details dialog */}
-      <StudentDetailsDialog
-        student={selectedStudent}
-        isOpen={showDetailsDialog}
-        onClose={closeDetailsDialog}
-      />
-      
-      {/* Delete confirmation dialog */}
+    <>
+      {showEditForm && selectedStudent ? (
+        <Card>
+          <CardHeader><CardTitle>Edit Student Information</CardTitle></CardHeader>
+          <CardContent>
+            <StudentEditForm student={selectedStudent} onSuccess={handleFormSuccess} onCancel={handleCancel} />
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+            <CardTitle>Your Children</CardTitle>
+            <Button onClick={handleAddStudent} size="lg"><Plus className="h-4 w-4 mr-2" />Add Child</Button>
+          </CardHeader>
+          <CardContent>
+            {students.length === 0 ? (
+              <div className="text-center py-12">
+                <Users className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
+                <h3 className="text-lg font-semibold mb-2">No children registered yet</h3>
+                <p className="text-muted-foreground mb-4">Get started by adding your first child</p>
+                <Button onClick={handleAddStudent} size="lg"><Plus className="h-4 w-4 mr-2" />Add Your First Child</Button>
+              </div>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {students.map((student) => {
+                  const age = calculateAge(student.date_of_birth);
+                  return (
+                    <Card key={student.id} className="hover:shadow-lg transition-all hover:-translate-y-1 cursor-pointer" onClick={() => handleViewStudentDetails(student)}>
+                      <CardContent className="p-6">
+                        <div className="flex flex-col items-center text-center mb-4">
+                          <Avatar className="h-20 w-20 mb-3">
+                            <AvatarImage src={student.avatar_url} />
+                            <AvatarFallback className="text-2xl">{getStudentInitials(student.first_name, student.last_name)}</AvatarFallback>
+                          </Avatar>
+                          <h3 className="font-bold text-lg">{student.first_name} {student.last_name}</h3>
+                          {age && <p className="text-sm text-muted-foreground">{age} years old</p>}
+                        </div>
+                        <div className="space-y-2 mb-4">
+                          {student.skill_level && <div className="flex justify-center"><Badge variant="secondary">{student.skill_level}</Badge></div>}
+                        </div>
+                        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                          <Button variant="outline" size="sm" className="flex-1" onClick={() => handleEditStudent(student)}>
+                            <Pencil className="h-4 w-4 mr-1" />Edit
+                          </Button>
+                          <Button variant="outline" size="sm" className="flex-1" onClick={() => { setSelectedStudent(student); setShowDeleteConfirm(true); }}>
+                            <Trash2 className="h-4 w-4 text-destructive mr-1" />Delete
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+      <StudentRegistrationWizard isOpen={showWizard} onClose={() => setShowWizard(false)} onSuccess={handleFormSuccess} />
+      <StudentDetailsDialog student={selectedStudent} isOpen={showDetailsDialog} onClose={() => setShowDetailsDialog(false)} />
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure you want to delete this student?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently remove the student from your account
-              and all associated data.
-            </AlertDialogDescription>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>This will permanently delete {selectedStudent?.first_name} {selectedStudent?.last_name}.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteStudent} className="bg-destructive text-destructive-foreground">
-              Delete Student
-            </AlertDialogAction>
+            <AlertDialogAction onClick={handleDeleteStudent} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Your Students</CardTitle>
-          <Button onClick={handleAddStudent} className="flex items-center gap-2">
-            <PlusCircle className="h-4 w-4" />
-            Register New Student
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {students.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground mb-4">You haven't registered any students yet.</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Date of Birth</TableHead>
-                  <TableHead>Gender</TableHead>
-                  <TableHead>Skill Level</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {students.map((student) => (
-                  <TableRow 
-                    key={student.id} 
-                    onClick={() => handleViewStudentDetails(student)}
-                    className="cursor-pointer hover:bg-muted/50"
-                  >
-                    <TableCell className="font-medium">
-                      <div className="flex items-center space-x-3">
-                        <Avatar>
-                          {student.avatar_url ? (
-                            <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
-                          ) : null}
-                          <AvatarFallback>
-                            {getStudentInitials(student.first_name, student.last_name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span>{student.first_name} {student.last_name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>{student.date_of_birth || 'Not provided'}</TableCell>
-                    <TableCell>{student.gender || 'Not provided'}</TableCell>
-                    <TableCell>{student.skill_level || 'Not set'}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleEditStudent(student);
-                          }}
-                          className="h-8 w-8 p-0"
-                        >
-                          <Pencil className="h-4 w-4" />
-                          <span className="sr-only">Edit</span>
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedStudent(student);
-                            setShowDeleteConfirm(true);
-                          }}
-                          className="h-8 w-8 p-0 text-destructive hover:text-destructive-foreground hover:bg-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          <span className="sr-only">Delete</span>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    </>
   );
 }

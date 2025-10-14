@@ -1,5 +1,6 @@
 // ZNE - 08/30/2025
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { FamilyHub } from "@/components/parent-portal/FamilyHub";
 import { ParentDashboard } from "@/components/parent-portal/ParentDashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
@@ -331,12 +332,11 @@ export default function ParentPortal() {
             </Alert>
           )}
 
-          <Tabs defaultValue="dashboard" value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className={`${isMobile ? 'flex flex-col h-auto space-x-0 space-y-1 p-1' : 'grid grid-cols-8'} md:w-fit w-full`}>
-              <TabsTrigger value="dashboard" className={isMobile ? 'w-full justify-start' : ''}>Dashboard</TabsTrigger>
-              <TabsTrigger value="enrollment" className={isMobile ? 'w-full justify-start' : ''}>Enrollment</TabsTrigger>
-              <TabsTrigger value="classes" className={isMobile ? 'w-full justify-start' : ''}>Classes / Events</TabsTrigger>
-              <TabsTrigger value="students" className={isMobile ? 'w-full justify-start' : ''}>Your Students</TabsTrigger>
+          <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); setSearchParams({ tab }); }} className="w-full">
+            <TabsList className={isMobile ? "flex flex-wrap h-auto" : "grid grid-cols-5"}>
+              <TabsTrigger value="family">Family</TabsTrigger>
+              <TabsTrigger value="classes">Enroll in Classes</TabsTrigger>
+              <TabsTrigger value="students">Children</TabsTrigger>
               <TabsTrigger value="payments" className={isMobile ? 'w-full justify-start' : ''}>Payments</TabsTrigger>
               <TabsTrigger value="progress" className={isMobile ? 'w-full justify-start' : ''}>Progress</TabsTrigger>
               <TabsTrigger value="profile" className={isMobile ? 'w-full justify-start' : ''}>Profile</TabsTrigger>
