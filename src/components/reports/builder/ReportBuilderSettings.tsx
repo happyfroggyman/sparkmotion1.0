@@ -6,10 +6,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, RotateCcw, Plus, X } from "lucide-react";
+import { Loader2, RotateCcw, Plus, X, Download, Upload, Eye } from "lucide-react";
 import { useReportBuilderSettings } from "@/hooks/useReportBuilderSettings";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { SettingsPreview } from "./SettingsPreview";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +34,8 @@ import {
 
 export const ReportBuilderSettings = () => {
   const { settings, loading, saving, updateSettings, resetToDefaults } = useReportBuilderSettings();
+  const { toast } = useToast();
+  const [showPreview, setShowPreview] = useState(false);
   
   const [formData, setFormData] = useState({
     default_report_type: 'custom',
@@ -99,7 +111,88 @@ export const ReportBuilderSettings = () => {
   };
 
   const handleSave = async () => {
+    // Validate settings before saving
+    if (formData.default_result_limit < 1 || formData.default_result_limit > 100000) {
+      toast({
+        title: "Validation Error",
+        description: "Result limit must be between 1 and 100,000",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (formData.number_decimals < 0 || formData.number_decimals > 10) {
+      toast({
+        title: "Validation Error",
+        description: "Number decimals must be between 0 and 10",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (formData.chart_color_scheme.length === 0) {
+      toast({
+        title: "Validation Error",
+        description: "At least one chart color is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
     await updateSettings(formData);
+  };
+
+  const handleExport = () => {
+    const dataStr = JSON.stringify(formData, null, 2);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `report-builder-settings-${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    
+    toast({
+      title: "Success",
+      description: "Settings exported successfully",
+    });
+  };
+
+  const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const imported = JSON.parse(e.target?.result as string);
+        
+        // Validate imported data structure
+        if (typeof imported !== 'object') {
+          throw new Error('Invalid settings format');
+        }
+
+        setFormData({
+          ...formData,
+          ...imported,
+        });
+
+        toast({
+          title: "Success",
+          description: "Settings imported successfully",
+        });
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: "Failed to import settings. Invalid file format.",
+          variant: "destructive",
+        });
+      }
+    };
+    reader.readAsText(file);
+    
+    // Reset the input
+    event.target.value = '';
   };
 
   const handleReset = async () => {
@@ -419,34 +512,75 @@ export const ReportBuilderSettings = () => {
       </Card>
 
       {/* Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 justify-end">
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="outline">
-              <RotateCcw className="h-4 w-4 mr-2" />
-              Reset to Defaults
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Reset to Defaults?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will reset all report builder settings to their default values. This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleReset}>
-                Reset Settings
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+      <div className="flex flex-col sm:flex-row gap-3 justify-between">
+        <div className="flex gap-2">
+          <Dialog open={showPreview} onOpenChange={setShowPreview}>
+            <DialogTrigger asChild>
+              <Button variant="outline">
+                <Eye className="h-4 w-4 mr-2" />
+                Preview Settings
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Settings Preview</DialogTitle>
+                <DialogDescription>
+                  See how your settings will affect report formatting
+                </DialogDescription>
+              </DialogHeader>
+              <SettingsPreview settings={formData} />
+            </DialogContent>
+          </Dialog>
 
-        <Button onClick={handleSave} disabled={saving}>
-          {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-          Save Settings
-        </Button>
+          <Button variant="outline" onClick={handleExport}>
+            <Download className="h-4 w-4 mr-2" />
+            Export
+          </Button>
+
+          <Button variant="outline" asChild>
+            <label htmlFor="import-settings" className="cursor-pointer">
+              <Upload className="h-4 w-4 mr-2" />
+              Import
+              <input
+                id="import-settings"
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={handleImport}
+              />
+            </label>
+          </Button>
+        </div>
+
+        <div className="flex gap-2">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline">
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Reset to Defaults
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reset to Defaults?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will reset all report builder settings to their default values. This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleReset}>
+                  Reset Settings
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <Button onClick={handleSave} disabled={saving}>
+            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            Save Settings
+          </Button>
+        </div>
       </div>
     </div>
   );
