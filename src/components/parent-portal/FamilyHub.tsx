@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { ChildCard } from "./ChildCard";
 import { FamilyActivityTimeline } from "./FamilyActivityTimeline";
+import { ParentAnnouncements } from "./ParentAnnouncements";
 import { UserPlus, CreditCard, GraduationCap, Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -212,6 +213,9 @@ export function FamilyHub({ onNavigateToTab }: FamilyHubProps) {
 
       {/* Recent Activity */}
       <FamilyActivityTimeline studentIds={students.map(s => s.id)} />
+
+      {/* Gym Announcements */}
+      <ParentAnnouncements />
     </div>
   );
 }
