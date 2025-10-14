@@ -8,6 +8,7 @@ import { Plus, FileText, LayoutTemplate, Calendar, Settings, ArrowLeft } from "l
 import { CustomReportConfig } from "@/types/CustomReport";
 import { CustomReportsGallery } from "@/components/reports/builder/CustomReportsGallery";
 import { ReportTemplatesGallery } from "@/components/reports/builder/ReportTemplatesGallery";
+import { ScheduledReportsManager } from "@/components/reports/builder/ScheduledReportsManager";
 import { ReportBuilderWizard } from "@/components/reports/builder/ReportBuilderWizard";
 
 export default function ReportBuilder() {
@@ -98,19 +99,7 @@ export default function ReportBuilder() {
           </TabsContent>
 
           <TabsContent value="scheduled" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Scheduled Reports</CardTitle>
-                <CardDescription>
-                  Manage automated report generation and email delivery
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground text-center py-8">
-                  Scheduled reports coming soon...
-                </p>
-              </CardContent>
-            </Card>
+            <ScheduledReportsManager onEditReport={handleEditReport} />
           </TabsContent>
 
           <TabsContent value="settings" className="mt-6">

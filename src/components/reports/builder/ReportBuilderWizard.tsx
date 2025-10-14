@@ -9,6 +9,7 @@ import { DataSourcesStep } from "./steps/DataSourcesStep";
 import { ColumnsStep } from "./steps/ColumnsStep";
 import { FiltersStep } from "./steps/FiltersStep";
 import { VisualizationStep } from "./steps/VisualizationStep";
+import { ScheduleStep } from "./steps/ScheduleStep";
 import { PreviewStep } from "./steps/PreviewStep";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,7 +31,7 @@ export function ReportBuilderWizard({ initialConfig, onClose }: ReportBuilderWiz
     }
   );
 
-  const totalSteps = 6;
+  const totalSteps = 7;
   const progress = (step / totalSteps) * 100;
 
   const steps = [
@@ -39,7 +40,8 @@ export function ReportBuilderWizard({ initialConfig, onClose }: ReportBuilderWiz
     { number: 3, title: "Columns", description: "Choose fields" },
     { number: 4, title: "Filters", description: "Add conditions" },
     { number: 5, title: "Visualization", description: "Charts and grouping" },
-    { number: 6, title: "Preview & Save", description: "Review report" },
+    { number: 6, title: "Schedule", description: "Automated delivery" },
+    { number: 7, title: "Preview & Save", description: "Review report" },
   ];
 
   const handleNext = () => {
@@ -201,7 +203,8 @@ export function ReportBuilderWizard({ initialConfig, onClose }: ReportBuilderWiz
               {step === 3 && <ColumnsStep config={config} onUpdate={updateConfig} />}
               {step === 4 && <FiltersStep config={config} onUpdate={updateConfig} />}
               {step === 5 && <VisualizationStep config={config} onUpdate={updateConfig} />}
-              {step === 6 && <PreviewStep config={config} />}
+              {step === 6 && <ScheduleStep config={config} onUpdate={updateConfig} />}
+              {step === 7 && <PreviewStep config={config} />}
             </CardContent>
           </Card>
 
