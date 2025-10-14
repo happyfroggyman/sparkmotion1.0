@@ -1166,35 +1166,172 @@ export type Database = {
         }
         Relationships: []
       }
+      inventory_count_items: {
+        Row: {
+          count_id: string
+          counted_at: string
+          counted_by: string | null
+          counted_quantity: number
+          id: string
+          item_id: string
+          notes: string | null
+          system_quantity: number
+          variance: number | null
+          variance_reason: string | null
+        }
+        Insert: {
+          count_id: string
+          counted_at?: string
+          counted_by?: string | null
+          counted_quantity: number
+          id?: string
+          item_id: string
+          notes?: string | null
+          system_quantity: number
+          variance?: number | null
+          variance_reason?: string | null
+        }
+        Update: {
+          count_id?: string
+          counted_at?: string
+          counted_by?: string | null
+          counted_quantity?: number
+          id?: string
+          item_id?: string
+          notes?: string | null
+          system_quantity?: number
+          variance?: number | null
+          variance_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_count_items_count_id_fkey"
+            columns: ["count_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_counts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_count_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_counts: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          count_date: string
+          count_time: string | null
+          count_type: string
+          created_at: string
+          gym_id: string
+          id: string
+          notes: string | null
+          performed_by: string | null
+          status: string
+          total_items_counted: number | null
+          updated_at: string
+          variances_found: number | null
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          count_date: string
+          count_time?: string | null
+          count_type?: string
+          created_at?: string
+          gym_id: string
+          id?: string
+          notes?: string | null
+          performed_by?: string | null
+          status?: string
+          total_items_counted?: number | null
+          updated_at?: string
+          variances_found?: number | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          count_date?: string
+          count_time?: string | null
+          count_type?: string
+          created_at?: string
+          gym_id?: string
+          id?: string
+          notes?: string | null
+          performed_by?: string | null
+          status?: string
+          total_items_counted?: number | null
+          updated_at?: string
+          variances_found?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_counts_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_items: {
         Row: {
+          barcode: string | null
           category_id: string | null
+          cost_price: number | null
           created_at: string | null
           gym_id: string | null
           id: string
+          last_counted_at: string | null
+          last_counted_quantity: number | null
           name: string
           price: number
           quantity: number
+          reorder_point: number | null
+          reorder_quantity: number | null
+          sku: string | null
+          supplier_id: string | null
           threshold: number
         }
         Insert: {
+          barcode?: string | null
           category_id?: string | null
+          cost_price?: number | null
           created_at?: string | null
           gym_id?: string | null
           id?: string
+          last_counted_at?: string | null
+          last_counted_quantity?: number | null
           name: string
           price: number
           quantity?: number
+          reorder_point?: number | null
+          reorder_quantity?: number | null
+          sku?: string | null
+          supplier_id?: string | null
           threshold?: number
         }
         Update: {
+          barcode?: string | null
           category_id?: string | null
+          cost_price?: number | null
           created_at?: string | null
           gym_id?: string | null
           id?: string
+          last_counted_at?: string | null
+          last_counted_quantity?: number | null
           name?: string
           price?: number
           quantity?: number
+          reorder_point?: number | null
+          reorder_quantity?: number | null
+          sku?: string | null
+          supplier_id?: string | null
           threshold?: number
         }
         Relationships: [
@@ -1203,6 +1340,91 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "inventory_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_items_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_purchase_orders: {
+        Row: {
+          actual_delivery_date: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string | null
+          expected_delivery_date: string | null
+          gym_id: string
+          id: string
+          notes: string | null
+          order_date: string
+          po_number: string
+          received_by: string | null
+          shipping_cost: number
+          status: string
+          subtotal: number
+          supplier_id: string
+          tax_amount: number
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          actual_delivery_date?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          expected_delivery_date?: string | null
+          gym_id: string
+          id?: string
+          notes?: string | null
+          order_date?: string
+          po_number: string
+          received_by?: string | null
+          shipping_cost?: number
+          status?: string
+          subtotal?: number
+          supplier_id: string
+          tax_amount?: number
+          total_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          actual_delivery_date?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          expected_delivery_date?: string | null
+          gym_id?: string
+          id?: string
+          notes?: string | null
+          order_date?: string
+          po_number?: string
+          received_by?: string | null
+          shipping_cost?: number
+          status?: string
+          subtotal?: number
+          supplier_id?: string
+          tax_amount?: number
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_purchase_orders_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_purchase_orders_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_suppliers"
             referencedColumns: ["id"]
           },
         ]
@@ -1242,6 +1464,131 @@ export type Database = {
           sale_date?: string
         }
         Relationships: []
+      }
+      inventory_suppliers: {
+        Row: {
+          address: string | null
+          contact_person: string | null
+          created_at: string
+          email: string | null
+          gym_id: string
+          id: string
+          is_active: boolean
+          name: string
+          notes: string | null
+          payment_terms: string | null
+          phone: string | null
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          address?: string | null
+          contact_person?: string | null
+          created_at?: string
+          email?: string | null
+          gym_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          notes?: string | null
+          payment_terms?: string | null
+          phone?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          contact_person?: string | null
+          created_at?: string
+          email?: string | null
+          gym_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          notes?: string | null
+          payment_terms?: string | null
+          phone?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_suppliers_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_transactions: {
+        Row: {
+          cost_per_unit: number | null
+          created_at: string
+          gym_id: string
+          id: string
+          item_id: string
+          new_quantity: number
+          notes: string | null
+          performed_by: string | null
+          previous_quantity: number
+          quantity_change: number
+          reason: string | null
+          reference_id: string | null
+          reference_type: string | null
+          transaction_date: string
+          transaction_type: string
+        }
+        Insert: {
+          cost_per_unit?: number | null
+          created_at?: string
+          gym_id: string
+          id?: string
+          item_id: string
+          new_quantity: number
+          notes?: string | null
+          performed_by?: string | null
+          previous_quantity: number
+          quantity_change: number
+          reason?: string | null
+          reference_id?: string | null
+          reference_type?: string | null
+          transaction_date?: string
+          transaction_type: string
+        }
+        Update: {
+          cost_per_unit?: number | null
+          created_at?: string
+          gym_id?: string
+          id?: string
+          item_id?: string
+          new_quantity?: number
+          notes?: string | null
+          performed_by?: string | null
+          previous_quantity?: number
+          quantity_change?: number
+          reason?: string | null
+          reference_id?: string | null
+          reference_type?: string | null
+          transaction_date?: string
+          transaction_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_transactions_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_transactions_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       memberships: {
         Row: {

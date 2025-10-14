@@ -4,8 +4,9 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InventoryTracker } from "@/components/inventory/InventoryTracker";
 import { POSSystem } from "@/components/inventory/POSSystem";
+import { InventoryTransactionLog } from "@/components/inventory/InventoryTransactionLog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Package, ShoppingCart } from "lucide-react";
+import { Package, ShoppingCart, History } from "lucide-react";
 
 const Inventory = () => {
   const [activeTab, setActiveTab] = useState("inventory");
@@ -38,7 +39,7 @@ const Inventory = () => {
               onValueChange={setActiveTab}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsList className="grid w-full grid-cols-3 mb-6">
                 <TabsTrigger value="inventory" className="flex items-center gap-2">
                   <Package className="h-4 w-4" />
                   <span>Inventory Tracking</span>
@@ -46,6 +47,10 @@ const Inventory = () => {
                 <TabsTrigger value="pos" className="flex items-center gap-2">
                   <ShoppingCart className="h-4 w-4" />
                   <span>Point of Sale</span>
+                </TabsTrigger>
+                <TabsTrigger value="transactions" className="flex items-center gap-2">
+                  <History className="h-4 w-4" />
+                  <span>Transaction History</span>
                 </TabsTrigger>
               </TabsList>
               
@@ -55,6 +60,10 @@ const Inventory = () => {
               
               <TabsContent value="pos" className="w-full">
                 <POSSystem />
+              </TabsContent>
+              
+              <TabsContent value="transactions" className="w-full">
+                <InventoryTransactionLog />
               </TabsContent>
             </Tabs>
           </CardContent>
