@@ -4,7 +4,7 @@ import { withTimeout, getCache, setCache } from './queryHelpers';
 
 // Helper to get day names for a week range
 const getDayNamesInWeek = (weekStart: Date): string[] => {
-  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   return dayNames;
 };
 
