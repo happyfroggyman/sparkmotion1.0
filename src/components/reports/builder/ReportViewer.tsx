@@ -48,7 +48,9 @@ export function ReportViewer({ report, onBack }: ReportViewerProps) {
       );
 
       if (!response.ok) {
-        throw new Error("Failed to execute report");
+        const errorData = await response.json().catch(() => ({}));
+        const errorMessage = errorData.error || "Failed to execute report";
+        throw new Error(errorMessage);
       }
 
       const result = await response.json();
@@ -58,11 +60,12 @@ export function ReportViewer({ report, onBack }: ReportViewerProps) {
         title: "Success",
         description: "Report executed successfully",
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error executing report:", error);
+      const errorMessage = error?.message || "Failed to execute report";
       toast({
-        title: "Error",
-        description: "Failed to execute report",
+        title: "Error Executing Report",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

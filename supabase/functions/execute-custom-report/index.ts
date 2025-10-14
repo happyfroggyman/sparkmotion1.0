@@ -72,11 +72,54 @@ serve(async (req) => {
   }
 });
 
+function buildSelectString(columns: any[], grouping: any): string {
+  if (grouping) {
+    // Build aggregation query with grouping
+    const groupField = grouping.field;
+    const aggregations = grouping.aggregations.map((agg: any) => {
+      const aggFunc = agg.aggregation;
+      const alias = agg.alias || `${aggFunc}_${agg.field}`;
+      return `${agg.field}.${aggFunc}().as(${alias})`;
+    });
+    return `${groupField},${aggregations.join(',')}`;
+  }
+  
+  // Build simple select or mixed query
+  const hasAggregations = columns.some(col => col.aggregation && col.aggregation !== 'none');
+  
+  if (!hasAggregations) {
+    // Simple select - just list the fields
+    return columns.map(col => col.field).join(',');
+  }
+  
+  // Mixed query with some aggregations
+  return columns.map(col => {
+    if (col.aggregation && col.aggregation !== 'none') {
+      const alias = col.alias || `${col.aggregation}_${col.field}`;
+      return `${col.field}.${col.aggregation}().as(${alias})`;
+    }
+    return col.field;
+  }).join(',');
+}
+
 async function executeReport(supabaseClient: any, report: any, gymId: string) {
   const { data_sources, columns, filters, grouping, sorting } = report;
 
-  // Start with the primary data source
-  let query = supabaseClient.from(data_sources[0]).select("*");
+  console.log('Executing report:', { 
+    name: report.name, 
+    data_sources, 
+    columns, 
+    grouping,
+    filters,
+    sorting 
+  });
+
+  // Build proper select string with aggregations
+  const selectString = buildSelectString(columns, grouping);
+  console.log('Built select string:', selectString);
+
+  // Start with proper select
+  let query = supabaseClient.from(data_sources[0]).select(selectString);
 
   // Add gym_id filter for security
   query = query.eq("gym_id", gymId);
@@ -122,13 +165,17 @@ async function executeReport(supabaseClient: any, report: any, gymId: string) {
   }
 
   // Execute query
+  console.log('Executing query...');
   const { data, error } = await query;
 
   if (error) {
+    console.error('Query execution error:', error);
     throw new Error(`Query execution failed: ${error.message}`);
   }
 
-  // Process results based on columns and aggregations
+  console.log('Query executed successfully, rows:', data?.length || 0);
+
+  // Data is already aggregated by Supabase, just format it
   const processedData = processResults(data, columns, grouping);
 
   return {
@@ -146,64 +193,23 @@ async function executeReport(supabaseClient: any, report: any, gymId: string) {
 function processResults(data: any[], columns: any[], grouping: any) {
   if (!data || data.length === 0) return [];
 
-  // If no grouping, just return the data with selected columns
-  if (!grouping) {
-    return data.map((row) => {
-      const processedRow: any = {};
-      for (const col of columns) {
-        const key = col.alias || col.field;
-        processedRow[key] = row[col.field];
-      }
-      return processedRow;
-    });
-  }
-
-  // Apply grouping and aggregations
-  const grouped = new Map();
-  
-  for (const row of data) {
-    const groupKey = row[grouping.field];
+  // Data is already aggregated by Supabase/PostgREST
+  // Just map to expected format if needed
+  return data.map((row) => {
+    const processedRow: any = {};
     
-    if (!grouped.has(groupKey)) {
-      grouped.set(groupKey, {
-        [grouping.field]: groupKey,
-        _rows: [],
-      });
+    if (grouping) {
+      // For grouped data, the fields are already properly named
+      return row;
     }
     
-    grouped.get(groupKey)._rows.push(row);
-  }
-
-  // Apply aggregations
-  const result = [];
-  for (const [key, group] of grouped.entries()) {
-    const aggregated: any = { [grouping.field]: key };
-    
-    for (const agg of grouping.aggregations) {
-      const values = group._rows.map((r: any) => r[agg.field]);
-      const aggKey = agg.alias || `${agg.aggregation}_${agg.field}`;
-      
-      switch (agg.aggregation) {
-        case "sum":
-          aggregated[aggKey] = values.reduce((a: number, b: number) => a + (b || 0), 0);
-          break;
-        case "avg":
-          aggregated[aggKey] = values.reduce((a: number, b: number) => a + (b || 0), 0) / values.length;
-          break;
-        case "count":
-          aggregated[aggKey] = values.length;
-          break;
-        case "min":
-          aggregated[aggKey] = Math.min(...values.filter((v: any) => v != null));
-          break;
-        case "max":
-          aggregated[aggKey] = Math.max(...values.filter((v: any) => v != null));
-          break;
-      }
+    // For non-grouped data, map columns to aliases if specified
+    for (const col of columns) {
+      const key = col.alias || col.field;
+      const value = row[col.field];
+      processedRow[key] = value;
     }
     
-    result.push(aggregated);
-  }
-
-  return result;
+    return processedRow;
+  });
 }
