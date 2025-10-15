@@ -79,7 +79,7 @@ export default function ParentPortal() {
         if (sessionStorage.getItem(processedKey)) {
           console.log('Enrollment already processed for session:', sessionId);
           // Clear URL parameters without processing again
-          navigate('/parent-portal?tab=enrollment', { replace: true });
+          navigate('/parent-portal?tab=family', { replace: true });
           return;
         }
 
@@ -134,7 +134,7 @@ export default function ParentPortal() {
         }
         
         // Clear the URL parameter without reloading the page
-        navigate('/parent-portal?tab=enrollment', { replace: true });
+        navigate('/parent-portal?tab=family', { replace: true });
       } 
       // Check for success from direct navigation (fallback)
       else if (checkoutSuccessRef.current && !hasShownToastRef.current) {

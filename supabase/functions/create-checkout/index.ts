@@ -208,8 +208,8 @@ serve(async (req) => {
       customer_email: customerId ? undefined : user.email,
       line_items: lineItems,
       mode: "payment",
-      success_url: `${req.headers.get("origin")}/checkout?success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${req.headers.get("origin")}/checkout?canceled=true`,
+      success_url: `${req.headers.get("origin")}/parent-portal?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${req.headers.get("origin")}/parent-portal?tab=classes`,
       metadata: {
         user_id: user.id,
         gym_id: items[0]?.gym_id || "",
