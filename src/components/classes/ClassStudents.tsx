@@ -14,6 +14,7 @@ import { formatTimeTo12Hour } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 interface Student {
   id: string;
@@ -41,6 +42,8 @@ const ClassStudents = () => {
   const [availableStudents, setAvailableStudents] = useState<Student[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [enrolling, setEnrolling] = useState(false);
+  const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
+  const [studentToRemove, setStudentToRemove] = useState<{ id: string; name: string } | null>(null);
   const { toast } = useToast();
   const { profile } = useAuth();
   const navigate = useNavigate();
@@ -333,18 +336,23 @@ const ClassStudents = () => {
     }
   };
 
-  // Handle removing student from class
-  const handleRemoveStudent = async (studentId: string) => {
-    if (!studentId || !classId) return;
+  // Handle opening remove student dialog
+  const handleRemoveStudent = (studentId: string, studentName: string) => {
+    setStudentToRemove({ id: studentId, name: studentName });
+    setRemoveDialogOpen(true);
+  };
+
+  // Handle confirming removal of student from class
+  const confirmRemoveStudent = async () => {
+    if (!studentToRemove?.id || !classId) return;
 
     try {
-      // Delete enrollment record
+      // Delete enrollment record - remove the active filter to catch all enrollments
       const { error } = await supabase
         .from('enrollments')
         .delete()
-        .eq('student_id', studentId)
-        .eq('class_id', classId)
-        .eq('active', true);
+        .eq('student_id', studentToRemove.id)
+        .eq('class_id', classId);
 
       if (error) {
         throw error;
@@ -364,6 +372,9 @@ const ClassStudents = () => {
         description: 'Failed to remove student from class',
         variant: 'destructive',
       });
+    } finally {
+      setRemoveDialogOpen(false);
+      setStudentToRemove(null);
     }
   };
 
@@ -535,7 +546,7 @@ const ClassStudents = () => {
                           size="sm"
                           onClick={(e) => {
                             e.stopPropagation(); // Prevent row click
-                            handleRemoveStudent(student.id);
+                            handleRemoveStudent(student.id, `${student.first_name} ${student.last_name}`);
                           }}
                         >
                           Remove
@@ -597,6 +608,24 @@ const ClassStudents = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Remove Student Confirmation Dialog */}
+      <AlertDialog open={removeDialogOpen} onOpenChange={setRemoveDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Student from Class?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove {studentToRemove?.name} from {classDetails?.name}? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmRemoveStudent} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Remove Student
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 };
