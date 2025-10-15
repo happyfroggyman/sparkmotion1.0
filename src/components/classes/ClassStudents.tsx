@@ -392,13 +392,18 @@ const ClassStudents = () => {
     if (!studentToRemove?.id || !classId) return;
 
     try {
-      // Attempt hard delete and return deleted rows
+      // Soft delete: update enrollment to mark as inactive
       const { data, error } = await supabase
         .from('enrollments')
-        .delete()
+        .update({ 
+          active: false, 
+          drop_date: new Date().toISOString(),
+          drop_reason: 'Removed by admin'
+        })
         .eq('student_id', studentToRemove.id)
         .eq('class_id', classId)
         .eq('gym_id', profile?.gym_id || '')
+        .eq('active', true)
         .select('id');
 
       if (error) throw error;
