@@ -88,11 +88,12 @@ const ClassStudents = () => {
           }
         }
 
-        // Fetch enrolled students through enrollments
+        // Fetch enrolled students through enrollments (only active)
         const { data: enrollmentsData, error: enrollmentsError } = await supabase
           .from('enrollments')
           .select('students(*)')
-          .eq('class_id', classId);
+          .eq('class_id', classId)
+          .eq('active', true);
 
         if (enrollmentsError) {
           console.error('Error fetching enrollments:', enrollmentsError);
@@ -347,21 +348,29 @@ const ClassStudents = () => {
     if (!studentToRemove?.id || !classId) return;
 
     try {
-      // Delete enrollment record - remove the active filter to catch all enrollments
-      const { error } = await supabase
+      // Attempt hard delete and return deleted rows
+      const { data, error } = await supabase
         .from('enrollments')
         .delete()
         .eq('student_id', studentToRemove.id)
-        .eq('class_id', classId);
+        .eq('class_id', classId)
+        .eq('gym_id', profile?.gym_id || '')
+        .select('id');
 
-      if (error) {
-        throw error;
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        toast({
+          title: 'No enrollment removed',
+          description: 'No matching active enrollment found or permission denied.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Success',
+          description: 'Student removed from class successfully',
+        });
       }
-
-      toast({
-        title: 'Success',
-        description: 'Student removed from class successfully',
-      });
 
       // Refresh the data
       window.location.reload();
