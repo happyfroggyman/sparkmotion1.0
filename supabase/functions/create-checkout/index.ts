@@ -96,7 +96,50 @@ serve(async (req) => {
       { auth: { persistSession: false } }
     );
     
-    // Initialize Stripe with your secret key
+    // Get the user's gym_id first
+    const { data: userProfile, error: profileError } = await supabaseAdmin
+      .from("users")
+      .select("gym_id")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !userProfile?.gym_id) {
+      console.error("Error fetching user profile:", profileError);
+      return new Response(
+        JSON.stringify({ error: "User gym not found" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
+
+    const gymId = userProfile.gym_id;
+    console.log("User gym_id:", gymId);
+
+    // Fetch the gym's Stripe connected account
+    const { data: gymStripeAccount, error: stripeAccountError } = await supabaseAdmin
+      .from("gym_stripe_accounts")
+      .select("stripe_account_id, onboarding_completed, account_status")
+      .eq("gym_id", gymId)
+      .single();
+
+    if (stripeAccountError || !gymStripeAccount) {
+      console.error("Gym has no Stripe account:", stripeAccountError);
+      return new Response(
+        JSON.stringify({ error: "Gym has not set up payment processing. Please contact your gym administrator." }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
+
+    if (!gymStripeAccount.onboarding_completed) {
+      console.error("Gym Stripe onboarding not completed");
+      return new Response(
+        JSON.stringify({ error: "Gym payment processing setup is incomplete. Please contact your gym administrator." }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
+
+    console.log("Using gym Stripe account:", gymStripeAccount.stripe_account_id);
+    
+    // Initialize Stripe with the gym's connected account
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) {
       console.error("STRIPE_SECRET_KEY environment variable is not set");
@@ -108,6 +151,7 @@ serve(async (req) => {
     
     const stripe = new Stripe(stripeKey, {
       apiVersion: "2023-10-16",
+      stripeAccount: gymStripeAccount.stripe_account_id, // Charge directly to gym's account
     });
 
     // Check if a Stripe customer record exists for this user
@@ -189,6 +233,10 @@ serve(async (req) => {
 
     // Calculate total amount (including potential registration fees)
     const totalAmount = lineItems.reduce((sum, item) => sum + item.price_data.unit_amount, 0);
+    
+    // Calculate platform fee (5%)
+    const platformFeeAmount = Math.round(totalAmount * 0.05);
+    console.log(`Total amount: $${totalAmount / 100}, Platform fee (5%): $${platformFeeAmount / 100}`);
 
     // Create metadata with class-student mappings (for debugging/fallback)
     const classStudentMap: { [key: string]: string } = {};
@@ -202,36 +250,26 @@ serve(async (req) => {
     const classStudentMapStr = JSON.stringify(classStudentMap);
     console.log("Class-student map string length:", classStudentMapStr.length);
 
-    // Create a one-time payment session
+    // Create a one-time payment session with platform fee
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
       line_items: lineItems,
       mode: "payment",
+      payment_intent_data: {
+        application_fee_amount: platformFeeAmount, // 5% platform fee
+      },
       success_url: `${req.headers.get("origin")}/parent-portal?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${req.headers.get("origin")}/parent-portal?tab=classes`,
       metadata: {
         user_id: user.id,
-        gym_id: items[0]?.gym_id || "",
+        gym_id: gymId,
         class_student_map: classStudentMapStr, // Store class-student mappings as fallback
       },
     });
 
     console.log("Created checkout session:", session.id);
     console.log("Session metadata set:", session.metadata);
-
-    // Get the user's gym_id
-    const { data: userProfile, error: profileError } = await supabaseAdmin
-      .from("users")
-      .select("gym_id")
-      .eq("id", user.id)
-      .single();
-
-    if (profileError) {
-      console.error("Error fetching user profile:", profileError);
-    }
-
-    const gymId = userProfile?.gym_id || items[0]?.gym_id;
 
     // Record the order in the database
     await supabaseAdmin.from("orders").insert({
