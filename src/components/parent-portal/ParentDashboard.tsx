@@ -66,6 +66,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             .from('enrollments')
             .select('*', { count: 'exact', head: true })
             .in('student_id', studentIds)
+            .eq('active', true)
             .lte('start_date', today.toISOString())
             .or(`end_date.is.null,end_date.gte.${today.toISOString()}`);
 
@@ -104,6 +105,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
               )
             `)
             .in('student_id', studentIds)
+            .eq('active', true)
             .lte('start_date', today.toISOString())
             .or(`end_date.is.null,end_date.gte.${today.toISOString()}`);
 
@@ -159,6 +161,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
               classes!inner(name)
             `)
             .in('student_id', studentIds)
+            .eq('active', true)
             .order('created_at', { ascending: false })
             .limit(5);
 

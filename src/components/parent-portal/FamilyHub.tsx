@@ -47,6 +47,7 @@ export function FamilyHub({ onNavigateToTab }: FamilyHubProps) {
             .from('enrollments')
             .select('*', { count: 'exact', head: true })
             .eq('student_id', student.id)
+            .eq('active', true)
             .gte('end_date', new Date().toISOString().split('T')[0]);
 
           return {

@@ -62,6 +62,7 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
             .select('id')
             .eq('student_id', student.id)
             .eq('class_id', classInfo?.id)
+            .eq('active', true)
             .maybeSingle();
 
           // Check if student meets age requirements

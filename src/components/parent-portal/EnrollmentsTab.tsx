@@ -52,6 +52,7 @@ export function EnrollmentsTab() {
               active
             `)
             .in('student_id', studentIds)
+            .eq('active', true)
             .order('start_date', { ascending: false });
             
           if (enrollmentError) throw enrollmentError;

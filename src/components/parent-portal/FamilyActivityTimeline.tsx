@@ -48,6 +48,7 @@ export function FamilyActivityTimeline({ studentIds }: FamilyActivityTimelinePro
           classes!inner(name)
         `)
         .in('student_id', studentIds)
+        .eq('active', true)
         .order('created_at', { ascending: false })
         .limit(5);
 
