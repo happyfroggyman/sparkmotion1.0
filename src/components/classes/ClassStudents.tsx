@@ -151,6 +151,50 @@ const ClassStudents = () => {
     }
   }, [classId, toast]);
 
+  // Refetch data function to update the list without page reload
+  const refetchData = async () => {
+    if (!classId) return;
+
+    try {
+      // Fetch enrolled students through enrollments (only active)
+      const { data: enrollmentsData, error: enrollmentsError } = await supabase
+        .from('enrollments')
+        .select('students(*)')
+        .eq('class_id', classId)
+        .eq('active', true);
+
+      if (enrollmentsError) {
+        console.error('Error fetching enrollments:', enrollmentsError);
+        return;
+      }
+
+      // Extract and flatten the student data properly
+      if (enrollmentsData && enrollmentsData.length > 0) {
+        const extractedStudents: Student[] = [];
+        
+        for (const enrollment of enrollmentsData) {
+          if (enrollment.students && typeof enrollment.students === 'object') {
+            const studentData = enrollment.students as unknown;
+            const student = studentData as Student;
+            
+            if (student.id && student.first_name && student.last_name) {
+              extractedStudents.push(student);
+            }
+          }
+        }
+        
+        setStudents(extractedStudents);
+      } else {
+        setStudents([]);
+      }
+
+      // Fetch available students for enrollment
+      await fetchAvailableStudents();
+    } catch (error) {
+      console.error('Error refetching data:', error);
+    }
+  };
+
   // Fetch students available for enrollment (not already enrolled in this class)
   const fetchAvailableStudents = async () => {
     if (!profile?.gym_id || !classId) return;
@@ -321,8 +365,8 @@ const ClassStudents = () => {
         description: 'Student enrolled in class successfully',
       });
 
-      // Refresh the data
-      window.location.reload();
+      // Refetch the data instead of reloading
+      await refetchData();
     } catch (error) {
       console.error('Error enrolling student:', error);
       toast({
@@ -370,10 +414,10 @@ const ClassStudents = () => {
           title: 'Success',
           description: 'Student removed from class successfully',
         });
-      }
 
-      // Refresh the data
-      window.location.reload();
+        // Refetch the data instead of reloading
+        await refetchData();
+      }
     } catch (error) {
       console.error('Error removing student:', error);
       toast({
