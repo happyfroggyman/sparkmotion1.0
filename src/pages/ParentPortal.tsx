@@ -10,6 +10,7 @@ import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ProfileManager } from "@/components/parent-portal/ProfileManager";
 import { ClassesTab } from "@/components/parent-portal/ClassesTab";
 import { StudentsTab } from "@/components/parent-portal/StudentsTab";
+import { EnrollmentsTab } from "@/components/parent-portal/EnrollmentsTab";
 import { RatingForm } from "@/components/parent-portal/RatingForm";
 import { SettingsManager } from "@/components/parent-portal/SettingsManager";
 import { useState, useEffect, useRef } from "react";
@@ -333,10 +334,11 @@ export default function ParentPortal() {
           )}
 
           <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
-            <TabsList className={isMobile ? "flex flex-wrap h-auto" : "grid grid-cols-5"}>
+            <TabsList className={isMobile ? "flex flex-wrap h-auto" : "grid grid-cols-6"}>
               <TabsTrigger value="family">Family</TabsTrigger>
               <TabsTrigger value="classes">Enroll in Classes</TabsTrigger>
               <TabsTrigger value="students">Children</TabsTrigger>
+              <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
               <TabsTrigger value="payments">Payments</TabsTrigger>
               <TabsTrigger value="progress">Progress</TabsTrigger>
             </TabsList>
@@ -352,6 +354,10 @@ export default function ParentPortal() {
 
               <TabsContent value="students" className="p-4 md:p-6">
                 <StudentsTab />
+              </TabsContent>
+
+              <TabsContent value="enrollments" className="p-4 md:p-6">
+                <EnrollmentsTab />
               </TabsContent>
               
               <TabsContent value="payments" className="p-4 md:p-6">
