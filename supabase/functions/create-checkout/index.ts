@@ -253,6 +253,7 @@ serve(async (req) => {
           class_id: item.id,
           student_id: item.studentId,
           gym_id: gymId,
+          parent_id: user.id,
         };
         
         console.log("Inserting into pending_enrollments:", enrollmentData);

@@ -139,36 +139,45 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
         .eq('id', selectedStudents[0])
         .single();
 
-      // Create enrollments
-      const enrollments = selectedStudents.map(studentId => ({
-        student_id: studentId,
-        class_id: classInfo?.id,
-        gym_id: studentData?.gym_id,
-        start_date: new Date().toISOString().split('T')[0],
-        end_date: null
+      // Create checkout items for each selected student
+      const items = selectedStudents.map(studentId => ({
+        id: classInfo?.id,
+        name: classInfo?.name,
+        price: classInfo?.price || 0,
+        type: 'class',
+        studentId: studentId,
+        gym_id: studentData?.gym_id
       }));
 
-      const { error } = await supabase
-        .from('enrollments')
-        .insert(enrollments);
+      // Get auth token
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('No active session');
+      }
+
+      // Call create-checkout edge function
+      const { data, error } = await supabase.functions.invoke('create-checkout', {
+        body: { items },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`
+        }
+      });
 
       if (error) throw error;
+      
+      if (!data?.url) {
+        throw new Error('No checkout URL returned');
+      }
 
-      toast({
-        title: "Enrollment Successful!",
-        description: `${selectedStudents.length} ${selectedStudents.length === 1 ? 'student has' : 'students have'} been enrolled in ${classInfo?.name}`
-      });
-
-      onSuccess();
-      onClose();
+      // Redirect to Stripe checkout
+      window.location.href = data.url;
     } catch (error: any) {
-      console.error('Error enrolling students:', error);
+      console.error('Error creating checkout:', error);
       toast({
-        title: "Enrollment Failed",
-        description: error.message || "Failed to enroll students",
+        title: "Checkout Failed",
+        description: error.message || "Failed to create checkout session",
         variant: "destructive"
       });
-    } finally {
       setSubmitting(false);
     }
   };

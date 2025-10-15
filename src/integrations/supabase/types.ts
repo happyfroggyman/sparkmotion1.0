@@ -1919,29 +1919,54 @@ export type Database = {
       pending_enrollments: {
         Row: {
           class_id: string
-          created_at: string | null
+          created_at: string
           gym_id: string
           id: string
-          session_id: string
+          parent_id: string
+          session_id: string | null
           student_id: string
         }
         Insert: {
           class_id: string
-          created_at?: string | null
+          created_at?: string
           gym_id: string
           id?: string
-          session_id: string
+          parent_id: string
+          session_id?: string | null
           student_id: string
         }
         Update: {
           class_id?: string
-          created_at?: string | null
+          created_at?: string
           gym_id?: string
           id?: string
-          session_id?: string
+          parent_id?: string
+          session_id?: string | null
           student_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pending_enrollments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_enrollments_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_enrollments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       policies: {
         Row: {
