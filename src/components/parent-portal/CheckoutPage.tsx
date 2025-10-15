@@ -169,9 +169,9 @@ const CheckoutPage = () => {
         description: "Your payment has been processed and enrollment is complete. Redirecting to parent portal...",
       });
       
-      // Redirect to parent portal after short delay and clear URL parameters
+      // Redirect to parent portal Family tab after short delay and clear URL parameters
       setTimeout(() => {
-        navigate('/parent-portal?tab=enrollment', { replace: true });
+        navigate('/parent-portal?tab=family', { replace: true });
       }, 3000);
 
     } catch (error: any) {
@@ -184,7 +184,7 @@ const CheckoutPage = () => {
       
       // Still redirect but with different message
       setTimeout(() => {
-        navigate('/parent-portal?tab=enrollment', { replace: true });
+        navigate('/parent-portal?tab=family', { replace: true });
       }, 5000);
     }
   };
