@@ -39,7 +39,7 @@ interface Enrollment {
 
 export default function ParentPortal() {
   const { user, profile, gymData, loading: authLoading, signOut } = useAuth();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState("family");
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
