@@ -304,17 +304,17 @@ export default function ParentPortal() {
 
   return (
     <CartProvider>
-      <div className="min-h-screen bg-hero-blue">
+      <div className="min-h-screen bg-gradient-to-br from-primary via-accent to-primary/80">
         <Helmet>
           <title>Parent Portal | SparkMotion</title>
         </Helmet>
         
         {/* Header Bar */}
-        <div className="bg-white/10 backdrop-blur-sm border-b border-white/20">
-          <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+        <div className="bg-white/10 backdrop-blur-md border-b border-white/20 shadow-lg">
+          <div className="container mx-auto px-4 py-6 flex justify-between items-center">
             <div className="flex items-center gap-4">
               {gymData?.name && (
-                <div className="text-white font-semibold text-lg">
+                <div className="text-white font-bold text-2xl drop-shadow-lg">
                   {gymData.name}
                 </div>
               )}
@@ -322,20 +322,20 @@ export default function ParentPortal() {
             <Button 
               variant="ghost" 
               onClick={handleLogout} 
-              className="flex items-center gap-2 text-white hover:bg-white/20"
+              className="flex items-center gap-2 text-white hover:bg-white/20 font-semibold shadow-md hover:shadow-lg transition-all"
             >
-              <LogOut size={18} />
+              <LogOut size={20} />
               <span>Logout</span>
             </Button>
           </div>
         </div>
 
         {/* Hero Section */}
-        <div className="container mx-auto px-4 py-12 text-center">
-          <h1 className="text-white text-4xl md:text-5xl font-bold mb-4 animate-fade-in-up">
+        <div className="container mx-auto px-4 py-16 text-center">
+          <h1 className="text-white text-5xl md:text-6xl font-bold mb-6 animate-fade-in-up drop-shadow-2xl">
             Welcome!
           </h1>
-          <p className="text-white/90 text-2xl md:text-3xl italic font-light animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+          <p className="text-white text-3xl md:text-4xl italic font-light animate-fade-in-up drop-shadow-lg" style={{ animationDelay: '0.1s' }}>
             How may we assist you?
           </p>
         </div>
@@ -353,20 +353,21 @@ export default function ParentPortal() {
           )}
 
           {/* Hero Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
             {/* Booking/Classes Card */}
             <button
               onClick={() => handleTabNavigation('classes')}
-              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
+              className="group bg-white rounded-3xl shadow-2xl overflow-hidden transition-all duration-500 hover:shadow-[0_20px_60px_rgba(0,0,0,0.3)] hover:scale-105 animate-fade-in-up"
               style={{ animationDelay: '0.2s' }}
             >
-              <div className="bg-white p-4">
-                <h2 className="text-2xl font-bold text-blue-600">Enroll in Classes</h2>
+              <div className="bg-white p-6">
+                <h2 className="text-3xl font-bold text-primary">Enroll in Classes</h2>
               </div>
-              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+              <div className="bg-gradient-to-br from-blue-500 via-blue-600 to-blue-700 p-12 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
-                <Users className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.1),transparent_50%)]" />
+                <Users className="w-28 h-28 text-white mb-6 relative z-10 transition-transform duration-500 group-hover:scale-125 drop-shadow-2xl" />
+                <p className="text-white font-semibold text-xl absolute bottom-8 left-8 right-8 text-center z-10 drop-shadow-lg">
                   Find and Enroll in Classes, Activities and Parties
                 </p>
               </div>
@@ -375,16 +376,17 @@ export default function ParentPortal() {
             {/* My Account Card */}
             <button
               onClick={() => handleTabNavigation('family')}
-              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
+              className="group bg-white rounded-3xl shadow-2xl overflow-hidden transition-all duration-500 hover:shadow-[0_20px_60px_rgba(0,0,0,0.3)] hover:scale-105 animate-fade-in-up"
               style={{ animationDelay: '0.3s' }}
             >
-              <div className="bg-white p-4">
-                <h2 className="text-2xl font-bold text-blue-600">My Account</h2>
+              <div className="bg-white p-6">
+                <h2 className="text-3xl font-bold text-primary">My Account</h2>
               </div>
-              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+              <div className="bg-gradient-to-br from-red-500 via-red-600 to-red-700 p-12 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
-                <UserCircle className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.1),transparent_50%)]" />
+                <UserCircle className="w-28 h-28 text-white mb-6 relative z-10 transition-transform duration-500 group-hover:scale-125 drop-shadow-2xl" />
+                <p className="text-white font-semibold text-xl absolute bottom-8 left-8 right-8 text-center z-10 drop-shadow-lg">
                   Pay and Manage your account
                 </p>
               </div>
@@ -393,16 +395,17 @@ export default function ParentPortal() {
             {/* Progress Card */}
             <button
               onClick={() => handleTabNavigation('progress')}
-              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
+              className="group bg-white rounded-3xl shadow-2xl overflow-hidden transition-all duration-500 hover:shadow-[0_20px_60px_rgba(0,0,0,0.3)] hover:scale-105 animate-fade-in-up"
               style={{ animationDelay: '0.4s' }}
             >
-              <div className="bg-white p-4">
-                <h2 className="text-2xl font-bold text-blue-600">Progress</h2>
+              <div className="bg-white p-6">
+                <h2 className="text-3xl font-bold text-primary">Progress</h2>
               </div>
-              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+              <div className="bg-gradient-to-br from-yellow-500 via-yellow-600 to-orange-500 p-12 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
-                <TrendingUp className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.1),transparent_50%)]" />
+                <TrendingUp className="w-28 h-28 text-white mb-6 relative z-10 transition-transform duration-500 group-hover:scale-125 drop-shadow-2xl" />
+                <p className="text-white font-semibold text-xl absolute bottom-8 left-8 right-8 text-center z-10 drop-shadow-lg">
                   Track your child's progress and skills
                 </p>
               </div>
@@ -410,86 +413,86 @@ export default function ParentPortal() {
           </div>
 
           {/* Quick Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <button
               onClick={() => handleTabNavigation('students')}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              className="group bg-white/95 backdrop-blur-sm hover:bg-white text-primary rounded-2xl p-8 flex items-center justify-between transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up shadow-xl"
               style={{ animationDelay: '0.5s' }}
             >
-              <span className="text-lg font-medium">My Children</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <Baby className="w-6 h-6 text-gray-900" />
+              <span className="text-xl font-bold">My Children</span>
+              <div className="bg-primary/10 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <Baby className="w-6 h-6 text-primary" />
               </div>
             </button>
 
             <button
               onClick={() => handleTabNavigation('enrollments')}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              className="group bg-white/95 backdrop-blur-sm hover:bg-white text-primary rounded-2xl p-8 flex items-center justify-between transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up shadow-xl"
               style={{ animationDelay: '0.6s' }}
             >
-              <span className="text-lg font-medium">Enrollments</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <BookOpen className="w-6 h-6 text-gray-900" />
+              <span className="text-xl font-bold">Enrollments</span>
+              <div className="bg-primary/10 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <BookOpen className="w-6 h-6 text-primary" />
               </div>
             </button>
 
             <button
               onClick={() => handleTabNavigation('payments')}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              className="group bg-white/95 backdrop-blur-sm hover:bg-white text-primary rounded-2xl p-8 flex items-center justify-between transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up shadow-xl"
               style={{ animationDelay: '0.7s' }}
             >
-              <span className="text-lg font-medium">Payments</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <CreditCard className="w-6 h-6 text-gray-900" />
+              <span className="text-xl font-bold">Payments</span>
+              <div className="bg-primary/10 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <CreditCard className="w-6 h-6 text-primary" />
               </div>
             </button>
 
             <button
               onClick={handleLogout}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              className="group bg-white/95 backdrop-blur-sm hover:bg-white text-destructive rounded-2xl p-8 flex items-center justify-between transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up shadow-xl"
               style={{ animationDelay: '0.8s' }}
             >
-              <span className="text-lg font-medium">Sign Out</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <LogOut className="w-6 h-6 text-gray-900" />
+              <span className="text-xl font-bold">Sign Out</span>
+              <div className="bg-destructive/10 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <LogOut className="w-6 h-6 text-destructive" />
               </div>
             </button>
           </div>
 
           {/* Tab Content - Hidden by default, shown when navigation occurs */}
           {activeTab !== 'family' && (
-            <Card className="bg-white rounded-2xl shadow-xl animate-scale-in">
+            <Card className="bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl animate-scale-in border-0">
               <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
-                <TabsList className={isMobile ? "flex flex-wrap h-auto m-4" : "grid grid-cols-6 m-4"}>
-                  <TabsTrigger value="family">Family</TabsTrigger>
-                  <TabsTrigger value="classes">Enroll in Classes</TabsTrigger>
-                  <TabsTrigger value="students">Children</TabsTrigger>
-                  <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
-                  <TabsTrigger value="payments">Payments</TabsTrigger>
-                  <TabsTrigger value="progress">Progress</TabsTrigger>
+                <TabsList className={isMobile ? "flex flex-wrap h-auto m-6 bg-primary/10 p-2 rounded-2xl" : "grid grid-cols-6 m-6 bg-primary/10 p-2 rounded-2xl shadow-lg"}>
+                  <TabsTrigger value="family" className="data-[state=active]:bg-white data-[state=active]:text-primary font-semibold">Family</TabsTrigger>
+                  <TabsTrigger value="classes" className="data-[state=active]:bg-white data-[state=active]:text-primary font-semibold">Enroll in Classes</TabsTrigger>
+                  <TabsTrigger value="students" className="data-[state=active]:bg-white data-[state=active]:text-primary font-semibold">Children</TabsTrigger>
+                  <TabsTrigger value="enrollments" className="data-[state=active]:bg-white data-[state=active]:text-primary font-semibold">Enrollments</TabsTrigger>
+                  <TabsTrigger value="payments" className="data-[state=active]:bg-white data-[state=active]:text-primary font-semibold">Payments</TabsTrigger>
+                  <TabsTrigger value="progress" className="data-[state=active]:bg-white data-[state=active]:text-primary font-semibold">Progress</TabsTrigger>
                 </TabsList>
                 
-                <TabsContent value="family" className="p-4 md:p-6">
+                <TabsContent value="family" className="p-6 md:p-8">
                   <FamilyHub onNavigateToTab={handleTabNavigation} />
                 </TabsContent>
                 
-                <TabsContent value="classes" className="p-4 md:p-6">
+                <TabsContent value="classes" className="p-6 md:p-8">
                   <ClassesTab />
                 </TabsContent>
 
-                <TabsContent value="students" className="p-4 md:p-6">
+                <TabsContent value="students" className="p-6 md:p-8">
                   <StudentsTab />
                 </TabsContent>
 
-                <TabsContent value="enrollments" className="p-4 md:p-6">
+                <TabsContent value="enrollments" className="p-6 md:p-8">
                   <EnrollmentsTab />
                 </TabsContent>
                 
-                <TabsContent value="payments" className="p-4 md:p-6">
+                <TabsContent value="payments" className="p-6 md:p-8">
                   <PaymentManager />
                 </TabsContent>
                 
-                <TabsContent value="progress" className="p-4 md:p-6">
+                <TabsContent value="progress" className="p-6 md:p-8">
                   <SkillProgress />
                   <RatingForm />
                 </TabsContent>
