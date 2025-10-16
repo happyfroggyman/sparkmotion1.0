@@ -356,7 +356,7 @@ export default function ParentPortal() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {/* Booking/Classes Card */}
             <button
-              onClick={() => handleTabNavigation('classes')}
+              onClick={() => navigate('/parent-portal/classes')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
               style={{ animationDelay: '0.2s' }}
             >

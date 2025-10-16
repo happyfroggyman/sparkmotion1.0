@@ -15,6 +15,7 @@ import Settings from '@/pages/Settings';
 import Support from '@/pages/Support';
 import StaffPortal from '@/pages/StaffPortal';
 import ParentPortal from '@/pages/ParentPortal';
+import ParentClassBrowser from '@/pages/ParentClassBrowser';
 import NotFound from '@/pages/NotFound';
 import ParentSignup from '@/pages/parent-signup';
 import ParentSignupSuccess from '@/pages/ParentSignupSuccess';
@@ -104,6 +105,11 @@ function App() {
               <Route path="/parent-portal" element={
                 <ErrorBoundary>
                   <ParentPortal />
+                </ErrorBoundary>
+              } />
+              <Route path="/parent-portal/classes" element={
+                <ErrorBoundary>
+                  <ParentClassBrowser />
                 </ErrorBoundary>
               } />
               <Route path="/checkout" element={
