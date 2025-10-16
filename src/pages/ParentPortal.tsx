@@ -17,7 +17,7 @@ import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
+import { LogOut, Users, UserCircle, TrendingUp, Baby, BookOpen, CreditCard } from "lucide-react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getSupabase } from "@/lib/supabaseClient";
@@ -304,27 +304,46 @@ export default function ParentPortal() {
 
   return (
     <CartProvider>
-      <DashboardLayout>
+      <div className="min-h-screen bg-hero-blue">
         <Helmet>
           <title>Parent Portal | SparkMotion</title>
         </Helmet>
         
-          <div className="space-y-6">
-            <div className="flex justify-between items-start">
-             <div className="flex flex-col">
-               <h1 className="text-3xl font-bold tracking-tight">Parent Portal</h1>
-               <p className="text-muted-foreground mt-2">
-                 Manage enrollments, track progress, and handle payments for your children.
-               </p>
-             </div>
-             <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2 mt-1">
-               <LogOut size={16} />
-               <span>Logout</span>
-             </Button>
-           </div>
+        {/* Header Bar */}
+        <div className="bg-white/10 backdrop-blur-sm border-b border-white/20">
+          <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div className="flex items-center gap-4">
+              {gymData?.name && (
+                <div className="text-white font-semibold text-lg">
+                  {gymData.name}
+                </div>
+              )}
+            </div>
+            <Button 
+              variant="ghost" 
+              onClick={handleLogout} 
+              className="flex items-center gap-2 text-white hover:bg-white/20"
+            >
+              <LogOut size={18} />
+              <span>Logout</span>
+            </Button>
+          </div>
+        </div>
 
+        {/* Hero Section */}
+        <div className="container mx-auto px-4 py-12 text-center">
+          <h1 className="text-white text-4xl md:text-5xl font-bold mb-4 animate-fade-in-up">
+            Welcome!
+          </h1>
+          <p className="text-white/90 text-2xl md:text-3xl italic font-light animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+            How may we assist you?
+          </p>
+        </div>
+
+        {/* Main Content */}
+        <div className="container mx-auto px-4 pb-12">
           {paymentSuccessRef.current && (
-            <Alert className="bg-green-50 border-green-200">
+            <Alert className="mb-8 bg-green-50 border-green-200 animate-scale-in">
               <CheckCircle className="h-4 w-4 text-green-600" />
               <AlertTitle className="text-green-800">Payment Successful</AlertTitle>
               <AlertDescription className="text-green-700">
@@ -333,45 +352,152 @@ export default function ParentPortal() {
             </Alert>
           )}
 
-          <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
-            <TabsList className={isMobile ? "flex flex-wrap h-auto" : "grid grid-cols-6"}>
-              <TabsTrigger value="family">Family</TabsTrigger>
-              <TabsTrigger value="classes">Enroll in Classes</TabsTrigger>
-              <TabsTrigger value="students">Children</TabsTrigger>
-              <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
-              <TabsTrigger value="payments">Payments</TabsTrigger>
-              <TabsTrigger value="progress">Progress</TabsTrigger>
-            </TabsList>
-            
-            <Card className="mt-6">
-              <TabsContent value="family" className="p-4 md:p-6">
-                <FamilyHub onNavigateToTab={handleTabNavigation} />
-              </TabsContent>
-              
-              <TabsContent value="classes" className="p-4 md:p-6">
-                <ClassesTab />
-              </TabsContent>
+          {/* Hero Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            {/* Booking/Classes Card */}
+            <button
+              onClick={() => handleTabNavigation('classes')}
+              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
+              style={{ animationDelay: '0.2s' }}
+            >
+              <div className="bg-white p-4">
+                <h2 className="text-2xl font-bold text-blue-600">Enroll in Classes</h2>
+              </div>
+              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
+                <Users className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
+                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                  Find and Enroll in Classes, Activities and Parties
+                </p>
+              </div>
+            </button>
 
-              <TabsContent value="students" className="p-4 md:p-6">
-                <StudentsTab />
-              </TabsContent>
+            {/* My Account Card */}
+            <button
+              onClick={() => handleTabNavigation('family')}
+              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
+              style={{ animationDelay: '0.3s' }}
+            >
+              <div className="bg-white p-4">
+                <h2 className="text-2xl font-bold text-blue-600">My Account</h2>
+              </div>
+              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
+                <UserCircle className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
+                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                  Pay and Manage your account
+                </p>
+              </div>
+            </button>
 
-              <TabsContent value="enrollments" className="p-4 md:p-6">
-                <EnrollmentsTab />
-              </TabsContent>
-              
-              <TabsContent value="payments" className="p-4 md:p-6">
-                <PaymentManager />
-              </TabsContent>
-              
-              <TabsContent value="progress" className="p-4 md:p-6">
-                <SkillProgress />
-                <RatingForm />
-              </TabsContent>
+            {/* Progress Card */}
+            <button
+              onClick={() => handleTabNavigation('progress')}
+              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
+              style={{ animationDelay: '0.4s' }}
+            >
+              <div className="bg-white p-4">
+                <h2 className="text-2xl font-bold text-blue-600">Progress</h2>
+              </div>
+              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
+                <TrendingUp className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
+                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                  Track your child's progress and skills
+                </p>
+              </div>
+            </button>
+          </div>
+
+          {/* Quick Action Buttons */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <button
+              onClick={() => handleTabNavigation('students')}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              style={{ animationDelay: '0.5s' }}
+            >
+              <span className="text-lg font-medium">My Children</span>
+              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <Baby className="w-6 h-6 text-gray-900" />
+              </div>
+            </button>
+
+            <button
+              onClick={() => handleTabNavigation('enrollments')}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              style={{ animationDelay: '0.6s' }}
+            >
+              <span className="text-lg font-medium">Enrollments</span>
+              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <BookOpen className="w-6 h-6 text-gray-900" />
+              </div>
+            </button>
+
+            <button
+              onClick={() => handleTabNavigation('payments')}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              style={{ animationDelay: '0.7s' }}
+            >
+              <span className="text-lg font-medium">Payments</span>
+              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <CreditCard className="w-6 h-6 text-gray-900" />
+              </div>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
+              style={{ animationDelay: '0.8s' }}
+            >
+              <span className="text-lg font-medium">Sign Out</span>
+              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <LogOut className="w-6 h-6 text-gray-900" />
+              </div>
+            </button>
+          </div>
+
+          {/* Tab Content - Hidden by default, shown when navigation occurs */}
+          {activeTab !== 'family' && (
+            <Card className="bg-white rounded-2xl shadow-xl animate-scale-in">
+              <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
+                <TabsList className={isMobile ? "flex flex-wrap h-auto m-4" : "grid grid-cols-6 m-4"}>
+                  <TabsTrigger value="family">Family</TabsTrigger>
+                  <TabsTrigger value="classes">Enroll in Classes</TabsTrigger>
+                  <TabsTrigger value="students">Children</TabsTrigger>
+                  <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
+                  <TabsTrigger value="payments">Payments</TabsTrigger>
+                  <TabsTrigger value="progress">Progress</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="family" className="p-4 md:p-6">
+                  <FamilyHub onNavigateToTab={handleTabNavigation} />
+                </TabsContent>
+                
+                <TabsContent value="classes" className="p-4 md:p-6">
+                  <ClassesTab />
+                </TabsContent>
+
+                <TabsContent value="students" className="p-4 md:p-6">
+                  <StudentsTab />
+                </TabsContent>
+
+                <TabsContent value="enrollments" className="p-4 md:p-6">
+                  <EnrollmentsTab />
+                </TabsContent>
+                
+                <TabsContent value="payments" className="p-4 md:p-6">
+                  <PaymentManager />
+                </TabsContent>
+                
+                <TabsContent value="progress" className="p-4 md:p-6">
+                  <SkillProgress />
+                  <RatingForm />
+                </TabsContent>
+              </Tabs>
             </Card>
-          </Tabs>
+          )}
         </div>
-      </DashboardLayout>
+      </div>
     </CartProvider>
   );
 }

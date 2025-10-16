@@ -35,6 +35,17 @@
 
     --radius: 0.7rem;
 
+    /* Hero gradients for parent portal */
+    --hero-blue-start: 217 91% 60%;
+    --hero-blue-mid: 217 91% 70%;
+    --hero-blue-end: 217 91% 78%;
+    
+    --hero-red-start: 0 71% 51%;
+    --hero-red-end: 0 84% 60%;
+    
+    --hero-yellow-start: 45 93% 47%;
+    --hero-yellow-end: 48 96% 53%;
+
     --sidebar-background: 247 84% 67%;
     --sidebar-foreground: 0 0% 100%;
     --sidebar-primary: 0 0% 100%;

@@ -108,16 +108,41 @@ export default {
 				'pulse-slight': {
 					'0%, 100%': { opacity: '1' },
 					'50%': { opacity: '0.9' }
+				},
+				'fade-in-up': {
+					'0%': {
+						opacity: '0',
+						transform: 'translateY(20px)'
+					},
+					'100%': {
+						opacity: '1',
+						transform: 'translateY(0)'
+					}
+				},
+				'scale-in': {
+					'0%': {
+						opacity: '0',
+						transform: 'scale(0.95)'
+					},
+					'100%': {
+						opacity: '1',
+						transform: 'scale(1)'
+					}
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
-				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
+				'pulse-slight': 'pulse-slight 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+				'fade-in-up': 'fade-in-up 0.6s ease-out',
+				'scale-in': 'scale-in 0.4s ease-out',
 			},
 			backgroundImage: {
 				'brand-gradient': 'linear-gradient(135deg, #6366f1, #8b5cf6, #06b6d4)',
-				'wash-gradient': 'linear-gradient(135deg, #f8faff, #faf9ff, #f0fdff)'
+				'wash-gradient': 'linear-gradient(135deg, #f8faff, #faf9ff, #f0fdff)',
+				'hero-blue': 'linear-gradient(135deg, hsl(var(--hero-blue-start)), hsl(var(--hero-blue-mid)), hsl(var(--hero-blue-end)))',
+				'hero-red': 'linear-gradient(135deg, hsl(var(--hero-red-start)), hsl(var(--hero-red-end)))',
+				'hero-yellow': 'linear-gradient(135deg, hsl(var(--hero-yellow-start)), hsl(var(--hero-yellow-end)))',
 			}
 		}
 	},
