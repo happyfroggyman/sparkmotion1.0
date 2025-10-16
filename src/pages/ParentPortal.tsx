@@ -367,7 +367,7 @@ export default function ParentPortal() {
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
                 <Users className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
                 <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
-                  Find and Enroll in Classes, Activities and Parties
+                  Find and Enroll in Classes, Events and Parties
                 </p>
               </div>
             </button>
