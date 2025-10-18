@@ -314,7 +314,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
                 </CardDescription>
               </div>
               <div className={`p-2 rounded-lg ${action.color}`}>
-                <action.icon className="h-4 w-4" />
+                <action.icon className="h-3 w-3" />
               </div>
             </CardHeader>
             <CardContent>
@@ -337,7 +337,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             <CardTitle className="text-sm font-medium">
               Active Enrollments
             </CardTitle>
-            <Calendar className="h-4 w-4 text-muted-foreground" />
+            <Calendar className="h-3 w-3 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -358,7 +358,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             <CardTitle className="text-sm font-medium">
               Students
             </CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+            <Users className="h-3 w-3 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -379,7 +379,7 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
             <CardTitle className="text-sm font-medium">
               Upcoming Classes
             </CardTitle>
-            <GraduationCap className="h-4 w-4 text-muted-foreground" />
+            <GraduationCap className="h-3 w-3 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {loading ? (
