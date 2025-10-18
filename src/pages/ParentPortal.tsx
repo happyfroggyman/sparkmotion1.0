@@ -394,7 +394,7 @@ export default function ParentPortal() {
 
           {/* Hero Cards Grid */}
           <motion.div 
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8"
+            className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6"
             variants={staggerContainer}
             initial="hidden"
             animate="visible"
@@ -409,13 +409,13 @@ export default function ParentPortal() {
               }}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
-              <div className="bg-white p-4">
-                <h2 className="text-2xl font-bold text-blue-600">Enroll in Classes</h2>
+              <div className="bg-white p-3">
+                <h2 className="text-lg md:text-2xl font-bold text-blue-600">Enroll in Classes</h2>
               </div>
-              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+              <div className="bg-hero-red p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
-                <Users className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                <Users className="w-16 md:w-24 h-16 md:h-24 text-white mb-2 md:mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
+                <p className="text-white font-medium text-sm md:text-lg absolute bottom-4 md:bottom-6 left-3 md:left-6 right-3 md:right-6 text-center z-10">
                   Find and Enroll in Classes, Events and Parties
                 </p>
               </div>
@@ -431,13 +431,13 @@ export default function ParentPortal() {
               }}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
-              <div className="bg-white p-4">
-                <h2 className="text-2xl font-bold text-blue-600">My Account</h2>
+              <div className="bg-white p-3">
+                <h2 className="text-lg md:text-2xl font-bold text-blue-600">My Account</h2>
               </div>
-              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+              <div className="bg-hero-red p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
-                <UserCircle className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                <UserCircle className="w-16 md:w-24 h-16 md:h-24 text-white mb-2 md:mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
+                <p className="text-white font-medium text-sm md:text-lg absolute bottom-4 md:bottom-6 left-3 md:left-6 right-3 md:right-6 text-center z-10">
                   Pay and Manage your account
                 </p>
               </div>
@@ -452,13 +452,13 @@ export default function ParentPortal() {
               }}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
-              <div className="bg-white p-4">
-                <h2 className="text-2xl font-bold text-blue-600">Progress</h2>
+              <div className="bg-white p-3">
+                <h2 className="text-lg md:text-2xl font-bold text-blue-600">Progress</h2>
               </div>
-              <div className="bg-hero-red p-12 flex flex-col items-center justify-center min-h-[280px] relative overflow-hidden">
+              <div className="bg-hero-red p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
-                <TrendingUp className="w-24 h-24 text-white mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <p className="text-white font-medium text-lg absolute bottom-6 left-6 right-6 text-center z-10">
+                <TrendingUp className="w-16 md:w-24 h-16 md:h-24 text-white mb-2 md:mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
+                <p className="text-white font-medium text-sm md:text-lg absolute bottom-4 md:bottom-6 left-3 md:left-6 right-3 md:right-6 text-center z-10">
                   Track your child's progress and skills
                 </p>
               </div>
@@ -467,7 +467,7 @@ export default function ParentPortal() {
 
           {/* Quick Action Buttons */}
           <motion.div 
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8"
             variants={staggerContainer}
             initial="hidden"
             animate="visible"
@@ -478,11 +478,11 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=students` : `/${gymSlug}/parent-portal/account?tab=students`;
                 navigate(path);
               }}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-4 md:p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
-              <span className="text-lg font-medium">My Children</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <Baby className="w-6 h-6 text-gray-900" />
+              <span className="text-sm md:text-lg font-medium">My Children</span>
+              <div className="bg-yellow-400 p-2 md:p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <Baby className="w-5 md:w-6 h-5 md:h-6 text-gray-900" />
               </div>
             </motion.button>
 
@@ -492,11 +492,11 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=enrollments` : `/${gymSlug}/parent-portal/account?tab=enrollments`;
                 navigate(path);
               }}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-4 md:p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
-              <span className="text-lg font-medium">Enrollments</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <BookOpen className="w-6 h-6 text-gray-900" />
+              <span className="text-sm md:text-lg font-medium">Enrollments</span>
+              <div className="bg-yellow-400 p-2 md:p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <BookOpen className="w-5 md:w-6 h-5 md:h-6 text-gray-900" />
               </div>
             </motion.button>
 
@@ -506,22 +506,22 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=payments` : `/${gymSlug}/parent-portal/account?tab=payments`;
                 navigate(path);
               }}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-4 md:p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
-              <span className="text-lg font-medium">Payments</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <CreditCard className="w-6 h-6 text-gray-900" />
+              <span className="text-sm md:text-lg font-medium">Payments</span>
+              <div className="bg-yellow-400 p-2 md:p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <CreditCard className="w-5 md:w-6 h-5 md:h-6 text-gray-900" />
               </div>
             </motion.button>
 
             <motion.button
               variants={fadeInUp}
               onClick={handleAuthAction}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-4 md:p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
-              <span className="text-lg font-medium">{user ? "Sign Out" : "Sign In"}</span>
-              <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
-                <LogOut className="w-6 h-6 text-gray-900" />
+              <span className="text-sm md:text-lg font-medium">{user ? "Sign Out" : "Sign In"}</span>
+              <div className="bg-yellow-400 p-2 md:p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
+                <LogOut className="w-5 md:w-6 h-5 md:h-6 text-gray-900" />
               </div>
             </motion.button>
           </motion.div>
