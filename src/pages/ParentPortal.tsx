@@ -321,23 +321,21 @@ export default function ParentPortal() {
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.15,
-        delayChildren: 0.1,
+        staggerChildren: 0.1,
+        delayChildren: 0.05,
       },
     },
   };
 
-  const fadeInUp = {
+  const fadeIn = {
     hidden: {
       opacity: 0,
-      y: 30,
     },
     visible: {
       opacity: 1,
-      y: 0,
       transition: {
-        duration: 0.9,
-        ease: [0.4, 0, 0.2, 1],
+        duration: 0.5,
+        ease: "easeOut",
       },
     },
   };
@@ -401,7 +399,7 @@ export default function ParentPortal() {
           >
             {/* Booking/Classes Card */}
             <motion.button
-              variants={fadeInUp}
+              variants={fadeIn}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
               onClick={() => {
                 const path = isPortalSubdomain ? `/${gymSlug}/classes` : `/${gymSlug}/parent-portal/classes`;
@@ -423,7 +421,7 @@ export default function ParentPortal() {
 
             {/* My Account Card */}
             <motion.button
-              variants={fadeInUp}
+              variants={fadeIn}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
               onClick={() => {
                 const path = isPortalSubdomain ? `/${gymSlug}/account` : `/${gymSlug}/parent-portal/account`;
@@ -444,13 +442,13 @@ export default function ParentPortal() {
             </motion.button>
 
             <motion.button
-              variants={fadeInUp}
+              variants={fadeIn}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
               onClick={() => {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=progress` : `/${gymSlug}/parent-portal/account?tab=progress`;
                 navigate(path);
               }}
-              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
+              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl col-span-2 md:col-span-1 max-w-md mx-auto w-full"
             >
               <div className="bg-white p-3">
                 <h2 className="text-lg md:text-2xl font-bold text-blue-600">Progress</h2>
@@ -473,7 +471,7 @@ export default function ParentPortal() {
             animate="visible"
           >
             <motion.button
-              variants={fadeInUp}
+              variants={fadeIn}
               onClick={() => {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=students` : `/${gymSlug}/parent-portal/account?tab=students`;
                 navigate(path);
@@ -487,7 +485,7 @@ export default function ParentPortal() {
             </motion.button>
 
             <motion.button
-              variants={fadeInUp}
+              variants={fadeIn}
               onClick={() => {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=enrollments` : `/${gymSlug}/parent-portal/account?tab=enrollments`;
                 navigate(path);
@@ -501,7 +499,7 @@ export default function ParentPortal() {
             </motion.button>
 
             <motion.button
-              variants={fadeInUp}
+              variants={fadeIn}
               onClick={() => {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=payments` : `/${gymSlug}/parent-portal/account?tab=payments`;
                 navigate(path);
@@ -515,7 +513,7 @@ export default function ParentPortal() {
             </motion.button>
 
             <motion.button
-              variants={fadeInUp}
+              variants={fadeIn}
               onClick={handleAuthAction}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-4 md:p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
