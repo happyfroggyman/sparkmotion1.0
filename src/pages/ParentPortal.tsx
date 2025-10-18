@@ -286,7 +286,15 @@ export default function ParentPortal() {
     return `${hour12}:${minutes} ${ampm}`;
   };
 
-  const handleLogout = async () => {
+  const handleAuthAction = async () => {
+    if (!user) {
+      // User is not logged in, redirect to auth page
+      const path = isPortalSubdomain ? `/${gymSlug}/auth` : `/${gymSlug}/parent/auth`;
+      navigate(path);
+      return;
+    }
+    
+    // User is logged in, perform logout
     try {
       await signOut();
       // No need for manual navigation or toast, signOut handles this
@@ -352,11 +360,11 @@ export default function ParentPortal() {
             </div>
             <Button 
               variant="ghost" 
-              onClick={handleLogout} 
+              onClick={handleAuthAction} 
               className="flex items-center gap-2 text-white hover:bg-white/20"
             >
               <LogOut size={18} />
-              <span>Logout</span>
+              <span>{user ? "Logout" : "Login"}</span>
             </Button>
           </div>
         </div>
@@ -507,10 +515,10 @@ export default function ParentPortal() {
 
             <motion.button
               variants={fadeInUp}
-              onClick={handleLogout}
+              onClick={handleAuthAction}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
-              <span className="text-lg font-medium">Sign Out</span>
+              <span className="text-lg font-medium">{user ? "Sign Out" : "Sign In"}</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
                 <LogOut className="w-6 h-6 text-gray-900" />
               </div>
