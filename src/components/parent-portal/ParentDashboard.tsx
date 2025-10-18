@@ -6,6 +6,7 @@ import { GraduationCap, CreditCard, TrendingUp, User, Calendar, Users } from "lu
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
+import { useNavigate, useParams } from 'react-router-dom';
 
 interface RecentActivity {
   id: string;
@@ -22,6 +23,9 @@ interface ParentDashboardProps {
 
 export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
   const { user, profile } = useAuth();
+  const navigate = useNavigate();
+  const { gymSlug } = useParams<{ gymSlug: string }>();
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
   const [activeEnrollments, setActiveEnrollments] = useState<number>(0);
   const [studentsCount, setStudentsCount] = useState<number>(0);
   const [upcomingClasses, setUpcomingClasses] = useState<number>(0);
@@ -286,7 +290,15 @@ export function ParentDashboard({ onNavigateToTab }: ParentDashboardProps) {
 
   const handleQuickAction = (action: string) => {
     console.log(`Quick action clicked: ${action}`);
-    if (onNavigateToTab) {
+    
+    // Handle navigation based on action
+    if (action === 'enrollment') {
+      const path = isPortalSubdomain ? `/${gymSlug}/classes` : `/${gymSlug}/parent-portal/classes`;
+      navigate(path);
+    } else if (action === 'payments' || action === 'progress' || action === 'profile') {
+      const path = isPortalSubdomain ? `/${gymSlug}/account?tab=${action === 'payments' ? 'payments' : action}` : `/${gymSlug}/parent-portal/account?tab=${action === 'payments' ? 'payments' : action}`;
+      navigate(path);
+    } else if (onNavigateToTab) {
       onNavigateToTab(action);
     }
   };
