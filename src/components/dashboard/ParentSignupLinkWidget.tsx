@@ -14,6 +14,7 @@ interface Gym {
   id: string;
   parent_signup_code: string | null;
   name: string;
+  slug: string | null;
 }
 
 export const ParentSignupLinkWidget = React.memo(() => {
@@ -39,7 +40,7 @@ export const ParentSignupLinkWidget = React.memo(() => {
         // Fetch gym data directly using profile.gym_id
         const gymQuery = supabase
           .from('gyms')
-          .select('id, parent_signup_code, name')
+          .select('id, parent_signup_code, name, slug')
           .eq('id', profile.gym_id)
           .maybeSingle();
 
@@ -124,7 +125,9 @@ export const ParentSignupLinkWidget = React.memo(() => {
     );
   }
 
-  const signupUrl = `${window.location.origin}/parent-signup/${gym.parent_signup_code}`;
+  const signupUrl = gym.slug 
+    ? `https://portal.sparkmotion.io/${gym.slug}/`
+    : `${window.location.origin}/parent-signup/${gym.parent_signup_code}`;
 
   return (
     <Card>
