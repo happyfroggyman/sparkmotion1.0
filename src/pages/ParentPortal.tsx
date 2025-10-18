@@ -374,7 +374,7 @@ export default function ParentPortal() {
 
             {/* My Account Card */}
             <button
-              onClick={() => handleTabNavigation('family')}
+              onClick={() => navigate('/parent-portal/account')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
               style={{ animationDelay: '0.3s' }}
             >
@@ -456,46 +456,6 @@ export default function ParentPortal() {
             </button>
           </div>
 
-          {/* Tab Content - Hidden by default, shown when navigation occurs */}
-          {activeTab !== 'family' && (
-            <Card className="bg-white rounded-2xl shadow-xl animate-scale-in">
-              <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
-                <TabsList className={isMobile ? "flex flex-wrap h-auto m-4" : "grid grid-cols-6 m-4"}>
-                  <TabsTrigger value="family">Family</TabsTrigger>
-                  <TabsTrigger value="classes">Enroll in Classes</TabsTrigger>
-                  <TabsTrigger value="students">Children</TabsTrigger>
-                  <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
-                  <TabsTrigger value="payments">Payments</TabsTrigger>
-                  <TabsTrigger value="progress">Progress</TabsTrigger>
-                </TabsList>
-                
-                <TabsContent value="family" className="p-4 md:p-6">
-                  <FamilyHub onNavigateToTab={handleTabNavigation} />
-                </TabsContent>
-                
-                <TabsContent value="classes" className="p-4 md:p-6">
-                  <ClassesTab />
-                </TabsContent>
-
-                <TabsContent value="students" className="p-4 md:p-6">
-                  <StudentsTab />
-                </TabsContent>
-
-                <TabsContent value="enrollments" className="p-4 md:p-6">
-                  <EnrollmentsTab />
-                </TabsContent>
-                
-                <TabsContent value="payments" className="p-4 md:p-6">
-                  <PaymentManager />
-                </TabsContent>
-                
-                <TabsContent value="progress" className="p-4 md:p-6">
-                  <SkillProgress />
-                  <RatingForm />
-                </TabsContent>
-              </Tabs>
-            </Card>
-          )}
         </div>
       </div>
     </CartProvider>
