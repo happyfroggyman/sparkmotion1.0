@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -50,6 +50,7 @@ export default function ParentClassBrowser() {
   const navigate = useNavigate();
   const { profile, gymData } = useAuth();
   const { toast } = useToast();
+  const { gymSlug } = useParams<{ gymSlug: string }>();
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedClass, setSelectedClass] = useState<ClassInfo | null>(null);
@@ -180,7 +181,7 @@ export default function ParentClassBrowser() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate("/parent-portal")}
+            onClick={() => navigate(`/${gymSlug}/parent-portal`)}
             className="text-white hover:bg-white/10"
           >
             <ArrowLeft className="h-5 w-5" />

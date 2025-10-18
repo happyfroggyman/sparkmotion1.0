@@ -1122,6 +1122,7 @@ export type Database = {
           parent_signup_code: string | null
           preferred_processor: string | null
           signup_code: string | null
+          slug: string
           stripe_account_id: string | null
         }
         Insert: {
@@ -1133,6 +1134,7 @@ export type Database = {
           parent_signup_code?: string | null
           preferred_processor?: string | null
           signup_code?: string | null
+          slug: string
           stripe_account_id?: string | null
         }
         Update: {
@@ -1144,6 +1146,7 @@ export type Database = {
           parent_signup_code?: string | null
           preferred_processor?: string | null
           signup_code?: string | null
+          slug?: string
           stripe_account_id?: string | null
         }
         Relationships: []
@@ -3077,6 +3080,10 @@ export type Database = {
       generate_event_instances: {
         Args: { end_date_param: string; start_date_param: string }
         Returns: number
+      }
+      generate_slug: {
+        Args: { input_text: string }
+        Returns: string
       }
       generate_unique_code: {
         Args: Record<PropertyKey, never>

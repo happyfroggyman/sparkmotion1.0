@@ -2,6 +2,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { FamilyHub } from "@/components/parent-portal/FamilyHub";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
+import { CartProvider } from "@/contexts/CartContext";
 import { PaymentManager } from "@/components/parent-portal/PaymentManager";
 import { SkillProgress } from "@/components/parent-portal/SkillProgress";
 import { ClassesTab } from "@/components/parent-portal/ClassesTab";
@@ -13,26 +14,27 @@ import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut, ArrowLeft } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { CartProvider } from "@/contexts/CartContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 export default function ParentAccount() {
-  const { user, profile, gymData, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState("family");
+  const { profile, signOut, gymData } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const { toast } = useToast();
   const isMobile = useIsMobile();
+  const { gymSlug } = useParams<{ gymSlug: string }>();
 
   // Handle tab navigation from URL parameters
   useEffect(() => {
+    const searchParams = new URLSearchParams(location.search);
     const tab = searchParams.get('tab');
     if (tab && ['family', 'students', 'enrollments', 'payments', 'progress'].includes(tab)) {
       setActiveTab(tab);
     }
-  }, [searchParams]);
+  }, [location.search]);
 
   const handleLogout = async () => {
     try {
@@ -65,7 +67,7 @@ export default function ParentAccount() {
             <div className="flex items-center gap-4">
               <Button 
                 variant="ghost" 
-                onClick={() => navigate('/parent-portal')} 
+                onClick={() => navigate(`/${gymSlug}/parent-portal`)} 
                 className="flex items-center gap-2 text-white hover:bg-white/20"
               >
                 <ArrowLeft size={18} />

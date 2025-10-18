@@ -18,7 +18,7 @@ import { Helmet } from "react-helmet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut, Users, UserCircle, TrendingUp, Baby, BookOpen, CreditCard } from "lucide-react";
-import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getSupabase } from "@/lib/supabaseClient";
 import { useToast } from "@/hooks/use-toast";
@@ -51,6 +51,7 @@ export default function ParentPortal() {
   const checkoutSuccessRef = useRef(location.state?.checkoutSuccess || false);
   const paymentSuccessRef = useRef(searchParams.get('success') === 'true');
   const isMobile = useIsMobile();
+  const { gymSlug } = useParams<{ gymSlug: string }>();
   
   const supabaseClient = getSupabase();
   
@@ -80,7 +81,7 @@ export default function ParentPortal() {
         if (sessionStorage.getItem(processedKey)) {
           console.log('Enrollment already processed for session:', sessionId);
           // Clear URL parameters without processing again
-          navigate('/parent-portal?tab=family', { replace: true });
+          navigate(`/${gymSlug}/parent-portal?tab=family`, { replace: true });
           return;
         }
 
@@ -135,7 +136,7 @@ export default function ParentPortal() {
         }
         
         // Clear the URL parameter without reloading the page
-        navigate('/parent-portal?tab=family', { replace: true });
+        navigate(`/${gymSlug}/parent-portal?tab=family`, { replace: true });
       } 
       // Check for success from direct navigation (fallback)
       else if (checkoutSuccessRef.current && !hasShownToastRef.current) {
@@ -391,7 +392,7 @@ export default function ParentPortal() {
             <motion.button
               variants={fadeInUp}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-              onClick={() => navigate('/parent-portal/classes')}
+              onClick={() => navigate(`/${gymSlug}/parent-portal/classes`)}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-4">
@@ -410,7 +411,7 @@ export default function ParentPortal() {
             <motion.button
               variants={fadeInUp}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-              onClick={() => navigate('/parent-portal/account')}
+              onClick={() => navigate(`/${gymSlug}/parent-portal/account`)}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-4">
@@ -428,7 +429,7 @@ export default function ParentPortal() {
             <motion.button
               variants={fadeInUp}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-              onClick={() => navigate('/parent-portal/account?tab=progress')}
+              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=progress`)}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-4">
@@ -453,7 +454,7 @@ export default function ParentPortal() {
           >
             <motion.button
               variants={fadeInUp}
-              onClick={() => navigate('/parent-portal/account?tab=students')}
+              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=students`)}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-lg font-medium">My Children</span>
@@ -464,7 +465,7 @@ export default function ParentPortal() {
 
             <motion.button
               variants={fadeInUp}
-              onClick={() => navigate('/parent-portal/account?tab=enrollments')}
+              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=enrollments`)}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-lg font-medium">Enrollments</span>
@@ -475,7 +476,7 @@ export default function ParentPortal() {
 
             <motion.button
               variants={fadeInUp}
-              onClick={() => navigate('/parent-portal/account?tab=payments')}
+              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=payments`)}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-lg font-medium">Payments</span>

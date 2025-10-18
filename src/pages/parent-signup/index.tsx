@@ -118,11 +118,24 @@ export default function ParentSignup() {
         throw new Error('Failed to complete registration. Please contact support.');
       }
 
+      // Fetch gym slug for redirect
+      const { data: gymData } = await supabase
+        .from('gyms')
+        .select('slug')
+        .eq('id', gym.id)
+        .single();
+
       toast({
         title: 'Account created successfully',
         description: 'Please check your email to verify your account.',
       });
-      navigate('/parent-signup-success');
+      
+      // Redirect to gym-specific success page or generic one
+      if (gymData?.slug) {
+        navigate(`/parent-signup-success?gym=${gymData.slug}`);
+      } else {
+        navigate('/parent-signup-success');
+      }
     } catch (err: any) {
       setError(err.message);
       toast({

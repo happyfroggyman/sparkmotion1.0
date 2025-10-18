@@ -40,6 +40,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { CartProvider } from '@/contexts/CartContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { MessageProvider } from '@/contexts/MessageContext';
+import { GymProvider } from '@/contexts/GymContext';
 import ClassStudents from '@/components/classes/ClassStudents';
 import StudentDetails from '@/components/students/StudentDetails';
 import EventDetails from '@/pages/EventDetails';
@@ -51,7 +52,8 @@ function App() {
     <AuthProvider>
       <CartProvider>
         <MessageProvider>
-          <Routes>
+          <GymProvider>
+            <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
             <Route path="/features" element={<Features />} />
@@ -101,7 +103,31 @@ function App() {
               <Route path="/staff-portal" element={<StaffPortal />} />
             </Route>
             
-            {/* Parent portal routes with allowed roles */}
+            {/* Parent portal routes with allowed roles - gym-specific URLs */}
+            <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
+              <Route path="/:gymSlug/parent-portal" element={
+                <ErrorBoundary>
+                  <ParentPortal />
+                </ErrorBoundary>
+              } />
+              <Route path="/:gymSlug/parent-portal/account" element={
+                <ErrorBoundary>
+                  <ParentAccount />
+                </ErrorBoundary>
+              } />
+              <Route path="/:gymSlug/parent-portal/classes" element={
+                <ErrorBoundary>
+                  <ParentClassBrowser />
+                </ErrorBoundary>
+              } />
+              <Route path="/:gymSlug/checkout" element={
+                <ErrorBoundary>
+                  <CheckoutPage />
+                </ErrorBoundary>
+              } />
+            </Route>
+            
+            {/* Legacy parent portal routes - redirect to gym-specific URLs */}
             <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
               <Route path="/parent-portal" element={
                 <ErrorBoundary>
@@ -125,9 +151,10 @@ function App() {
               } />
             </Route>
 
-            {/* 404 page */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+              {/* 404 page */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </GymProvider>
         </MessageProvider>
       </CartProvider>
     </AuthProvider>

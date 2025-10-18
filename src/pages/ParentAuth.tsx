@@ -111,56 +111,75 @@ const ParentAuth = () => {
     }
   };
 
-  // Handle parent login
   const handleLogin = async (values: AuthFormValues) => {
     setIsLoading(true);
+    
     try {
-      console.log('ParentAuth: Starting login process...');
-      console.log('ParentAuth: Attempting login with email:', values.email);
-      
       const { data, error } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
       });
 
-      if (error) {
-        console.error('ParentAuth: Login error:', error.message);
-        throw error;
-      }
+      if (error) throw error;
 
-      console.log('ParentAuth: Login successful, checking user role');
-      
-      // Add a delay to ensure auth state is updated
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Manually refresh profile to get updated role info
-      if (refreshProfile) {
-        console.log('ParentAuth: Refreshing user profile');
-        await refreshProfile();
-      }
-      
-      toast({
-        title: 'Login successful',
-        description: 'Redirecting to parent portal...',
-      });
+      if (data.user) {
+        console.log('User logged in successfully:', data.user.id);
+        
+        // Fetch user profile to verify role and get gym info
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('role, gym_id')
+          .eq('id', data.user.id)
+          .single();
 
-      // Set redirect flag to prevent duplicate redirects
-      setRedirectInProgress(true);
-      
-      // Adding a slight delay before redirect to ensure all auth state is updated
-      setTimeout(() => {
-        navigate('/parent-portal');
-      }, 500);
+        if (userError) {
+          console.error('Error fetching user role:', userError);
+          throw new Error('Failed to verify user role');
+        }
+
+        // Verify the user is a parent
+        if (userData.role !== 'parent') {
+          console.error('User is not a parent:', userData.role);
+          await supabase.auth.signOut();
+          throw new Error('This login is for parents only');
+        }
+
+        // Fetch gym slug for redirect
+        const { data: gymData, error: gymError } = await supabase
+          .from('gyms')
+          .select('slug')
+          .eq('id', userData.gym_id)
+          .single();
+
+        if (gymError || !gymData) {
+          console.error('Error fetching gym slug:', gymError);
+          // Fallback to legacy route if gym slug not available
+          navigate('/parent-portal');
+        } else {
+          setRedirectInProgress(true);
+          
+          // Update auth context
+          await refreshProfile?.();
+          
+          // Show success message and navigate to gym-specific portal
+          toast({
+            title: "Login successful",
+            description: "Welcome back!",
+          });
+          
+          navigate(`/${gymData.slug}/parent-portal`);
+        }
+      }
     } catch (error: any) {
-      console.error('ParentAuth: Login failed:', error.message);
+      console.error('Login error:', error);
       toast({
-        title: 'Login failed',
-        description: error.message,
-        variant: 'destructive',
+        title: "Login failed",
+        description: error.message || "Please check your credentials and try again",
+        variant: "destructive",
       });
     } finally {
       setIsLoading(false);
-      console.log('ParentAuth: Login process completed');
+      setRedirectInProgress(false);
     }
   };
 
