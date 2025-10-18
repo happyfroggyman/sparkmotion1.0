@@ -30,9 +30,6 @@ export default function AuthSelection() {
               <Link to="/admin/auth">Admin Login</Link>
             </Button>
             <Button asChild className="w-full">
-              <Link to="/parent/auth">Parent Login</Link>
-            </Button>
-            <Button asChild className="w-full">
               <Link to="/staff/auth">Staff Login</Link>
             </Button>
           </CardContent>
