@@ -324,7 +324,7 @@ export default function ParentPortal() {
       opacity: 1,
       y: 0,
       transition: {
-        duration: 0.6,
+        duration: 0.9,
         ease: [0.4, 0, 0.2, 1],
       },
     },
