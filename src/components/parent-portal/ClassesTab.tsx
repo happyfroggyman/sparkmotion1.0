@@ -11,6 +11,7 @@ import { Search } from "lucide-react";
 import { ClassList } from "./ClassList";
 import { EventList } from "./EventList";
 import { EnrollmentDialog } from "./EnrollmentDialog";
+import { useParams } from "react-router-dom";
 
 interface ClassInfo {
   id: string;
@@ -65,6 +66,8 @@ export function ClassesTab() {
   const [searchQuery, setSearchQuery] = useState("");
   const { profile } = useAuth();
   const { toast } = useToast();
+  const { gymSlug } = useParams<{ gymSlug: string }>();
+  const [gymId, setGymId] = useState<string | null>(null);
 
   // Helper function to format age range
   const getAgeRange = (minAge: number | null, maxAge: number | null): string => {
@@ -78,24 +81,58 @@ export function ClassesTab() {
     return 'All ages';
   };
 
+  // Fetch gym ID from slug if not authenticated
   useEffect(() => {
-    if (profile?.gym_id) {
+    const fetchGymIdFromSlug = async () => {
+      if (!profile?.gym_id && gymSlug) {
+        try {
+          const { data: gym, error } = await supabase
+            .from("gyms")
+            .select("id")
+            .eq("slug", gymSlug)
+            .maybeSingle();
+
+          if (error) {
+            console.error("Error fetching gym by slug:", error);
+            return;
+          }
+
+          if (gym) {
+            setGymId(gym.id);
+          }
+        } catch (err) {
+          console.error("Error fetching gym:", err);
+        }
+      }
+    };
+
+    fetchGymIdFromSlug();
+  }, [gymSlug, profile]);
+
+  useEffect(() => {
+    if (profile?.gym_id || gymId) {
       fetchClasses();
       fetchEvents();
     }
-  }, [profile?.gym_id]);
+  }, [profile?.gym_id, gymId]);
 
   const fetchClasses = async () => {
-    if (!profile?.gym_id) return;
+    const currentGymId = profile?.gym_id || gymId;
+    
+    if (!currentGymId) {
+      console.log("No gym_id available, skipping class fetch");
+      setLoadingClasses(false);
+      return;
+    }
 
     setLoadingClasses(true);
     try {
       // First get the classes data with gym_id and age ranges
-      console.log('Fetching classes with age ranges for gym_id:', profile.gym_id);
+      console.log('Fetching classes with age ranges for gym_id:', currentGymId);
       const { data: classData, error: classError } = await supabase
         .from('classes')
         .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id')
-        .eq('gym_id', profile.gym_id);
+        .eq('gym_id', currentGymId);
         
       if (classError) throw classError;
       
@@ -168,14 +205,20 @@ export function ClassesTab() {
   };
 
   const fetchEvents = async () => {
-    if (!profile?.gym_id) return;
+    const currentGymId = profile?.gym_id || gymId;
+    
+    if (!currentGymId) {
+      console.log("No gym_id available, skipping events fetch");
+      setLoadingEvents(false);
+      return;
+    }
 
     setLoadingEvents(true);
     try {
       const { data, error } = await supabase
         .from('events')
         .select('id, name, type, date, start_time, end_time, location, price, is_recurring, day_of_week')
-        .eq('gym_id', profile.gym_id);
+        .eq('gym_id', currentGymId);
         
       if (error) throw error;
       
