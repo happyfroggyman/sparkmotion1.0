@@ -52,6 +52,7 @@ export default function ParentPortal() {
   const paymentSuccessRef = useRef(searchParams.get('success') === 'true');
   const isMobile = useIsMobile();
   const { gymSlug } = useParams<{ gymSlug: string }>();
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
   
   const supabaseClient = getSupabase();
   
@@ -81,7 +82,8 @@ export default function ParentPortal() {
         if (sessionStorage.getItem(processedKey)) {
           console.log('Enrollment already processed for session:', sessionId);
           // Clear URL parameters without processing again
-          navigate(`/${gymSlug}/parent-portal?tab=family`, { replace: true });
+          const basePath = isPortalSubdomain ? `/${gymSlug}` : `/${gymSlug}/parent-portal`;
+          navigate(`${basePath}?tab=family`, { replace: true });
           return;
         }
 

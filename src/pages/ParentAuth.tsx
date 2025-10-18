@@ -43,6 +43,7 @@ const ParentAuth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, session, profile, refreshProfile } = useAuth();
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
 
   // Check if user is already logged in
   useEffect(() => {
@@ -63,7 +64,32 @@ const ParentAuth = () => {
             setRedirectInProgress(true);
             
             // Add a small delay before redirecting to ensure auth state is stable
-            setTimeout(() => {
+            setTimeout(async () => {
+              // Fetch gym slug for proper redirect
+              const { data: userData } = await supabase
+                .from('users')
+                .select('gym_id')
+                .eq('id', user.id)
+                .single();
+              
+              if (userData?.gym_id) {
+                const { data: gymData } = await supabase
+                  .from('gyms')
+                  .select('slug')
+                  .eq('id', userData.gym_id)
+                  .single();
+                
+                if (gymData?.slug) {
+                  if (isPortalSubdomain) {
+                    navigate(`/${gymData.slug}/dashboard`);
+                  } else {
+                    navigate(`/${gymData.slug}/parent-portal/dashboard`);
+                  }
+                  return;
+                }
+              }
+              
+              // Fallback to legacy route
               navigate('/parent-portal');
             }, 500);
           }
@@ -167,7 +193,11 @@ const ParentAuth = () => {
             description: "Welcome back!",
           });
           
-          navigate(`/${gymData.slug}/parent-portal/dashboard`);
+          if (isPortalSubdomain) {
+            navigate(`/${gymData.slug}/dashboard`, { replace: true });
+          } else {
+            navigate(`/${gymData.slug}/parent-portal/dashboard`, { replace: true });
+          }
         }
       }
     } catch (error: any) {
@@ -242,7 +272,13 @@ const ParentAuth = () => {
           </Form>
         </CardContent>
         <CardFooter className="justify-center flex flex-col space-y-2">
-          <Button variant="link" onClick={() => navigate('/')}>
+          <Button variant="link" onClick={() => {
+            if (isPortalSubdomain) {
+              window.location.href = 'https://sparkmotion.io';
+            } else {
+              navigate('/');
+            }
+          }}>
             Back to Home
           </Button>
         </CardFooter>

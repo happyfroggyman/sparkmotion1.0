@@ -47,16 +47,26 @@ export default function PublicParentPortal() {
     fetchGymData();
   }, [gymSlug, navigate, toast]);
 
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
+
   const handleLogin = () => {
-    navigate(`/${gymSlug}/parent/auth?mode=login`);
+    if (isPortalSubdomain) {
+      navigate(`/${gymSlug}/auth`);
+    } else {
+      navigate(`/${gymSlug}/parent/auth`);
+    }
   };
 
   const handleSignup = () => {
-    navigate(`/${gymSlug}/parent/auth?mode=signup`);
+    navigate(`/parent-signup/${gymData?.code}`);
   };
   
   const handleBackToHome = () => {
-    navigate('/');
+    if (isPortalSubdomain) {
+      window.location.href = 'https://sparkmotion.io';
+    } else {
+      navigate('/');
+    }
   };
 
   if (loading) {
