@@ -367,7 +367,7 @@ export default function ParentPortal() {
             Welcome!
           </h1>
           <p className="text-white/90 text-2xl md:text-3xl italic font-light animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
-            How may we assist you?
+            How can we help you?
           </p>
         </div>
 
