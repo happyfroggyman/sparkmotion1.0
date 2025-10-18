@@ -305,7 +305,7 @@ export default function ParentPortal() {
 
   // Animation variants for framer-motion
   const staggerContainer = {
-    hidden: { opacity: 0 },
+    hidden: { opacity: 1 },
     visible: {
       opacity: 1,
       transition: {
