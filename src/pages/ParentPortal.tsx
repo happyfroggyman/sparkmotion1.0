@@ -390,7 +390,7 @@ export default function ParentPortal() {
             {/* Booking/Classes Card */}
             <motion.button
               variants={fadeInUp}
-              whileHover={{ scale: 1.08, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+              whileHover={{ scale: 1.05, transition: { type: "spring", stiffness: 300, damping: 15 } }}
               onClick={() => navigate('/parent-portal/classes')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
@@ -409,7 +409,7 @@ export default function ParentPortal() {
             {/* My Account Card */}
             <motion.button
               variants={fadeInUp}
-              whileHover={{ scale: 1.08, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+              whileHover={{ scale: 1.05, transition: { type: "spring", stiffness: 300, damping: 15 } }}
               onClick={() => navigate('/parent-portal/account')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
@@ -427,7 +427,7 @@ export default function ParentPortal() {
 
             <motion.button
               variants={fadeInUp}
-              whileHover={{ scale: 1.08, transition: { type: "spring", stiffness: 300, damping: 15 } }}
+              whileHover={{ scale: 1.05, transition: { type: "spring", stiffness: 300, damping: 15 } }}
               onClick={() => navigate('/parent-portal/account?tab=progress')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
