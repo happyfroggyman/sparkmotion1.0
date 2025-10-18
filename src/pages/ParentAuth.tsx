@@ -79,14 +79,14 @@ const ParentAuth = () => {
                   .eq('id', userData.gym_id)
                   .single();
                 
-                if (gymData?.slug) {
-                  if (isPortalSubdomain) {
-                    navigate(`/${gymData.slug}/dashboard`);
-                  } else {
-                    navigate(`/${gymData.slug}/parent-portal/dashboard`);
-                  }
-                  return;
-                }
+                    if (gymData?.slug) {
+                      if (isPortalSubdomain) {
+                        navigate(`/${gymData.slug}`);
+                      } else {
+                        navigate(`/${gymData.slug}/parent-portal`);
+                      }
+                      return;
+                    }
               }
               
               // Fallback to legacy route
@@ -177,28 +177,28 @@ const ParentAuth = () => {
           .eq('id', userData.gym_id)
           .single();
 
-        if (gymError || !gymData) {
-          console.error('Error fetching gym slug:', gymError);
-          // Fallback to legacy route if gym slug not available
-          navigate('/parent-portal');
-        } else {
-          setRedirectInProgress(true);
-          
-          // Update auth context
-          await refreshProfile?.();
-          
-          // Show success message and navigate to gym-specific portal dashboard
-          toast({
-            title: "Login successful",
-            description: "Welcome back!",
-          });
-          
-          if (isPortalSubdomain) {
-            navigate(`/${gymData.slug}/dashboard`, { replace: true });
+          if (gymError || !gymData) {
+            console.error('Error fetching gym slug:', gymError);
+            // Fallback to legacy route if gym slug not available
+            navigate('/parent-portal');
           } else {
-            navigate(`/${gymData.slug}/parent-portal/dashboard`, { replace: true });
+            setRedirectInProgress(true);
+            
+            // Update auth context
+            await refreshProfile?.();
+            
+            // Show success message and navigate to gym-specific portal home
+            toast({
+              title: "Login successful",
+              description: "Welcome back!",
+            });
+            
+            if (isPortalSubdomain) {
+              navigate(`/${gymData.slug}`, { replace: true });
+            } else {
+              navigate(`/${gymData.slug}/parent-portal`, { replace: true });
+            }
           }
-        }
       }
     } catch (error: any) {
       console.error('Login error:', error);

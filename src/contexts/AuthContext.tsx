@@ -388,7 +388,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setLoading(false);
       lastFetchedUserIdRef.current = null;
       
-      navigate('/');
+      // Redirect appropriately depending on domain
+      const isPortalSubdomain = typeof window !== 'undefined' && window.location.hostname.startsWith('portal.');
+      if (isPortalSubdomain) {
+        const parts = window.location.pathname.split('/').filter(Boolean);
+        const slug = parts[0];
+        navigate(slug ? `/${slug}` : '/');
+      } else {
+        navigate('/');
+      }
     } catch (error: any) {
       console.error('Error signing out:', error.message);
     }
