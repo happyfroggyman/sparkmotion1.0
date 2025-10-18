@@ -26,6 +26,7 @@ import { CartProvider } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CheckCircle } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { motion } from "framer-motion";
 
 // Define the enrollment type
 interface Enrollment {
@@ -55,6 +56,23 @@ export default function ParentPortal() {
   
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
+
+  // Animation variants from Features page
+  const fadeInUp = {
+    hidden: { opacity: 0, y: 60 },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } }
+  };
+
+  const staggerContainer = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.15,
+        delayChildren: 0.1
+      }
+    }
+  };
 
 
   // Handle tab navigation from URL parameters
@@ -353,16 +371,18 @@ export default function ParentPortal() {
           )}
 
           {/* Hero Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <motion.div 
+            className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.1 }}
+            variants={staggerContainer}
+          >
             {/* Booking/Classes Card */}
-            <button
+            <motion.button
               onClick={() => navigate('/parent-portal/classes')}
-              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
-              style={{ 
-                animationDelay: '0.15s',
-                animationDuration: '0.6s',
-                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105"
+              variants={fadeInUp}
             >
               <div className="bg-white p-4">
                 <h2 className="text-2xl font-bold text-blue-600">Enroll in Classes</h2>
@@ -374,17 +394,13 @@ export default function ParentPortal() {
                   Find and Enroll in Classes, Events and Parties
                 </p>
               </div>
-            </button>
+            </motion.button>
 
             {/* My Account Card */}
-            <button
+            <motion.button
               onClick={() => navigate('/parent-portal/account')}
-              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
-              style={{ 
-                animationDelay: '0.25s',
-                animationDuration: '0.6s',
-                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105"
+              variants={fadeInUp}
             >
               <div className="bg-white p-4">
                 <h2 className="text-2xl font-bold text-blue-600">My Account</h2>
@@ -396,16 +412,12 @@ export default function ParentPortal() {
                   Pay and Manage your account
                 </p>
               </div>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               onClick={() => navigate('/parent-portal/account?tab=progress')}
-              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
-              style={{ 
-                animationDelay: '0.35s',
-                animationDuration: '0.6s',
-                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105"
+              variants={fadeInUp}
             >
               <div className="bg-white p-4">
                 <h2 className="text-2xl font-bold text-blue-600">Progress</h2>
@@ -417,71 +429,61 @@ export default function ParentPortal() {
                   Track your child's progress and skills
                 </p>
               </div>
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
 
           {/* Quick Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <button
+          <motion.div 
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.1 }}
+            variants={staggerContainer}
+          >
+            <motion.button
               onClick={() => navigate('/parent-portal/account?tab=students')}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ 
-                animationDelay: '0.45s',
-                animationDuration: '0.6s',
-                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              variants={fadeInUp}
             >
               <span className="text-lg font-medium">My Children</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
                 <Baby className="w-6 h-6 text-gray-900" />
               </div>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               onClick={() => navigate('/parent-portal/account?tab=enrollments')}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ 
-                animationDelay: '0.55s',
-                animationDuration: '0.6s',
-                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              variants={fadeInUp}
             >
               <span className="text-lg font-medium">Enrollments</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
                 <BookOpen className="w-6 h-6 text-gray-900" />
               </div>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               onClick={() => navigate('/parent-portal/account?tab=payments')}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ 
-                animationDelay: '0.65s',
-                animationDuration: '0.6s',
-                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              variants={fadeInUp}
             >
               <span className="text-lg font-medium">Payments</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
                 <CreditCard className="w-6 h-6 text-gray-900" />
               </div>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               onClick={handleLogout}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ 
-                animationDelay: '0.75s',
-                animationDuration: '0.6s',
-                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              variants={fadeInUp}
             >
               <span className="text-lg font-medium">Sign Out</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
                 <LogOut className="w-6 h-6 text-gray-900" />
               </div>
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
 
         </div>
       </div>
