@@ -56,6 +56,8 @@ export default function ParentClassBrowser() {
   const [loading, setLoading] = useState(true);
   const [selectedClass, setSelectedClass] = useState<ClassInfo | null>(null);
   const [enrollmentDialogOpen, setEnrollmentDialogOpen] = useState(false);
+  const [gymId, setGymId] = useState<string | null>(null);
+  const [gymName, setGymName] = useState<string | null>(null);
   
   // Filter states
   const [ageFilter, setAgeFilter] = useState<string>("all");
@@ -64,10 +66,36 @@ export default function ParentClassBrowser() {
   const [dayFilter, setDayFilter] = useState<string>("all");
 
   useEffect(() => {
-    if (profile?.gym_id) {
+    const init = async () => {
+      if (profile?.gym_id) {
+        setGymId(profile.gym_id);
+        setGymName(gymData?.name || null);
+        return;
+      }
+      if (gymSlug) {
+        try {
+          const { data: gym, error } = await supabase
+            .from('gyms')
+            .select('id, name')
+            .eq('slug', gymSlug)
+            .maybeSingle();
+          if (!error && gym) {
+            setGymId(gym.id);
+            setGymName(gym.name);
+          }
+        } catch (e) {
+          console.error('Error fetching gym by slug:', e);
+        }
+      }
+    };
+    init();
+  }, [profile?.gym_id, gymSlug, gymData?.name]);
+
+  useEffect(() => {
+    if (profile?.gym_id || gymId) {
       fetchClasses();
     }
-  }, [profile?.gym_id]);
+  }, [profile?.gym_id, gymId]);
 
   const getAgeRange = (minAge: number | null, maxAge: number | null): string => {
     if (minAge !== null && maxAge !== null) {
@@ -81,24 +109,29 @@ export default function ParentClassBrowser() {
   };
 
   const fetchClasses = async () => {
-    if (!profile?.gym_id) return;
+    const currentGymId = profile?.gym_id || gymId;
+    if (!currentGymId) return;
 
     setLoading(true);
     try {
       const { data: classData, error: classError } = await supabase
         .from('classes')
         .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id')
-        .eq('gym_id', profile.gym_id);
+        .eq('gym_id', currentGymId);
         
       if (classError) throw classError;
 
-      // Get enrollment counts for each class
+      // Get enrollment counts for each class only if authenticated
       const classesWithEnrollments = await Promise.all(
         (classData || []).map(async (cls) => {
-          const { count } = await supabase
-            .from('enrollments')
-            .select('*', { count: 'exact', head: true })
-            .eq('class_id', cls.id);
+          let currentEnrollments: number | undefined = undefined;
+          if (profile?.gym_id) {
+            const { count } = await supabase
+              .from('enrollments')
+              .select('*', { count: 'exact', head: true })
+              .eq('class_id', cls.id);
+            currentEnrollments = count || 0;
+          }
 
           const schedule = cls.day_of_week ? 
             `${cls.day_of_week}s, ${formatTime(cls.start_time)} - ${formatTime(cls.end_time)}` : 
@@ -118,7 +151,7 @@ export default function ParentClassBrowser() {
             ageRange: getAgeRange(cls.min_age, cls.max_age),
             price: cls.price || 0,
             gym_id: cls.gym_id,
-            currentEnrollments: count || 0,
+            currentEnrollments,
           };
         })
       );
@@ -173,7 +206,7 @@ export default function ParentClassBrowser() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-600 via-blue-700 to-blue-800">
       <Helmet>
-        <title>Browse Classes | {gymData?.name || "Parent Portal"}</title>
+        <title>Browse Classes | {gymName || gymData?.name || "Parent Portal"}</title>
       </Helmet>
 
       {/* Header */}
