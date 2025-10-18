@@ -299,7 +299,7 @@ export default function ParentClassBrowser() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {filteredClasses.map((cls) => {
+            {filteredClasses.map((cls, index) => {
               const status = getClassStatus(cls);
               const dayIndex = getDayIndex(cls.dayOfWeek);
 
@@ -307,6 +307,7 @@ export default function ParentClassBrowser() {
                 <Card
                   key={cls.id}
                   className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-all duration-300 animate-fade-in cursor-pointer"
+                  style={{ animationDelay: `${index * 50}ms` }}
                   onClick={() => handleEnroll(cls)}
                 >
                   <div className="p-4 space-y-3">
