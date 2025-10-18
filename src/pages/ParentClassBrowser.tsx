@@ -51,6 +51,7 @@ export default function ParentClassBrowser() {
   const { profile, gymData } = useAuth();
   const { toast } = useToast();
   const { gymSlug } = useParams<{ gymSlug: string }>();
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedClass, setSelectedClass] = useState<ClassInfo | null>(null);
@@ -181,7 +182,10 @@ export default function ParentClassBrowser() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate(`/${gymSlug}/parent-portal`)}
+            onClick={() => {
+              const path = isPortalSubdomain ? `/${gymSlug}` : `/${gymSlug}/parent-portal`;
+              navigate(path);
+            }}
             className="text-white hover:bg-white/10"
           >
             <ArrowLeft className="h-5 w-5" />

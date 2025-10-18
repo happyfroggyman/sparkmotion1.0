@@ -394,7 +394,10 @@ export default function ParentPortal() {
             <motion.button
               variants={fadeInUp}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-              onClick={() => navigate(`/${gymSlug}/parent-portal/classes`)}
+              onClick={() => {
+                const path = isPortalSubdomain ? `/${gymSlug}/classes` : `/${gymSlug}/parent-portal/classes`;
+                navigate(path);
+              }}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-4">
@@ -413,7 +416,10 @@ export default function ParentPortal() {
             <motion.button
               variants={fadeInUp}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-              onClick={() => navigate(`/${gymSlug}/parent-portal/account`)}
+              onClick={() => {
+                const path = isPortalSubdomain ? `/${gymSlug}/account` : `/${gymSlug}/parent-portal/account`;
+                navigate(path);
+              }}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-4">
@@ -431,7 +437,10 @@ export default function ParentPortal() {
             <motion.button
               variants={fadeInUp}
               whileHover={{ scale: 1.03, transition: { type: "spring", stiffness: 300, damping: 15 } }}
-              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=progress`)}
+              onClick={() => {
+                const path = isPortalSubdomain ? `/${gymSlug}/account?tab=progress` : `/${gymSlug}/parent-portal/account?tab=progress`;
+                navigate(path);
+              }}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-4">
@@ -456,7 +465,10 @@ export default function ParentPortal() {
           >
             <motion.button
               variants={fadeInUp}
-              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=students`)}
+              onClick={() => {
+                const path = isPortalSubdomain ? `/${gymSlug}/account?tab=students` : `/${gymSlug}/parent-portal/account?tab=students`;
+                navigate(path);
+              }}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-lg font-medium">My Children</span>
@@ -467,7 +479,10 @@ export default function ParentPortal() {
 
             <motion.button
               variants={fadeInUp}
-              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=enrollments`)}
+              onClick={() => {
+                const path = isPortalSubdomain ? `/${gymSlug}/account?tab=enrollments` : `/${gymSlug}/parent-portal/account?tab=enrollments`;
+                navigate(path);
+              }}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-lg font-medium">Enrollments</span>
@@ -478,7 +493,10 @@ export default function ParentPortal() {
 
             <motion.button
               variants={fadeInUp}
-              onClick={() => navigate(`/${gymSlug}/parent-portal/account?tab=payments`)}
+              onClick={() => {
+                const path = isPortalSubdomain ? `/${gymSlug}/account?tab=payments` : `/${gymSlug}/parent-portal/account?tab=payments`;
+                navigate(path);
+              }}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-lg font-medium">Payments</span>

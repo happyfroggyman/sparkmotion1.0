@@ -169,39 +169,37 @@ function App() {
             
             {isPortalSubdomain && (
               <>
-                {/* Portal subdomain routes - portal.sparkmotion.io/{gymSlug} */}
+                {/* Portal subdomain routes - portal.sparkmotion.io/{gymSlug} - NO AUTH REQUIRED */}
                 
-                {/* Public parent portal landing page */}
+                {/* Public parent portal dashboard - no auth needed */}
                 <Route path="/:gymSlug" element={
+                  <ErrorBoundary>
+                    <ParentPortal />
+                  </ErrorBoundary>
+                } />
+                <Route path="/:gymSlug/auth" element={<ParentAuth />} />
+                <Route path="/:gymSlug/login" element={
                   <ErrorBoundary>
                     <PublicParentPortal />
                   </ErrorBoundary>
                 } />
-                <Route path="/:gymSlug/auth" element={<ParentAuth />} />
                 
-                {/* Protected parent portal routes */}
-                <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
-                  <Route path="/:gymSlug/dashboard" element={
-                    <ErrorBoundary>
-                      <ParentPortal />
-                    </ErrorBoundary>
-                  } />
-                  <Route path="/:gymSlug/account" element={
-                    <ErrorBoundary>
-                      <ParentAccount />
-                    </ErrorBoundary>
-                  } />
-                  <Route path="/:gymSlug/classes" element={
-                    <ErrorBoundary>
-                      <ParentClassBrowser />
-                    </ErrorBoundary>
-                  } />
-                  <Route path="/:gymSlug/checkout" element={
-                    <ErrorBoundary>
-                      <CheckoutPage />
-                    </ErrorBoundary>
-                  } />
-                </Route>
+                {/* Other parent portal routes - no auth required on subdomain */}
+                <Route path="/:gymSlug/account" element={
+                  <ErrorBoundary>
+                    <ParentAccount />
+                  </ErrorBoundary>
+                } />
+                <Route path="/:gymSlug/classes" element={
+                  <ErrorBoundary>
+                    <ParentClassBrowser />
+                  </ErrorBoundary>
+                } />
+                <Route path="/:gymSlug/checkout" element={
+                  <ErrorBoundary>
+                    <CheckoutPage />
+                  </ErrorBoundary>
+                } />
               </>
             )}
 

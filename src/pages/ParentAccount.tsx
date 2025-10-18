@@ -26,6 +26,7 @@ export default function ParentAccount() {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const { gymSlug } = useParams<{ gymSlug: string }>();
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
 
   // Handle tab navigation from URL parameters
   useEffect(() => {
@@ -67,7 +68,10 @@ export default function ParentAccount() {
             <div className="flex items-center gap-4">
               <Button 
                 variant="ghost" 
-                onClick={() => navigate(`/${gymSlug}/parent-portal`)} 
+                onClick={() => {
+                  const path = isPortalSubdomain ? `/${gymSlug}` : `/${gymSlug}/parent-portal`;
+                  navigate(path);
+                }} 
                 className="flex items-center gap-2 text-white hover:bg-white/20"
               >
                 <ArrowLeft size={18} />
