@@ -358,7 +358,11 @@ export default function ParentPortal() {
             <button
               onClick={() => navigate('/parent-portal/classes')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
-              style={{ animationDelay: '0.2s' }}
+              style={{ 
+                animationDelay: '0.15s',
+                animationDuration: '0.6s',
+                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
             >
               <div className="bg-white p-4">
                 <h2 className="text-2xl font-bold text-blue-600">Enroll in Classes</h2>
@@ -376,7 +380,11 @@ export default function ParentPortal() {
             <button
               onClick={() => navigate('/parent-portal/account')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
-              style={{ animationDelay: '0.3s' }}
+              style={{ 
+                animationDelay: '0.25s',
+                animationDuration: '0.6s',
+                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
             >
               <div className="bg-white p-4">
                 <h2 className="text-2xl font-bold text-blue-600">My Account</h2>
@@ -393,7 +401,11 @@ export default function ParentPortal() {
             <button
               onClick={() => navigate('/parent-portal/account?tab=progress')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
-              style={{ animationDelay: '0.4s' }}
+              style={{ 
+                animationDelay: '0.35s',
+                animationDuration: '0.6s',
+                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
             >
               <div className="bg-white p-4">
                 <h2 className="text-2xl font-bold text-blue-600">Progress</h2>
@@ -413,7 +425,11 @@ export default function ParentPortal() {
             <button
               onClick={() => navigate('/parent-portal/account?tab=students')}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ animationDelay: '0.5s' }}
+              style={{ 
+                animationDelay: '0.45s',
+                animationDuration: '0.6s',
+                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
             >
               <span className="text-lg font-medium">My Children</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
@@ -424,7 +440,11 @@ export default function ParentPortal() {
             <button
               onClick={() => navigate('/parent-portal/account?tab=enrollments')}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ animationDelay: '0.6s' }}
+              style={{ 
+                animationDelay: '0.55s',
+                animationDuration: '0.6s',
+                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
             >
               <span className="text-lg font-medium">Enrollments</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
@@ -435,7 +455,11 @@ export default function ParentPortal() {
             <button
               onClick={() => navigate('/parent-portal/account?tab=payments')}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ animationDelay: '0.7s' }}
+              style={{ 
+                animationDelay: '0.65s',
+                animationDuration: '0.6s',
+                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
             >
               <span className="text-lg font-medium">Payments</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
@@ -446,7 +470,11 @@ export default function ParentPortal() {
             <button
               onClick={handleLogout}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
-              style={{ animationDelay: '0.8s' }}
+              style={{ 
+                animationDelay: '0.75s',
+                animationDuration: '0.6s',
+                animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
             >
               <span className="text-lg font-medium">Sign Out</span>
               <div className="bg-yellow-400 p-3 rounded-lg transition-transform duration-300 group-hover:scale-110">
