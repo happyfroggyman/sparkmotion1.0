@@ -56,6 +56,11 @@ const ParentAuth = () => {
   const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login');
   const navigate = useNavigate();
   const { toast } = useToast();
+  
+  // Check if we're on portal subdomain and extract gymSlug from URL
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
+  const pathParts = window.location.pathname.split('/');
+  const gymSlug = isPortalSubdomain && pathParts.length > 1 ? pathParts[1] : null;
 
   // Fetch gyms for dropdown using secure function
   const { data: gyms, isLoading: gymsLoading } = useQuery({
@@ -112,7 +117,12 @@ const ParentAuth = () => {
         description: 'Redirecting to parent portal...',
       });
 
-      navigate('/parent-portal');
+      // Redirect based on subdomain
+      if (isPortalSubdomain && gymSlug) {
+        navigate(`/${gymSlug}`);
+      } else {
+        navigate('/parent-portal');
+      }
     } catch (error: any) {
       toast({
         title: 'Login failed',
@@ -160,7 +170,12 @@ const ParentAuth = () => {
         description: 'Welcome to the parent portal!',
       });
 
-      navigate('/parent-portal');
+      // Redirect based on subdomain
+      if (isPortalSubdomain && gymSlug) {
+        navigate(`/${gymSlug}`);
+      } else {
+        navigate('/parent-portal');
+      }
     } catch (error: any) {
       toast({
         title: 'Registration failed',
