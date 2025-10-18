@@ -211,34 +211,34 @@ export default function ParentClassBrowser() {
 
       {/* Header */}
       <div className="bg-blue-900/50 backdrop-blur-sm border-b border-white/10">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="container mx-auto px-3 py-3 flex items-center justify-between">
           <Button
             variant="ghost"
-            size="icon"
+            size="sm"
             onClick={() => {
               const path = isPortalSubdomain ? `/${gymSlug}` : `/${gymSlug}/parent-portal`;
               navigate(path);
             }}
             className="text-white hover:bg-white/10"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1 className="text-white text-2xl font-bold">Classes</h1>
+          <h1 className="text-white text-lg font-bold">Classes</h1>
           <Button
             variant="ghost"
-            size="icon"
+            size="sm"
             className="text-white hover:bg-white/10"
           >
-            <SlidersHorizontal className="h-5 w-5" />
+            <SlidersHorizontal className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="container mx-auto px-4 py-6">
-        <div className="flex flex-wrap gap-4 mb-8">
+      <div className="container mx-auto px-3 py-4">
+        <div className="flex flex-wrap gap-2 mb-4">
           <Select value={ageFilter} onValueChange={setAgeFilter}>
-            <SelectTrigger className="w-[140px] bg-white/95 backdrop-blur-sm border-white/20">
+            <SelectTrigger className="w-[120px] h-9 text-sm bg-white/95 backdrop-blur-sm border-white/20">
               <SelectValue placeholder="Ages" />
             </SelectTrigger>
             <SelectContent>
@@ -252,7 +252,7 @@ export default function ParentClassBrowser() {
           </Select>
 
           <Select value={genderFilter} onValueChange={setGenderFilter}>
-            <SelectTrigger className="w-[140px] bg-white/95 backdrop-blur-sm border-white/20">
+            <SelectTrigger className="w-[120px] h-9 text-sm bg-white/95 backdrop-blur-sm border-white/20">
               <SelectValue placeholder="Genders" />
             </SelectTrigger>
             <SelectContent>
@@ -264,7 +264,7 @@ export default function ParentClassBrowser() {
           </Select>
 
           <Select value={programFilter} onValueChange={setProgramFilter}>
-            <SelectTrigger className="w-[140px] bg-white/95 backdrop-blur-sm border-white/20">
+            <SelectTrigger className="w-[120px] h-9 text-sm bg-white/95 backdrop-blur-sm border-white/20">
               <SelectValue placeholder="Programs" />
             </SelectTrigger>
             <SelectContent>
@@ -276,7 +276,7 @@ export default function ParentClassBrowser() {
           </Select>
 
           <Select value={dayFilter} onValueChange={setDayFilter}>
-            <SelectTrigger className="w-[140px] bg-white/95 backdrop-blur-sm border-white/20">
+            <SelectTrigger className="w-[120px] h-9 text-sm bg-white/95 backdrop-blur-sm border-white/20">
               <SelectValue placeholder="Days" />
             </SelectTrigger>
             <SelectContent>
@@ -294,11 +294,11 @@ export default function ParentClassBrowser() {
 
         {/* Classes Grid */}
         {loading ? (
-          <div className="flex justify-center items-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-white" />
+          <div className="flex justify-center items-center py-12">
+            <Loader2 className="h-6 w-6 animate-spin text-white" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {filteredClasses.map((cls) => {
               const status = getClassStatus(cls);
               const dayIndex = getDayIndex(cls.dayOfWeek);
@@ -306,20 +306,20 @@ export default function ParentClassBrowser() {
               return (
                 <Card
                   key={cls.id}
-                  className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-300 animate-fade-in cursor-pointer"
+                  className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-all duration-300 animate-fade-in cursor-pointer"
                   onClick={() => handleEnroll(cls)}
                 >
-                  <div className="p-6 space-y-4">
+                  <div className="p-4 space-y-3">
                     {/* Class Name and Age */}
                     <div>
-                      <h3 className="text-lg font-bold text-gray-900">
+                      <h3 className="text-base font-bold text-gray-900">
                         {cls.name}
                       </h3>
-                      <p className="text-sm text-gray-600">{cls.ageRange}</p>
+                      <p className="text-xs text-gray-600">{cls.ageRange}</p>
                     </div>
 
                     {/* Schedule */}
-                    <div className="text-sm text-gray-700">
+                    <div className="text-xs text-gray-700">
                       <span className="font-medium">{cls.dayOfWeek}</span>
                       {" | "}
                       <span>
@@ -328,11 +328,11 @@ export default function ParentClassBrowser() {
                     </div>
 
                     {/* Days of Week */}
-                    <div className="flex gap-2">
+                    <div className="flex gap-1.5">
                       {DAYS.map((day, index) => (
                         <div
                           key={index}
-                          className={`w-8 h-8 flex items-center justify-center text-xs font-medium rounded ${
+                          className={`w-7 h-7 flex items-center justify-center text-xs font-medium rounded ${
                             index === dayIndex
                               ? "bg-blue-600 text-white"
                               : "bg-gray-100 text-gray-400"
@@ -347,11 +347,11 @@ export default function ParentClassBrowser() {
                     <div className="flex justify-end">
                       <Badge
                         variant={status === "OPEN" ? "default" : "destructive"}
-                        className={
+                        className={`text-xs ${
                           status === "OPEN"
                             ? "bg-green-500 hover:bg-green-600 border-green-600"
                             : "bg-red-500 hover:bg-red-600 border-red-600"
-                        }
+                        }`}
                       >
                         {status}
                       </Badge>

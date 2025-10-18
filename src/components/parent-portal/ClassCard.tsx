@@ -36,50 +36,50 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
 
   return (
     <Card className="hover:shadow-lg transition-all hover:-translate-y-1">
-      <CardContent className="p-6">
+      <CardContent className="p-4">
         {/* Header */}
-        <div className="mb-4">
-          <h3 className="font-bold text-xl mb-2">{classInfo.name}</h3>
-          <Badge variant="secondary" className="mb-2">
+        <div className="mb-3">
+          <h3 className="font-bold text-base mb-1.5">{classInfo.name}</h3>
+          <Badge variant="secondary" className="text-xs">
             {classInfo.ageRange}
           </Badge>
         </div>
 
         {/* Details */}
-        <div className="space-y-3 mb-4">
-          <div className="flex items-center gap-2 text-sm">
-            <Calendar className="h-4 w-4 text-muted-foreground" />
+        <div className="space-y-2 mb-3">
+          <div className="flex items-center gap-2 text-xs">
+            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{classInfo.schedule}</span>
           </div>
 
-          <div className="flex items-center gap-2 text-sm">
-            <User className="h-4 w-4 text-muted-foreground" />
+          <div className="flex items-center gap-2 text-xs">
+            <User className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{classInfo.instructor}</span>
           </div>
 
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm">
-              <Users className="h-4 w-4 text-muted-foreground" />
+            <div className="flex items-center gap-2 text-xs">
+              <Users className="h-3.5 w-3.5 text-muted-foreground" />
               <span className={getCapacityColor()}>
                 {spotsLeft} {spotsLeft === 1 ? 'spot' : 'spots'} left
               </span>
             </div>
           </div>
 
-          <Progress value={enrollmentPercentage} className="h-2" />
+          <Progress value={enrollmentPercentage} className="h-1.5" />
         </div>
 
         {/* Pricing */}
-        <div className="border-t pt-4 mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-muted-foreground">Class Fee</span>
-            <span className="text-2xl font-bold">
+        <div className="border-t pt-3 mb-3">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs text-muted-foreground">Class Fee</span>
+            <span className="text-lg font-bold">
               {classInfo.price > 0 ? `$${classInfo.price.toFixed(2)}` : 'Free'}
             </span>
           </div>
           
           {classInfo.registration_fee_required && classInfo.registration_fee && classInfo.registration_fee > 0 && (
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">Registration Fee (one-time)</span>
               <span className="text-orange-600 font-medium">
                 ${classInfo.registration_fee.toFixed(2)}
@@ -91,7 +91,7 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
         {/* Action Button */}
         <Button
           className="w-full"
-          size="lg"
+          size="sm"
           onClick={() => onEnroll(classInfo.id)}
           disabled={spotsLeft === 0}
         >
