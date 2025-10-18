@@ -100,7 +100,7 @@ export default function ParentAccount() {
 
         {/* Main Content */}
         <div className="container mx-auto px-4 pb-12">
-          <Card className="bg-white rounded-2xl shadow-xl animate-scale-in">
+          <Card className="bg-white hover:bg-white rounded-2xl shadow-xl animate-scale-in">
             <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
               <TabsList className={isMobile ? "flex flex-wrap h-auto m-4" : "grid grid-cols-5 m-4"}>
                 <TabsTrigger value="family">Family</TabsTrigger>
