@@ -274,7 +274,10 @@ const ParentAuth = () => {
         <CardFooter className="justify-center flex flex-col space-y-2">
           <Button variant="link" onClick={() => {
             if (isPortalSubdomain) {
-              window.location.href = 'https://sparkmotion.io';
+              // Extract gymSlug from current URL path
+              const pathParts = window.location.pathname.split('/').filter(Boolean);
+              const gymSlug = pathParts[0];
+              navigate(`/${gymSlug}`);
             } else {
               navigate('/');
             }
