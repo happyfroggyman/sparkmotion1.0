@@ -161,13 +161,13 @@ const ParentAuth = () => {
           // Update auth context
           await refreshProfile?.();
           
-          // Show success message and navigate to gym-specific portal
+          // Show success message and navigate to gym-specific portal dashboard
           toast({
             title: "Login successful",
             description: "Welcome back!",
           });
           
-          navigate(`/${gymData.slug}/parent-portal`);
+          navigate(`/${gymData.slug}/parent-portal/dashboard`);
         }
       }
     } catch (error: any) {

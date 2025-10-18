@@ -130,9 +130,9 @@ export default function ParentSignup() {
         description: 'Please check your email to verify your account.',
       });
       
-      // Redirect to gym-specific success page or generic one
+      // Redirect to gym-specific public portal
       if (gymData?.slug) {
-        navigate(`/parent-signup-success?gym=${gymData.slug}`);
+        navigate(`/${gymData.slug}/parent/auth?mode=login&signup_success=true`);
       } else {
         navigate('/parent-signup-success');
       }

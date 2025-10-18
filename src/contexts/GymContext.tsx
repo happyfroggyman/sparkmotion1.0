@@ -54,7 +54,7 @@ export const GymProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
-        // Verify user belongs to this gym if authenticated
+        // Only verify user belongs to this gym if authenticated
         if (profile && profile.gym_id && profile.gym_id !== gym.id) {
           console.error('User does not belong to this gym');
           navigate('/');

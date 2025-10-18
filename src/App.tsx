@@ -15,6 +15,7 @@ import Settings from '@/pages/Settings';
 import Support from '@/pages/Support';
 import StaffPortal from '@/pages/StaffPortal';
 import ParentPortal from '@/pages/ParentPortal';
+import PublicParentPortal from '@/pages/PublicParentPortal';
 import ParentAccount from '@/pages/ParentAccount';
 import ParentClassBrowser from '@/pages/ParentClassBrowser';
 import NotFound from '@/pages/NotFound';
@@ -103,9 +104,17 @@ function App() {
               <Route path="/staff-portal" element={<StaffPortal />} />
             </Route>
             
-            {/* Parent portal routes with allowed roles - gym-specific URLs */}
+            {/* Public parent portal landing page - gym-specific URLs */}
+            <Route path="/:gymSlug/parent-portal" element={
+              <ErrorBoundary>
+                <PublicParentPortal />
+              </ErrorBoundary>
+            } />
+            <Route path="/:gymSlug/parent/auth" element={<ParentAuth />} />
+            
+            {/* Protected parent portal routes - gym-specific URLs */}
             <Route element={<ProtectedRoute allowedRoles={['parent', 'admin']} />}>
-              <Route path="/:gymSlug/parent-portal" element={
+              <Route path="/:gymSlug/parent-portal/dashboard" element={
                 <ErrorBoundary>
                   <ParentPortal />
                 </ErrorBoundary>

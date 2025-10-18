@@ -135,8 +135,8 @@ export default function ParentPortal() {
           });
         }
         
-        // Clear the URL parameter without reloading the page
-        navigate(`/${gymSlug}/parent-portal?tab=family`, { replace: true });
+          // Clear the URL parameter without reloading the page
+        navigate(`/${gymSlug}/parent-portal/dashboard?tab=family`, { replace: true });
       } 
       // Check for success from direct navigation (fallback)
       else if (checkoutSuccessRef.current && !hasShownToastRef.current) {
