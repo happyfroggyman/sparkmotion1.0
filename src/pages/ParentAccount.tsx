@@ -29,7 +29,7 @@ export default function ParentAccount() {
   // Handle tab navigation from URL parameters
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab && ['family', 'classes', 'students', 'enrollments', 'payments', 'progress'].includes(tab)) {
+    if (tab && ['family', 'students', 'enrollments', 'payments', 'progress'].includes(tab)) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -102,9 +102,8 @@ export default function ParentAccount() {
         <div className="container mx-auto px-4 pb-12">
           <Card className="bg-white rounded-2xl shadow-xl animate-scale-in">
             <Tabs value={activeTab} onValueChange={handleTabNavigation} className="w-full">
-              <TabsList className={isMobile ? "flex flex-wrap h-auto m-4" : "grid grid-cols-6 m-4"}>
+              <TabsList className={isMobile ? "flex flex-wrap h-auto m-4" : "grid grid-cols-5 m-4"}>
                 <TabsTrigger value="family">Family</TabsTrigger>
-                <TabsTrigger value="classes">Classes</TabsTrigger>
                 <TabsTrigger value="students">Children</TabsTrigger>
                 <TabsTrigger value="enrollments">Enrollments</TabsTrigger>
                 <TabsTrigger value="payments">Payments</TabsTrigger>
@@ -113,10 +112,6 @@ export default function ParentAccount() {
               
               <TabsContent value="family" className="p-4 md:p-6">
                 <FamilyHub onNavigateToTab={handleTabNavigation} />
-              </TabsContent>
-              
-              <TabsContent value="classes" className="p-4 md:p-6">
-                <ClassesTab />
               </TabsContent>
 
               <TabsContent value="students" className="p-4 md:p-6">
