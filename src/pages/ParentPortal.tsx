@@ -390,9 +390,8 @@ export default function ParentPortal() {
               </div>
             </button>
 
-            {/* Progress Card */}
             <button
-              onClick={() => handleTabNavigation('progress')}
+              onClick={() => navigate('/parent-portal/account?tab=progress')}
               className="group bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:scale-105 animate-fade-in-up"
               style={{ animationDelay: '0.4s' }}
             >
@@ -412,7 +411,7 @@ export default function ParentPortal() {
           {/* Quick Action Buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <button
-              onClick={() => handleTabNavigation('students')}
+              onClick={() => navigate('/parent-portal/account?tab=students')}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
               style={{ animationDelay: '0.5s' }}
             >
@@ -423,7 +422,7 @@ export default function ParentPortal() {
             </button>
 
             <button
-              onClick={() => handleTabNavigation('enrollments')}
+              onClick={() => navigate('/parent-portal/account?tab=enrollments')}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
               style={{ animationDelay: '0.6s' }}
             >
@@ -434,7 +433,7 @@ export default function ParentPortal() {
             </button>
 
             <button
-              onClick={() => handleTabNavigation('payments')}
+              onClick={() => navigate('/parent-portal/account?tab=payments')}
               className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-xl p-6 flex items-center justify-between transition-all duration-300 hover:shadow-lg animate-fade-in-up"
               style={{ animationDelay: '0.7s' }}
             >
