@@ -28,6 +28,14 @@ export default function ParentAccount() {
   const { gymSlug } = useParams<{ gymSlug: string }>();
   const isPortalSubdomain = window.location.hostname.startsWith('portal.');
 
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (profile === null) {
+      const authPath = isPortalSubdomain ? `/${gymSlug}/auth` : `/${gymSlug}/parent-portal/auth`;
+      navigate(authPath, { replace: true });
+    }
+  }, [profile, navigate, gymSlug, isPortalSubdomain]);
+
   // Handle tab navigation from URL parameters
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
