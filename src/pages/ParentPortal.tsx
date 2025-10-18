@@ -342,7 +342,7 @@ export default function ParentPortal() {
 
   return (
     <CartProvider>
-      <div className="min-h-screen bg-hero-blue">
+      <div className="min-h-[100svh] md:min-h-screen overscroll-y-none bg-hero-blue">
         <Helmet>
           <title>Parent Portal | SparkMotion</title>
         </Helmet>
