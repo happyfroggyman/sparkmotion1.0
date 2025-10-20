@@ -1,130 +1,17 @@
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ClassTypesSettings } from "./customization/ClassTypesSettings";
-import { PricingSettings } from "./customization/PricingSettings";
-import { PolicySettings } from "./customization/PolicySettings";
-
-// Define proper types for the gym settings data
-interface GymSettings {
-  id: string;
-  class_types: any[];
-  pricing_options: any[];
-  policies: any[];
-  created_at: string;
-  updated_at: string;
-}
+import { PortalBrandingSettings } from "./customization/PortalBrandingSettings";
 
 export function CustomizationSettings() {
-  const [activeTab, setActiveTab] = useState("class-types");
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-
-  // Load settings from Supabase
-  const { data: settings, isLoading } = useQuery({
-    queryKey: ["gym-settings"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("gym_settings")
-        .select("*")
-        .single();
-      
-      if (error) {
-        console.error("Error fetching settings:", error);
-        throw error;
-      }
-      
-      return data as GymSettings;
-    },
-  });
-
-  // Save settings mutation
-  const saveSettingsMutation = useMutation({
-    mutationFn: async (updatedSettings: Partial<GymSettings>) => {
-      const { data, error } = await supabase
-        .from("gym_settings")
-        .update(updatedSettings)
-        .eq("id", settings?.id)
-        .select();
-      
-      if (error) {
-        console.error("Error saving settings:", error);
-        throw error;
-      }
-      
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["gym-settings"] });
-      toast({
-        title: "Settings saved",
-        description: "Your customization settings have been updated.",
-      });
-    },
-    onError: (error) => {
-      toast({
-        title: "Error saving settings",
-        description: "An error occurred while saving your settings.",
-        variant: "destructive",
-      });
-    },
-  });
-
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-medium">Customization Settings</h3>
+        <h3 className="text-lg font-medium">Parent Portal Appearance</h3>
         <p className="text-sm text-muted-foreground">
-          Configure your gym's class types, pricing, and policies to fit your needs.
+          Customize your parent portal with branding, logos, colors, and images to align with your business identity.
         </p>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid grid-cols-3 mb-6">
-          <TabsTrigger value="class-types">Class Types</TabsTrigger>
-          <TabsTrigger value="pricing">Pricing</TabsTrigger>
-          <TabsTrigger value="policies">Policies</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="class-types" className="space-y-4">
-          <ClassTypesSettings 
-            classTypes={settings?.class_types || []} 
-            isLoading={isLoading}
-            onSave={(classTypes) => {
-              saveSettingsMutation.mutate({
-                class_types: classTypes,
-              });
-            }}
-          />
-        </TabsContent>
-
-        <TabsContent value="pricing" className="space-y-4">
-          <PricingSettings 
-            pricingOptions={settings?.pricing_options || []}
-            isLoading={isLoading}
-            onSave={(pricingOptions) => {
-              saveSettingsMutation.mutate({
-                pricing_options: pricingOptions,
-              });
-            }}
-          />
-        </TabsContent>
-
-        <TabsContent value="policies" className="space-y-4">
-          <PolicySettings 
-            policies={settings?.policies || []}
-            isLoading={isLoading}
-            onSave={(policies) => {
-              saveSettingsMutation.mutate({
-                policies: policies,
-              });
-            }}
-          />
-        </TabsContent>
-      </Tabs>
+      <PortalBrandingSettings />
     </div>
   );
 }

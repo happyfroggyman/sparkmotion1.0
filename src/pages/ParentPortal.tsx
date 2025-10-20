@@ -27,6 +27,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CheckCircle } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { motion } from "framer-motion";
+import { useBranding } from "@/hooks/useBranding";
+import { applyBrandingToDocument } from "@/utils/brandingUtils";
 
 // Define the enrollment type
 interface Enrollment {
@@ -58,6 +60,35 @@ export default function ParentPortal() {
   
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
+
+  // Fetch gym ID for branding
+  const [gymIdForBranding, setGymIdForBranding] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchGymId = async () => {
+      if (gymSlug) {
+        const { data } = await supabase
+          .from('gyms')
+          .select('id')
+          .eq('slug', gymSlug)
+          .single();
+        if (data) {
+          setGymIdForBranding(data.id);
+        }
+      }
+    };
+    fetchGymId();
+  }, [gymSlug]);
+
+  // Fetch branding settings
+  const { branding } = useBranding(gymIdForBranding || undefined);
+
+  // Apply branding to document
+  useEffect(() => {
+    if (branding) {
+      applyBrandingToDocument(branding);
+    }
+  }, [branding]);
 
 
   // Handle tab navigation from URL parameters
@@ -342,41 +373,83 @@ export default function ParentPortal() {
 
   return (
     <CartProvider>
-      <div className="bg-hero-blue pb-24 md:pb-12 md:min-h-screen overscroll-y-none">
-        <Helmet>
-          <title>Parent Portal | SparkMotion</title>
-        </Helmet>
+      <div 
+        className="pb-24 md:pb-12 md:min-h-screen overscroll-y-none relative"
+        style={{
+          backgroundColor: branding?.primary_color || '#1E40AF',
+          backgroundImage: branding?.background_image_url 
+            ? `url(${branding.background_image_url})` 
+            : undefined,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
+        {branding?.background_transparency && branding?.background_image_url && (
+          <div className="absolute inset-0 bg-black/30" />
+        )}
         
-        {/* Header Bar */}
-        <div className="bg-white/10 backdrop-blur-sm border-b border-white/20">
-          <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-            <div className="flex items-center gap-4">
-              {gymData?.name && (
-                <div className="text-white font-semibold text-lg">
-                  {gymData.name}
-                </div>
-              )}
+        <div className="relative z-10">
+          <Helmet>
+            <title>Parent Portal | SparkMotion</title>
+          </Helmet>
+          
+          {/* Header Bar */}
+          <div className="bg-white/10 backdrop-blur-sm border-b border-white/20">
+            <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+              <div className="flex items-center gap-4">
+                {branding?.logo_url && (
+                  <img 
+                    src={branding.logo_url} 
+                    alt="Gym Logo" 
+                    className="h-10 md:h-12 object-contain"
+                  />
+                )}
+                {gymData?.name && (
+                  <div className="text-white font-semibold text-lg">
+                    {gymData.name}
+                  </div>
+                )}
+              </div>
+              <Button 
+                variant="ghost" 
+                onClick={handleAuthAction} 
+                className="flex items-center gap-2 text-white hover:bg-white/20"
+              >
+                <LogOut size={18} />
+                <span>{user ? "Logout" : "Login"}</span>
+              </Button>
             </div>
-            <Button 
-              variant="ghost" 
-              onClick={handleAuthAction} 
-              className="flex items-center gap-2 text-white hover:bg-white/20"
-            >
-              <LogOut size={18} />
-              <span>{user ? "Logout" : "Login"}</span>
-            </Button>
           </div>
-        </div>
 
-        {/* Hero Section */}
-        <div className="container mx-auto px-4 py-12 text-center">
-          <h1 className="text-white text-4xl md:text-5xl font-bold mb-4 animate-fade-in-up">
-            Welcome!
-          </h1>
-          <p className="text-white/90 text-2xl md:text-3xl italic font-light animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
-            How may we assist you?
-          </p>
-        </div>
+          {/* Hero Section */}
+          <div className="container mx-auto px-4 py-12 text-center">
+            {branding?.splash_image_url ? (
+              <div className="relative mb-8">
+                <img 
+                  src={branding.splash_image_url} 
+                  alt="Welcome" 
+                  className="w-full max-w-2xl mx-auto rounded-lg shadow-2xl"
+                />
+                {branding.splash_title && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <h1 className="text-white text-4xl md:text-5xl font-bold drop-shadow-lg">
+                      {branding.splash_title}
+                    </h1>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <h1 className="text-white text-4xl md:text-5xl font-bold mb-4 animate-fade-in-up">
+                  Welcome!
+                </h1>
+                <p className="text-white/90 text-2xl md:text-3xl italic font-light animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+                  How may we assist you?
+                </p>
+              </>
+            )}
+          </div>
 
         {/* Main Content */}
         <div className="container mx-auto px-4 pb-12">
@@ -410,7 +483,10 @@ export default function ParentPortal() {
               <div className="bg-white p-3">
                 <h2 className="text-lg md:text-2xl font-bold text-blue-600">Enroll in Classes</h2>
               </div>
-              <div className="bg-hero-red p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden">
+              <div 
+                className="p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden"
+                style={{ backgroundColor: branding?.secondary_color || '#DC2626' }}
+              >
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
                 <Users className="w-16 md:w-24 h-16 md:h-24 text-white mb-2 md:mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
                 <p className="text-white font-medium text-sm md:text-lg absolute bottom-4 md:bottom-6 left-3 md:left-6 right-3 md:right-6 text-center z-10">
@@ -432,7 +508,10 @@ export default function ParentPortal() {
               <div className="bg-white p-3">
                 <h2 className="text-lg md:text-2xl font-bold text-blue-600">My Account</h2>
               </div>
-              <div className="bg-hero-red p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden">
+              <div 
+                className="p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden"
+                style={{ backgroundColor: branding?.secondary_color || '#DC2626' }}
+              >
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
                 <UserCircle className="w-16 md:w-24 h-16 md:h-24 text-white mb-2 md:mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
                 <p className="text-white font-medium text-sm md:text-lg absolute bottom-4 md:bottom-6 left-3 md:left-6 right-3 md:right-6 text-center z-10">
@@ -453,7 +532,10 @@ export default function ParentPortal() {
               <div className="bg-white p-3">
                 <h2 className="text-lg md:text-2xl font-bold text-blue-600">Progress</h2>
               </div>
-              <div className="bg-hero-red p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden">
+              <div 
+                className="p-8 md:p-12 flex flex-col items-center justify-center min-h-[200px] md:min-h-[280px] relative overflow-hidden"
+                style={{ backgroundColor: branding?.secondary_color || '#DC2626' }}
+              >
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
                 <TrendingUp className="w-16 md:w-24 h-16 md:h-24 text-white mb-2 md:mb-4 relative z-10 transition-transform duration-300 group-hover:scale-110" />
                 <p className="text-white font-medium text-sm md:text-lg absolute bottom-4 md:bottom-6 left-3 md:left-6 right-3 md:right-6 text-center z-10">
@@ -524,6 +606,7 @@ export default function ParentPortal() {
             </motion.button>
           </motion.div>
 
+        </div>
         </div>
       </div>
     </CartProvider>
