@@ -2012,6 +2012,59 @@ export type Database = {
           },
         ]
       }
+      portal_branding: {
+        Row: {
+          background_image_url: string | null
+          background_transparency: boolean | null
+          created_at: string | null
+          gym_id: string
+          id: string
+          logo_url: string | null
+          mobile_color: string
+          primary_color: string
+          secondary_color: string
+          splash_image_url: string | null
+          splash_title: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          background_image_url?: string | null
+          background_transparency?: boolean | null
+          created_at?: string | null
+          gym_id: string
+          id?: string
+          logo_url?: string | null
+          mobile_color?: string
+          primary_color?: string
+          secondary_color?: string
+          splash_image_url?: string | null
+          splash_title?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          background_image_url?: string | null
+          background_transparency?: boolean | null
+          created_at?: string | null
+          gym_id?: string
+          id?: string
+          logo_url?: string | null
+          mobile_color?: string
+          primary_color?: string
+          secondary_color?: string
+          splash_image_url?: string | null
+          splash_title?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portal_branding_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: true
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           address: string | null
