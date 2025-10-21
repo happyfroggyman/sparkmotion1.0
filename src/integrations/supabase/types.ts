@@ -2033,7 +2033,7 @@ export type Database = {
       portal_branding: {
         Row: {
           background_image_url: string | null
-          background_transparency: boolean | null
+          background_transparency: number | null
           created_at: string | null
           gym_id: string
           id: string
@@ -2047,7 +2047,7 @@ export type Database = {
         }
         Insert: {
           background_image_url?: string | null
-          background_transparency?: boolean | null
+          background_transparency?: number | null
           created_at?: string | null
           gym_id: string
           id?: string
@@ -2061,7 +2061,7 @@ export type Database = {
         }
         Update: {
           background_image_url?: string | null
-          background_transparency?: boolean | null
+          background_transparency?: number | null
           created_at?: string | null
           gym_id?: string
           id?: string

@@ -5,6 +5,7 @@ interface BrandingPreviewProps {
   secondaryColor: string;
   logoUrl: string | null;
   backgroundImageUrl: string | null;
+  backgroundTransparency?: number;
 }
 
 export function BrandingPreview({
@@ -12,7 +13,10 @@ export function BrandingPreview({
   secondaryColor,
   logoUrl,
   backgroundImageUrl,
+  backgroundTransparency = 0,
 }: BrandingPreviewProps) {
+  // Calculate opacity: 0% transparency = 1 opacity, 100% transparency = 0.3 opacity
+  const backgroundOpacity = 1 - (backgroundTransparency / 100) * 0.7;
   return (
     <Card className="p-4">
       <h3 className="text-lg font-semibold mb-4">Preview</h3>
@@ -23,6 +27,7 @@ export function BrandingPreview({
           backgroundSize: "cover",
           backgroundPosition: "center",
           backgroundColor: !backgroundImageUrl ? primaryColor : undefined,
+          opacity: backgroundImageUrl ? backgroundOpacity : 1,
         }}
       >
         {/* Header preview */}

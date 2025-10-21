@@ -9,7 +9,7 @@ interface GymBranding {
   mobile_color: string;
   logo_url: string | null;
   background_image_url: string | null;
-  background_transparency: boolean;
+  background_transparency: number;
   splash_image_url: string | null;
   splash_title: string | null;
 }

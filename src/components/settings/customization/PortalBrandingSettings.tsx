@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
 import { Loader2 } from "lucide-react";
 import { ColorPicker } from "./ColorPicker";
@@ -33,7 +33,7 @@ export function PortalBrandingSettings() {
   const [mobileColor, setMobileColor] = useState("#1E40AF");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null);
-  const [backgroundTransparency, setBackgroundTransparency] = useState(true);
+  const [backgroundTransparency, setBackgroundTransparency] = useState(0);
   const [splashImageUrl, setSplashImageUrl] = useState<string | null>(null);
   const [splashTitle, setSplashTitle] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
@@ -187,13 +187,23 @@ export function PortalBrandingSettings() {
                 onImageDeleted={() => setBackgroundImageUrl(null)}
               />
 
-              <div className="flex items-center space-x-2">
-                <Switch
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="transparency">Background Transparency</Label>
+                  <span className="text-sm text-muted-foreground">{backgroundTransparency}%</span>
+                </div>
+                <Slider
                   id="transparency"
-                  checked={!backgroundTransparency}
-                  onCheckedChange={(checked) => setBackgroundTransparency(!checked)}
+                  value={[backgroundTransparency]}
+                  onValueChange={(value) => setBackgroundTransparency(value[0])}
+                  min={0}
+                  max={100}
+                  step={1}
+                  className="w-full"
                 />
-                <Label htmlFor="transparency">Remove background transparency</Label>
+                <p className="text-xs text-muted-foreground">
+                  0% = No transparency (solid background) | 100% = Full transparency (dimmed background)
+                </p>
               </div>
 
               <Separator />
@@ -232,6 +242,7 @@ export function PortalBrandingSettings() {
             secondaryColor={secondaryColor}
             logoUrl={logoUrl}
             backgroundImageUrl={backgroundImageUrl}
+            backgroundTransparency={backgroundTransparency}
           />
 
           <Card>
