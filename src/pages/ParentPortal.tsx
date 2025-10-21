@@ -61,23 +61,39 @@ export default function ParentPortal() {
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
-  // Fetch gym ID for branding
+  // Fetch gym ID and details for branding
   const [gymIdForBranding, setGymIdForBranding] = useState<string | null>(null);
+  const [gymDetails, setGymDetails] = useState<{
+    name: string;
+    street?: string;
+    city?: string;
+    state?: string;
+    postal_code?: string;
+    phone_number?: string;
+  } | null>(null);
 
   useEffect(() => {
-    const fetchGymId = async () => {
+    const fetchGymDetails = async () => {
       if (gymSlug) {
         const { data } = await supabase
           .from('gyms')
-          .select('id')
+          .select('id, name, street, city, state, postal_code, phone_number')
           .eq('slug', gymSlug)
           .single();
         if (data) {
           setGymIdForBranding(data.id);
+          setGymDetails({
+            name: data.name,
+            street: data.street,
+            city: data.city,
+            state: data.state,
+            postal_code: data.postal_code,
+            phone_number: data.phone_number,
+          });
         }
       }
     };
-    fetchGymId();
+    fetchGymDetails();
   }, [gymSlug]);
 
   // Fetch branding settings
@@ -397,10 +413,24 @@ export default function ParentPortal() {
           {/* Header Bar */}
           <div className="bg-white/10 backdrop-blur-sm border-b border-white/20">
             <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-              <div className="flex items-center gap-4">
-                {gymData?.name && (
+              <div className="flex flex-col gap-1">
+                {gymDetails?.name && (
                   <div className="text-white font-semibold text-lg">
-                    {gymData.name}
+                    {gymDetails.name}
+                  </div>
+                )}
+                {(gymDetails?.street || gymDetails?.city) && (
+                  <div className="text-white/90 text-sm">
+                    {[
+                      gymDetails.street,
+                      [gymDetails.city, gymDetails.state].filter(Boolean).join(', '),
+                      gymDetails.postal_code
+                    ].filter(Boolean).join(' ')}
+                  </div>
+                )}
+                {gymDetails?.phone_number && (
+                  <div className="text-white/90 text-sm">
+                    {gymDetails.phone_number}
                   </div>
                 )}
               </div>
