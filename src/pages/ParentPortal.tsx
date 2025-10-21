@@ -441,6 +441,15 @@ export default function ParentPortal() {
               </div>
             ) : (
               <>
+                {branding?.logo_url && (
+                  <div className="flex justify-center mb-6">
+                    <img 
+                      src={branding.logo_url} 
+                      alt="Gym Logo" 
+                      className="h-32 w-32 rounded-full object-cover border-4 border-white/30 shadow-lg"
+                    />
+                  </div>
+                )}
                 <h1 className="text-white text-4xl md:text-5xl font-bold mb-4 animate-fade-in-up">
                   Welcome!
                 </h1>
