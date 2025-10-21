@@ -398,13 +398,6 @@ export default function ParentPortal() {
           <div className="bg-white/10 backdrop-blur-sm border-b border-white/20">
             <div className="container mx-auto px-4 py-4 flex justify-between items-center">
               <div className="flex items-center gap-4">
-                {branding?.logo_url && (
-                  <img 
-                    src={branding.logo_url} 
-                    alt="Gym Logo" 
-                    className="h-10 md:h-12 object-contain"
-                  />
-                )}
                 {gymData?.name && (
                   <div className="text-white font-semibold text-lg">
                     {gymData.name}
