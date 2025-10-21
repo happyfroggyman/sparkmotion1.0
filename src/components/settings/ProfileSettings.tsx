@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { getAvatarUrlWithFallback, getInitialsFromFullName, handleAvatarError as utilsHandleAvatarError } from '@/utils/avatarUtils';
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ChangeAvatarDialog } from "./ChangeAvatarDialog";
@@ -17,11 +18,45 @@ export function ProfileSettings() {
   const [isLoading, setIsLoading] = useState(false);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [avatarCacheBuster, setAvatarCacheBuster] = useState<number | undefined>(undefined);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [gymData, setGymData] = useState<{ id: string; name: string; address: string | null } | null>(null);
   const [formData, setFormData] = useState({
     first_name: profile?.first_name || "",
     last_name: profile?.last_name || "",
     email: user?.email || "",
   });
+  const [gymAddress, setGymAddress] = useState("");
+
+  useEffect(() => {
+    const fetchGymData = async () => {
+      if (!user) return;
+      
+      // Check if user is admin
+      const { data: userData } = await supabase
+        .from("users")
+        .select("role, gym_id")
+        .eq("id", user.id)
+        .single();
+      
+      if (userData?.role === "admin" && userData.gym_id) {
+        setIsAdmin(true);
+        
+        // Fetch gym data
+        const { data: gym } = await supabase
+          .from("gyms")
+          .select("id, name, address")
+          .eq("id", userData.gym_id)
+          .single();
+        
+        if (gym) {
+          setGymData(gym);
+          setGymAddress(gym.address || "");
+        }
+      }
+    };
+    
+    fetchGymData();
+  }, [user]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -38,7 +73,8 @@ export function ProfileSettings() {
     setIsLoading(true);
     
     try {
-      const { error } = await supabase
+      // Update user profile
+      const { error: profileError } = await supabase
         .from("profiles")
         .update({
           first_name: formData.first_name,
@@ -46,7 +82,17 @@ export function ProfileSettings() {
         })
         .eq("id", user.id);
         
-      if (error) throw error;
+      if (profileError) throw profileError;
+      
+      // Update gym address if user is admin
+      if (isAdmin && gymData) {
+        const { error: gymError } = await supabase
+          .from("gyms")
+          .update({ address: gymAddress })
+          .eq("id", gymData.id);
+        
+        if (gymError) throw gymError;
+      }
       
       toast({
         title: "Profile updated",
@@ -157,6 +203,28 @@ export function ProfileSettings() {
             </div>
           </div>
         </div>
+        
+        {isAdmin && gymData && (
+          <div className="space-y-4 pt-6 border-t">
+            <div>
+              <h3 className="text-lg font-medium">Gym Information</h3>
+              <p className="text-sm text-muted-foreground">
+                Update your gym's address and contact information.
+              </p>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="gym_address">Gym Address</Label>
+              <Textarea
+                id="gym_address"
+                value={gymAddress}
+                onChange={(e) => setGymAddress(e.target.value)}
+                placeholder="Enter your gym's full address"
+                rows={3}
+              />
+            </div>
+          </div>
+        )}
         
         <div className="flex justify-end">
           <Button type="submit" disabled={isLoading}>

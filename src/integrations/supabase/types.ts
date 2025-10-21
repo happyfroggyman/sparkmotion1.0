@@ -1114,6 +1114,7 @@ export type Database = {
       }
       gyms: {
         Row: {
+          address: string | null
           code: string | null
           created_at: string
           created_by: string | null
@@ -1126,6 +1127,7 @@ export type Database = {
           stripe_account_id: string | null
         }
         Insert: {
+          address?: string | null
           code?: string | null
           created_at?: string
           created_by?: string | null
@@ -1138,6 +1140,7 @@ export type Database = {
           stripe_account_id?: string | null
         }
         Update: {
+          address?: string | null
           code?: string | null
           created_at?: string
           created_by?: string | null
