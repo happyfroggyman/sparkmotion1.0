@@ -1115,41 +1115,56 @@ export type Database = {
       gyms: {
         Row: {
           address: string | null
+          city: string | null
           code: string | null
           created_at: string
           created_by: string | null
           id: string
           name: string
           parent_signup_code: string | null
+          phone_number: string | null
+          postal_code: string | null
           preferred_processor: string | null
           signup_code: string | null
           slug: string
+          state: string | null
+          street: string | null
           stripe_account_id: string | null
         }
         Insert: {
           address?: string | null
+          city?: string | null
           code?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
           name: string
           parent_signup_code?: string | null
+          phone_number?: string | null
+          postal_code?: string | null
           preferred_processor?: string | null
           signup_code?: string | null
           slug: string
+          state?: string | null
+          street?: string | null
           stripe_account_id?: string | null
         }
         Update: {
           address?: string | null
+          city?: string | null
           code?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
           name?: string
           parent_signup_code?: string | null
+          phone_number?: string | null
+          postal_code?: string | null
           preferred_processor?: string | null
           signup_code?: string | null
           slug?: string
+          state?: string | null
+          street?: string | null
           stripe_account_id?: string | null
         }
         Relationships: []

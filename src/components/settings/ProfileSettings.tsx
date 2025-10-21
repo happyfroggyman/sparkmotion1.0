@@ -19,13 +19,19 @@ export function ProfileSettings() {
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [avatarCacheBuster, setAvatarCacheBuster] = useState<number | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [gymData, setGymData] = useState<{ id: string; name: string; address: string | null } | null>(null);
+  const [gymData, setGymData] = useState<{ id: string; name: string; street: string | null; city: string | null; postal_code: string | null; state: string | null; phone_number: string | null } | null>(null);
   const [formData, setFormData] = useState({
     first_name: profile?.first_name || "",
     last_name: profile?.last_name || "",
     email: user?.email || "",
   });
-  const [gymAddress, setGymAddress] = useState("");
+  const [gymFormData, setGymFormData] = useState({
+    street: "",
+    city: "",
+    postal_code: "",
+    state: "",
+    phone_number: "",
+  });
 
   useEffect(() => {
     const fetchGymData = async () => {
@@ -44,13 +50,19 @@ export function ProfileSettings() {
         // Fetch gym data
         const { data: gym } = await supabase
           .from("gyms")
-          .select("id, name, address")
+          .select("id, name, street, city, postal_code, state, phone_number")
           .eq("id", userData.gym_id)
           .single();
         
         if (gym) {
           setGymData(gym);
-          setGymAddress(gym.address || "");
+          setGymFormData({
+            street: gym.street || "",
+            city: gym.city || "",
+            postal_code: gym.postal_code || "",
+            state: gym.state || "",
+            phone_number: gym.phone_number || "",
+          });
         }
       }
     };
@@ -84,11 +96,17 @@ export function ProfileSettings() {
         
       if (profileError) throw profileError;
       
-      // Update gym address if user is admin
+      // Update gym information if user is admin
       if (isAdmin && gymData) {
         const { error: gymError } = await supabase
           .from("gyms")
-          .update({ address: gymAddress })
+          .update({
+            street: gymFormData.street,
+            city: gymFormData.city,
+            postal_code: gymFormData.postal_code,
+            state: gymFormData.state,
+            phone_number: gymFormData.phone_number,
+          })
           .eq("id", gymData.id);
         
         if (gymError) throw gymError;
@@ -213,15 +231,57 @@ export function ProfileSettings() {
               </p>
             </div>
             
-            <div className="space-y-2">
-              <Label htmlFor="gym_address">Gym Address</Label>
-              <Textarea
-                id="gym_address"
-                value={gymAddress}
-                onChange={(e) => setGymAddress(e.target.value)}
-                placeholder="Enter your gym's full address"
-                rows={3}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="street">Street Address</Label>
+                <Input
+                  id="street"
+                  value={gymFormData.street}
+                  onChange={(e) => setGymFormData({ ...gymFormData, street: e.target.value })}
+                  placeholder="123 Main Street"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="city">City</Label>
+                <Input
+                  id="city"
+                  value={gymFormData.city}
+                  onChange={(e) => setGymFormData({ ...gymFormData, city: e.target.value })}
+                  placeholder="San Francisco"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="postal_code">Postal Code</Label>
+                <Input
+                  id="postal_code"
+                  value={gymFormData.postal_code}
+                  onChange={(e) => setGymFormData({ ...gymFormData, postal_code: e.target.value })}
+                  placeholder="94102"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="state">State</Label>
+                <Input
+                  id="state"
+                  value={gymFormData.state}
+                  onChange={(e) => setGymFormData({ ...gymFormData, state: e.target.value })}
+                  placeholder="California"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="phone_number">Phone Number</Label>
+                <Input
+                  id="phone_number"
+                  type="tel"
+                  value={gymFormData.phone_number}
+                  onChange={(e) => setGymFormData({ ...gymFormData, phone_number: e.target.value })}
+                  placeholder="(555) 123-4567"
+                />
+              </div>
             </div>
           </div>
         )}
