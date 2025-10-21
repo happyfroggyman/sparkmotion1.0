@@ -84,33 +84,36 @@ export function useGymBranding(gymSlug: string | undefined) {
     queryFn: async () => {
       if (!gymSlug) throw new Error("Gym slug is required");
 
+      console.log("[useGymBranding] Fetching branding for gymSlug:", gymSlug);
+
+      // First fetch the gym details
       const { data: gymData, error: gymError } = await supabase
         .from("gyms")
-        .select(
-          `
-          id,
-          name,
-          street,
-          city,
-          state,
-          postal_code,
-          phone_number,
-          portal_branding (
-            primary_color,
-            secondary_color,
-            mobile_color,
-            logo_url,
-            background_image_url,
-            background_transparency,
-            splash_image_url,
-            splash_title
-          )
-        `
-        )
+        .select("id, name, street, city, state, postal_code, phone_number")
         .eq("slug", gymSlug)
         .single();
 
-      if (gymError) throw gymError;
+      if (gymError) {
+        console.error("[useGymBranding] Error fetching gym:", gymError);
+        throw gymError;
+      }
+
+      console.log("[useGymBranding] Gym data fetched:", gymData);
+
+      // Then fetch the branding separately
+      const { data: brandingData, error: brandingError } = await supabase
+        .from("portal_branding")
+        .select(
+          "primary_color, secondary_color, mobile_color, logo_url, background_image_url, background_transparency, splash_image_url, splash_title"
+        )
+        .eq("gym_id", gymData.id)
+        .maybeSingle();
+
+      if (brandingError) {
+        console.error("[useGymBranding] Error fetching branding:", brandingError);
+      }
+
+      console.log("[useGymBranding] Branding data fetched:", brandingData);
 
       const result: GymWithBranding = {
         gymDetails: {
@@ -122,11 +125,13 @@ export function useGymBranding(gymSlug: string | undefined) {
           postal_code: gymData.postal_code,
           phone_number: gymData.phone_number,
         },
-        branding: gymData.portal_branding?.[0] || null,
+        branding: brandingData || null,
       };
 
       // Cache the result
       setCachedBranding(gymSlug, result);
+
+      console.log("[useGymBranding] Final result:", result);
 
       return result;
     },
