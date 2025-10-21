@@ -27,8 +27,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CheckCircle } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { motion } from "framer-motion";
-import { useBranding } from "@/hooks/useBranding";
-import { applyBrandingToDocument } from "@/utils/brandingUtils";
+import { useGymBranding } from "@/hooks/useGymBranding";
+import { Loader2 } from "lucide-react";
 
 // Define the enrollment type
 interface Enrollment {
@@ -61,50 +61,8 @@ export default function ParentPortal() {
   // Use useRef to track if we've shown the toast already
   const hasShownToastRef = useRef(false);
 
-  // Fetch gym ID and details for branding
-  const [gymIdForBranding, setGymIdForBranding] = useState<string | null>(null);
-  const [gymDetails, setGymDetails] = useState<{
-    name: string;
-    street?: string;
-    city?: string;
-    state?: string;
-    postal_code?: string;
-    phone_number?: string;
-  } | null>(null);
-
-  useEffect(() => {
-    const fetchGymDetails = async () => {
-      if (gymSlug) {
-        const { data } = await supabase
-          .from('gyms')
-          .select('id, name, street, city, state, postal_code, phone_number')
-          .eq('slug', gymSlug)
-          .single();
-        if (data) {
-          setGymIdForBranding(data.id);
-          setGymDetails({
-            name: data.name,
-            street: data.street,
-            city: data.city,
-            state: data.state,
-            postal_code: data.postal_code,
-            phone_number: data.phone_number,
-          });
-        }
-      }
-    };
-    fetchGymDetails();
-  }, [gymSlug]);
-
-  // Fetch branding settings
-  const { branding } = useBranding(gymIdForBranding || undefined);
-
-  // Apply branding to document
-  useEffect(() => {
-    if (branding) {
-      applyBrandingToDocument(branding);
-    }
-  }, [branding]);
+  // Fetch gym details and branding in a single optimized query with caching
+  const { gymDetails, branding, isLoading: brandingLoading } = useGymBranding(gymSlug);
 
 
   // Handle tab navigation from URL parameters
@@ -386,6 +344,20 @@ export default function ParentPortal() {
       },
     },
   };
+
+  // Show loading screen while branding is being fetched (only on first load, not with cache)
+  if (brandingLoading) {
+    return (
+      <div 
+        className="min-h-screen flex items-center justify-center"
+        style={{
+          backgroundColor: branding?.primary_color || '#1E40AF',
+        }}
+      >
+        <Loader2 className="animate-spin text-white" size={48} />
+      </div>
+    );
+  }
 
   return (
     <CartProvider>
