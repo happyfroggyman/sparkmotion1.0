@@ -102,10 +102,24 @@ export function ProfileSettings() {
       
       // Update gym information if user is admin
       if (isAdmin && gymData) {
+        // Get the old slug BEFORE updating
+        const { data: oldGymData } = await supabase
+          .from("gyms")
+          .select("slug")
+          .eq("id", gymData.id)
+          .single();
+        
+        // Generate new slug from gym name
+        const newSlug = gymFormData.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '');
+        
         const { error: gymError } = await supabase
           .from("gyms")
           .update({
             name: gymFormData.name,
+            slug: newSlug,
             street: gymFormData.street,
             city: gymFormData.city,
             postal_code: gymFormData.postal_code,
@@ -115,6 +129,18 @@ export function ProfileSettings() {
           .eq("id", gymData.id);
         
         if (gymError) throw gymError;
+        
+        // Clear localStorage cache for old slug
+        if (oldGymData?.slug) {
+          localStorage.removeItem(`gym_branding_${oldGymData.slug}`);
+        }
+        
+        // Clear localStorage cache for new slug
+        localStorage.removeItem(`gym_branding_${newSlug}`);
+        
+        // Clear the parent signup widget cache
+        localStorage.removeItem(`parent_signup_${gymData.id}`);
+        sessionStorage.removeItem(`parent_signup_${gymData.id}`);
         
         // Update local state
         setGymData({
@@ -127,24 +153,16 @@ export function ProfileSettings() {
           phone_number: gymFormData.phone_number,
         });
         
-        // Get gym slug to clear localStorage cache
-        const { data: gymSlugData } = await supabase
-          .from("gyms")
-          .select("slug")
-          .eq("id", gymData.id)
-          .single();
-        
-        // Clear localStorage cache for gym branding (used by parent portal)
-        if (gymSlugData?.slug) {
-          localStorage.removeItem(`gym_branding_${gymSlugData.slug}`);
-        }
-        
-        // Invalidate gym-related queries to refresh cached data everywhere
+        // Invalidate all gym-related queries to force refetch
         queryClient.invalidateQueries({ queryKey: ['gym-with-branding'] });
         queryClient.invalidateQueries({ queryKey: ['gym'] });
+        queryClient.invalidateQueries({ queryKey: ['gyms'] });
         
-        // Refresh the AuthContext to update gym data in header/navigation
+        // Force refresh the AuthContext to update gym data in header
         await refreshProfile();
+        
+        // Force page reload to ensure all components get the updated data
+        window.location.reload();
       }
       
       toast({
