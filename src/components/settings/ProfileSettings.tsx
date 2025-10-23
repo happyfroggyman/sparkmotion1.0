@@ -127,6 +127,18 @@ export function ProfileSettings() {
           phone_number: gymFormData.phone_number,
         });
         
+        // Get gym slug to clear localStorage cache
+        const { data: gymSlugData } = await supabase
+          .from("gyms")
+          .select("slug")
+          .eq("id", gymData.id)
+          .single();
+        
+        // Clear localStorage cache for gym branding (used by parent portal)
+        if (gymSlugData?.slug) {
+          localStorage.removeItem(`gym_branding_${gymSlugData.slug}`);
+        }
+        
         // Invalidate gym-related queries to refresh cached data everywhere
         queryClient.invalidateQueries({ queryKey: ['gym-with-branding'] });
         queryClient.invalidateQueries({ queryKey: ['gym'] });
