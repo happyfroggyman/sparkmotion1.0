@@ -384,15 +384,15 @@ export default function ParentPortal() {
           
           {/* Header Bar */}
           <div className="bg-white/10 backdrop-blur-sm border-b border-white/20">
-            <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-              <div className="flex flex-col gap-1">
+            <div className="container mx-auto px-4 py-2 flex justify-between items-center">
+              <div className="flex flex-col gap-0.5">
                 {gymDetails?.name && (
-                  <div className="text-white font-semibold text-lg">
+                  <div className="text-white font-semibold text-base">
                     {gymDetails.name}
                   </div>
                 )}
                 {(gymDetails?.street || gymDetails?.city) && (
-                  <div className="text-white/90 text-sm">
+                  <div className="text-white/90 text-xs">
                     {[
                       gymDetails.street,
                       [gymDetails.city, gymDetails.state].filter(Boolean).join(', '),
@@ -401,7 +401,7 @@ export default function ParentPortal() {
                   </div>
                 )}
                 {gymDetails?.phone_number && (
-                  <div className="text-white/90 text-sm">
+                  <div className="text-white/90 text-xs">
                     {gymDetails.phone_number}
                   </div>
                 )}
@@ -409,9 +409,9 @@ export default function ParentPortal() {
               <Button 
                 variant="ghost" 
                 onClick={handleAuthAction} 
-                className="flex items-center gap-2 text-white hover:bg-white/20"
+                className="flex items-center gap-1.5 text-white hover:bg-white/20 h-8 px-3 text-sm"
               >
-                <LogOut size={18} />
+                <LogOut size={16} />
                 <span>{user ? "Logout" : "Login"}</span>
               </Button>
             </div>
