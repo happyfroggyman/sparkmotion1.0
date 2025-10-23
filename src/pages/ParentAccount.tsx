@@ -17,15 +17,19 @@ import { LogOut, ArrowLeft } from "lucide-react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useGymBranding } from "@/hooks/useGymBranding";
 
 export default function ParentAccount() {
   const [activeTab, setActiveTab] = useState("family");
   const { profile, signOut, gymData } = useAuth();
+  const { gymSlug } = useParams<{ gymSlug: string }>();
+  
+  // Apply custom branding for this gym
+  useGymBranding(gymSlug);
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  const { gymSlug } = useParams<{ gymSlug: string }>();
   const isPortalSubdomain = window.location.hostname.startsWith('portal.');
 
   // Redirect to login if not authenticated
