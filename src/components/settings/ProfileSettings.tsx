@@ -11,10 +11,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ChangeAvatarDialog } from "./ChangeAvatarDialog";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function ProfileSettings() {
   const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [avatarCacheBuster, setAvatarCacheBuster] = useState<number | undefined>(undefined);
@@ -113,6 +115,24 @@ export function ProfileSettings() {
           .eq("id", gymData.id);
         
         if (gymError) throw gymError;
+        
+        // Update local state
+        setGymData({
+          ...gymData,
+          name: gymFormData.name,
+          street: gymFormData.street,
+          city: gymFormData.city,
+          postal_code: gymFormData.postal_code,
+          state: gymFormData.state,
+          phone_number: gymFormData.phone_number,
+        });
+        
+        // Invalidate gym-related queries to refresh cached data everywhere
+        queryClient.invalidateQueries({ queryKey: ['gym-with-branding'] });
+        queryClient.invalidateQueries({ queryKey: ['gym'] });
+        
+        // Refresh the AuthContext to update gym data in header/navigation
+        await refreshProfile();
       }
       
       toast({
