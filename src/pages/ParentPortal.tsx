@@ -469,7 +469,7 @@ export default function ParentPortal() {
 
           {/* Hero Cards Grid */}
           <motion.div 
-            className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3"
+            className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3 max-w-5xl mx-auto"
             variants={staggerContainer}
             initial="hidden"
             animate="visible"
