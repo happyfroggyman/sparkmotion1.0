@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { useGymBranding } from '@/hooks/useGymBranding';
 
 // UI Components
 import {
@@ -64,6 +65,9 @@ const ParentAuth = () => {
   const { user, session, profile, refreshProfile } = useAuth();
   const { gymSlug } = useParams<{ gymSlug: string }>();
   const isPortalSubdomain = window.location.hostname.startsWith('portal.');
+  
+  // Fetch and apply gym branding
+  useGymBranding(gymSlug);
 
   // Check if user is already logged in
   useEffect(() => {
@@ -317,7 +321,7 @@ const ParentAuth = () => {
   };
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gray-50 p-4">
+    <div className="flex justify-center items-center min-h-screen bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl text-center">Parent Portal</CardTitle>
