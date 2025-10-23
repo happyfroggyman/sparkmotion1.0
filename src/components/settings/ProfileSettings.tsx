@@ -110,10 +110,9 @@ export function ProfileSettings() {
           .single();
         
         // Generate new slug from gym name
-        const newSlug = gymFormData.name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, '');
+         const newSlug = gymFormData.name
+           .toLowerCase()
+           .replace(/[^a-z0-9]/g, '');
         
         const { error: gymError } = await supabase
           .from("gyms")
@@ -138,9 +137,10 @@ export function ProfileSettings() {
         // Clear localStorage cache for new slug
         localStorage.removeItem(`gym_branding_${newSlug}`);
         
-        // Clear the parent signup widget cache
-        localStorage.removeItem(`parent_signup_${gymData.id}`);
-        sessionStorage.removeItem(`parent_signup_${gymData.id}`);
+         // Clear the parent signup widget cache
+         localStorage.removeItem(`parent_signup_${gymData.id}`);
+         localStorage.removeItem(`cache_parent_signup_${gymData.id}`);
+         sessionStorage.removeItem(`parent_signup_${gymData.id}`);
         
         // Update local state
         setGymData({
