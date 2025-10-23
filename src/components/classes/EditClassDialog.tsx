@@ -75,6 +75,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
     registration_fee: 0,
     registration_fee_required: false,
     registration_fee_description: '',
+    gender: 'coed' as 'boys' | 'girls' | 'coed',
   });
   const [loading, setLoading] = useState(false);
 
@@ -130,6 +131,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
         registration_fee: (classData as any).registration_fee || 0,
         registration_fee_required: (classData as any).registration_fee_required || false,
         registration_fee_description: (classData as any).registration_fee_description || '',
+        gender: classData.gender || 'coed',
       });
     }
   }, [classData]);
@@ -211,6 +213,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
           registration_fee: formData.registration_fee,
           registration_fee_required: formData.registration_fee_required,
           registration_fee_description: formData.registration_fee_description || null,
+          gender: formData.gender,
         })
         .eq('id', classData.id)
         .eq('gym_id', profile?.gym_id); // Ensure user can only update classes in their gym
@@ -406,6 +409,24 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
                   placeholder="Any"
                 />
               </div>
+            </div>
+
+            {/* Gender */}
+            <div>
+              <Label htmlFor="gender">Class Gender</Label>
+              <Select
+                value={formData.gender}
+                onValueChange={(value: 'boys' | 'girls' | 'coed') => handleInputChange('gender', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select gender restriction" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="coed">Co-ed</SelectItem>
+                  <SelectItem value="boys">Boy's Class</SelectItem>
+                  <SelectItem value="girls">Girl's Class</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Max Students */}

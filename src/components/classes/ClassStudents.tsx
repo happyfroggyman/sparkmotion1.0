@@ -535,6 +535,14 @@ const ClassStudents = () => {
                 <p className="text-lg">{getAgeRange()}</p>
               </div>
               <div>
+                <p className="text-sm font-medium mb-1">Gender</p>
+                <p className="text-lg">
+                  {classDetails.gender === 'boys' ? "Boy's Class" : 
+                   classDetails.gender === 'girls' ? "Girl's Class" : 
+                   'Co-ed'}
+                </p>
+              </div>
+              <div>
                 <p className="text-sm font-medium mb-1">Capacity</p>
                 <p className="text-lg">{`${students.length} / ${classDetails.max_students} students`}</p>
               </div>
