@@ -51,7 +51,8 @@ export function ClassScheduler() {
     price: '0.00',
     registration_fee_required: false,
     registration_fee: '0.00',
-    registration_fee_description: ''
+    registration_fee_description: '',
+    gender: 'coed' as 'boys' | 'girls' | 'coed'
   });
 
   // New state for search functionality - moved to the top
@@ -431,7 +432,8 @@ export function ClassScheduler() {
       price: cls.price?.toString() || '0.00',
       registration_fee_required: cls.registration_fee_required || false,
       registration_fee: cls.registration_fee?.toString() || '0.00',
-      registration_fee_description: cls.registration_fee_description || ''
+      registration_fee_description: cls.registration_fee_description || '',
+      gender: cls.gender || 'coed'
     });
     setAddClassDialogOpen(true);
   };
@@ -455,7 +457,8 @@ export function ClassScheduler() {
       price: '0.00',
       registration_fee_required: false,
       registration_fee: '0.00',
-      registration_fee_description: ''
+      registration_fee_description: '',
+      gender: 'coed'
     });
   };
 
@@ -555,7 +558,8 @@ export function ClassScheduler() {
       price: parseFloat(classForm.price),
       registration_fee_required: classForm.registration_fee_required,
       registration_fee: classForm.registration_fee_required ? parseFloat(classForm.registration_fee) : null,
-      registration_fee_description: classForm.registration_fee_required ? classForm.registration_fee_description : null
+      registration_fee_description: classForm.registration_fee_required ? classForm.registration_fee_description : null,
+      gender: classForm.gender
     };
 
     console.log('Submitting class form with data:', classData);
@@ -942,6 +946,22 @@ export function ClassScheduler() {
                   onChange={(e) => setClassForm({ ...classForm, max_age: e.target.value })}
                 />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="gender">Class Gender</Label>
+              <Select 
+                value={classForm.gender} 
+                onValueChange={(value: 'boys' | 'girls' | 'coed') => setClassForm({ ...classForm, gender: value })}
+              >
+                <SelectTrigger id="gender">
+                  <SelectValue placeholder="Select gender restriction" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="coed">Co-ed</SelectItem>
+                  <SelectItem value="boys">Boy's Class</SelectItem>
+                  <SelectItem value="girls">Girl's Class</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex items-center space-x-2">
               <Checkbox

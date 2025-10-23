@@ -24,6 +24,7 @@ export interface Class {
   registration_fee_required?: boolean; // Registration fee requirement
   registration_fee?: number; // Registration fee amount
   registration_fee_description?: string; // Registration fee description
+  gender?: 'boys' | 'girls' | 'coed'; // Gender restriction
   
   // For compatibility with the legacy schema
   title?: string;

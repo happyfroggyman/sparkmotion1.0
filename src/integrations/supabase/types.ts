@@ -388,6 +388,7 @@ export type Database = {
           date: string
           day_of_week: string | null
           end_time: string
+          gender: string | null
           gym_id: string
           id: string
           instructor: string | null
@@ -409,6 +410,7 @@ export type Database = {
           date: string
           day_of_week?: string | null
           end_time: string
+          gender?: string | null
           gym_id: string
           id?: string
           instructor?: string | null
@@ -430,6 +432,7 @@ export type Database = {
           date?: string
           day_of_week?: string | null
           end_time?: string
+          gender?: string | null
           gym_id?: string
           id?: string
           instructor?: string | null
@@ -3152,38 +3155,14 @@ export type Database = {
         Args: { end_date_param: string; start_date_param: string }
         Returns: number
       }
-      generate_slug: {
-        Args: { input_text: string }
-        Returns: string
-      }
-      generate_unique_code: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_current_gym_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_current_user_gym_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_current_user_gym_id_safe: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_current_user_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_current_user_role: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_current_user_role_safe: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
+      generate_slug: { Args: { input_text: string }; Returns: string }
+      generate_unique_code: { Args: never; Returns: string }
+      get_current_gym_id: { Args: never; Returns: string }
+      get_current_user_gym_id: { Args: never; Returns: string }
+      get_current_user_gym_id_safe: { Args: never; Returns: string }
+      get_current_user_id: { Args: never; Returns: string }
+      get_current_user_role: { Args: never; Returns: string }
+      get_current_user_role_safe: { Args: never; Returns: string }
       get_gym_by_parent_code: {
         Args: { parent_code_param: string }
         Returns: {
@@ -3215,7 +3194,7 @@ export type Database = {
         }[]
       }
       get_public_gym_list: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
           id: string
           name: string
@@ -3225,44 +3204,17 @@ export type Database = {
         Args: { student_uuid: string }
         Returns: number
       }
-      get_user_credit_balance: {
-        Args: { user_uuid: string }
-        Returns: number
-      }
-      get_user_gym_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_user_role: {
-        Args: { user_id: string }
-        Returns: string
-      }
-      get_user_role_safe: {
-        Args: { user_id: string }
-        Returns: string
-      }
-      is_group_admin: {
-        Args: { group_id_param: string }
-        Returns: boolean
-      }
-      is_group_member: {
-        Args: { group_id_param: string }
-        Returns: boolean
-      }
-      is_user_admin: {
-        Args: { user_id: string }
-        Returns: boolean
-      }
-      is_user_staff_or_admin: {
-        Args: { user_id: string }
-        Returns: boolean
-      }
-      migrate_event_registrations_to_instances: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
+      get_user_credit_balance: { Args: { user_uuid: string }; Returns: number }
+      get_user_gym_id: { Args: never; Returns: string }
+      get_user_role: { Args: { user_id: string }; Returns: string }
+      get_user_role_safe: { Args: { user_id: string }; Returns: string }
+      is_group_admin: { Args: { group_id_param: string }; Returns: boolean }
+      is_group_member: { Args: { group_id_param: string }; Returns: boolean }
+      is_user_admin: { Args: { user_id: string }; Returns: boolean }
+      is_user_staff_or_admin: { Args: { user_id: string }; Returns: boolean }
+      migrate_event_registrations_to_instances: { Args: never; Returns: number }
       process_all_due_recurring_charges: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
           batch_id: string
           charge_name: string
@@ -3301,10 +3253,7 @@ export type Database = {
         Args: { group_uuid: string; user_uuid: string }
         Returns: boolean
       }
-      user_is_admin: {
-        Args: { user_id: string }
-        Returns: boolean
-      }
+      user_is_admin: { Args: { user_id: string }; Returns: boolean }
       users_in_same_gym: {
         Args: { user1_id: string; user2_id: string }
         Returns: boolean
