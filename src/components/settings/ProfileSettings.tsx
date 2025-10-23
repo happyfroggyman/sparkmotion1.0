@@ -26,6 +26,7 @@ export function ProfileSettings() {
     email: user?.email || "",
   });
   const [gymFormData, setGymFormData] = useState({
+    name: "",
     street: "",
     city: "",
     postal_code: "",
@@ -57,6 +58,7 @@ export function ProfileSettings() {
         if (gym) {
           setGymData(gym);
           setGymFormData({
+            name: gym.name || "",
             street: gym.street || "",
             city: gym.city || "",
             postal_code: gym.postal_code || "",
@@ -101,6 +103,7 @@ export function ProfileSettings() {
         const { error: gymError } = await supabase
           .from("gyms")
           .update({
+            name: gymFormData.name,
             street: gymFormData.street,
             city: gymFormData.city,
             postal_code: gymFormData.postal_code,
@@ -232,6 +235,16 @@ export function ProfileSettings() {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="gym_name">Gym Name</Label>
+                <Input
+                  id="gym_name"
+                  value={gymFormData.name}
+                  onChange={(e) => setGymFormData({ ...gymFormData, name: e.target.value })}
+                  placeholder="Your Gym Name"
+                />
+              </div>
+              
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="street">Street Address</Label>
                 <Input
