@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, SlidersHorizontal, Loader2 } from "lucide-react";
+import { useGymBranding } from "@/hooks/useGymBranding";
 import {
   Select,
   SelectContent,
@@ -58,6 +59,9 @@ export default function ParentClassBrowser() {
   const [enrollmentDialogOpen, setEnrollmentDialogOpen] = useState(false);
   const [gymId, setGymId] = useState<string | null>(null);
   const [gymName, setGymName] = useState<string | null>(null);
+  
+  // Apply gym branding
+  const { gymDetails, branding, isLoading: brandingLoading } = useGymBranding(gymSlug);
   
   // Filter states
   const [ageFilter, setAgeFilter] = useState<string>("all");
@@ -204,13 +208,13 @@ export default function ParentClassBrowser() {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 via-blue-700 to-blue-800">
+    <div className="min-h-screen bg-gradient-to-br from-primary via-primary to-primary-foreground">
       <Helmet>
         <title>Browse Classes | {gymName || gymData?.name || "Parent Portal"}</title>
       </Helmet>
 
       {/* Header */}
-      <div className="bg-blue-900/50 backdrop-blur-sm border-b border-white/10">
+      <div className="bg-primary/50 backdrop-blur-sm border-b border-white/10">
         <div className="container mx-auto px-3 py-3 flex items-center justify-between">
           <Button
             variant="ghost"
@@ -335,8 +339,8 @@ export default function ParentClassBrowser() {
                           key={index}
                           className={`w-7 h-7 flex items-center justify-center text-xs font-medium rounded ${
                             index === dayIndex
-                              ? "bg-blue-600 text-white"
-                              : "bg-gray-100 text-gray-400"
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-muted-foreground"
                           }`}
                         >
                           {day}
