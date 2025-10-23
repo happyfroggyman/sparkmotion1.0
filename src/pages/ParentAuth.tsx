@@ -67,7 +67,7 @@ const ParentAuth = () => {
   const isPortalSubdomain = window.location.hostname.startsWith('portal.');
   
   // Fetch and apply gym branding
-  useGymBranding(gymSlug);
+  const { branding, isLoading: brandingLoading } = useGymBranding(gymSlug);
 
   // Check if user is already logged in
   useEffect(() => {
@@ -321,7 +321,29 @@ const ParentAuth = () => {
   };
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-background p-4">
+    <div
+      className="relative min-h-screen flex items-center justify-center p-4"
+      style={{
+        backgroundColor: branding?.primary_color || '#1E40AF',
+        backgroundImage: branding?.background_image_url ? `url(${branding.background_image_url})` : undefined,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
+      {branding?.background_transparency && branding?.background_image_url && (
+        <div className="absolute inset-0 bg-black/30" />
+      )}
+      {branding?.logo_url && (
+        <div className="absolute top-6 w-full flex justify-center z-10">
+          <img
+            src={branding.logo_url}
+            alt="Gym Logo"
+            className="h-16 w-16 rounded-full object-cover border-2 border-white/30 shadow-md"
+          />
+        </div>
+      )}
+      <div className="relative z-10 w-full max-w-md">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl text-center">Parent Portal</CardTitle>
@@ -492,6 +514,7 @@ const ParentAuth = () => {
         </CardFooter>
       </Card>
     </div>
+  </div>
   );
 };
 
