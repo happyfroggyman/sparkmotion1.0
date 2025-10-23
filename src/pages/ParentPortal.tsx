@@ -551,7 +551,7 @@ export default function ParentPortal() {
 
           {/* Quick Action Buttons */}
           <motion.div 
-            className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-3"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-3 max-w-4xl mx-auto"
             variants={staggerContainer}
             initial="hidden"
             animate="visible"
