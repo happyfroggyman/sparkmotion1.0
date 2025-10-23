@@ -27,39 +27,34 @@ export const ParentSignupLinkWidget = React.memo(() => {
   useEffect(() => {
     const fetchGym = async () => {
       if (!profile?.gym_id) return;
-      
-      // Check cache first
-      const cached = getCache(`parent_signup_${profile.gym_id}`);
-      if (cached) {
-        setGym(cached);
-        setLoading(false);
-        return;
-      }
-      
+
+      setLoading(true);
+
       try {
-        // Fetch gym data directly using profile.gym_id
+        // Always try to fetch fresh data first
         const gymQuery = supabase
           .from('gyms')
           .select('id, parent_signup_code, name, slug')
           .eq('id', profile.gym_id)
           .maybeSingle();
 
-        const result = await withTimeout(gymQuery, 8000) as any;
+        const result = (await withTimeout(gymQuery, 8000)) as any;
         const { data: gymData, error: gymError } = result;
 
         if (gymError) {
           console.error('Error fetching gym:', gymError);
+          // Fallback to cache if available
+          const fallback = getCache(`parent_signup_${profile.gym_id}`);
+          if (fallback) setGym(fallback);
         } else if (gymData) {
           setGym(gymData);
           setCache(`parent_signup_${profile.gym_id}`, gymData);
         }
       } catch (error) {
         console.error('Error in fetchGym:', error);
-        // Try cached data as fallback
+        // Fallback to cache if available
         const fallback = getCache(`parent_signup_${profile.gym_id}`);
-        if (fallback) {
-          setGym(fallback);
-        }
+        if (fallback) setGym(fallback);
       } finally {
         setLoading(false);
       }

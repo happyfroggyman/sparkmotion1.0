@@ -151,7 +151,14 @@ export function ProfileSettings() {
           postal_code: gymFormData.postal_code,
           state: gymFormData.state,
           phone_number: gymFormData.phone_number,
-        });
+         });
+         
+         // Update auth user metadata so headers show the new gym name immediately
+         try {
+           await supabase.auth.updateUser({ data: { gym_name: gymFormData.name } });
+         } catch (e) {
+           console.warn('Failed to update auth user metadata gym_name', e);
+         }
         
         // Invalidate all gym-related queries to force refetch
         queryClient.invalidateQueries({ queryKey: ['gym-with-branding'] });
