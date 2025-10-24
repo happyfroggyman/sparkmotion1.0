@@ -6,9 +6,14 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft } from "lucide-react";
+import { useGymBranding } from "@/hooks/useGymBranding";
 
 export default function PublicParentPortal() {
   const { gymSlug } = useParams<{ gymSlug: string }>();
+  
+  // Apply custom branding for this gym
+  useGymBranding(gymSlug);
+  
   const navigate = useNavigate();
   const { toast } = useToast();
   const [gymData, setGymData] = useState<any>(null);
