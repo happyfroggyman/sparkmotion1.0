@@ -349,9 +349,11 @@ export default function ParentPortal() {
   if (brandingLoading) {
     return (
       <div 
-        className="min-h-screen flex items-center justify-center"
+        className="min-h-screen flex items-center justify-center bg-primary"
         style={{
-          backgroundColor: branding?.primary_color || '#1E40AF',
+          ...(branding?.primary_color && {
+            backgroundColor: branding.primary_color,
+          }),
         }}
       >
         <Loader2 className="animate-spin text-white" size={48} />
@@ -362,15 +364,17 @@ export default function ParentPortal() {
   return (
     <CartProvider>
       <div 
-        className="pb-24 md:pb-12 md:min-h-screen overscroll-y-none relative"
+        className="pb-24 md:pb-12 md:min-h-screen overscroll-y-none relative bg-primary"
         style={{
-          backgroundColor: branding?.primary_color || '#1E40AF',
-          backgroundImage: branding?.background_image_url 
-            ? `url(${branding.background_image_url})` 
-            : undefined,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundAttachment: 'fixed',
+          ...(branding?.primary_color && {
+            backgroundColor: branding.primary_color,
+          }),
+          ...(branding?.background_image_url && {
+            backgroundImage: `url(${branding.background_image_url})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundAttachment: 'fixed',
+          }),
         }}
       >
         {branding?.background_transparency && branding?.background_image_url && (
