@@ -488,7 +488,7 @@ export default function ParentPortal() {
               className="group bg-white rounded-xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-2">
-                <h2 className="text-base md:text-lg font-bold text-blue-600">Enroll in Classes</h2>
+                <h2 className="text-base md:text-lg font-bold text-primary">Enroll in Classes</h2>
               </div>
               <div 
                 className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden"
@@ -513,7 +513,7 @@ export default function ParentPortal() {
               className="group bg-white rounded-xl shadow-xl overflow-hidden transition-shadow duration-300 hover:shadow-2xl"
             >
               <div className="bg-white p-2">
-                <h2 className="text-base md:text-lg font-bold text-blue-600">My Account</h2>
+                <h2 className="text-base md:text-lg font-bold text-primary">My Account</h2>
               </div>
               <div 
                 className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden"
