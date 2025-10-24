@@ -141,7 +141,7 @@ export default function PublicParentPortal() {
             <CardContent 
               className="text-white p-6 flex flex-col items-center justify-center min-h-[120px]"
               style={{
-                backgroundColor: branding?.mobile_color || 'hsl(var(--destructive))'
+                backgroundColor: branding?.mobile_color || 'hsl(var(--primary))'
               }}
             >
               <svg className="w-12 h-12 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -162,7 +162,7 @@ export default function PublicParentPortal() {
             <CardContent 
               className="text-white p-6 flex flex-col items-center justify-center min-h-[120px]"
               style={{
-                backgroundColor: branding?.mobile_color || 'hsl(var(--destructive))'
+                backgroundColor: branding?.mobile_color || 'hsl(var(--primary))'
               }}
             >
               <svg className="w-12 h-12 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -186,7 +186,7 @@ export default function PublicParentPortal() {
             <CardContent 
               className="text-white p-6 flex flex-col items-center justify-center min-h-[100px]"
               style={{
-                backgroundColor: branding?.mobile_color || 'hsl(var(--destructive))'
+                backgroundColor: branding?.mobile_color || 'hsl(var(--primary))'
               }}
             >
               <svg className="w-10 h-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -206,7 +206,7 @@ export default function PublicParentPortal() {
             <CardContent 
               className="text-white p-6 flex flex-col items-center justify-center min-h-[100px]"
               style={{
-                backgroundColor: branding?.mobile_color || 'hsl(var(--destructive))'
+                backgroundColor: branding?.mobile_color || 'hsl(var(--primary))'
               }}
             >
               <svg className="w-10 h-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -226,7 +226,7 @@ export default function PublicParentPortal() {
             <CardContent 
               className="text-white p-6 flex flex-col items-center justify-center min-h-[100px]"
               style={{
-                backgroundColor: branding?.mobile_color || 'hsl(var(--destructive))'
+                backgroundColor: branding?.mobile_color || 'hsl(var(--primary))'
               }}
             >
               <svg className="w-10 h-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -246,7 +246,7 @@ export default function PublicParentPortal() {
             <CardContent 
               className="text-white p-6 flex flex-col items-center justify-center min-h-[100px]"
               style={{
-                backgroundColor: branding?.mobile_color || 'hsl(var(--destructive))'
+                backgroundColor: branding?.mobile_color || 'hsl(var(--primary))'
               }}
             >
               <svg className="w-10 h-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">

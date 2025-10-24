@@ -492,7 +492,7 @@ export default function ParentPortal() {
               </div>
               <div 
                 className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden"
-                style={{ backgroundColor: branding?.secondary_color || '#DC2626' }}
+                style={{ backgroundColor: branding?.secondary_color || 'hsl(var(--primary))' }}
               >
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
                 <Users className="w-10 md:w-14 h-10 md:h-14 text-white mb-1 md:mb-2 relative z-10 transition-transform duration-300 group-hover:scale-110" />
@@ -517,7 +517,7 @@ export default function ParentPortal() {
               </div>
               <div 
                 className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden"
-                style={{ backgroundColor: branding?.secondary_color || '#DC2626' }}
+                style={{ backgroundColor: branding?.secondary_color || 'hsl(var(--primary))' }}
               >
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
                 <UserCircle className="w-10 md:w-14 h-10 md:h-14 text-white mb-1 md:mb-2 relative z-10 transition-transform duration-300 group-hover:scale-110" />
@@ -541,7 +541,7 @@ export default function ParentPortal() {
               </div>
               <div 
                 className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden"
-                style={{ backgroundColor: branding?.secondary_color || '#DC2626' }}
+                style={{ backgroundColor: branding?.secondary_color || 'hsl(var(--primary))' }}
               >
                 <div className="absolute inset-0 bg-gradient-to-br from-black/10 to-transparent" />
                 <TrendingUp className="w-10 md:w-14 h-10 md:h-14 text-white mb-1 md:mb-2 relative z-10 transition-transform duration-300 group-hover:scale-110" />
@@ -565,7 +565,7 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=students` : `/${gymSlug}/parent-portal/account?tab=students`;
                 navigate(path);
               }}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-xs md:text-sm font-medium">My Children</span>
               <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
@@ -579,7 +579,7 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=enrollments` : `/${gymSlug}/parent-portal/account?tab=enrollments`;
                 navigate(path);
               }}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-xs md:text-sm font-medium">Enrollments</span>
               <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
@@ -593,7 +593,7 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=payments` : `/${gymSlug}/parent-portal/account?tab=payments`;
                 navigate(path);
               }}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-xs md:text-sm font-medium">Payments</span>
               <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
@@ -604,7 +604,7 @@ export default function ParentPortal() {
             <motion.button
               variants={fadeIn}
               onClick={handleAuthAction}
-              className="group bg-blue-800/80 backdrop-blur-sm hover:bg-blue-700/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
             >
               <span className="text-xs md:text-sm font-medium">{user ? "Sign Out" : "Sign In"}</span>
               <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
