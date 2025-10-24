@@ -29,6 +29,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { motion } from "framer-motion";
 import { useGymBranding } from "@/hooks/useGymBranding";
 import { Loader2 } from "lucide-react";
+import sparkmotionLogo from "@/assets/sparkmotion-logo.png";
 
 // Define the enrollment type
 interface Enrollment {
@@ -440,15 +441,13 @@ export default function ParentPortal() {
               </div>
             ) : (
               <>
-                {branding?.logo_url && (
-                  <div className="flex justify-center mb-2">
-                    <img 
-                      src={branding.logo_url} 
-                      alt="Gym Logo" 
-                      className="h-20 w-20 rounded-full object-cover border-2 border-white/30 shadow-lg"
-                    />
-                  </div>
-                )}
+                <div className="flex justify-center mb-2">
+                  <img 
+                    src={branding?.logo_url || sparkmotionLogo} 
+                    alt="Gym Logo" 
+                    className="h-20 w-20 rounded-full object-cover border-2 border-white/30 shadow-lg"
+                  />
+                </div>
                 <h1 className="text-white text-2xl md:text-3xl font-bold mb-1 animate-fade-in-up">
                   Welcome!
                 </h1>

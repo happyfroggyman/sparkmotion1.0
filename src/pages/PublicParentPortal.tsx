@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft } from "lucide-react";
 import { useGymBranding } from "@/hooks/useGymBranding";
+import sparkmotionLogo from "@/assets/sparkmotion-logo.png";
 
 export default function PublicParentPortal() {
   const { gymSlug } = useParams<{ gymSlug: string }>();
@@ -114,15 +115,13 @@ export default function PublicParentPortal() {
           }),
         }}
       >
-        {branding?.logo_url && (
-          <div className="flex justify-center mb-3">
-            <img 
-              src={branding.logo_url} 
-              alt="Gym Logo" 
-              className="h-16 w-16 rounded-full object-cover border-2 border-white/30 shadow-lg"
-            />
-          </div>
-        )}
+        <div className="flex justify-center mb-3">
+          <img 
+            src={branding?.logo_url || sparkmotionLogo} 
+            alt="Gym Logo" 
+            className="h-16 w-16 rounded-full object-cover border-2 border-white/30 shadow-lg"
+          />
+        </div>
         <h1 className="text-3xl font-bold mb-2">{gymData?.name || 'SparkMotion'}</h1>
         <p className="text-xl italic opacity-90">How may we assist you?</p>
       </div>
