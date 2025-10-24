@@ -365,11 +365,9 @@ export default function ParentPortal() {
   return (
     <CartProvider>
       <div 
-        className="pb-24 md:pb-12 md:min-h-screen overscroll-y-none relative bg-slate-900"
+        className="pb-24 md:pb-12 md:min-h-screen overscroll-y-none relative"
         style={{
-          ...(branding?.primary_color && {
-            backgroundColor: branding.primary_color,
-          }),
+          backgroundColor: branding?.primary_color || 'hsl(var(--slate-900))',
           ...(branding?.background_image_url && {
             backgroundImage: `url(${branding.background_image_url})`,
             backgroundSize: 'cover',
@@ -485,12 +483,44 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/classes` : `/${gymSlug}/parent-portal/classes`;
                 navigate(path);
               }}
-              className="group rounded-xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600"
+              className="group rounded-xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl"
+              style={{
+                backgroundColor: branding?.secondary_color || undefined,
+              }}
             >
-              <div className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden">
-                <Users className="w-10 md:w-14 h-10 md:h-14 text-white mb-2 md:mb-3 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <h2 className="text-base md:text-lg font-bold text-white mb-1">Enroll in Classes</h2>
-                <p className="text-white/90 font-medium text-xs md:text-sm text-center">
+              <div 
+                className="p-4 bg-card border-t-4 border-card-foreground/10"
+                style={{
+                  backgroundColor: branding?.secondary_color ? 'transparent' : undefined,
+                }}
+              >
+                <h2 
+                  className="text-base md:text-lg font-bold mb-1 text-center"
+                  style={{
+                    color: branding?.secondary_color ? '#FFFFFF' : 'hsl(var(--card-foreground))',
+                  }}
+                >
+                  Enroll in Classes
+                </h2>
+              </div>
+              <div 
+                className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[80px] md:min-h-[120px]"
+                style={{
+                  backgroundColor: branding?.mobile_color || undefined,
+                }}
+              >
+                <Users 
+                  className="w-10 md:w-14 h-10 md:h-14 mb-2 md:mb-3 transition-transform duration-300 group-hover:scale-110"
+                  style={{
+                    color: branding?.mobile_color ? '#FFFFFF' : 'hsl(var(--secondary-foreground))',
+                  }}
+                />
+                <p 
+                  className="font-medium text-xs md:text-sm text-center"
+                  style={{
+                    color: branding?.mobile_color ? '#FFFFFF' : 'hsl(var(--secondary-foreground))',
+                  }}
+                >
                   Find and Enroll in Classes, Events and Parties
                 </p>
               </div>
@@ -504,12 +534,44 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account` : `/${gymSlug}/parent-portal/account`;
                 navigate(path);
               }}
-              className="group rounded-xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600"
+              className="group rounded-xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl"
+              style={{
+                backgroundColor: branding?.secondary_color || undefined,
+              }}
             >
-              <div className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden">
-                <UserCircle className="w-10 md:w-14 h-10 md:h-14 text-white mb-2 md:mb-3 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <h2 className="text-base md:text-lg font-bold text-white mb-1">My Account</h2>
-                <p className="text-white/90 font-medium text-xs md:text-sm text-center">
+              <div 
+                className="p-4 bg-card border-t-4 border-card-foreground/10"
+                style={{
+                  backgroundColor: branding?.secondary_color ? 'transparent' : undefined,
+                }}
+              >
+                <h2 
+                  className="text-base md:text-lg font-bold mb-1 text-center"
+                  style={{
+                    color: branding?.secondary_color ? '#FFFFFF' : 'hsl(var(--card-foreground))',
+                  }}
+                >
+                  My Account
+                </h2>
+              </div>
+              <div 
+                className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[80px] md:min-h-[120px]"
+                style={{
+                  backgroundColor: branding?.mobile_color || undefined,
+                }}
+              >
+                <UserCircle 
+                  className="w-10 md:w-14 h-10 md:h-14 mb-2 md:mb-3 transition-transform duration-300 group-hover:scale-110"
+                  style={{
+                    color: branding?.mobile_color ? '#FFFFFF' : 'hsl(var(--secondary-foreground))',
+                  }}
+                />
+                <p 
+                  className="font-medium text-xs md:text-sm text-center"
+                  style={{
+                    color: branding?.mobile_color ? '#FFFFFF' : 'hsl(var(--secondary-foreground))',
+                  }}
+                >
                   Pay and Manage your account
                 </p>
               </div>
@@ -522,12 +584,44 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=progress` : `/${gymSlug}/parent-portal/account?tab=progress`;
                 navigate(path);
               }}
-              className="group rounded-xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl col-span-2 md:col-span-1 max-w-md mx-auto w-full bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600"
+              className="group rounded-xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl col-span-2 md:col-span-1 max-w-md mx-auto w-full"
+              style={{
+                backgroundColor: branding?.secondary_color || undefined,
+              }}
             >
-              <div className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[120px] md:min-h-[160px] relative overflow-hidden">
-                <TrendingUp className="w-10 md:w-14 h-10 md:h-14 text-white mb-2 md:mb-3 relative z-10 transition-transform duration-300 group-hover:scale-110" />
-                <h2 className="text-base md:text-lg font-bold text-white mb-1">Progress</h2>
-                <p className="text-white/90 font-medium text-xs md:text-sm text-center">
+              <div 
+                className="p-4 bg-card border-t-4 border-card-foreground/10"
+                style={{
+                  backgroundColor: branding?.secondary_color ? 'transparent' : undefined,
+                }}
+              >
+                <h2 
+                  className="text-base md:text-lg font-bold mb-1 text-center"
+                  style={{
+                    color: branding?.secondary_color ? '#FFFFFF' : 'hsl(var(--card-foreground))',
+                  }}
+                >
+                  Progress
+                </h2>
+              </div>
+              <div 
+                className="p-4 md:p-6 flex flex-col items-center justify-center min-h-[80px] md:min-h-[120px]"
+                style={{
+                  backgroundColor: branding?.mobile_color || undefined,
+                }}
+              >
+                <TrendingUp 
+                  className="w-10 md:w-14 h-10 md:h-14 mb-2 md:mb-3 transition-transform duration-300 group-hover:scale-110"
+                  style={{
+                    color: branding?.mobile_color ? '#FFFFFF' : 'hsl(var(--secondary-foreground))',
+                  }}
+                />
+                <p 
+                  className="font-medium text-xs md:text-sm text-center"
+                  style={{
+                    color: branding?.mobile_color ? '#FFFFFF' : 'hsl(var(--secondary-foreground))',
+                  }}
+                >
                   Track your child's progress and skills
                 </p>
               </div>
@@ -547,11 +641,26 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=students` : `/${gymSlug}/parent-portal/account?tab=students`;
                 navigate(path);
               }}
-              className="group bg-white/10 backdrop-blur-sm text-white border border-white/20 hover:bg-white/20 rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              className="group rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              style={{
+                backgroundColor: branding?.secondary_color || 'rgba(255, 255, 255, 0.1)',
+                color: branding?.secondary_color ? '#FFFFFF' : '#FFFFFF',
+                border: branding?.secondary_color ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
+              }}
             >
               <span className="text-xs md:text-sm font-medium">My Children</span>
-              <div className="bg-white/20 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <Baby className="w-4 md:w-5 h-4 md:h-5 text-white" />
+              <div 
+                className="p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110"
+                style={{
+                  backgroundColor: branding?.mobile_color || 'rgba(255, 255, 255, 0.2)',
+                }}
+              >
+                <Baby 
+                  className="w-4 md:w-5 h-4 md:h-5"
+                  style={{
+                    color: branding?.mobile_color ? '#000000' : '#FFFFFF',
+                  }}
+                />
               </div>
             </motion.button>
 
@@ -561,11 +670,26 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=enrollments` : `/${gymSlug}/parent-portal/account?tab=enrollments`;
                 navigate(path);
               }}
-              className="group bg-white/10 backdrop-blur-sm text-white border border-white/20 hover:bg-white/20 rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              className="group rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              style={{
+                backgroundColor: branding?.secondary_color || 'rgba(255, 255, 255, 0.1)',
+                color: branding?.secondary_color ? '#FFFFFF' : '#FFFFFF',
+                border: branding?.secondary_color ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
+              }}
             >
               <span className="text-xs md:text-sm font-medium">Enrollments</span>
-              <div className="bg-white/20 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <BookOpen className="w-4 md:w-5 h-4 md:h-5 text-white" />
+              <div 
+                className="p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110"
+                style={{
+                  backgroundColor: branding?.mobile_color || 'rgba(255, 255, 255, 0.2)',
+                }}
+              >
+                <BookOpen 
+                  className="w-4 md:w-5 h-4 md:h-5"
+                  style={{
+                    color: branding?.mobile_color ? '#000000' : '#FFFFFF',
+                  }}
+                />
               </div>
             </motion.button>
 
@@ -575,22 +699,52 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=payments` : `/${gymSlug}/parent-portal/account?tab=payments`;
                 navigate(path);
               }}
-              className="group bg-white/10 backdrop-blur-sm text-white border border-white/20 hover:bg-white/20 rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              className="group rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              style={{
+                backgroundColor: branding?.secondary_color || 'rgba(255, 255, 255, 0.1)',
+                color: branding?.secondary_color ? '#FFFFFF' : '#FFFFFF',
+                border: branding?.secondary_color ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
+              }}
             >
               <span className="text-xs md:text-sm font-medium">Payments</span>
-              <div className="bg-white/20 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <CreditCard className="w-4 md:w-5 h-4 md:h-5 text-white" />
+              <div 
+                className="p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110"
+                style={{
+                  backgroundColor: branding?.mobile_color || 'rgba(255, 255, 255, 0.2)',
+                }}
+              >
+                <CreditCard 
+                  className="w-4 md:w-5 h-4 md:h-5"
+                  style={{
+                    color: branding?.mobile_color ? '#000000' : '#FFFFFF',
+                  }}
+                />
               </div>
             </motion.button>
 
             <motion.button
               variants={fadeIn}
               onClick={handleAuthAction}
-              className="group bg-white/10 backdrop-blur-sm text-white border border-white/20 hover:bg-white/20 rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              className="group rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300"
+              style={{
+                backgroundColor: branding?.secondary_color || 'rgba(255, 255, 255, 0.1)',
+                color: branding?.secondary_color ? '#FFFFFF' : '#FFFFFF',
+                border: branding?.secondary_color ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
+              }}
             >
               <span className="text-xs md:text-sm font-medium">{user ? "Sign Out" : "Sign In"}</span>
-              <div className="bg-white/20 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <LogOut className="w-4 md:w-5 h-4 md:h-5 text-white" />
+              <div 
+                className="p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110"
+                style={{
+                  backgroundColor: branding?.mobile_color || 'rgba(255, 255, 255, 0.2)',
+                }}
+              >
+                <LogOut 
+                  className="w-4 md:w-5 h-4 md:h-5"
+                  style={{
+                    color: branding?.mobile_color ? '#000000' : '#FFFFFF',
+                  }}
+                />
               </div>
             </motion.button>
           </motion.div>
