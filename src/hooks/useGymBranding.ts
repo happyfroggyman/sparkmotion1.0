@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
-import { applyBrandingToDocument, isValidHexColor, resetBrandingToDefault } from "@/utils/brandingUtils";
+import { applyBrandingToDocument } from "@/utils/brandingUtils";
 
 interface GymBranding {
   primary_color: string;
@@ -113,20 +113,7 @@ export function useGymBranding(gymSlug: string | undefined) {
         console.error("[useGymBranding] Error fetching branding:", brandingError);
       }
 
-      // Normalize legacy defaults so they don't override the design system
-      const LEGACY_BLUE = "#1E40AF";
-      const LEGACY_RED = "#DC2626";
-      const normalize = (hex: string, legacy: string) =>
-        isValidHexColor(hex) && hex.toUpperCase() !== legacy ? hex : "";
-
-      const cleanedBranding = brandingData
-        ? {
-            ...brandingData,
-            primary_color: normalize(brandingData.primary_color, LEGACY_BLUE),
-            secondary_color: normalize(brandingData.secondary_color, LEGACY_BLUE),
-            mobile_color: normalize(brandingData.mobile_color, LEGACY_RED),
-          }
-        : null;
+      console.log("[useGymBranding] Branding data fetched:", brandingData);
 
       const result: GymWithBranding = {
         gymDetails: {
@@ -138,7 +125,7 @@ export function useGymBranding(gymSlug: string | undefined) {
           postal_code: gymData.postal_code,
           phone_number: gymData.phone_number,
         },
-        branding: cleanedBranding,
+        branding: brandingData || null,
       };
 
       // Cache the result
@@ -154,20 +141,11 @@ export function useGymBranding(gymSlug: string | undefined) {
 
   // Apply branding when fresh data arrives
   useEffect(() => {
-    if (!data) return;
-    const b = data.branding;
-    const hasValid = !!(
-      b && (isValidHexColor(b.primary_color) || isValidHexColor(b.secondary_color) || isValidHexColor(b.mobile_color))
-    );
-
-    if (hasValid && !brandingApplied) {
-      applyBrandingToDocument(b);
+    if (data?.branding && !brandingApplied) {
+      applyBrandingToDocument(data.branding);
       setBrandingApplied(true);
-    } else if (!hasValid && brandingApplied) {
-      resetBrandingToDefault();
-      setBrandingApplied(false);
     }
-  }, [data, brandingApplied]);
+  }, [data?.branding, brandingApplied]);
 
   // Return cached data immediately if available, otherwise wait for query
   return {

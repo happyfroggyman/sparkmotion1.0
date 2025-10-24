@@ -157,10 +157,6 @@ export class ImageCompressor {
     // Determine compression quality
     const compressionQuality = quality || this.getCompressionQuality(file.size);
 
-    // Determine output format - preserve PNG for transparency
-    const isPng = file.type === 'image/png';
-    const outputFormat = isPng ? 'image/png' : 'image/jpeg';
-    
     // Create blob
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
@@ -171,7 +167,7 @@ export class ImageCompressor {
             reject(new Error('Failed to create compressed image'));
           }
         },
-        outputFormat,
+        'image/jpeg',
         compressionQuality
       );
     });

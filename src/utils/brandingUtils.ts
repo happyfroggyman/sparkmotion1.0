@@ -86,42 +86,20 @@ export function applyBrandingToDocument(branding: {
   mobile_color: string;
 }) {
   const root = document.documentElement;
-
-  const hasValidPrimary = isValidHexColor(branding.primary_color);
-  const hasValidSecondary = isValidHexColor(branding.secondary_color);
-  const hasValidMobile = isValidHexColor(branding.mobile_color);
-
-  // Apply HSL values only when colors are valid hex; otherwise, clear overrides to use defaults
-  if (hasValidPrimary) {
-    const primaryHsl = hexToHsl(branding.primary_color);
-    root.style.setProperty("--primary", primaryHsl);
-    root.style.setProperty("--portal-primary", branding.primary_color);
-  } else {
-    root.style.removeProperty("--primary");
-    root.style.removeProperty("--portal-primary");
-  }
-
-  if (hasValidSecondary) {
-    const secondaryHsl = hexToHsl(branding.secondary_color);
-    root.style.setProperty("--secondary", secondaryHsl);
-    root.style.setProperty("--portal-secondary", branding.secondary_color);
-  } else {
-    root.style.removeProperty("--secondary");
-    root.style.removeProperty("--portal-secondary");
-  }
-
-  if (hasValidMobile) {
-    root.style.setProperty("--portal-mobile", branding.mobile_color);
-  } else {
-    root.style.removeProperty("--portal-mobile");
-  }
-}
-
-export function resetBrandingToDefault() {
-  const root = document.documentElement;
-  ["--primary", "--secondary", "--portal-primary", "--portal-secondary", "--portal-mobile"].forEach((v) =>
-    root.style.removeProperty(v)
-  );
+  
+  // Convert hex to HSL for the primary color
+  const primaryHsl = hexToHsl(branding.primary_color);
+  const secondaryHsl = hexToHsl(branding.secondary_color);
+  const mobileHsl = hexToHsl(branding.mobile_color);
+  
+  // Apply to main design system variables
+  root.style.setProperty("--primary", primaryHsl);
+  root.style.setProperty("--secondary", secondaryHsl);
+  
+  // Also keep portal-specific variables for backwards compatibility
+  root.style.setProperty("--portal-primary", branding.primary_color);
+  root.style.setProperty("--portal-secondary", branding.secondary_color);
+  root.style.setProperty("--portal-mobile", branding.mobile_color);
 }
 
 function hexToHsl(hex: string): string {
