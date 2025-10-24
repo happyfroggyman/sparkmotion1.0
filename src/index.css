@@ -156,6 +156,33 @@
     --sidebar-border: 235 10% 22%;
     --sidebar-ring: 247 84% 67%;
   }
+
+  /* Custom Color Scheme - dynamically set via JavaScript */
+  .custom-scheme {
+    /* Custom colors are set via inline styles in ThemeContext */
+    /* Light mode defaults */
+    --primary-foreground: 210 40% 98%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --sidebar-foreground: 210 40% 98%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 220 13% 50%;
+    --sidebar-ring: var(--primary);
+  }
+
+  .custom-scheme.dark {
+    /* Custom colors are set via inline styles in ThemeContext */
+    /* Dark mode defaults */
+    --primary-foreground: 210 40% 98%;
+    --accent-foreground: 210 40% 98%;
+    --sidebar-foreground: 210 40% 98%;
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: 210 40% 98%;
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 220 13% 28%;
+    --sidebar-ring: var(--primary);
+  }
 }
 
 @layer base {
@@ -170,6 +197,11 @@
 
   /* Update body background for basic scheme */
   .basic-scheme body {
+    @apply bg-background text-foreground;
+  }
+
+  /* Update body background for custom scheme */
+  .custom-scheme body {
     @apply bg-background text-foreground;
   }
 
@@ -232,6 +264,15 @@
   .basic-scheme.dark .gym-card {
     @apply bg-card border-border;
   }
+
+  /* Update card styles for custom scheme */
+  .custom-scheme .gym-card {
+    @apply bg-white border-border;
+  }
+
+  .custom-scheme.dark .gym-card {
+    @apply bg-card border-border;
+  }
   
   /* Apply layout density to components */
   .layout-compact .card,
@@ -273,6 +314,15 @@
   }
 
   .basic-scheme.dark .glass-effect {
+    @apply bg-card/90 border border-border;
+  }
+
+  /* Update glass effect for custom scheme */
+  .custom-scheme .glass-effect {
+    @apply bg-white/90 border border-border;
+  }
+
+  .custom-scheme.dark .glass-effect {
     @apply bg-card/90 border border-border;
   }
   
@@ -337,6 +387,13 @@
 
   /* Update placeholder for basic scheme */
   .basic-scheme .react-grid-item.react-grid-placeholder {
+    background: hsl(var(--muted));
+    border: 2px dashed hsl(var(--border));
+    opacity: 0.6;
+  }
+
+  /* Update placeholder for custom scheme */
+  .custom-scheme .react-grid-item.react-grid-placeholder {
     background: hsl(var(--muted));
     border: 2px dashed hsl(var(--border));
     opacity: 0.6;
