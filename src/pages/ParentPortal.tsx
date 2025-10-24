@@ -565,11 +565,11 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=students` : `/${gymSlug}/parent-portal/account?tab=students`;
                 navigate(path);
               }}
-              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-card text-card-foreground border border-border rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:bg-secondary"
             >
               <span className="text-xs md:text-sm font-medium">My Children</span>
-              <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <Baby className="w-4 md:w-5 h-4 md:h-5 text-gray-900" />
+              <div className="bg-primary-foreground text-primary p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
+                <Baby className="w-4 md:w-5 h-4 md:h-5" />
               </div>
             </motion.button>
 
@@ -579,11 +579,11 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=enrollments` : `/${gymSlug}/parent-portal/account?tab=enrollments`;
                 navigate(path);
               }}
-              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-card text-card-foreground border border-border rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:bg-secondary"
             >
               <span className="text-xs md:text-sm font-medium">Enrollments</span>
-              <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <BookOpen className="w-4 md:w-5 h-4 md:h-5 text-gray-900" />
+              <div className="bg-primary-foreground text-primary p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
+                <BookOpen className="w-4 md:w-5 h-4 md:h-5" />
               </div>
             </motion.button>
 
@@ -593,22 +593,22 @@ export default function ParentPortal() {
                 const path = isPortalSubdomain ? `/${gymSlug}/account?tab=payments` : `/${gymSlug}/parent-portal/account?tab=payments`;
                 navigate(path);
               }}
-              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-card text-card-foreground border border-border rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:bg-secondary"
             >
               <span className="text-xs md:text-sm font-medium">Payments</span>
-              <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <CreditCard className="w-4 md:w-5 h-4 md:h-5 text-gray-900" />
+              <div className="bg-primary-foreground text-primary p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
+                <CreditCard className="w-4 md:w-5 h-4 md:h-5" />
               </div>
             </motion.button>
 
             <motion.button
               variants={fadeIn}
               onClick={handleAuthAction}
-              className="group bg-primary/80 backdrop-blur-sm hover:bg-primary/90 text-white rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:shadow-lg"
+              className="group bg-card text-card-foreground border border-border rounded-lg p-2.5 md:p-3 flex items-center justify-between transition-all duration-300 hover:bg-secondary"
             >
               <span className="text-xs md:text-sm font-medium">{user ? "Sign Out" : "Sign In"}</span>
-              <div className="bg-yellow-400 p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
-                <LogOut className="w-4 md:w-5 h-4 md:h-5 text-gray-900" />
+              <div className="bg-primary-foreground text-primary p-1.5 md:p-2 rounded-md transition-transform duration-300 group-hover:scale-110">
+                <LogOut className="w-4 md:w-5 h-4 md:h-5" />
               </div>
             </motion.button>
           </motion.div>
