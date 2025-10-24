@@ -239,6 +239,11 @@
   .gym-gradient-bg {
     @apply bg-brand-gradient;
   }
+
+  /* Sidebar uses CSS variables for theming */
+  .bg-sidebar-background {
+    background: hsl(var(--sidebar-background));
+  }
   
   .gym-gradient-text {
     @apply text-transparent bg-clip-text bg-brand-gradient;

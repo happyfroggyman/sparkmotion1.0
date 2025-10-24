@@ -92,8 +92,8 @@ export function Sidebar({ expanded, setExpanded }: SidebarProps) {
       
       <aside 
         className={cn(
-          "gym-gradient-bg fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md",
-          "sidebar-responsive"
+          "fixed inset-y-0 left-0 z-20 flex flex-col transition-all duration-300 rounded-b-md",
+          "sidebar-responsive bg-sidebar-background"
         )}
         style={{
           width: expanded ? `${expandedWidth}px` : `${collapsedWidth}px`,

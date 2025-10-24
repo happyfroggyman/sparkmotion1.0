@@ -75,12 +75,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.style.setProperty("--secondary", customColors.secondary);
       root.style.setProperty("--accent", customColors.accent);
       root.style.setProperty("--sidebar-background", customColors.sidebar);
+      root.style.setProperty("--sidebar-foreground", "0 0% 100%"); // White text on custom sidebar
+      root.style.setProperty("--sidebar-primary", "0 0% 100%");
+      root.style.setProperty("--sidebar-accent", customColors.accent);
+      root.style.setProperty("--sidebar-border", customColors.sidebar);
     } else {
       // Remove custom color overrides
       root.style.removeProperty("--primary");
       root.style.removeProperty("--secondary");
       root.style.removeProperty("--accent");
       root.style.removeProperty("--sidebar-background");
+      root.style.removeProperty("--sidebar-foreground");
+      root.style.removeProperty("--sidebar-primary");
+      root.style.removeProperty("--sidebar-accent");
+      root.style.removeProperty("--sidebar-border");
     }
   }, [colorScheme, customColors]);
 
