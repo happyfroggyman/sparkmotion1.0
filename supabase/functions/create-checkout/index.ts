@@ -46,6 +46,14 @@ serve(async (req) => {
       );
     }
 
+    // Check if any items are subscriptions - if so, redirect to subscription flow
+    const subscriptionItems = items.filter((item: any) => item.is_subscription);
+    if (subscriptionItems.length > 0) {
+      console.log("Subscription items detected, redirecting to subscription flow");
+      // For now, we handle subscriptions in create-class-subscription function
+      // This would be called from the frontend if is_subscription is true
+    }
+
     // Validate that classes have student selections
     for (const item of items) {
       if (item.type === 'class' && !item.studentId) {
@@ -240,14 +248,20 @@ serve(async (req) => {
 
     // Create metadata with class-student mappings (for debugging/fallback)
     const classStudentMap: { [key: string]: string } = {};
-    items.forEach((item: { id: string; type: string; studentId?: string }) => {
+    const paymentPlanMap: { [key: string]: string } = {};
+    items.forEach((item: { id: string; type: string; studentId?: string; payment_plan?: string }) => {
       if (item.type === 'class' && item.studentId) {
         classStudentMap[item.id] = item.studentId;
+        if (item.payment_plan) {
+          paymentPlanMap[`${item.id}_${item.studentId}`] = item.payment_plan;
+        }
       }
     });
 
     console.log("Class-student map to be set in metadata:", classStudentMap);
+    console.log("Payment plan map:", paymentPlanMap);
     const classStudentMapStr = JSON.stringify(classStudentMap);
+    const paymentPlanMapStr = JSON.stringify(paymentPlanMap);
     console.log("Class-student map string length:", classStudentMapStr.length);
 
     // Create a one-time payment session with platform fee
@@ -264,7 +278,8 @@ serve(async (req) => {
       metadata: {
         user_id: user.id,
         gym_id: gymId,
-        class_student_map: classStudentMapStr, // Store class-student mappings as fallback
+        class_student_map: classStudentMapStr,
+        payment_plan_map: paymentPlanMapStr,
       },
     });
 

@@ -1,0 +1,220 @@
+import React from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import { Trash2, Plus, DollarSign, Percent, Star } from 'lucide-react';
+import { PaymentPlan, PaymentFrequency, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice, calculateSavings } from '@/types/PaymentPlan';
+import { v4 as uuidv4 } from 'uuid';
+
+interface PaymentPlanFormProps {
+  plans: PaymentPlan[];
+  onChange: (plans: PaymentPlan[]) => void;
+  baseMonthlyPrice?: number;
+}
+
+export function PaymentPlanForm({ plans, onChange, baseMonthlyPrice = 0 }: PaymentPlanFormProps) {
+  const addPlan = () => {
+    const newPlan: PaymentPlan = {
+      id: uuidv4(),
+      frequency: 'monthly',
+      price: baseMonthlyPrice,
+      is_default: plans.length === 0, // First plan is default
+    };
+    onChange([...plans, newPlan]);
+  };
+
+  const updatePlan = (id: string, updates: Partial<PaymentPlan>) => {
+    onChange(plans.map(plan => 
+      plan.id === id ? { ...plan, ...updates } : plan
+    ));
+  };
+
+  const removePlan = (id: string) => {
+    const newPlans = plans.filter(plan => plan.id !== id);
+    // If we removed the default, make the first one default
+    if (newPlans.length > 0 && !newPlans.some(p => p.is_default)) {
+      newPlans[0].is_default = true;
+    }
+    onChange(newPlans);
+  };
+
+  const setDefault = (id: string) => {
+    onChange(plans.map(plan => ({
+      ...plan,
+      is_default: plan.id === id
+    })));
+  };
+
+  const getMonthlyEquivalent = (plan: PaymentPlan): number => {
+    const months = FREQUENCY_MONTHS[plan.frequency];
+    const totalPrice = calculatePlanPrice(plan, baseMonthlyPrice);
+    return totalPrice / months;
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <DollarSign className="h-5 w-5" />
+          Payment Plans
+        </CardTitle>
+        <CardDescription>
+          Configure flexible payment options for this class. Parents can choose their preferred plan during enrollment.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {plans.length === 0 ? (
+          <div className="text-center py-6 text-muted-foreground">
+            <p className="mb-3">No payment plans configured. Add a plan to offer flexible payment options.</p>
+            <Button onClick={addPlan} variant="outline" size="sm">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Payment Plan
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-4">
+              {plans.map((plan, index) => (
+                <div key={plan.id} className="border rounded-lg p-4 space-y-4 bg-card">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">Plan {index + 1}</span>
+                      {plan.is_default && (
+                        <Badge variant="secondary" className="gap-1">
+                          <Star className="h-3 w-3" />
+                          Default
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {!plan.is_default && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDefault(plan.id)}
+                          className="text-xs"
+                        >
+                          Set Default
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removePlan(plan.id)}
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Frequency */}
+                    <div className="space-y-2">
+                      <Label>Billing Frequency</Label>
+                      <Select
+                        value={plan.frequency}
+                        onValueChange={(value: PaymentFrequency) => updatePlan(plan.id, { frequency: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(Object.keys(FREQUENCY_LABELS) as PaymentFrequency[]).map(freq => (
+                            <SelectItem key={freq} value={freq}>
+                              {FREQUENCY_LABELS[freq]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Price */}
+                    <div className="space-y-2">
+                      <Label>Price ($)</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={plan.price}
+                        onChange={(e) => updatePlan(plan.id, { price: parseFloat(e.target.value) || 0 })}
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Discount Section */}
+                  <div className="space-y-3 pt-2 border-t">
+                    <Label className="text-sm font-medium flex items-center gap-2">
+                      <Percent className="h-4 w-4" />
+                      Discount (Optional)
+                    </Label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">Percentage Off</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={plan.discount_percentage || ''}
+                          onChange={(e) => updatePlan(plan.id, { 
+                            discount_percentage: parseFloat(e.target.value) || undefined,
+                            discount_fixed: undefined // Clear fixed when using percentage
+                          })}
+                          placeholder="e.g., 10"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">Or Fixed Amount ($)</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={plan.discount_fixed || ''}
+                          onChange={(e) => updatePlan(plan.id, { 
+                            discount_fixed: parseFloat(e.target.value) || undefined,
+                            discount_percentage: undefined // Clear percentage when using fixed
+                          })}
+                          placeholder="e.g., 25"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Price Preview */}
+                  <div className="bg-muted/50 rounded-md p-3 text-sm">
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">Total Price:</span>
+                      <span className="font-semibold text-lg">
+                        ${calculatePlanPrice(plan, baseMonthlyPrice).toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
+                      <span>Per Month Equivalent:</span>
+                      <span>${getMonthlyEquivalent(plan).toFixed(2)}/mo</span>
+                    </div>
+                    {baseMonthlyPrice > 0 && calculateSavings(plan, baseMonthlyPrice) > 0 && (
+                      <div className="flex justify-between items-center text-xs text-green-600 mt-1">
+                        <span>Savings vs Monthly:</span>
+                        <span>${calculateSavings(plan, baseMonthlyPrice).toFixed(2)}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Button onClick={addPlan} variant="outline" size="sm" className="w-full">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Another Plan
+            </Button>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

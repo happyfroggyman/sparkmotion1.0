@@ -14,6 +14,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle2, AlertCircle } from "lucide-react";
+import { PaymentPlanSelector } from "./PaymentPlanSelector";
+import { PaymentPlan, calculatePlanPrice } from "@/types/PaymentPlan";
+import { parsePaymentPlans } from "@/types/Class";
 
 interface EnrollmentDialogProps {
   isOpen: boolean;
@@ -25,6 +28,7 @@ interface EnrollmentDialogProps {
     schedule: string;
     minAge?: number;
     maxAge?: number;
+    payment_plans?: any; // JSON from database
   } | null;
   onSuccess: () => void;
 }
@@ -34,14 +38,26 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
   const { toast } = useToast();
   const [students, setStudents] = useState<any[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<PaymentPlan | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Parse payment plans from class info
+  const paymentPlans = parsePaymentPlans(classInfo?.payment_plans);
+  const hasPaymentPlans = paymentPlans.length > 0;
 
   useEffect(() => {
     if (isOpen && profile?.id) {
       fetchStudents();
+      // Set default plan if available
+      if (hasPaymentPlans) {
+        const defaultPlan = paymentPlans.find(p => p.is_default) || paymentPlans[0];
+        setSelectedPlan(defaultPlan);
+      } else {
+        setSelectedPlan(null);
+      }
     }
-  }, [isOpen, profile?.id]);
+  }, [isOpen, profile?.id, classInfo?.id]);
 
   const fetchStudents = async () => {
     setLoading(true);
@@ -140,14 +156,21 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
         .eq('id', selectedStudents[0])
         .single();
 
+      // Calculate price based on selected plan or use class price
+      const pricePerStudent = selectedPlan 
+        ? calculatePlanPrice(selectedPlan, classInfo?.price || 0)
+        : (classInfo?.price || 0);
+
       // Create checkout items for each selected student
       const items = selectedStudents.map(studentId => ({
         id: classInfo?.id,
         name: classInfo?.name,
-        price: classInfo?.price || 0,
+        price: pricePerStudent,
         type: 'class',
         studentId: studentId,
-        gym_id: studentData?.gym_id
+        gym_id: studentData?.gym_id,
+        payment_plan: selectedPlan?.frequency || null,
+        is_subscription: selectedPlan ? (selectedPlan.frequency === 'monthly' || selectedPlan.frequency === 'bi-monthly') : false
       }));
 
       // Get auth token
@@ -183,7 +206,15 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
     }
   };
 
-  const totalCost = selectedStudents.length * (classInfo?.price || 0);
+  // Calculate total cost
+  const getPricePerStudent = () => {
+    if (selectedPlan) {
+      return calculatePlanPrice(selectedPlan, classInfo?.price || 0);
+    }
+    return classInfo?.price || 0;
+  };
+
+  const totalCost = selectedStudents.length * getPricePerStudent();
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -252,10 +283,29 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
           </div>
         )}
 
+        {/* Payment Plan Selection */}
+        {!loading && students.length > 0 && hasPaymentPlans && (
+          <div className="border-t pt-4">
+            <PaymentPlanSelector
+              plans={paymentPlans}
+              selectedPlanId={selectedPlan?.id || null}
+              onSelect={setSelectedPlan}
+              baseMonthlyPrice={classInfo?.price || 0}
+            />
+          </div>
+        )}
+
         <DialogFooter className="flex-col sm:flex-row gap-4">
           <div className="flex-1 text-left">
             <p className="text-sm text-muted-foreground">Total Cost</p>
             <p className="text-2xl font-bold">${totalCost.toFixed(2)}</p>
+            {selectedPlan && (
+              <p className="text-xs text-muted-foreground">
+                {selectedPlan.frequency === 'monthly' || selectedPlan.frequency === 'bi-monthly' 
+                  ? 'Recurring payment' 
+                  : 'One-time payment'}
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose} disabled={submitting}>

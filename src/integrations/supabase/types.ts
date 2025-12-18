@@ -397,6 +397,7 @@ export type Database = {
           max_students: number
           min_age: number | null
           name: string
+          payment_plans: Json | null
           price: number | null
           program_id: string | null
           registration_fee: number | null
@@ -419,6 +420,7 @@ export type Database = {
           max_students?: number
           min_age?: number | null
           name: string
+          payment_plans?: Json | null
           price?: number | null
           program_id?: string | null
           registration_fee?: number | null
@@ -441,6 +443,7 @@ export type Database = {
           max_students?: number
           min_age?: number | null
           name?: string
+          payment_plans?: Json | null
           price?: number | null
           program_id?: string | null
           registration_fee?: number | null
@@ -629,7 +632,10 @@ export type Database = {
           end_date: string | null
           gym_id: string
           id: string
+          payment_plan: string | null
+          payment_status: string | null
           start_date: string
+          stripe_subscription_id: string | null
           student_id: string
         }
         Insert: {
@@ -644,7 +650,10 @@ export type Database = {
           end_date?: string | null
           gym_id: string
           id?: string
+          payment_plan?: string | null
+          payment_status?: string | null
           start_date?: string
+          stripe_subscription_id?: string | null
           student_id: string
         }
         Update: {
@@ -659,7 +668,10 @@ export type Database = {
           end_date?: string | null
           gym_id?: string
           id?: string
+          payment_plan?: string | null
+          payment_status?: string | null
           start_date?: string
+          stripe_subscription_id?: string | null
           student_id?: string
         }
         Relationships: [
