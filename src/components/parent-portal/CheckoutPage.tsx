@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, CreditCard, AlertCircle, CheckCircle, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -404,16 +405,44 @@ const CheckoutPage = () => {
                        <p className="text-sm text-muted-foreground">
                          {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
                        </p>
+                       {/* Payment Plan Details */}
+                       {item.payment_plan && (
+                         <div className="mt-1 space-y-1">
+                           <Badge variant={item.is_subscription ? "default" : "secondary"} className="text-xs">
+                             {item.is_subscription ? "Recurring" : "One-Time"}
+                           </Badge>
+                           <p className="text-xs text-muted-foreground">
+                             {item.payment_plan_name || item.payment_plan}
+                           </p>
+                           {item.savings && item.savings > 0 && (
+                             <p className="text-xs text-green-600">
+                               You save ${item.savings.toFixed(2)}
+                             </p>
+                           )}
+                         </div>
+                       )}
                        {item.type === 'registration_fee' && item.description && (
                          <p className="text-xs text-orange-600 mt-1">
                            {item.description}
                          </p>
                        )}
                      </div>
-                     <div>
+                     <div className="text-right">
                        <p className="font-semibold">${item.price.toFixed(2)}</p>
+                       {item.is_subscription && (
+                         <p className="text-xs text-muted-foreground">
+                           {item.payment_plan === 'monthly' ? '/month' : 
+                            item.payment_plan === 'bi-monthly' ? '/2 months' : ''}
+                         </p>
+                       )}
                        {item.type === 'registration_fee' && (
                          <p className="text-xs text-muted-foreground">One-time fee</p>
+                       )}
+                       {!item.is_subscription && item.payment_plan && item.payment_plan !== 'monthly' && (
+                         <p className="text-xs text-muted-foreground">
+                           Covers {item.payment_plan === '6-months' ? '6 months' : 
+                                   item.payment_plan === 'yearly' ? '12 months' : item.payment_plan}
+                         </p>
                        )}
                      </div>
                    </div>
@@ -421,7 +450,7 @@ const CheckoutPage = () => {
                   {/* Child selection for classes only */}
                   {item.type === 'class' && (
                     <div className="space-y-2">
-                      <label className="block text-sm font-medium text-gray-700">
+                      <label className="block text-sm font-medium text-foreground">
                         Enroll Child:
                       </label>
                       <Select

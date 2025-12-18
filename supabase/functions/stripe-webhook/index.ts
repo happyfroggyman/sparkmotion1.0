@@ -143,6 +143,156 @@ serve(async (req) => {
       logStep("Subscription updated successfully", { userId, subscriptionId });
     }
 
+    // Handle subscription created (for class subscriptions)
+    if (event.type === 'customer.subscription.created') {
+      const subscription = event.data.object as Stripe.Subscription;
+      const enrollmentId = subscription.metadata?.enrollment_id;
+      const classId = subscription.metadata?.class_id;
+      const studentId = subscription.metadata?.student_id;
+
+      logStep("Processing customer.subscription.created", { 
+        subscriptionId: subscription.id,
+        enrollmentId,
+        classId,
+        studentId,
+        status: subscription.status
+      });
+
+      if (enrollmentId) {
+        // Update enrollment with subscription ID and status
+        const { error: updateError } = await supabaseAdmin
+          .from('enrollments')
+          .update({
+            stripe_subscription_id: subscription.id,
+            payment_status: subscription.status === 'active' ? 'active' : 'pending',
+          })
+          .eq('id', enrollmentId);
+
+        if (updateError) {
+          logStep("Error updating enrollment with subscription", { error: updateError.message });
+        } else {
+          logStep("Enrollment updated with subscription", { enrollmentId, subscriptionId: subscription.id });
+        }
+      }
+    }
+
+    // Handle successful invoice payment (recurring subscription payments)
+    if (event.type === 'invoice.payment_succeeded') {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId = invoice.subscription as string;
+
+      logStep("Processing invoice.payment_succeeded", { 
+        invoiceId: invoice.id,
+        subscriptionId,
+        amountPaid: invoice.amount_paid
+      });
+
+      if (subscriptionId) {
+        // Find enrollment by subscription ID and ensure it's active
+        const { data: enrollment, error: findError } = await supabaseAdmin
+          .from('enrollments')
+          .select('id, payment_status')
+          .eq('stripe_subscription_id', subscriptionId)
+          .single();
+
+        if (findError) {
+          logStep("Enrollment not found for subscription", { subscriptionId, error: findError.message });
+        } else if (enrollment) {
+          // Update payment status to active
+          const { error: updateError } = await supabaseAdmin
+            .from('enrollments')
+            .update({ payment_status: 'active' })
+            .eq('id', enrollment.id);
+
+          if (updateError) {
+            logStep("Error updating enrollment payment status", { error: updateError.message });
+          } else {
+            logStep("Enrollment payment status updated to active", { enrollmentId: enrollment.id });
+          }
+
+          // Optionally log payment to payments table
+          const gymId = invoice.metadata?.gym_id;
+          if (gymId) {
+            await supabaseAdmin.from('payments').insert({
+              gym_id: gymId,
+              amount: invoice.amount_paid / 100,
+              description: `Subscription payment - ${invoice.lines.data[0]?.description || 'Class subscription'}`,
+              paid: true,
+              payment_date: new Date().toISOString(),
+              stripe_payment_intent_id: invoice.payment_intent as string,
+            });
+          }
+        }
+      }
+    }
+
+    // Handle failed invoice payment
+    if (event.type === 'invoice.payment_failed') {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId = invoice.subscription as string;
+
+      logStep("Processing invoice.payment_failed", { 
+        invoiceId: invoice.id,
+        subscriptionId
+      });
+
+      if (subscriptionId) {
+        // Find enrollment and update status
+        const { data: enrollment, error: findError } = await supabaseAdmin
+          .from('enrollments')
+          .select('id')
+          .eq('stripe_subscription_id', subscriptionId)
+          .single();
+
+        if (!findError && enrollment) {
+          const { error: updateError } = await supabaseAdmin
+            .from('enrollments')
+            .update({ payment_status: 'payment_failed' })
+            .eq('id', enrollment.id);
+
+          if (updateError) {
+            logStep("Error updating enrollment payment status to failed", { error: updateError.message });
+          } else {
+            logStep("Enrollment payment status updated to payment_failed", { enrollmentId: enrollment.id });
+          }
+        }
+      }
+    }
+
+    // Handle subscription cancelled/deleted
+    if (event.type === 'customer.subscription.deleted') {
+      const subscription = event.data.object as Stripe.Subscription;
+
+      logStep("Processing customer.subscription.deleted", { 
+        subscriptionId: subscription.id
+      });
+
+      // Find enrollment and update status
+      const { data: enrollment, error: findError } = await supabaseAdmin
+        .from('enrollments')
+        .select('id')
+        .eq('stripe_subscription_id', subscription.id)
+        .single();
+
+      if (!findError && enrollment) {
+        const { error: updateError } = await supabaseAdmin
+          .from('enrollments')
+          .update({ 
+            payment_status: 'cancelled',
+            active: false,
+            drop_date: new Date().toISOString().split('T')[0],
+            drop_reason: 'Subscription cancelled'
+          })
+          .eq('id', enrollment.id);
+
+        if (updateError) {
+          logStep("Error updating enrollment to cancelled", { error: updateError.message });
+        } else {
+          logStep("Enrollment marked as cancelled", { enrollmentId: enrollment.id });
+        }
+      }
+    }
+
     // Handle Connect account updates (onboarding completion)
     if (event.type === 'account.updated') {
       const account = event.data.object as Stripe.Account;

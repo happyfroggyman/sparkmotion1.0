@@ -46,12 +46,29 @@ serve(async (req) => {
       );
     }
 
-    // Check if any items are subscriptions - if so, redirect to subscription flow
+    // Separate subscription items from one-time payment items
     const subscriptionItems = items.filter((item: any) => item.is_subscription);
+    const oneTimeItems = items.filter((item: any) => !item.is_subscription);
+    
+    console.log("Subscription items:", subscriptionItems.length);
+    console.log("One-time items:", oneTimeItems.length);
+    
+    // If ALL items are subscriptions, redirect to subscription flow
+    if (subscriptionItems.length > 0 && oneTimeItems.length === 0) {
+      console.log("All items are subscriptions - client should call create-class-subscription instead");
+      return new Response(
+        JSON.stringify({ 
+          error: "Subscription items detected. Please use the subscription checkout flow.",
+          use_subscription_flow: true,
+          subscription_items: subscriptionItems
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
+    
+    // If mixed items, handle one-time items here and warn about subscriptions
     if (subscriptionItems.length > 0) {
-      console.log("Subscription items detected, redirecting to subscription flow");
-      // For now, we handle subscriptions in create-class-subscription function
-      // This would be called from the frontend if is_subscription is true
+      console.log("Mixed cart detected - processing only one-time items, subscriptions need separate handling");
     }
 
     // Validate that classes have student selections
@@ -172,14 +189,14 @@ serve(async (req) => {
       console.log("No existing customer found for email:", user.email);
     }
 
-    // Create line items for checkout
+    // Create line items for checkout (only one-time items)
     const lineItems = [];
     
     // Track items to check for registration fees
-    const classItems = items.filter(item => item.type === 'class');
+    const classItems = oneTimeItems.filter(item => item.type === 'class');
     
-    // Process all items (including registration fees)
-    for (const item of items) {
+    // Process only one-time items (not subscriptions)
+    for (const item of oneTimeItems) {
       lineItems.push({
         price_data: {
           currency: "usd",
@@ -299,7 +316,8 @@ serve(async (req) => {
     console.log("Order recorded successfully");
 
     // Store class-student mappings in pending_enrollments table for reliable processing
-    for (const item of items) {
+    // Only for one-time payment items (subscriptions are handled separately)
+    for (const item of oneTimeItems) {
       if (item.type === 'class' && item.studentId) {
         const enrollmentData = {
           session_id: session.id,

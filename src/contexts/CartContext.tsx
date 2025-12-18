@@ -12,6 +12,11 @@ export interface CartItem {
   studentId?: string; // Added to store the selected child for each item
   class_id?: string; // For registration fees, link to the class
   description?: string; // For registration fees description
+  // Payment plan fields
+  payment_plan?: string; // e.g., 'monthly', 'bi-monthly', '6-months', 'yearly'
+  payment_plan_name?: string; // Display name for the plan
+  is_subscription?: boolean; // True for recurring payments (monthly, bi-monthly)
+  savings?: number; // Amount saved compared to monthly
 }
 
 interface CartContextType {
