@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from '@tanstack/react-query';
 import { GymCreditsWidget } from "./GymCreditsWidget";
+import { SubscriptionsTab } from "./SubscriptionsTab";
 
 interface Transaction {
   id: string;
@@ -26,7 +27,7 @@ interface Transaction {
 }
 
 export function PaymentManager() {
-  const [view, setView] = useState<"dashboard" | "methods" | "ledger">("dashboard");
+  const [view, setView] = useState<"dashboard" | "subscriptions" | "methods" | "ledger">("dashboard");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -232,18 +233,22 @@ export function PaymentManager() {
   return (
     <div className="space-y-6">
       <Tabs value={view} onValueChange={setView as any} className="w-full">
-        <TabsList className="grid grid-cols-3 max-w-md mb-6">
+        <TabsList className="grid grid-cols-4 max-w-lg mb-6">
           <TabsTrigger value="dashboard" className="flex items-center gap-2">
             <DollarSign className="h-4 w-4" />
-            <span>Dashboard</span>
+            <span className="hidden sm:inline">Dashboard</span>
+          </TabsTrigger>
+          <TabsTrigger value="subscriptions" className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4" />
+            <span className="hidden sm:inline">Subscriptions</span>
           </TabsTrigger>
           <TabsTrigger value="methods" className="flex items-center gap-2">
             <CreditCard className="h-4 w-4" />
-            <span>Payment Methods</span>
+            <span className="hidden sm:inline">Methods</span>
           </TabsTrigger>
           <TabsTrigger value="ledger" className="flex items-center gap-2">
             <Receipt className="h-4 w-4" />
-            <span>Full Ledger</span>
+            <span className="hidden sm:inline">Ledger</span>
           </TabsTrigger>
         </TabsList>
 
@@ -407,6 +412,10 @@ export function PaymentManager() {
             {/* Gym Credits Widget */}
             <GymCreditsWidget />
           </div>
+        </TabsContent>
+
+        <TabsContent value="subscriptions">
+          <SubscriptionsTab />
         </TabsContent>
 
         <TabsContent value="methods">
