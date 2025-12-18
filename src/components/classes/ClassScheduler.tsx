@@ -16,7 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2, Search, Trash2, Users, Plus } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
-import { Class } from '@/types/Class';
+import { Class, parsePaymentPlans } from '@/types/Class';
+import { PaymentPlan } from '@/types/PaymentPlan';
+import { PaymentPlanForm } from './PaymentPlanForm';
 import { Link, useNavigate } from 'react-router-dom';
 
 type ClassType = Database['public']['Tables']['class_types']['Row'];
@@ -52,7 +54,8 @@ export function ClassScheduler() {
     registration_fee_required: false,
     registration_fee: '0.00',
     registration_fee_description: '',
-    gender: 'coed' as 'boys' | 'girls' | 'coed'
+    gender: 'coed' as 'boys' | 'girls' | 'coed',
+    payment_plans: [] as PaymentPlan[]
   });
 
   // New state for search functionality - moved to the top
@@ -433,7 +436,8 @@ export function ClassScheduler() {
       registration_fee_required: cls.registration_fee_required || false,
       registration_fee: cls.registration_fee?.toString() || '0.00',
       registration_fee_description: cls.registration_fee_description || '',
-      gender: cls.gender || 'coed'
+      gender: cls.gender || 'coed',
+      payment_plans: parsePaymentPlans(cls.payment_plans)
     });
     setAddClassDialogOpen(true);
   };
@@ -458,7 +462,8 @@ export function ClassScheduler() {
       registration_fee_required: false,
       registration_fee: '0.00',
       registration_fee_description: '',
-      gender: 'coed'
+      gender: 'coed',
+      payment_plans: []
     });
   };
 
@@ -559,7 +564,8 @@ export function ClassScheduler() {
       registration_fee_required: classForm.registration_fee_required,
       registration_fee: classForm.registration_fee_required ? parseFloat(classForm.registration_fee) : null,
       registration_fee_description: classForm.registration_fee_required ? classForm.registration_fee_description : null,
-      gender: classForm.gender
+      gender: classForm.gender,
+      payment_plans: classForm.payment_plans
     };
 
     console.log('Submitting class form with data:', classData);
@@ -1013,6 +1019,15 @@ export function ClassScheduler() {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Payment Plans Section */}
+            <div className="border-t pt-4">
+              <PaymentPlanForm
+                plans={classForm.payment_plans}
+                onChange={(plans) => setClassForm({ ...classForm, payment_plans: plans })}
+                baseMonthlyPrice={parseFloat(classForm.price) || 0}
+              />
             </div>
           </div>
           <DialogFooter>

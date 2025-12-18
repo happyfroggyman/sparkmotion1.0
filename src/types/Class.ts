@@ -1,8 +1,16 @@
 
-import { Database } from '@/integrations/supabase/types';
+import { Database, Json } from '@/integrations/supabase/types';
+import { PaymentPlan } from './PaymentPlan';
 
 // Define the DatabaseClass type
 type DatabaseClass = Database['public']['Tables']['classes']['Row'];
+
+// Helper to parse payment_plans from JSON or PaymentPlan array
+export function parsePaymentPlans(data: PaymentPlan[] | Json | null | undefined): PaymentPlan[] {
+  if (!data) return [];
+  if (Array.isArray(data)) return data as unknown as PaymentPlan[];
+  return [];
+}
 
 // Export the Class interface that extends the DatabaseClass
 export interface Class {
@@ -25,6 +33,7 @@ export interface Class {
   registration_fee?: number; // Registration fee amount
   registration_fee_description?: string; // Registration fee description
   gender?: 'boys' | 'girls' | 'coed'; // Gender restriction
+  payment_plans?: PaymentPlan[] | Json; // Flexible payment plan options (Json for DB compatibility)
   
   // For compatibility with the legacy schema
   title?: string;

@@ -21,7 +21,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Class } from '@/types/Class';
+import { Class, parsePaymentPlans } from '@/types/Class';
+import { PaymentPlan } from '@/types/PaymentPlan';
+import { PaymentPlanForm } from './PaymentPlanForm';
 
 interface EditClassDialogProps {
   open: boolean;
@@ -76,6 +78,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
     registration_fee_required: false,
     registration_fee_description: '',
     gender: 'coed' as 'boys' | 'girls' | 'coed',
+    payment_plans: [] as PaymentPlan[],
   });
   const [loading, setLoading] = useState(false);
 
@@ -114,7 +117,6 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
     enabled: !!profile?.gym_id && open,
   });
 
-  // Update form data when classData changes
   useEffect(() => {
     if (classData) {
       setFormData({
@@ -132,6 +134,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
         registration_fee_required: (classData as any).registration_fee_required || false,
         registration_fee_description: (classData as any).registration_fee_description || '',
         gender: classData.gender || 'coed',
+        payment_plans: parsePaymentPlans(classData.payment_plans),
       });
     }
   }, [classData]);
@@ -214,9 +217,10 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
           registration_fee_required: formData.registration_fee_required,
           registration_fee_description: formData.registration_fee_description || null,
           gender: formData.gender,
+          payment_plans: formData.payment_plans as unknown as any,
         })
         .eq('id', classData.id)
-        .eq('gym_id', profile?.gym_id); // Ensure user can only update classes in their gym
+        .eq('gym_id', profile?.gym_id);
 
       if (error) throw error;
 
@@ -483,6 +487,15 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Payment Plans Section */}
+            <div className="border-t pt-4">
+              <PaymentPlanForm
+                plans={formData.payment_plans}
+                onChange={(plans) => setFormData(prev => ({ ...prev, payment_plans: plans }))}
+                baseMonthlyPrice={formData.price}
+              />
             </div>
           </div>
         </ScrollArea>
