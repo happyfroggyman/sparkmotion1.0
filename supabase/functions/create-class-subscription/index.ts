@@ -108,6 +108,21 @@ serve(async (req) => {
       );
     }
 
+    // Get gym slug for redirect URLs
+    const { data: gymData } = await supabaseAdmin
+      .from("gyms")
+      .select("slug")
+      .eq("id", gym_id)
+      .single();
+
+    const gymSlug = gymData?.slug;
+    const origin = req.headers.get("origin") || "";
+    const isPortalSubdomain = origin.includes("portal.");
+    
+    // Construct redirect base path based on context
+    const redirectBasePath = isPortalSubdomain && gymSlug ? `/${gymSlug}` : "/parent-portal";
+    logStep("Redirect configuration", { redirectBasePath, origin, isPortalSubdomain, gymSlug });
+
     // Initialize Stripe
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) {
@@ -197,8 +212,8 @@ serve(async (req) => {
           payment_plan,
         },
       },
-      success_url: `${req.headers.get("origin")}/parent-portal?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${req.headers.get("origin")}/parent-portal?tab=classes`,
+      success_url: `${origin}${redirectBasePath}?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}${redirectBasePath}?tab=classes`,
       metadata: {
         class_id,
         student_id,

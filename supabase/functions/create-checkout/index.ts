@@ -121,7 +121,7 @@ serve(async (req) => {
       { auth: { persistSession: false } }
     );
     
-    // Get the user's gym_id first
+    // Get the user's gym_id and gym slug
     const { data: userProfile, error: profileError } = await supabaseAdmin
       .from("users")
       .select("gym_id")
@@ -138,6 +138,21 @@ serve(async (req) => {
 
     const gymId = userProfile.gym_id;
     console.log("User gym_id:", gymId);
+
+    // Get gym slug for redirect URLs
+    const { data: gymData, error: gymError } = await supabaseAdmin
+      .from("gyms")
+      .select("slug")
+      .eq("id", gymId)
+      .single();
+
+    const gymSlug = gymData?.slug;
+    const origin = req.headers.get("origin") || "";
+    const isPortalSubdomain = origin.includes("portal.");
+    
+    // Construct redirect base path based on context
+    const redirectBasePath = isPortalSubdomain && gymSlug ? `/${gymSlug}` : "/parent-portal";
+    console.log("Redirect base path:", redirectBasePath, "Origin:", origin, "Is portal:", isPortalSubdomain);
 
     // Fetch the gym's Stripe connected account
     const { data: gymStripeAccount, error: stripeAccountError } = await supabaseAdmin
@@ -290,8 +305,8 @@ serve(async (req) => {
       payment_intent_data: {
         application_fee_amount: platformFeeAmount, // 5% platform fee
       },
-      success_url: `${req.headers.get("origin")}/parent-portal?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${req.headers.get("origin")}/parent-portal?tab=classes`,
+      success_url: `${origin}${redirectBasePath}?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}${redirectBasePath}?tab=classes`,
       metadata: {
         user_id: user.id,
         gym_id: gymId,
