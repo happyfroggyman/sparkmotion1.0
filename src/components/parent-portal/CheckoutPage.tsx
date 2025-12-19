@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,9 +23,17 @@ const CheckoutPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { gymSlug } = useParams<{ gymSlug?: string }>();
   const { profile } = useAuth();
   const { items, clearCart } = useCart();
   const queryClient = useQueryClient();
+
+  // Helper function to get the correct redirect path based on context
+  const getRedirectPath = (tab?: string) => {
+    const isPortalSubdomain = window.location.hostname.startsWith('portal.');
+    const basePath = isPortalSubdomain && gymSlug ? `/${gymSlug}` : '/parent-portal';
+    return tab ? `${basePath}?tab=${tab}` : basePath;
+  };
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentCanceled, setPaymentCanceled] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
@@ -172,7 +180,7 @@ const CheckoutPage = () => {
       
       // Redirect to parent portal Family tab after short delay and clear URL parameters
       setTimeout(() => {
-        navigate('/parent-portal?tab=family', { replace: true });
+        navigate(getRedirectPath('family'), { replace: true });
       }, 3000);
 
     } catch (error: any) {
@@ -185,7 +193,7 @@ const CheckoutPage = () => {
       
       // Still redirect but with different message
       setTimeout(() => {
-        navigate('/parent-portal?tab=family', { replace: true });
+        navigate(getRedirectPath('family'), { replace: true });
       }, 5000);
     }
   };
@@ -193,7 +201,7 @@ const CheckoutPage = () => {
   const totalAmount = cartItems.reduce((sum, item) => sum + (item.price || 0), 0);
 
   const handleGoBack = () => {
-    navigate('/parent-portal');
+    navigate(getRedirectPath());
   };
 
   const handleStudentChange = (itemId: string, studentId: string) => {
