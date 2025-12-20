@@ -45,14 +45,35 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
   // Parse payment plans from class info, with fallback for classes that only have base price
   let paymentPlans = parsePaymentPlans(classInfo?.payment_plans);
   
-  // Create fallback plan if no plans exist but price is set
+  // Create complete fallback plan set if no plans exist but price is set
   if (paymentPlans.length === 0 && (classInfo?.price || 0) > 0) {
-    paymentPlans = [{
-      id: 'default-monthly',
-      frequency: 'monthly' as const,
-      price: classInfo?.price || 0,
-      is_default: true
-    }];
+    const basePrice = classInfo?.price || 0;
+    paymentPlans = [
+      {
+        id: 'default-monthly',
+        frequency: 'monthly' as const,
+        price: basePrice,
+        is_default: true
+      },
+      {
+        id: 'default-bimonthly',
+        frequency: 'bi-monthly' as const,
+        price: Math.round(basePrice * 2 * 0.95 * 100) / 100,
+        discount_percentage: 5
+      },
+      {
+        id: 'default-6months',
+        frequency: '6_months' as const,
+        price: Math.round(basePrice * 6 * 0.90 * 100) / 100,
+        discount_percentage: 10
+      },
+      {
+        id: 'default-yearly',
+        frequency: 'yearly' as const,
+        price: Math.round(basePrice * 12 * 0.80 * 100) / 100,
+        discount_percentage: 20
+      }
+    ];
   }
   
   const hasPaymentPlans = paymentPlans.length > 0;
