@@ -34,6 +34,7 @@ interface ClassInfo {
   price: number;
   gym_id?: string;
   currentEnrollments?: number;
+  payment_plans?: any;
 }
 
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -120,7 +121,7 @@ export default function ParentClassBrowser() {
     try {
       const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id')
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id, payment_plans')
         .eq('gym_id', currentGymId);
         
       if (classError) throw classError;
@@ -156,6 +157,7 @@ export default function ParentClassBrowser() {
             price: cls.price || 0,
             gym_id: cls.gym_id,
             currentEnrollments,
+            payment_plans: cls.payment_plans,
           };
         })
       );
