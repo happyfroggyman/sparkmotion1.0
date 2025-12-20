@@ -45,14 +45,17 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
   // Parse payment plans from class info, with fallback for classes that only have base price
   let paymentPlans = parsePaymentPlans(classInfo?.payment_plans);
   
-  // Create fallback monthly plan if no plans exist but price is set
-  if (paymentPlans.length === 0 && (classInfo?.price || 0) > 0) {
-    paymentPlans = [{
-      id: 'default-monthly',
+  // Check if there's a monthly plan already configured
+  const hasMonthlyPlan = paymentPlans.some(p => p.frequency === 'monthly');
+  
+  // If no monthly plan exists but base price is set, auto-generate a monthly option
+  if (!hasMonthlyPlan && (classInfo?.price || 0) > 0) {
+    paymentPlans.unshift({
+      id: 'auto-monthly',
       frequency: 'monthly' as const,
       price: classInfo?.price || 0,
-      is_default: true
-    }];
+      is_default: paymentPlans.length === 0 // Only default if no other plans exist
+    });
   }
   
   const hasPaymentPlans = paymentPlans.length > 0;
@@ -265,7 +268,7 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Enroll in {classInfo?.name}</DialogTitle>
           <DialogDescription>
@@ -281,7 +284,7 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
             <p className="text-muted-foreground">No students registered yet</p>
           </div>
         ) : (
-          <div className="space-y-3 max-h-[400px] overflow-y-auto">
+          <div className="space-y-3 max-h-[200px] overflow-y-auto">
             {students.map((student) => (
               <div
                 key={student.id}
