@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar, Clock, Users, DollarSign, User } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { parsePaymentPlans } from "@/types/Class";
-import { PaymentPlan, calculatePlanPrice } from "@/types/PaymentPlan";
+import { PaymentPlan, calculatePlanPrice, FREQUENCY_MONTHS } from "@/types/PaymentPlan";
 
 interface ClassCardProps {
   classInfo: {
@@ -41,23 +41,28 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
   const paymentPlans = parsePaymentPlans(classInfo.payment_plans);
   const hasPaymentPlans = paymentPlans.length > 0;
   
-  // Get the display price - use default plan or lowest monthly equivalent
+  // Get the display price from payment plans
   const getDisplayPrice = () => {
     if (!hasPaymentPlans) {
-      return { price: classInfo.price, isFromPrice: false };
+      // Fallback to legacy price for old classes without payment plans
+      return { price: classInfo.price || 0, isFromPrice: false, isMonthly: false };
     }
     
+    // Find the default plan or monthly plan
     const defaultPlan = paymentPlans.find(p => p.is_default);
-    if (defaultPlan) {
-      // Use the utility function to calculate price
-      const planPrice = calculatePlanPrice(defaultPlan, classInfo.price);
-      return { price: planPrice, isFromPrice: paymentPlans.length > 1 };
-    }
+    const monthlyPlan = paymentPlans.find(p => p.frequency === 'monthly');
+    const displayPlan = defaultPlan || monthlyPlan || paymentPlans[0];
     
-    // Find lowest price among all plans
-    const prices = paymentPlans.map(plan => calculatePlanPrice(plan, classInfo.price));
+    // Calculate monthly equivalent for display
+    const planPrice = calculatePlanPrice(displayPlan, 0);
+    const months = FREQUENCY_MONTHS[displayPlan.frequency];
+    const monthlyEquivalent = planPrice / months;
     
-    return { price: Math.min(...prices), isFromPrice: true };
+    return { 
+      price: monthlyEquivalent, 
+      isFromPrice: paymentPlans.length > 1,
+      isMonthly: true
+    };
   };
 
   const displayPricing = getDisplayPrice();
@@ -102,7 +107,7 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
           <div className="flex items-center justify-between mb-1.5">
             <div className="flex flex-col">
               <span className="text-xs text-muted-foreground">
-                {hasPaymentPlans ? 'Starting at' : 'Class Fee'}
+                {displayPricing.isFromPrice ? 'Starting at' : 'Class Fee'}
               </span>
               {hasPaymentPlans && paymentPlans.length > 1 && (
                 <Badge variant="outline" className="text-[10px] mt-1 w-fit">
@@ -116,7 +121,7 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
                   ? `${displayPricing.isFromPrice ? 'From ' : ''}$${displayPricing.price.toFixed(2)}` 
                   : 'Free'}
               </span>
-              {hasPaymentPlans && (
+              {displayPricing.isMonthly && displayPricing.price > 0 && (
                 <span className="text-xs text-muted-foreground block">/mo</span>
               )}
             </div>

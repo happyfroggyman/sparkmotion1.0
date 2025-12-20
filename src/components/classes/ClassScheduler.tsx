@@ -50,7 +50,6 @@ export function ClassScheduler() {
     day_of_week: undefined as string | undefined,
     min_age: '',
     max_age: '',
-    price: '0.00',
     registration_fee_required: false,
     registration_fee: '0.00',
     registration_fee_description: '',
@@ -432,7 +431,6 @@ export function ClassScheduler() {
       day_of_week: cls.day_of_week,
       min_age: cls.min_age?.toString() || '',
       max_age: cls.max_age?.toString() || '',
-      price: cls.price?.toString() || '0.00',
       registration_fee_required: cls.registration_fee_required || false,
       registration_fee: cls.registration_fee?.toString() || '0.00',
       registration_fee_description: cls.registration_fee_description || '',
@@ -458,7 +456,6 @@ export function ClassScheduler() {
       day_of_week: undefined,
       min_age: '',
       max_age: '',
-      price: '0.00',
       registration_fee_required: false,
       registration_fee: '0.00',
       registration_fee_description: '',
@@ -516,10 +513,9 @@ export function ClassScheduler() {
       errors.push('Minimum age cannot be greater than maximum age');
     }
 
-    // Validate price
-    const price = parseFloat(classForm.price);
-    if (isNaN(price) || price < 0) {
-      errors.push('Please enter a valid price (must be 0 or greater)');
+    // Validate payment plans - at least one is required
+    if (classForm.payment_plans.length === 0) {
+      errors.push('Please add at least one payment plan to set pricing for this class');
     }
 
     return errors;
@@ -547,18 +543,9 @@ export function ClassScheduler() {
       dayOfWeek = days[date.getDay()];
     }
 
-    // Auto-generate default monthly payment plan if price > 0 and no plans exist
-    let paymentPlans = classForm.payment_plans;
-    const price = parseFloat(classForm.price);
-    
-    if (paymentPlans.length === 0 && price > 0) {
-      paymentPlans = [{
-        id: crypto.randomUUID(),
-        frequency: 'monthly',
-        price: price,
-        is_default: true
-      }];
-    }
+    // Get the monthly plan price for the deprecated price field (for backward compatibility)
+    const monthlyPlan = classForm.payment_plans.find(p => p.frequency === 'monthly');
+    const deprecatedPrice = monthlyPlan?.price || classForm.payment_plans[0]?.price || 0;
 
     const classData = {
       gym_id: profile?.gym_id,
@@ -573,12 +560,12 @@ export function ClassScheduler() {
       day_of_week: dayOfWeek,
       min_age: classForm.min_age ? parseInt(classForm.min_age) : undefined,
       max_age: classForm.max_age ? parseInt(classForm.max_age) : undefined,
-      price: price,
+      price: deprecatedPrice, // Keep for backward compatibility
       registration_fee_required: classForm.registration_fee_required,
       registration_fee: classForm.registration_fee_required ? parseFloat(classForm.registration_fee) : null,
       registration_fee_description: classForm.registration_fee_required ? classForm.registration_fee_description : null,
       gender: classForm.gender,
-      payment_plans: paymentPlans
+      payment_plans: classForm.payment_plans
     };
 
     console.log('Submitting class form with data:', classData);
@@ -928,18 +915,6 @@ export function ClassScheduler() {
                 onChange={(e) => setClassForm({ ...classForm, max_students: e.target.value })}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="price">Base Monthly Price ($)</Label>
-              <Input
-                id="price"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={classForm.price}
-                onChange={(e) => setClassForm({ ...classForm, price: e.target.value })}
-              />
-            </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="min_age">Minimum Age (Optional)</Label>
@@ -1039,7 +1014,6 @@ export function ClassScheduler() {
               <PaymentPlanForm
                 plans={classForm.payment_plans}
                 onChange={(plans) => setClassForm({ ...classForm, payment_plans: plans })}
-                baseMonthlyPrice={parseFloat(classForm.price) || 0}
               />
             </div>
           </div>

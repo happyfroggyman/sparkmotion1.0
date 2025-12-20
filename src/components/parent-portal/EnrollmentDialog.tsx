@@ -42,22 +42,8 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Parse payment plans from class info, with fallback for classes that only have base price
-  let paymentPlans = parsePaymentPlans(classInfo?.payment_plans);
-  
-  // Check if there's a monthly plan already configured
-  const hasMonthlyPlan = paymentPlans.some(p => p.frequency === 'monthly');
-  
-  // If no monthly plan exists but base price is set, auto-generate a monthly option
-  if (!hasMonthlyPlan && (classInfo?.price || 0) > 0) {
-    paymentPlans.unshift({
-      id: 'auto-monthly',
-      frequency: 'monthly' as const,
-      price: classInfo?.price || 0,
-      is_default: paymentPlans.length === 0 // Only default if no other plans exist
-    });
-  }
-  
+  // Parse payment plans from class info
+  const paymentPlans = parsePaymentPlans(classInfo?.payment_plans);
   const hasPaymentPlans = paymentPlans.length > 0;
 
   useEffect(() => {
@@ -340,7 +326,6 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
               plans={paymentPlans}
               selectedPlanId={selectedPlan?.id || null}
               onSelect={setSelectedPlan}
-              baseMonthlyPrice={classInfo?.price || 0}
             />
           </div>
         )}

@@ -4,24 +4,26 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { Trash2, Plus, DollarSign, Percent, Star } from 'lucide-react';
-import { PaymentPlan, PaymentFrequency, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice, calculateSavings } from '@/types/PaymentPlan';
+import { Trash2, Plus, DollarSign, Percent, Star, AlertCircle } from 'lucide-react';
+import { PaymentPlan, PaymentFrequency, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice } from '@/types/PaymentPlan';
 import { v4 as uuidv4 } from 'uuid';
 
 interface PaymentPlanFormProps {
   plans: PaymentPlan[];
   onChange: (plans: PaymentPlan[]) => void;
-  baseMonthlyPrice?: number;
 }
 
-export function PaymentPlanForm({ plans, onChange, baseMonthlyPrice = 0 }: PaymentPlanFormProps) {
+export function PaymentPlanForm({ plans, onChange }: PaymentPlanFormProps) {
+  // Derive monthly base price from the monthly plan (if exists) for savings calculations
+  const monthlyPlan = plans.find(p => p.frequency === 'monthly');
+  const baseMonthlyPrice = monthlyPlan?.price || 0;
+
   const addPlan = () => {
     const newPlan: PaymentPlan = {
       id: uuidv4(),
-      frequency: 'monthly',
-      price: baseMonthlyPrice,
+      frequency: plans.length === 0 ? 'monthly' : 'bi-monthly', // First plan defaults to monthly
+      price: 0,
       is_default: plans.length === 0, // First plan is default
     };
     onChange([...plans, newPlan]);
@@ -51,8 +53,17 @@ export function PaymentPlanForm({ plans, onChange, baseMonthlyPrice = 0 }: Payme
 
   const getMonthlyEquivalent = (plan: PaymentPlan): number => {
     const months = FREQUENCY_MONTHS[plan.frequency];
-    const totalPrice = calculatePlanPrice(plan, baseMonthlyPrice);
+    const totalPrice = calculatePlanPrice(plan, 0); // Use plan's own price
     return totalPrice / months;
+  };
+
+  // Calculate savings compared to monthly plan (if exists)
+  const getSavings = (plan: PaymentPlan): number => {
+    if (!monthlyPlan || plan.frequency === 'monthly') return 0;
+    const months = FREQUENCY_MONTHS[plan.frequency];
+    const monthlyTotal = monthlyPlan.price * months;
+    const planPrice = calculatePlanPrice(plan, 0);
+    return Math.max(0, monthlyTotal - planPrice);
   };
 
   return (
@@ -63,14 +74,15 @@ export function PaymentPlanForm({ plans, onChange, baseMonthlyPrice = 0 }: Payme
           Payment Plans
         </CardTitle>
         <CardDescription>
-          Configure flexible payment options for this class. Parents can choose their preferred plan during enrollment.
+          Configure payment options for this class. At least one plan is required.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {plans.length === 0 ? (
-          <div className="text-center py-6 text-muted-foreground">
-            <p className="mb-3">No payment plans configured. Add a plan to offer flexible payment options.</p>
-            <Button onClick={addPlan} variant="outline" size="sm">
+          <div className="text-center py-6 border-2 border-dashed border-muted-foreground/25 rounded-lg">
+            <AlertCircle className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+            <p className="text-muted-foreground mb-3">No payment plans configured. Add at least one plan to set pricing.</p>
+            <Button onClick={addPlan} variant="default" size="sm">
               <Plus className="h-4 w-4 mr-2" />
               Add Payment Plan
             </Button>
@@ -101,14 +113,16 @@ export function PaymentPlanForm({ plans, onChange, baseMonthlyPrice = 0 }: Payme
                           Set Default
                         </Button>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removePlan(plan.id)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {plans.length > 1 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removePlan(plan.id)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -190,17 +204,17 @@ export function PaymentPlanForm({ plans, onChange, baseMonthlyPrice = 0 }: Payme
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Total Price:</span>
                       <span className="font-semibold text-lg">
-                        ${calculatePlanPrice(plan, baseMonthlyPrice).toFixed(2)}
+                        ${calculatePlanPrice(plan, 0).toFixed(2)}
                       </span>
                     </div>
                     <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
                       <span>Per Month Equivalent:</span>
                       <span>${getMonthlyEquivalent(plan).toFixed(2)}/mo</span>
                     </div>
-                    {baseMonthlyPrice > 0 && calculateSavings(plan, baseMonthlyPrice) > 0 && (
+                    {getSavings(plan) > 0 && (
                       <div className="flex justify-between items-center text-xs text-green-600 mt-1">
                         <span>Savings vs Monthly:</span>
-                        <span>${calculateSavings(plan, baseMonthlyPrice).toFixed(2)}</span>
+                        <span>${getSavings(plan).toFixed(2)}</span>
                       </div>
                     )}
                   </div>

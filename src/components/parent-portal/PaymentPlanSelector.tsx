@@ -2,21 +2,19 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Check, Star, Repeat, CreditCard } from 'lucide-react';
-import { PaymentPlan, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice, calculateSavings, isRecurringPlan } from '@/types/PaymentPlan';
+import { PaymentPlan, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice, isRecurringPlan } from '@/types/PaymentPlan';
 import { cn } from '@/lib/utils';
 
 interface PaymentPlanSelectorProps {
   plans: PaymentPlan[];
   selectedPlanId: string | null;
   onSelect: (plan: PaymentPlan) => void;
-  baseMonthlyPrice?: number;
 }
 
 export function PaymentPlanSelector({ 
   plans, 
   selectedPlanId, 
-  onSelect, 
-  baseMonthlyPrice = 0 
+  onSelect
 }: PaymentPlanSelectorProps) {
   if (plans.length === 0) {
     return null;
@@ -29,10 +27,23 @@ export function PaymentPlanSelector({
     return FREQUENCY_MONTHS[a.frequency] - FREQUENCY_MONTHS[b.frequency];
   });
 
+  // Find the monthly plan to calculate savings
+  const monthlyPlan = plans.find(p => p.frequency === 'monthly');
+  const monthlyPrice = monthlyPlan?.price || 0;
+
   const getMonthlyEquivalent = (plan: PaymentPlan): number => {
     const months = FREQUENCY_MONTHS[plan.frequency];
-    const totalPrice = calculatePlanPrice(plan, baseMonthlyPrice);
+    const totalPrice = calculatePlanPrice(plan, 0);
     return totalPrice / months;
+  };
+
+  // Calculate savings compared to monthly plan
+  const getSavings = (plan: PaymentPlan): number => {
+    if (!monthlyPlan || plan.frequency === 'monthly') return 0;
+    const months = FREQUENCY_MONTHS[plan.frequency];
+    const monthlyTotal = monthlyPrice * months;
+    const planPrice = calculatePlanPrice(plan, 0);
+    return Math.max(0, monthlyTotal - planPrice);
   };
 
   return (
@@ -45,8 +56,8 @@ export function PaymentPlanSelector({
       <div className="grid gap-3">
         {sortedPlans.map((plan) => {
           const isSelected = selectedPlanId === plan.id;
-          const totalPrice = calculatePlanPrice(plan, baseMonthlyPrice);
-          const savings = calculateSavings(plan, baseMonthlyPrice);
+          const totalPrice = calculatePlanPrice(plan, 0);
+          const savings = getSavings(plan);
           const monthlyEquivalent = getMonthlyEquivalent(plan);
           const isRecurring = isRecurringPlan(plan.frequency);
 

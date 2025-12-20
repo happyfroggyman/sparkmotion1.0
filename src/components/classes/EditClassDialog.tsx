@@ -494,7 +494,6 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
               <PaymentPlanForm
                 plans={formData.payment_plans}
                 onChange={(plans) => setFormData(prev => ({ ...prev, payment_plans: plans }))}
-                baseMonthlyPrice={formData.price}
               />
             </div>
           </div>
