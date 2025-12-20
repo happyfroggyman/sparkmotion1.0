@@ -147,6 +147,20 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
       return;
     }
 
+    // Check if subscription plan is selected
+    const isSubscription = selectedPlan ? 
+      (selectedPlan.frequency === 'monthly' || selectedPlan.frequency === 'bi-monthly') : false;
+
+    // Subscriptions must be done one student at a time
+    if (isSubscription && selectedStudents.length > 1) {
+      toast({
+        title: "One Student at a Time",
+        description: "For subscription plans, please enroll one student at a time.",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
       // Get gym_id from the first student
@@ -156,45 +170,67 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
         .eq('id', selectedStudents[0])
         .single();
 
-      // Calculate price based on selected plan or use class price
-      const pricePerStudent = selectedPlan 
-        ? calculatePlanPrice(selectedPlan, classInfo?.price || 0)
-        : (classInfo?.price || 0);
-
-      // Create checkout items for each selected student
-      const items = selectedStudents.map(studentId => ({
-        id: classInfo?.id,
-        name: classInfo?.name,
-        price: pricePerStudent,
-        type: 'class',
-        studentId: studentId,
-        gym_id: studentData?.gym_id,
-        payment_plan: selectedPlan?.frequency || null,
-        is_subscription: selectedPlan ? (selectedPlan.frequency === 'monthly' || selectedPlan.frequency === 'bi-monthly') : false
-      }));
-
       // Get auth token
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         throw new Error('No active session');
       }
 
-      // Call create-checkout edge function
-      const { data, error } = await supabase.functions.invoke('create-checkout', {
-        body: { items },
-        headers: {
-          Authorization: `Bearer ${session.access_token}`
+      if (isSubscription) {
+        // Use subscription flow for monthly/bi-monthly plans
+        const { data, error } = await supabase.functions.invoke('create-class-subscription', {
+          body: { 
+            class_id: classInfo?.id,
+            student_id: selectedStudents[0],
+            payment_plan: selectedPlan?.frequency,
+            gym_id: studentData?.gym_id
+          },
+          headers: {
+            Authorization: `Bearer ${session.access_token}`
+          }
+        });
+
+        if (error) throw error;
+        
+        if (!data?.url) {
+          throw new Error('No checkout URL returned');
         }
-      });
 
-      if (error) throw error;
-      
-      if (!data?.url) {
-        throw new Error('No checkout URL returned');
+        // Redirect to Stripe subscription checkout
+        window.location.href = data.url;
+      } else {
+        // Use one-time payment flow for 6-month, yearly, or no plan
+        const pricePerStudent = selectedPlan 
+          ? calculatePlanPrice(selectedPlan, classInfo?.price || 0)
+          : (classInfo?.price || 0);
+
+        const items = selectedStudents.map(studentId => ({
+          id: classInfo?.id,
+          name: classInfo?.name,
+          price: pricePerStudent,
+          type: 'class',
+          studentId: studentId,
+          gym_id: studentData?.gym_id,
+          payment_plan: selectedPlan?.frequency || null,
+          is_subscription: false
+        }));
+
+        const { data, error } = await supabase.functions.invoke('create-checkout', {
+          body: { items },
+          headers: {
+            Authorization: `Bearer ${session.access_token}`
+          }
+        });
+
+        if (error) throw error;
+        
+        if (!data?.url) {
+          throw new Error('No checkout URL returned');
+        }
+
+        // Redirect to Stripe checkout
+        window.location.href = data.url;
       }
-
-      // Redirect to Stripe checkout
-      window.location.href = data.url;
     } catch (error: any) {
       console.error('Error creating checkout:', error);
       toast({
