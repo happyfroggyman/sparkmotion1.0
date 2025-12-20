@@ -547,37 +547,17 @@ export function ClassScheduler() {
       dayOfWeek = days[date.getDay()];
     }
 
-    // Auto-generate complete payment plan set if price > 0 and no plans exist
+    // Auto-generate default monthly payment plan if price > 0 and no plans exist
     let paymentPlans = classForm.payment_plans;
     const price = parseFloat(classForm.price);
     
     if (paymentPlans.length === 0 && price > 0) {
-      paymentPlans = [
-        {
-          id: crypto.randomUUID(),
-          frequency: 'monthly',
-          price: price,
-          is_default: true
-        },
-        {
-          id: crypto.randomUUID(),
-          frequency: 'bi-monthly',
-          price: Math.round(price * 2 * 0.95 * 100) / 100,
-          discount_percentage: 5
-        },
-        {
-          id: crypto.randomUUID(),
-          frequency: '6_months',
-          price: Math.round(price * 6 * 0.90 * 100) / 100,
-          discount_percentage: 10
-        },
-        {
-          id: crypto.randomUUID(),
-          frequency: 'yearly',
-          price: Math.round(price * 12 * 0.80 * 100) / 100,
-          discount_percentage: 20
-        }
-      ];
+      paymentPlans = [{
+        id: crypto.randomUUID(),
+        frequency: 'monthly',
+        price: price,
+        is_default: true
+      }];
     }
 
     const classData = {
