@@ -547,6 +547,19 @@ export function ClassScheduler() {
       dayOfWeek = days[date.getDay()];
     }
 
+    // Auto-generate default monthly payment plan if price > 0 and no plans exist
+    let paymentPlans = classForm.payment_plans;
+    const price = parseFloat(classForm.price);
+    
+    if (paymentPlans.length === 0 && price > 0) {
+      paymentPlans = [{
+        id: crypto.randomUUID(),
+        frequency: 'monthly',
+        price: price,
+        is_default: true
+      }];
+    }
+
     const classData = {
       gym_id: profile?.gym_id,
       name: classForm.name,
@@ -560,12 +573,12 @@ export function ClassScheduler() {
       day_of_week: dayOfWeek,
       min_age: classForm.min_age ? parseInt(classForm.min_age) : undefined,
       max_age: classForm.max_age ? parseInt(classForm.max_age) : undefined,
-      price: parseFloat(classForm.price),
+      price: price,
       registration_fee_required: classForm.registration_fee_required,
       registration_fee: classForm.registration_fee_required ? parseFloat(classForm.registration_fee) : null,
       registration_fee_description: classForm.registration_fee_required ? classForm.registration_fee_description : null,
       gender: classForm.gender,
-      payment_plans: classForm.payment_plans
+      payment_plans: paymentPlans
     };
 
     console.log('Submitting class form with data:', classData);

@@ -42,8 +42,19 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Parse payment plans from class info
-  const paymentPlans = parsePaymentPlans(classInfo?.payment_plans);
+  // Parse payment plans from class info, with fallback for classes that only have base price
+  let paymentPlans = parsePaymentPlans(classInfo?.payment_plans);
+  
+  // Create fallback plan if no plans exist but price is set
+  if (paymentPlans.length === 0 && (classInfo?.price || 0) > 0) {
+    paymentPlans = [{
+      id: 'default-monthly',
+      frequency: 'monthly' as const,
+      price: classInfo?.price || 0,
+      is_default: true
+    }];
+  }
+  
   const hasPaymentPlans = paymentPlans.length > 0;
 
   useEffect(() => {
