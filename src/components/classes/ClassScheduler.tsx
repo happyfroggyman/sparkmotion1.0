@@ -916,7 +916,7 @@ export function ClassScheduler() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="price">Price ($)</Label>
+              <Label htmlFor="price">Base Monthly Price ($)</Label>
               <Input
                 id="price"
                 type="number"

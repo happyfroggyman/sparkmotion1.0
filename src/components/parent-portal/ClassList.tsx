@@ -20,6 +20,7 @@ interface ClassInfo {
   registration_fee_required?: boolean;
   registration_fee_description?: string;
   enrollment_count?: number;
+  payment_plans?: any;
 }
 
 interface ClassListProps {

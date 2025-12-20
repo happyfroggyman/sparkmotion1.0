@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar, Clock, Users, DollarSign, User } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { parsePaymentPlans } from "@/types/Class";
+import { PaymentPlan, calculatePlanPrice } from "@/types/PaymentPlan";
 
 interface ClassCardProps {
   classInfo: {
@@ -17,6 +19,7 @@ interface ClassCardProps {
     enrollment_count?: number;
     registration_fee?: number;
     registration_fee_required?: boolean;
+    payment_plans?: any;
   };
   onEnroll: (classId: string) => void;
 }
@@ -33,6 +36,31 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
   };
 
   const spotsLeft = classInfo.maxStudents - (classInfo.enrollment_count || 0);
+
+  // Parse payment plans and determine pricing display
+  const paymentPlans = parsePaymentPlans(classInfo.payment_plans);
+  const hasPaymentPlans = paymentPlans.length > 0;
+  
+  // Get the display price - use default plan or lowest monthly equivalent
+  const getDisplayPrice = () => {
+    if (!hasPaymentPlans) {
+      return { price: classInfo.price, isFromPrice: false };
+    }
+    
+    const defaultPlan = paymentPlans.find(p => p.is_default);
+    if (defaultPlan) {
+      // Use the utility function to calculate price
+      const planPrice = calculatePlanPrice(defaultPlan, classInfo.price);
+      return { price: planPrice, isFromPrice: paymentPlans.length > 1 };
+    }
+    
+    // Find lowest price among all plans
+    const prices = paymentPlans.map(plan => calculatePlanPrice(plan, classInfo.price));
+    
+    return { price: Math.min(...prices), isFromPrice: true };
+  };
+
+  const displayPricing = getDisplayPrice();
 
   return (
     <Card className="hover:shadow-lg transition-all hover:-translate-y-1">
@@ -72,10 +100,26 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
         {/* Pricing */}
         <div className="border-t pt-3 mb-3">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs text-muted-foreground">Class Fee</span>
-            <span className="text-lg font-bold">
-              {classInfo.price > 0 ? `$${classInfo.price.toFixed(2)}` : 'Free'}
-            </span>
+            <div className="flex flex-col">
+              <span className="text-xs text-muted-foreground">
+                {hasPaymentPlans ? 'Starting at' : 'Class Fee'}
+              </span>
+              {hasPaymentPlans && paymentPlans.length > 1 && (
+                <Badge variant="outline" className="text-[10px] mt-1 w-fit">
+                  {paymentPlans.length} payment options
+                </Badge>
+              )}
+            </div>
+            <div className="text-right">
+              <span className="text-lg font-bold">
+                {displayPricing.price > 0 
+                  ? `${displayPricing.isFromPrice ? 'From ' : ''}$${displayPricing.price.toFixed(2)}` 
+                  : 'Free'}
+              </span>
+              {hasPaymentPlans && (
+                <span className="text-xs text-muted-foreground block">/mo</span>
+              )}
+            </div>
           </div>
           
           {classInfo.registration_fee_required && classInfo.registration_fee && classInfo.registration_fee > 0 && (

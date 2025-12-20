@@ -26,7 +26,11 @@ interface ClassInfo {
   maxAge: number | null;
   ageRange: string;
   price: number;
-  gym_id?: string; // Added gym_id
+  gym_id?: string;
+  payment_plans?: any;
+  registration_fee?: number;
+  registration_fee_required?: boolean;
+  registration_fee_description?: string;
 }
 
 interface EventInfo {
@@ -54,7 +58,11 @@ interface ClassData {
   min_age: number | null;
   max_age: number | null;
   price: number | null;
-  gym_id: string; // Added gym_id
+  gym_id: string;
+  payment_plans: any;
+  registration_fee: number | null;
+  registration_fee_required: boolean | null;
+  registration_fee_description: string | null;
 }
 
 export function ClassesTab() {
@@ -131,7 +139,7 @@ export function ClassesTab() {
       console.log('Fetching classes with age ranges for gym_id:', currentGymId);
       const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id')
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id, payment_plans, registration_fee, registration_fee_required, registration_fee_description')
         .eq('gym_id', currentGymId);
         
       if (classError) throw classError;
@@ -186,7 +194,11 @@ export function ClassesTab() {
           maxAge: cls.max_age,
           ageRange,
           price: cls.price || 0,
-          gym_id: cls.gym_id // Include gym_id
+          gym_id: cls.gym_id,
+          payment_plans: cls.payment_plans,
+          registration_fee: cls.registration_fee || undefined,
+          registration_fee_required: cls.registration_fee_required || false,
+          registration_fee_description: cls.registration_fee_description || undefined
         };
       }));
       
