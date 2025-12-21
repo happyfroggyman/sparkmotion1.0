@@ -37,6 +37,7 @@ import { getAvailableClasses, enrollStudentInClass, getAvailableEventInstances, 
 import { formatCurrency } from '@/components/staff/StaffListUtils';
 import { ApplyDiscountDialog } from './ApplyDiscountDialog';
 import { DiscountBadge } from './DiscountBadge';
+import { SubscriptionInfo } from './SubscriptionInfo';
 
 const supabase = getSupabase();
 
@@ -113,6 +114,15 @@ interface ClassEnrollment {
   discount_amount?: number;
   discount_type?: 'percentage' | 'fixed';
   discount_reason?: string;
+  payment_plan?: string | null;
+  payment_status?: string | null;
+  stripe_subscription_id?: string | null;
+  start_date?: string;
+  end_date?: string | null;
+  current_period_start?: string | null;
+  current_period_end?: string | null;
+  cancel_at_period_end?: boolean;
+  will_renew?: boolean;
   class: {
     id: string;
     name: string;
@@ -311,8 +321,9 @@ const StudentDetails: React.FC = () => {
     try {
       const response = await supabase
         .from('enrollments')
-        .select('id, class_id, discount_amount, discount_type, discount_reason')
-        .eq('student_id', studentId);
+        .select('id, class_id, discount_amount, discount_type, discount_reason, payment_plan, payment_status, stripe_subscription_id, start_date, end_date, current_period_start, current_period_end, cancel_at_period_end, will_renew')
+        .eq('student_id', studentId)
+        .eq('active', true);
           
       if (response.error) throw response.error;
       
@@ -377,6 +388,15 @@ const StudentDetails: React.FC = () => {
           discount_amount: enrollment.discount_amount !== null && enrollment.discount_amount !== 0 ? enrollment.discount_amount : undefined,
           discount_type: enrollment.discount_type !== null ? enrollment.discount_type : undefined,
           discount_reason: enrollment.discount_reason !== null ? enrollment.discount_reason : undefined,
+          payment_plan: enrollment.payment_plan,
+          payment_status: enrollment.payment_status,
+          stripe_subscription_id: enrollment.stripe_subscription_id,
+          start_date: enrollment.start_date,
+          end_date: enrollment.end_date,
+          current_period_start: enrollment.current_period_start,
+          current_period_end: enrollment.current_period_end,
+          cancel_at_period_end: enrollment.cancel_at_period_end || false,
+          will_renew: enrollment.will_renew !== false,
           class: {
             id: classData.id,
             name: classData.name,
@@ -1446,41 +1466,48 @@ const StudentDetails: React.FC = () => {
                             } : undefined;
                             
                             return (
-                              <div key={enrollment.id} className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
-                                <div className="flex-1">
-                                  <p className="font-medium">{enrollment.class.name}</p>
-                                  <p className="text-sm text-muted-foreground">
-                                    {formatTimeTo12Hour(enrollment.class.start_time)} - {formatTimeTo12Hour(enrollment.class.end_time)}
-                                  </p>
-                                  {existingDiscount && (
-                                    <div className="mt-1">
-                                      <DiscountBadge
-                                        discountType={existingDiscount.type as 'percentage' | 'fixed'}
-                                        discountAmount={existingDiscount.amount}
-                                        originalPrice={originalPrice}
-                                      />
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="text-right">
-                                  <p className="text-lg font-semibold">{formatCurrency(originalPrice)}</p>
-                                  <p className="text-sm text-muted-foreground">per month</p>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleApplyDiscount(
-                                      enrollment.id,
-                                      'enrollment',
-                                      enrollment.class.name,
-                                      originalPrice,
-                                      existingDiscount
+                              <div key={enrollment.id} className="p-3 bg-muted/30 rounded-lg space-y-3">
+                                <div className="flex justify-between items-start">
+                                  <div className="flex-1">
+                                    <p className="font-medium">{enrollment.class.name}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      {formatTimeTo12Hour(enrollment.class.start_time)} - {formatTimeTo12Hour(enrollment.class.end_time)}
+                                    </p>
+                                    {existingDiscount && (
+                                      <div className="mt-1">
+                                        <DiscountBadge
+                                          discountType={existingDiscount.type as 'percentage' | 'fixed'}
+                                          discountAmount={existingDiscount.amount}
+                                          originalPrice={originalPrice}
+                                        />
+                                      </div>
                                     )}
-                                    className="mt-2 h-7 text-xs px-2"
-                                  >
-                                    <Percent className="w-3 h-3 mr-1" />
-                                    {existingDiscount ? 'Edit Discount' : 'Apply Discount'}
-                                  </Button>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-lg font-semibold">{formatCurrency(originalPrice)}</p>
+                                    <p className="text-sm text-muted-foreground">per month</p>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleApplyDiscount(
+                                        enrollment.id,
+                                        'enrollment',
+                                        enrollment.class.name,
+                                        originalPrice,
+                                        existingDiscount
+                                      )}
+                                      className="mt-2 h-7 text-xs px-2"
+                                    >
+                                      <Percent className="w-3 h-3 mr-1" />
+                                      {existingDiscount ? 'Edit Discount' : 'Apply Discount'}
+                                    </Button>
+                                  </div>
                                 </div>
+                                
+                                {/* Subscription Period Info */}
+                                {(enrollment.stripe_subscription_id || enrollment.payment_plan) && (
+                                  <SubscriptionInfo enrollment={enrollment} />
+                                )}
                               </div>
                             );
                           })}
