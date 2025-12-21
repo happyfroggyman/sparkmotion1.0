@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -710,7 +710,13 @@ const Dashboard = () => {
             rowHeight={rowHeight}
             marginY={marginY}
           >
-            <WidgetComponent />
+            <Suspense fallback={
+              <div className="p-4 h-full flex items-center justify-center">
+                <div className="animate-pulse text-muted-foreground">Loading...</div>
+              </div>
+            }>
+              <WidgetComponent />
+            </Suspense>
           </WidgetWrapper>
         </div>
       );
