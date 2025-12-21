@@ -60,11 +60,53 @@ function setCachedBranding(gymSlug: string, data: GymWithBranding): void {
   }
 }
 
-export function useGymBranding(gymSlug: string | undefined) {
-  const [cachedData, setCachedData] = useState<GymWithBranding | null>(null);
-  const [brandingApplied, setBrandingApplied] = useState(false);
+// Apply cached branding immediately on module load (before React renders)
+function applyInitialCachedBranding() {
+  const isPortalSubdomain = window.location.hostname.startsWith('portal.');
+  if (!isPortalSubdomain) return;
+  
+  // Try to find any cached gym branding
+  try {
+    const keys = Object.keys(localStorage).filter(k => k.startsWith(CACHE_KEY_PREFIX));
+    for (const key of keys) {
+      const cached = localStorage.getItem(key);
+      if (cached) {
+        const { data, timestamp } = JSON.parse(cached);
+        if (Date.now() - timestamp <= CACHE_DURATION && data?.branding) {
+          applyBrandingToDocument(data.branding);
+          break;
+        }
+      }
+    }
+  } catch {
+    // Silently fail
+  }
+}
 
-  // Try to get cached data immediately
+// Run immediately when module loads
+applyInitialCachedBranding();
+
+export function useGymBranding(gymSlug: string | undefined) {
+  // Initialize with cached data synchronously to prevent flash
+  const [cachedData, setCachedData] = useState<GymWithBranding | null>(() => {
+    if (gymSlug) {
+      return getCachedBranding(gymSlug);
+    }
+    return null;
+  });
+  const [brandingApplied, setBrandingApplied] = useState(() => {
+    // Check if branding was already applied during initial load
+    if (gymSlug) {
+      const cached = getCachedBranding(gymSlug);
+      if (cached?.branding) {
+        applyBrandingToDocument(cached.branding);
+        return true;
+      }
+    }
+    return false;
+  });
+
+  // Try to get cached data immediately when gymSlug changes
   useEffect(() => {
     if (gymSlug) {
       const cached = getCachedBranding(gymSlug);
