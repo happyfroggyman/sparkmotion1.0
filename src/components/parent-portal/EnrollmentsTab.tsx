@@ -4,8 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, Clock, User, BookOpen } from "lucide-react";
+import { Calendar, Clock, User, BookOpen, RefreshCw, AlertTriangle } from "lucide-react";
+import { useSubscriptionPeriod } from "@/hooks/useSubscriptionPeriod";
 
 interface Enrollment {
   id: string;
@@ -13,8 +15,60 @@ interface Enrollment {
   student: string;
   schedule: string;
   startDate: string;
-  endDate: string;
+  endDate: string | null;
   status: string;
+  paymentPlan: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  willRenew: boolean;
+  stripeSubscriptionId: string | null;
+}
+
+// Component to display period info for each enrollment
+function EnrollmentPeriodInfo({ enrollment }: { enrollment: Enrollment }) {
+  const periodInfo = useSubscriptionPeriod({
+    currentPeriodStart: enrollment.currentPeriodStart,
+    currentPeriodEnd: enrollment.currentPeriodEnd,
+    cancelAtPeriodEnd: enrollment.cancelAtPeriodEnd,
+    willRenew: enrollment.willRenew,
+    startDate: enrollment.startDate,
+    endDate: enrollment.endDate,
+    paymentPlan: enrollment.paymentPlan,
+  });
+
+  if (periodInfo.daysRemaining === null) return null;
+
+  return (
+    <div className="mt-3 space-y-2 pt-3 border-t">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 text-sm">
+          <Clock className="h-4 w-4 text-muted-foreground" />
+          <span className={periodInfo.isExpiringSoon ? "text-amber-600 font-medium" : ""}>
+            {periodInfo.formattedTimeRemaining} remaining
+          </span>
+        </div>
+        {enrollment.stripeSubscriptionId ? (
+          periodInfo.willRenew ? (
+            <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
+              <RefreshCw className="h-3 w-3 mr-1" />
+              Auto-renews
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+              <AlertTriangle className="h-3 w-3 mr-1" />
+              Ending
+            </Badge>
+          )
+        ) : (
+          <Badge variant="outline" className="text-xs">One-time</Badge>
+        )}
+      </div>
+      {periodInfo.totalDays && periodInfo.totalDays > 0 && (
+        <Progress value={periodInfo.percentComplete} className="h-1.5" />
+      )}
+    </div>
+  );
 }
 
 export function EnrollmentsTab() {
@@ -40,7 +94,7 @@ export function EnrollmentsTab() {
         if (students && students.length > 0) {
           const studentIds = students.map(student => student.id);
           
-          // Get enrollments for these students
+          // Get enrollments for these students with period info
           const { data: enrollmentData, error: enrollmentError } = await supabase
             .from('enrollments')
             .select(`
@@ -49,7 +103,13 @@ export function EnrollmentsTab() {
               end_date,
               student_id,
               class_id,
-              active
+              active,
+              payment_plan,
+              current_period_start,
+              current_period_end,
+              cancel_at_period_end,
+              will_renew,
+              stripe_subscription_id
             `)
             .in('student_id', studentIds)
             .eq('active', true)
@@ -93,9 +153,15 @@ export function EnrollmentsTab() {
               className: classDetails?.name || 'Unknown Class',
               student: studentMap[enrollment.student_id] || 'Unknown Student',
               schedule,
-              startDate: formatDate(enrollment.start_date),
-              endDate: enrollment.end_date ? formatDate(enrollment.end_date) : 'Ongoing',
-              status: enrollment.active && isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive'
+              startDate: enrollment.start_date,
+              endDate: enrollment.end_date,
+              status: enrollment.active && isEnrollmentActive(enrollment.end_date) ? 'active' : 'inactive',
+              paymentPlan: enrollment.payment_plan,
+              currentPeriodStart: enrollment.current_period_start,
+              currentPeriodEnd: enrollment.current_period_end,
+              cancelAtPeriodEnd: enrollment.cancel_at_period_end || false,
+              willRenew: enrollment.will_renew !== false,
+              stripeSubscriptionId: enrollment.stripe_subscription_id,
             };
           }) || [];
           
@@ -200,8 +266,11 @@ export function EnrollmentsTab() {
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Calendar className="h-4 w-4" />
-                    <span>{enrollment.startDate} - {enrollment.endDate}</span>
+                    <span>{formatDate(enrollment.startDate)} - {enrollment.endDate ? formatDate(enrollment.endDate) : 'Ongoing'}</span>
                   </div>
+                  
+                  {/* Subscription Period Info */}
+                  <EnrollmentPeriodInfo enrollment={enrollment} />
                 </CardContent>
               </Card>
             ))}
@@ -234,7 +303,7 @@ export function EnrollmentsTab() {
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Calendar className="h-4 w-4" />
-                    <span>{enrollment.startDate} - {enrollment.endDate}</span>
+                    <span>{formatDate(enrollment.startDate)} - {enrollment.endDate ? formatDate(enrollment.endDate) : 'Ended'}</span>
                   </div>
                 </CardContent>
               </Card>

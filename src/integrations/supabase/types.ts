@@ -622,8 +622,11 @@ export type Database = {
       enrollments: {
         Row: {
           active: boolean | null
+          cancel_at_period_end: boolean | null
           class_id: string
           created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
           discount_amount: number | null
           discount_reason: string | null
           discount_type: string | null
@@ -637,11 +640,15 @@ export type Database = {
           start_date: string
           stripe_subscription_id: string | null
           student_id: string
+          will_renew: boolean | null
         }
         Insert: {
           active?: boolean | null
+          cancel_at_period_end?: boolean | null
           class_id: string
           created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
           discount_amount?: number | null
           discount_reason?: string | null
           discount_type?: string | null
@@ -655,11 +662,15 @@ export type Database = {
           start_date?: string
           stripe_subscription_id?: string | null
           student_id: string
+          will_renew?: boolean | null
         }
         Update: {
           active?: boolean | null
+          cancel_at_period_end?: boolean | null
           class_id?: string
           created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
           discount_amount?: number | null
           discount_reason?: string | null
           discount_type?: string | null
@@ -673,6 +684,7 @@ export type Database = {
           start_date?: string
           stripe_subscription_id?: string | null
           student_id?: string
+          will_renew?: boolean | null
         }
         Relationships: [
           {
