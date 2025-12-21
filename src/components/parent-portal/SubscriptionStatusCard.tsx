@@ -37,7 +37,10 @@ export function SubscriptionStatusCard({
     paymentPlan,
   });
 
-  if (periodInfo.daysRemaining === null) {
+  // Show status even when no explicit period data - use "Ongoing" for continuous subscriptions
+  const hasNoPeriodData = periodInfo.daysRemaining === null;
+  
+  if (hasNoPeriodData && !paymentPlan) {
     return null;
   }
 
@@ -57,13 +60,15 @@ export function SubscriptionStatusCard({
         <span className={cn(
           periodInfo.isExpiringSoon && "text-amber-600 font-medium"
         )}>
-          {periodInfo.formattedTimeRemaining} left
+          {hasNoPeriodData ? 'Ongoing' : `${periodInfo.formattedTimeRemaining} left`}
         </span>
         {periodInfo.willRenew ? (
           <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
             <RefreshCw className="h-3 w-3 mr-1" />
             Auto-renews
           </Badge>
+        ) : hasNoPeriodData ? (
+          <Badge variant="outline" className="text-xs">Active</Badge>
         ) : (
           <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
             Ending
@@ -83,7 +88,7 @@ export function SubscriptionStatusCard({
             "font-medium",
             periodInfo.isExpiringSoon && "text-amber-600"
           )}>
-            {periodInfo.formattedTimeRemaining} remaining
+            {hasNoPeriodData ? 'Active subscription' : `${periodInfo.formattedTimeRemaining} remaining`}
           </span>
         </div>
         {periodInfo.willRenew ? (
@@ -91,6 +96,8 @@ export function SubscriptionStatusCard({
             <RefreshCw className="h-3 w-3 mr-1" />
             Auto-renews
           </Badge>
+        ) : hasNoPeriodData ? (
+          <Badge variant="outline">Active</Badge>
         ) : (
           <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
             <AlertTriangle className="h-3 w-3 mr-1" />

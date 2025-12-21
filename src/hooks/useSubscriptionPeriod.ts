@@ -92,17 +92,27 @@ export function useSubscriptionPeriod({
       const monthsToAdd = getMonthsForPlan(paymentPlan);
       
       if (monthsToAdd > 0) {
-        const end = new Date(start);
-        end.setMonth(end.getMonth() + monthsToAdd);
+        // Calculate the current period based on recurring cycles
+        let periodStart = new Date(start);
+        let periodEnd = new Date(start);
+        periodEnd.setMonth(periodEnd.getMonth() + monthsToAdd);
         
-        const daysRemaining = Math.max(0, Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-        const totalDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+        // For recurring plans, find the current active period
+        const isRecurring = ['monthly', 'bi-monthly'].includes(paymentPlan);
+        if (isRecurring) {
+          while (periodEnd < now) {
+            periodStart = new Date(periodEnd);
+            periodEnd = new Date(periodStart);
+            periodEnd.setMonth(periodEnd.getMonth() + monthsToAdd);
+          }
+        }
+        
+        const daysRemaining = Math.max(0, Math.ceil((periodEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+        const totalDays = Math.ceil((periodEnd.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24));
         
         const percentComplete = totalDays > 0
           ? Math.min(100, Math.max(0, ((totalDays - daysRemaining) / totalDays) * 100))
           : 0;
-        
-        const isRecurring = ['monthly', 'bi-monthly'].includes(paymentPlan);
         
         return {
           daysRemaining,
@@ -111,8 +121,8 @@ export function useSubscriptionPeriod({
           isExpiringSoon: daysRemaining <= 7,
           willRenew: isRecurring && willRenew && !cancelAtPeriodEnd,
           formattedTimeRemaining: formatTimeRemaining(daysRemaining),
-          periodEndDate: end,
-          periodStartDate: start,
+          periodEndDate: periodEnd,
+          periodStartDate: periodStart,
         };
       }
     }
