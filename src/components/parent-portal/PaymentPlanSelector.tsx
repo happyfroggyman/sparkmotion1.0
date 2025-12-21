@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, Star, Repeat, CreditCard } from 'lucide-react';
+import { Check, Repeat, CreditCard } from 'lucide-react';
 import { PaymentPlan, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice, isRecurringPlan } from '@/types/PaymentPlan';
 import { cn } from '@/lib/utils';
 
@@ -78,12 +78,6 @@ export function PaymentPlanSelector({
                     {/* Plan Name & Badges */}
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold">{FREQUENCY_LABELS[plan.frequency]}</span>
-                      {plan.is_default && (
-                        <Badge variant="secondary" className="gap-1 text-xs">
-                          <Star className="h-3 w-3" />
-                          Recommended
-                        </Badge>
-                      )}
                       {savings > 0 && (
                         <Badge variant="default" className="bg-green-600 text-xs">
                           Save ${savings.toFixed(0)}
