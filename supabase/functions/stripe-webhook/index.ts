@@ -155,23 +155,70 @@ serve(async (req) => {
         enrollmentId,
         classId,
         studentId,
-        status: subscription.status
+        status: subscription.status,
+        currentPeriodStart: subscription.current_period_start,
+        currentPeriodEnd: subscription.current_period_end
       });
 
       if (enrollmentId) {
-        // Update enrollment with subscription ID and status
+        // Update enrollment with subscription ID, status, and period info
         const { error: updateError } = await supabaseAdmin
           .from('enrollments')
           .update({
             stripe_subscription_id: subscription.id,
             payment_status: subscription.status === 'active' ? 'active' : 'pending',
+            current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+            current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+            cancel_at_period_end: subscription.cancel_at_period_end,
+            will_renew: !subscription.cancel_at_period_end,
           })
           .eq('id', enrollmentId);
 
         if (updateError) {
           logStep("Error updating enrollment with subscription", { error: updateError.message });
         } else {
-          logStep("Enrollment updated with subscription", { enrollmentId, subscriptionId: subscription.id });
+          logStep("Enrollment updated with subscription and period info", { enrollmentId, subscriptionId: subscription.id });
+        }
+      }
+    }
+
+    // Handle subscription updated (for period renewals and cancellations)
+    if (event.type === 'customer.subscription.updated') {
+      const subscription = event.data.object as Stripe.Subscription;
+
+      logStep("Processing customer.subscription.updated", { 
+        subscriptionId: subscription.id,
+        status: subscription.status,
+        currentPeriodStart: subscription.current_period_start,
+        currentPeriodEnd: subscription.current_period_end,
+        cancelAtPeriodEnd: subscription.cancel_at_period_end
+      });
+
+      // Find enrollment by subscription ID and update period info
+      const { data: enrollment, error: findError } = await supabaseAdmin
+        .from('enrollments')
+        .select('id')
+        .eq('stripe_subscription_id', subscription.id)
+        .single();
+
+      if (findError) {
+        logStep("Enrollment not found for subscription update", { subscriptionId: subscription.id });
+      } else if (enrollment) {
+        const { error: updateError } = await supabaseAdmin
+          .from('enrollments')
+          .update({
+            payment_status: subscription.status === 'active' ? 'active' : subscription.status,
+            current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+            current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+            cancel_at_period_end: subscription.cancel_at_period_end,
+            will_renew: !subscription.cancel_at_period_end && subscription.status === 'active',
+          })
+          .eq('id', enrollment.id);
+
+        if (updateError) {
+          logStep("Error updating enrollment period info", { error: updateError.message });
+        } else {
+          logStep("Enrollment period info updated", { enrollmentId: enrollment.id });
         }
       }
     }
@@ -188,6 +235,14 @@ serve(async (req) => {
       });
 
       if (subscriptionId) {
+        // Fetch the subscription to get updated period info
+        let subscriptionData = null;
+        try {
+          subscriptionData = await stripe.subscriptions.retrieve(subscriptionId);
+        } catch (stripeErr) {
+          logStep("Could not fetch subscription from Stripe", { subscriptionId, error: stripeErr.message });
+        }
+
         // Find enrollment by subscription ID and ensure it's active
         const { data: enrollment, error: findError } = await supabaseAdmin
           .from('enrollments')
@@ -198,16 +253,25 @@ serve(async (req) => {
         if (findError) {
           logStep("Enrollment not found for subscription", { subscriptionId, error: findError.message });
         } else if (enrollment) {
-          // Update payment status to active
+          // Update payment status to active and sync period info
+          const updateData: any = { payment_status: 'active' };
+          
+          if (subscriptionData) {
+            updateData.current_period_start = new Date(subscriptionData.current_period_start * 1000).toISOString();
+            updateData.current_period_end = new Date(subscriptionData.current_period_end * 1000).toISOString();
+            updateData.cancel_at_period_end = subscriptionData.cancel_at_period_end;
+            updateData.will_renew = !subscriptionData.cancel_at_period_end;
+          }
+
           const { error: updateError } = await supabaseAdmin
             .from('enrollments')
-            .update({ payment_status: 'active' })
+            .update(updateData)
             .eq('id', enrollment.id);
 
           if (updateError) {
             logStep("Error updating enrollment payment status", { error: updateError.message });
           } else {
-            logStep("Enrollment payment status updated to active", { enrollmentId: enrollment.id });
+            logStep("Enrollment payment status and period info updated to active", { enrollmentId: enrollment.id });
           }
 
           // Optionally log payment to payments table

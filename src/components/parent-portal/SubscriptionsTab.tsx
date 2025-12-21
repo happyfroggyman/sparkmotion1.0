@@ -14,11 +14,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { CreditCard, Calendar, AlertCircle, XCircle } from "lucide-react";
+import { CreditCard, Calendar, AlertCircle, XCircle, Clock, RefreshCw, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { SubscriptionStatusCard } from "./SubscriptionStatusCard";
 
 interface Subscription {
   id: string;
@@ -28,6 +29,11 @@ interface Subscription {
   payment_status: string;
   stripe_subscription_id: string | null;
   start_date: string;
+  end_date: string | null;
+  current_period_start: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  will_renew: boolean;
 }
 
 export function SubscriptionsTab() {
@@ -53,7 +59,7 @@ export function SubscriptionsTab() {
 
       const studentIds = students.map(s => s.id);
 
-      // Get enrollments with subscriptions
+      // Get enrollments with subscriptions including period info
       const { data: enrollments, error: enrollmentsError } = await supabase
         .from('enrollments')
         .select(`
@@ -62,6 +68,11 @@ export function SubscriptionsTab() {
           payment_status,
           stripe_subscription_id,
           start_date,
+          end_date,
+          current_period_start,
+          current_period_end,
+          cancel_at_period_end,
+          will_renew,
           classes(name),
           students(first_name, last_name)
         `)
@@ -79,6 +90,11 @@ export function SubscriptionsTab() {
         payment_status: e.payment_status || 'active',
         stripe_subscription_id: e.stripe_subscription_id,
         start_date: e.start_date,
+        end_date: e.end_date,
+        current_period_start: e.current_period_start,
+        current_period_end: e.current_period_end,
+        cancel_at_period_end: e.cancel_at_period_end || false,
+        will_renew: e.will_renew !== false,
       }));
     },
     enabled: !!user?.id,
@@ -223,57 +239,71 @@ export function SubscriptionsTab() {
             {subscriptions.map((sub) => (
               <div
                 key={sub.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg gap-4"
+                className="flex flex-col p-4 border rounded-lg gap-4"
               >
-                <div className="space-y-1">
-                  <p className="font-medium">{sub.class_name}</p>
-                  <p className="text-sm text-muted-foreground">{sub.student_name}</p>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Calendar className="h-4 w-4" />
-                    <span>Started {formatDate(sub.start_date)}</span>
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="font-medium">{sub.class_name}</p>
+                    <p className="text-sm text-muted-foreground">{sub.student_name}</p>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Calendar className="h-4 w-4" />
+                      <span>Started {formatDate(sub.start_date)}</span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-2">
+                      {getStatusBadge(sub.payment_status)}
+                      <Badge variant="outline">{getPlanLabel(sub.payment_plan)}</Badge>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 mt-2">
-                    {getStatusBadge(sub.payment_status)}
-                    <Badge variant="outline">{getPlanLabel(sub.payment_plan)}</Badge>
-                  </div>
-                </div>
                 
-                {sub.payment_status === 'active' && sub.stripe_subscription_id && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                        disabled={cancellingId === sub.id}
-                      >
-                        <XCircle className="h-4 w-4 mr-2" />
-                        {cancellingId === sub.id ? "Cancelling..." : "Cancel"}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Cancel Subscription?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Are you sure you want to cancel the subscription for{" "}
-                          <strong>{sub.student_name}</strong> in{" "}
-                          <strong>{sub.class_name}</strong>?
-                          <br /><br />
-                          This will end the recurring payments and the enrollment will be marked as dropped.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Keep Subscription</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={() => handleCancelSubscription(sub.id)}
-                          className="bg-red-600 hover:bg-red-700"
+                  {sub.payment_status === 'active' && sub.stripe_subscription_id && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          disabled={cancellingId === sub.id}
                         >
-                          Yes, Cancel Subscription
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
+                          <XCircle className="h-4 w-4 mr-2" />
+                          {cancellingId === sub.id ? "Cancelling..." : "Cancel"}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Cancel Subscription?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Are you sure you want to cancel the subscription for{" "}
+                            <strong>{sub.student_name}</strong> in{" "}
+                            <strong>{sub.class_name}</strong>?
+                            <br /><br />
+                            This will end the recurring payments and the enrollment will be marked as dropped.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Keep Subscription</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => handleCancelSubscription(sub.id)}
+                            className="bg-red-600 hover:bg-red-700"
+                          >
+                            Yes, Cancel Subscription
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </div>
+
+                {/* Subscription Period Status */}
+                <SubscriptionStatusCard
+                  currentPeriodStart={sub.current_period_start}
+                  currentPeriodEnd={sub.current_period_end}
+                  cancelAtPeriodEnd={sub.cancel_at_period_end}
+                  willRenew={sub.will_renew}
+                  startDate={sub.start_date}
+                  endDate={sub.end_date}
+                  paymentPlan={sub.payment_plan}
+                  showProgress={true}
+                />
               </div>
             ))}
           </div>
