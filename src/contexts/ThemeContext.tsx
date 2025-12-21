@@ -64,7 +64,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Save color scheme preference to localStorage
     localStorage.setItem("colorScheme", colorScheme);
     
-    // Apply the color scheme to the document
+    // Check if we're on the portal subdomain - don't override portal branding
+    const isPortalSubdomain = window.location.hostname.startsWith('portal.');
+    if (isPortalSubdomain) {
+      // On portal subdomain, don't apply admin theme - let gym branding take precedence
+      return;
+    }
+    
+    // Apply the color scheme to the document (admin dashboard only)
     const root = window.document.documentElement;
     root.classList.remove("brand-scheme", "basic-scheme", "custom-scheme");
     root.classList.add(`${colorScheme}-scheme`);
