@@ -832,5 +832,13 @@ export const availableWidgets: WidgetDefinition[] = [
     component: ClassCapacityWidget,
     category: 'charts',
     defaultSize: { w: 12, h: 2 }
+  },
+  {
+    id: 'expiring_subscriptions',
+    name: 'Expiring Subscriptions',
+    description: 'List of subscriptions expiring within 14 days',
+    component: React.lazy(() => import('./ExpiringSubscriptionsWidget').then(m => ({ default: m.ExpiringSubscriptionsWidget }))),
+    category: 'info',
+    defaultSize: { w: 4, h: 4 }
   }
 ];
