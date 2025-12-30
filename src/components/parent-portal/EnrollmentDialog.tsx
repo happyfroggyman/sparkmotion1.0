@@ -18,6 +18,9 @@ import { PaymentPlanSelector } from "./PaymentPlanSelector";
 import { PaymentPlan, calculatePlanPrice } from "@/types/PaymentPlan";
 import { parsePaymentPlans } from "@/types/Class";
 
+// Web app origin for Stripe redirect URLs - uses env var for mobile app reliability
+const WEB_APP_ORIGIN = import.meta.env.VITE_WEB_APP_ORIGIN || window.location.origin;
+
 interface EnrollmentDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -183,7 +186,8 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
             class_id: classInfo?.id,
             student_id: selectedStudents[0],
             payment_plan: selectedPlan?.frequency,
-            gym_id: studentData?.gym_id
+            gym_id: studentData?.gym_id,
+            origin: WEB_APP_ORIGIN
           },
           headers: {
             Authorization: `Bearer ${session.access_token}`
@@ -216,7 +220,7 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
         }));
 
         const { data, error } = await supabase.functions.invoke('create-checkout', {
-          body: { items },
+          body: { items, origin: WEB_APP_ORIGIN },
           headers: {
             Authorization: `Bearer ${session.access_token}`
           }

@@ -36,7 +36,7 @@ serve(async (req) => {
       );
     }
     
-    const { items } = body;
+    const { items, origin: bodyOrigin } = body;
     
     if (!items || !Array.isArray(items) || items.length === 0) {
       console.error("No items provided in request");
@@ -147,12 +147,13 @@ serve(async (req) => {
       .single();
 
     const gymSlug = gymData?.slug;
-    const origin = req.headers.get("origin") || "";
+    const headerOrigin = req.headers.get("origin");
+    const origin = headerOrigin || bodyOrigin || "";
     const isPortalSubdomain = origin.includes("portal.");
     
     // Construct redirect base path based on context
     const redirectBasePath = isPortalSubdomain && gymSlug ? `/${gymSlug}` : "/parent-portal";
-    console.log("Redirect base path:", redirectBasePath, "Origin:", origin, "Is portal:", isPortalSubdomain);
+    console.log("Origin resolution:", { headerOrigin, bodyOrigin, finalOrigin: origin, redirectBasePath, isPortalSubdomain });
 
     // Fetch the gym's Stripe connected account
     const { data: gymStripeAccount, error: stripeAccountError } = await supabaseAdmin
