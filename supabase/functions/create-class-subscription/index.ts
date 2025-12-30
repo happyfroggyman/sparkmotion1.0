@@ -26,9 +26,9 @@ serve(async (req) => {
     );
 
     const body = await req.json();
-    const { class_id, student_id, payment_plan, gym_id } = body;
+    const { class_id, student_id, payment_plan, gym_id, origin: bodyOrigin } = body;
 
-    logStep("Request received", { class_id, student_id, payment_plan, gym_id });
+    logStep("Request received", { class_id, student_id, payment_plan, gym_id, bodyOrigin });
 
     if (!class_id || !student_id || !payment_plan || !gym_id) {
       return new Response(
@@ -116,12 +116,13 @@ serve(async (req) => {
       .single();
 
     const gymSlug = gymData?.slug;
-    const origin = req.headers.get("origin") || "";
+    const headerOrigin = req.headers.get("origin");
+    const origin = headerOrigin || bodyOrigin || "";
     const isPortalSubdomain = origin.includes("portal.");
     
     // Construct redirect base path based on context
     const redirectBasePath = isPortalSubdomain && gymSlug ? `/${gymSlug}` : "/parent-portal";
-    logStep("Redirect configuration", { redirectBasePath, origin, isPortalSubdomain, gymSlug });
+    logStep("Redirect configuration", { headerOrigin, bodyOrigin, finalOrigin: origin, redirectBasePath, isPortalSubdomain, gymSlug });
 
     // Initialize Stripe
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
