@@ -80,6 +80,7 @@ export function MessageMenu() {
     markAllAsRead, 
     sendMessage,
     sendGroupMessage,
+    sendMediaMessage,
     selectedThreadId,
     selectedGroupId,
     setSelectedThreadId,
@@ -229,7 +230,7 @@ export function MessageMenu() {
       // Handle media messages
       if (mediaFiles.length > 0) {
         for (const mediaFile of mediaFiles) {
-          await sendMediaMessage(mediaFile);
+          await handleSendMediaFile(mediaFile);
         }
         // Clear media files after sending
         setMediaFiles([]);
@@ -270,7 +271,7 @@ export function MessageMenu() {
     }
   };
 
-  const sendMediaMessage = async (mediaFile: ProcessedMedia) => {
+  const handleSendMediaFile = async (mediaFile: ProcessedMedia) => {
     if (!user?.id || (!selectedUserId && !selectedGroupId)) return;
 
     try {
@@ -295,32 +296,17 @@ export function MessageMenu() {
         mediaFile.thumbnail ? new File([await fetch(mediaFile.thumbnail).then(r => r.blob())], 'thumbnail.jpg', { type: 'image/jpeg' }) : undefined
       );
 
-      // Prepare message data
-      const messageData = {
-        sender_id: user.id,
-        recipient_id: selectedGroupId ? null : selectedUserId,
-        group_id: selectedGroupId || null,
-        content: '', // Empty content for media messages
-        gym_id: currentUserData.gym_id,
-        thread_id: selectedGroupId || selectedThreadId || `${user.id}-${selectedUserId}`,
-        media_type: mediaFile.type,
-        media_url: uploadResult.url,
-        media_filename: uploadResult.filename,
-        media_size: uploadResult.size,
-        thumbnail_url: uploadResult.thumbnailUrl
-      };
-
-      // Insert message into database
-      const { data, error } = await supabase
-        .from('messages')
-        .insert([messageData])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      // Update local state would be handled by the context's real-time subscription
-      
+      // Use context function to send the media message (handles local state update)
+      await sendMediaMessage({
+        recipientId: selectedGroupId ? null : selectedUserId,
+        groupId: selectedGroupId || null,
+        threadId: selectedGroupId || selectedThreadId || `${user.id}-${selectedUserId}`,
+        mediaType: mediaFile.type,
+        mediaUrl: uploadResult.url,
+        mediaFilename: uploadResult.filename,
+        mediaSize: uploadResult.size,
+        thumbnailUrl: uploadResult.thumbnailUrl
+      });
     } catch (error) {
       console.error('Failed to send media message:', error);
       toast({

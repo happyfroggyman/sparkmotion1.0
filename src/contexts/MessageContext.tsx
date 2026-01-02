@@ -50,6 +50,17 @@ interface CategorizedUsers {
   Admin: User[];
 }
 
+export interface MediaMessageData {
+  recipientId: string | null;
+  groupId: string | null;
+  threadId: string;
+  mediaType: 'image' | 'video';
+  mediaUrl: string;
+  mediaFilename: string;
+  mediaSize: number;
+  thumbnailUrl?: string;
+}
+
 interface MessageContextType {
   messages: Message[];
   groups: Group[];
@@ -71,6 +82,7 @@ interface MessageContextType {
   markAllAsRead: () => void;
   sendMessage: (recipientId: string, content: string, threadId?: string) => Promise<string>;
   sendGroupMessage: (groupId: string, content: string) => Promise<void>;
+  sendMediaMessage: (data: MediaMessageData) => Promise<void>;
   getThreadMessages: (threadId: string) => Message[];
   getGroupMessages: (groupId: string) => Message[];
   getUserThreads: () => { [threadId: string]: Message[] };
@@ -1065,6 +1077,66 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  const sendMediaMessage = async (data: MediaMessageData): Promise<void> => {
+    if (!user?.id) throw new Error('User not authenticated');
+
+    try {
+      // Get current user's gym_id
+      const { data: currentUserData, error: currentUserError } = await supabase
+        .from('users')
+        .select('gym_id')
+        .eq('id', user.id)
+        .single();
+
+      if (currentUserError || !currentUserData?.gym_id) {
+        throw new Error('Failed to get gym information');
+      }
+
+      const messageData = {
+        sender_id: user.id,
+        recipient_id: data.recipientId,
+        group_id: data.groupId,
+        content: '', // Empty content for media messages
+        gym_id: currentUserData.gym_id,
+        thread_id: data.threadId,
+        media_type: data.mediaType,
+        media_url: data.mediaUrl,
+        media_filename: data.mediaFilename,
+        media_size: data.mediaSize,
+        thumbnail_url: data.thumbnailUrl
+      };
+
+      const { data: insertedMessage, error } = await supabase
+        .from('messages')
+        .insert([messageData])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Get recipient name if it's a direct message
+      let recipientName: string | undefined;
+      if (data.recipientId) {
+        const allUsers = [...availableUsers.Staff, ...availableUsers.Parent, ...availableUsers.Admin];
+        recipientName = allUsers.find(u => u.id === data.recipientId)?.name;
+      }
+
+      const newMessage: Message = {
+        ...insertedMessage,
+        sender_name: currentUser?.name || 'You',
+        recipient_name: recipientName,
+        media_type: insertedMessage.media_type as ('image' | 'video') | undefined,
+      };
+
+      // Add to local state immediately so sender sees their own message
+      setMessages(prev => [newMessage, ...prev]);
+    } catch (err) {
+      console.error('Error sending media message:', err);
+      setError('Failed to send media message');
+      throw err;
+    }
+  };
+
   const createGroup = async (name: string, memberIds: string[]) => {
     try {
       // Get current user's gym_id
@@ -1340,6 +1412,7 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       markAllAsRead, 
       sendMessage,
       sendGroupMessage,
+      sendMediaMessage,
       getThreadMessages,
       getGroupMessages,
       getUserThreads,
