@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Check, Repeat, CreditCard } from 'lucide-react';
-import { PaymentPlan, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice, isRecurringPlan } from '@/types/PaymentPlan';
+import { PaymentPlan, FREQUENCY_LABELS, getPlanMonths, calculatePlanPrice, isRecurringPlan, getPlanDisplayLabel } from '@/types/PaymentPlan';
 import { cn } from '@/lib/utils';
 
 interface PaymentPlanSelectorProps {
@@ -24,7 +24,7 @@ export function PaymentPlanSelector({
   const sortedPlans = [...plans].sort((a, b) => {
     if (a.is_default && !b.is_default) return -1;
     if (!a.is_default && b.is_default) return 1;
-    return FREQUENCY_MONTHS[a.frequency] - FREQUENCY_MONTHS[b.frequency];
+    return getPlanMonths(a) - getPlanMonths(b);
   });
 
   // Find the monthly plan to calculate savings
@@ -32,7 +32,7 @@ export function PaymentPlanSelector({
   const monthlyPrice = monthlyPlan?.price || 0;
 
   const getMonthlyEquivalent = (plan: PaymentPlan): number => {
-    const months = FREQUENCY_MONTHS[plan.frequency];
+    const months = getPlanMonths(plan);
     const totalPrice = calculatePlanPrice(plan, 0);
     return totalPrice / months;
   };
@@ -40,7 +40,7 @@ export function PaymentPlanSelector({
   // Calculate savings compared to monthly plan
   const getSavings = (plan: PaymentPlan): number => {
     if (!monthlyPlan || plan.frequency === 'monthly') return 0;
-    const months = FREQUENCY_MONTHS[plan.frequency];
+    const months = getPlanMonths(plan);
     const monthlyTotal = monthlyPrice * months;
     const planPrice = calculatePlanPrice(plan, 0);
     return Math.max(0, monthlyTotal - planPrice);
@@ -59,7 +59,8 @@ export function PaymentPlanSelector({
           const totalPrice = calculatePlanPrice(plan, 0);
           const savings = getSavings(plan);
           const monthlyEquivalent = getMonthlyEquivalent(plan);
-          const isRecurring = isRecurringPlan(plan.frequency);
+          const isRecurring = isRecurringPlan(plan);
+          const months = getPlanMonths(plan);
 
           return (
             <Card
@@ -77,7 +78,7 @@ export function PaymentPlanSelector({
                   <div className="flex-1 space-y-2">
                     {/* Plan Name & Badges */}
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold">{FREQUENCY_LABELS[plan.frequency]}</span>
+                      <span className="font-semibold">{getPlanDisplayLabel(plan)}</span>
                       {savings > 0 && (
                         <Badge variant="default" className="bg-green-600 text-xs">
                           Save ${savings.toFixed(0)}
@@ -90,7 +91,7 @@ export function PaymentPlanSelector({
                       {isRecurring ? (
                         <>
                           <Repeat className="h-4 w-4" />
-                          <span>Auto-renews {plan.frequency === 'monthly' ? 'monthly' : 'every 2 months'}</span>
+                          <span>Auto-renews {getPlanDisplayLabel(plan).toLowerCase()}</span>
                         </>
                       ) : (
                         <>
@@ -101,7 +102,7 @@ export function PaymentPlanSelector({
                     </div>
 
                     {/* Price Breakdown */}
-                    {plan.frequency !== 'monthly' && (
+                    {months > 1 && (
                       <div className="text-xs text-muted-foreground">
                         ${monthlyEquivalent.toFixed(2)}/month equivalent
                       </div>
@@ -112,9 +113,9 @@ export function PaymentPlanSelector({
                   <div className="text-right flex flex-col items-end gap-2">
                     <div>
                       <div className="text-2xl font-bold">${totalPrice.toFixed(2)}</div>
-                      {plan.frequency !== 'monthly' && (
+                      {months > 1 && (
                         <div className="text-xs text-muted-foreground">
-                          for {FREQUENCY_MONTHS[plan.frequency]} months
+                          for {months} months
                         </div>
                       )}
                     </div>

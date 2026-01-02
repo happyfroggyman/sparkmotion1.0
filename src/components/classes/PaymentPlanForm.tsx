@@ -5,8 +5,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Trash2, Plus, DollarSign, Percent, Star, AlertCircle } from 'lucide-react';
-import { PaymentPlan, PaymentFrequency, FREQUENCY_LABELS, FREQUENCY_MONTHS, calculatePlanPrice } from '@/types/PaymentPlan';
+import { Switch } from '@/components/ui/switch';
+import { Trash2, Plus, DollarSign, Percent, Star, AlertCircle, Repeat, CreditCard } from 'lucide-react';
+import { PaymentPlan, PaymentFrequency, PaymentType, FREQUENCY_LABELS, getPlanMonths, calculatePlanPrice, getPlanDisplayLabel } from '@/types/PaymentPlan';
 import { v4 as uuidv4 } from 'uuid';
 
 interface PaymentPlanFormProps {
@@ -22,9 +23,10 @@ export function PaymentPlanForm({ plans, onChange }: PaymentPlanFormProps) {
   const addPlan = () => {
     const newPlan: PaymentPlan = {
       id: uuidv4(),
-      frequency: plans.length === 0 ? 'monthly' : 'bi-monthly', // First plan defaults to monthly
+      frequency: plans.length === 0 ? 'monthly' : 'bi-monthly',
       price: 0,
-      is_default: plans.length === 0, // First plan is default
+      is_default: plans.length === 0,
+      payment_type: 'recurring', // Default to recurring
     };
     onChange([...plans, newPlan]);
   };
@@ -37,7 +39,6 @@ export function PaymentPlanForm({ plans, onChange }: PaymentPlanFormProps) {
 
   const removePlan = (id: string) => {
     const newPlans = plans.filter(plan => plan.id !== id);
-    // If we removed the default, make the first one default
     if (newPlans.length > 0 && !newPlans.some(p => p.is_default)) {
       newPlans[0].is_default = true;
     }
@@ -52,15 +53,14 @@ export function PaymentPlanForm({ plans, onChange }: PaymentPlanFormProps) {
   };
 
   const getMonthlyEquivalent = (plan: PaymentPlan): number => {
-    const months = FREQUENCY_MONTHS[plan.frequency];
-    const totalPrice = calculatePlanPrice(plan, 0); // Use plan's own price
+    const months = getPlanMonths(plan);
+    const totalPrice = calculatePlanPrice(plan, 0);
     return totalPrice / months;
   };
 
-  // Calculate savings compared to monthly plan (if exists)
   const getSavings = (plan: PaymentPlan): number => {
     if (!monthlyPlan || plan.frequency === 'monthly') return 0;
-    const months = FREQUENCY_MONTHS[plan.frequency];
+    const months = getPlanMonths(plan);
     const monthlyTotal = monthlyPlan.price * months;
     const planPrice = calculatePlanPrice(plan, 0);
     return Math.max(0, monthlyTotal - planPrice);
@@ -126,13 +126,44 @@ export function PaymentPlanForm({ plans, onChange }: PaymentPlanFormProps) {
                     </div>
                   </div>
 
+                  {/* Payment Type Toggle */}
+                  <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      {plan.payment_type === 'recurring' ? (
+                        <Repeat className="h-4 w-4 text-primary" />
+                      ) : (
+                        <CreditCard className="h-4 w-4 text-primary" />
+                      )}
+                      <div>
+                        <Label className="text-sm font-medium">
+                          {plan.payment_type === 'recurring' ? 'Recurring Subscription' : 'One-Time Payment'}
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          {plan.payment_type === 'recurring' 
+                            ? 'Automatically charges on schedule' 
+                            : 'Single payment, no auto-renewal'}
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={plan.payment_type === 'recurring'}
+                      onCheckedChange={(checked) => updatePlan(plan.id, { 
+                        payment_type: checked ? 'recurring' : 'one_time' 
+                      })}
+                    />
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Frequency */}
                     <div className="space-y-2">
                       <Label>Billing Frequency</Label>
                       <Select
                         value={plan.frequency}
-                        onValueChange={(value: PaymentFrequency) => updatePlan(plan.id, { frequency: value })}
+                        onValueChange={(value: PaymentFrequency) => updatePlan(plan.id, { 
+                          frequency: value,
+                          custom_months: value === 'custom' ? 3 : undefined,
+                          custom_label: value === 'custom' ? '' : undefined
+                        })}
                       >
                         <SelectTrigger>
                           <SelectValue />
@@ -160,6 +191,33 @@ export function PaymentPlanForm({ plans, onChange }: PaymentPlanFormProps) {
                       />
                     </div>
                   </div>
+
+                  {/* Custom Frequency Options */}
+                  {plan.frequency === 'custom' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 bg-muted/30 rounded-lg">
+                      <div className="space-y-2">
+                        <Label>Number of Months</Label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="36"
+                          value={plan.custom_months || 3}
+                          onChange={(e) => updatePlan(plan.id, { 
+                            custom_months: parseInt(e.target.value) || 1 
+                          })}
+                          placeholder="3"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Custom Label (Optional)</Label>
+                        <Input
+                          value={plan.custom_label || ''}
+                          onChange={(e) => updatePlan(plan.id, { custom_label: e.target.value })}
+                          placeholder="e.g., Quarterly, Semester"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Discount Section */}
                   <div className="space-y-3 pt-2 border-t">
@@ -202,10 +260,16 @@ export function PaymentPlanForm({ plans, onChange }: PaymentPlanFormProps) {
                   {/* Price Preview */}
                   <div className="bg-muted/50 rounded-md p-3 text-sm">
                     <div className="flex justify-between items-center">
-                      <span className="text-muted-foreground">Total Price:</span>
+                      <span className="text-muted-foreground">
+                        {plan.payment_type === 'one_time' ? 'One-Time Price:' : 'Per Billing Cycle:'}
+                      </span>
                       <span className="font-semibold text-lg">
                         ${calculatePlanPrice(plan, 0).toFixed(2)}
                       </span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
+                      <span>Frequency:</span>
+                      <span>{getPlanDisplayLabel(plan)}{plan.payment_type === 'recurring' ? ' (recurring)' : ''}</span>
                     </div>
                     <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
                       <span>Per Month Equivalent:</span>
