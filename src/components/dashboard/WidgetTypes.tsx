@@ -437,49 +437,65 @@ const ClassDistributionWidget = () => {
         const { getCache, setCache, withTimeout } = await import('@/utils/queryHelpers');
         
         // Check cache first
-        const cached = getCache(`class_distribution_${gymId}`);
+        const cached = getCache(`class_type_distribution_${gymId}`);
         if (cached) {
           setData(cached);
           setLoading(false);
           return;
         }
 
-        // Fetch class distribution data with timeout
-        const query = supabase
-          .from('classes')
-          .select('name')
+        // Fetch class types for this gym
+        const classTypesQuery = supabase
+          .from('class_types')
+          .select('id, name')
           .eq('gym_id', gymId);
 
-        const result = await withTimeout(query, 10000) as any;
-        const { data: classData, error } = result;
+        const classTypesResult = await withTimeout(classTypesQuery, 10000) as any;
+        const { data: classTypesData, error: classTypesError } = classTypesResult;
 
-        if (error) {
-          console.error('Error fetching class distribution:', error);
-          // Try to use cached data as fallback
-          const fallback = getCache(`class_distribution_${gymId}`);
+        // Fetch all classes for this gym
+        const classesQuery = supabase
+          .from('classes')
+          .select('id, class_type_id')
+          .eq('gym_id', gymId);
+
+        const classesResult = await withTimeout(classesQuery, 10000) as any;
+        const { data: classesData, error: classesError } = classesResult;
+
+        if (classTypesError || classesError) {
+          console.error('Error fetching class distribution:', classTypesError || classesError);
+          const fallback = getCache(`class_type_distribution_${gymId}`);
           if (fallback) {
             setData(fallback);
           }
-        } else if (classData) {
-          // Count occurrences of each class name
-          const distribution = classData.reduce((acc, cls) => {
-            acc[cls.name] = (acc[cls.name] || 0) + 1;
-            return acc;
-          }, {});
+        } else if (classTypesData && classesData) {
+          // Count classes by class type
+          const classCountsByType: Record<string, number> = {};
+          classTypesData.forEach((type: any) => {
+            classCountsByType[type.id] = 0;
+          });
 
-          const chartData = Object.entries(distribution).map(([name, count]) => ({
-            name,
-            value: count
-          }));
+          classesData.forEach((cls: any) => {
+            if (cls.class_type_id && classCountsByType.hasOwnProperty(cls.class_type_id)) {
+              classCountsByType[cls.class_type_id]++;
+            }
+          });
+
+          // Create chart data with class type names and counts
+          const chartData = classTypesData
+            .map((type: any) => ({
+              name: type.name,
+              value: classCountsByType[type.id] || 0
+            }))
+            .filter((item: any) => item.value > 0);
 
           setData(chartData);
-          setCache(`class_distribution_${gymId}`, chartData);
+          setCache(`class_type_distribution_${gymId}`, chartData);
         }
       } catch (error) {
         console.error('Error in fetchClassDistribution:', error);
-        // Try cached data as final fallback
         const { getCache } = await import('@/utils/queryHelpers');
-        const cached = getCache(`class_distribution_${profile.gym_id}`);
+        const cached = getCache(`class_type_distribution_${profile.gym_id}`);
         if (cached) {
           setData(cached);
         }
