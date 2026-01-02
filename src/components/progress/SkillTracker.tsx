@@ -134,32 +134,39 @@ export function SkillTracker() {
     },
   });
 
-  // Add skill mutation
+  // Add skill mutation - accepts form data as parameter to avoid stale closure
   const addSkillMutation = useMutation({
-    mutationFn: async () => {
-      if (!skillFormData.name || !skillFormData.level || !gymId) {
+    mutationFn: async (formData: { name: string; description: string; level: string }) => {
+      if (!formData.name || !formData.level || !gymId) {
         throw new Error('Missing required fields');
       }
       
       const { error } = await supabase
         .from('skills')
         .insert({
-          name: skillFormData.name,
-          description: skillFormData.description || null,
-          level: skillFormData.level,
+          name: formData.name,
+          description: formData.description || null,
+          level: formData.level,
           gym_id: gymId,
           has_video: false,
           has_image: false
         });
       
       if (error) throw error;
+      
+      // Return the level so onSuccess can use it for cache invalidation
+      return formData.level;
     },
-    onSuccess: () => {
+    onSuccess: (savedLevel) => {
       toast({
         title: 'Success',
         description: 'Skill added to evaluation system.',
       });
+      // Invalidate both the current view AND the level the skill was added to
       queryClient.invalidateQueries({ queryKey: ['skills', selectedSkillSet, gymId] });
+      if (savedLevel !== selectedSkillSet) {
+        queryClient.invalidateQueries({ queryKey: ['skills', savedLevel, gymId] });
+      }
       setShowAddSkillDialog(false);
       setSkillFormData({ name: '', description: '', level: 'beginner' });
     },
@@ -230,7 +237,7 @@ export function SkillTracker() {
   };
 
   const handleAddSkill = () => {
-    addSkillMutation.mutate();
+    addSkillMutation.mutate(skillFormData);
   };
 
   const handleSkillInputChange = (field: string, value: string) => {
