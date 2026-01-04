@@ -11,6 +11,7 @@ import { useCart, CartItem } from "@/contexts/CartContext";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQueryClient } from "@tanstack/react-query";
+import { isMobileApp } from "@/utils/mobileDetection";
 
 interface Student {
   id: string;
@@ -274,7 +275,8 @@ const CheckoutPage = () => {
       // Call our Supabase Edge Function to create a Stripe checkout session
       const { data, error } = await supabase.functions.invoke('create-checkout', {
         body: { 
-          items: itemsWithStudents
+          items: itemsWithStudents,
+          is_mobile: isMobileApp()
         },
         headers: {
           Authorization: `Bearer ${sessionToken}`

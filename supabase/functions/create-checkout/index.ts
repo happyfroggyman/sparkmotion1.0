@@ -36,7 +36,7 @@ serve(async (req) => {
       );
     }
     
-    const { items, origin: bodyOrigin } = body;
+    const { items, origin: bodyOrigin, is_mobile } = body;
     
     if (!items || !Array.isArray(items) || items.length === 0) {
       console.error("No items provided in request");
@@ -298,6 +298,8 @@ serve(async (req) => {
     console.log("Class-student map string length:", classStudentMapStr.length);
 
     // Create a one-time payment session with platform fee
+    // Add mobile parameter to URLs if request came from mobile app
+    const mobileParam = is_mobile ? '&mobile=true' : '';
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
@@ -306,8 +308,8 @@ serve(async (req) => {
       payment_intent_data: {
         application_fee_amount: platformFeeAmount, // 5% platform fee
       },
-      success_url: `${origin}${redirectBasePath}?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}${redirectBasePath}?tab=classes`,
+      success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}${mobileParam}`,
+      cancel_url: `${origin}${redirectBasePath}?tab=classes${mobileParam}`,
       metadata: {
         user_id: user.id,
         gym_id: gymId,

@@ -17,6 +17,7 @@ import { CheckCircle2, AlertCircle } from "lucide-react";
 import { PaymentPlanSelector } from "./PaymentPlanSelector";
 import { PaymentPlan, calculatePlanPrice } from "@/types/PaymentPlan";
 import { parsePaymentPlans } from "@/types/Class";
+import { isMobileApp } from "@/utils/mobileDetection";
 
 // Web app origin for Stripe redirect URLs - uses env var for mobile app reliability
 const WEB_APP_ORIGIN = import.meta.env.VITE_WEB_APP_ORIGIN || window.location.origin;
@@ -187,7 +188,8 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
             student_id: selectedStudents[0],
             payment_plan: selectedPlan?.frequency,
             gym_id: studentData?.gym_id,
-            origin: WEB_APP_ORIGIN
+            origin: WEB_APP_ORIGIN,
+            is_mobile: isMobileApp()
           },
           headers: {
             Authorization: `Bearer ${session.access_token}`
@@ -220,7 +222,7 @@ export function EnrollmentDialog({ isOpen, onClose, classInfo, onSuccess }: Enro
         }));
 
         const { data, error } = await supabase.functions.invoke('create-checkout', {
-          body: { items, origin: WEB_APP_ORIGIN },
+          body: { items, origin: WEB_APP_ORIGIN, is_mobile: isMobileApp() },
           headers: {
             Authorization: `Bearer ${session.access_token}`
           }

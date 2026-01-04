@@ -46,6 +46,7 @@ import ClassStudents from '@/components/classes/ClassStudents';
 import StudentDetails from '@/components/students/StudentDetails';
 import EventDetails from '@/pages/EventDetails';
 import CheckoutPage from "./components/parent-portal/CheckoutPage";
+import PaymentSuccess from "./pages/PaymentSuccess";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 function App() {
@@ -79,7 +80,8 @@ function App() {
                 <Route path="/admin/success" element={<SubscriptionSuccess />} />
                 <Route path="/admin/cancel" element={<SubscriptionCancel />} />
                 <Route path="/trial-expired" element={<TrialExpired />} />
-                <Route path="/parent/auth" element={<ParentAuth />} />  
+                <Route path="/payment-success" element={<PaymentSuccess />} />
+                <Route path="/parent/auth" element={<ParentAuth />} />
                 <Route path="/staff/auth" element={<StaffAuth />} />
                 
                 {/* Redirect old admin auth routes */}
