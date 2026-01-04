@@ -26,7 +26,7 @@ serve(async (req) => {
     );
 
     const body = await req.json();
-    const { class_id, student_id, payment_plan, gym_id, origin: bodyOrigin } = body;
+    const { class_id, student_id, payment_plan, gym_id, origin: bodyOrigin, is_mobile } = body;
 
     logStep("Request received", { class_id, student_id, payment_plan, gym_id, bodyOrigin });
 
@@ -196,6 +196,9 @@ serve(async (req) => {
     // Create checkout session for subscription
     const platformFeePercent = 0.05; // 5%
     
+    // Add mobile parameter to URLs if request came from mobile app
+    const mobileParam = is_mobile ? '&mobile=true' : '';
+    
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       line_items: [{
@@ -213,8 +216,8 @@ serve(async (req) => {
           payment_plan,
         },
       },
-      success_url: `${origin}${redirectBasePath}?tab=family&success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}${redirectBasePath}?tab=classes`,
+      success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}${mobileParam}`,
+      cancel_url: `${origin}${redirectBasePath}?tab=classes${mobileParam}`,
       metadata: {
         class_id,
         student_id,
