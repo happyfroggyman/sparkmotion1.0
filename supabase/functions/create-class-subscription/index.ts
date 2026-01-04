@@ -196,8 +196,13 @@ serve(async (req) => {
     // Create checkout session for subscription
     const platformFeePercent = 0.05; // 5%
     
-    // Add mobile parameter to URLs if request came from mobile app
+    // Generate enrollment token for secure mobile enrollment finalization
+    const enrollmentToken = crypto.randomUUID();
+    logStep("Generated enrollment token for session");
+    
+    // Add mobile parameter and enrollment token to URLs if request came from mobile app
     const mobileParam = is_mobile ? '&mobile=true' : '';
+    const tokenParam = `&token=${enrollmentToken}`;
     
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
@@ -216,7 +221,7 @@ serve(async (req) => {
           payment_plan,
         },
       },
-      success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}${mobileParam}`,
+      success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}${tokenParam}${mobileParam}`,
       cancel_url: `${origin}${redirectBasePath}?tab=classes${mobileParam}`,
       metadata: {
         class_id,
@@ -230,7 +235,7 @@ serve(async (req) => {
 
     logStep("Checkout session created", { sessionId: session.id });
 
-    // Store pending enrollment
+    // Store pending enrollment with token
     const { error: pendingError } = await supabaseAdmin
       .from("pending_enrollments")
       .insert({
@@ -239,6 +244,7 @@ serve(async (req) => {
         student_id,
         gym_id,
         parent_id: user.id,
+        enrollment_token: enrollmentToken,
       });
 
     if (pendingError) {

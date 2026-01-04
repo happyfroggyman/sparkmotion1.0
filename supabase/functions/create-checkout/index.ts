@@ -297,9 +297,14 @@ serve(async (req) => {
     const paymentPlanMapStr = JSON.stringify(paymentPlanMap);
     console.log("Class-student map string length:", classStudentMapStr.length);
 
+    // Generate enrollment token for secure mobile enrollment finalization
+    const enrollmentToken = crypto.randomUUID();
+    console.log("Generated enrollment token for session");
+
     // Create a one-time payment session with platform fee
-    // Add mobile parameter to URLs if request came from mobile app
+    // Add mobile parameter and enrollment token to URLs if request came from mobile app
     const mobileParam = is_mobile ? '&mobile=true' : '';
+    const tokenParam = `&token=${enrollmentToken}`;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
@@ -308,7 +313,7 @@ serve(async (req) => {
       payment_intent_data: {
         application_fee_amount: platformFeeAmount, // 5% platform fee
       },
-      success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}${mobileParam}`,
+      success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}${tokenParam}${mobileParam}`,
       cancel_url: `${origin}${redirectBasePath}?tab=classes${mobileParam}`,
       metadata: {
         user_id: user.id,
@@ -343,6 +348,7 @@ serve(async (req) => {
           student_id: item.studentId,
           gym_id: gymId,
           parent_id: user.id,
+          enrollment_token: enrollmentToken,
         };
         
         console.log("Inserting into pending_enrollments:", enrollmentData);

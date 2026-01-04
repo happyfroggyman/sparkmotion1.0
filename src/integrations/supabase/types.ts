@@ -1968,6 +1968,7 @@ export type Database = {
         Row: {
           class_id: string
           created_at: string
+          enrollment_token: string | null
           gym_id: string
           id: string
           parent_id: string
@@ -1977,6 +1978,7 @@ export type Database = {
         Insert: {
           class_id: string
           created_at?: string
+          enrollment_token?: string | null
           gym_id: string
           id?: string
           parent_id: string
@@ -1986,6 +1988,7 @@ export type Database = {
         Update: {
           class_id?: string
           created_at?: string
+          enrollment_token?: string | null
           gym_id?: string
           id?: string
           parent_id?: string
