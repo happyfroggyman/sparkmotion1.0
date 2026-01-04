@@ -115,3 +115,6 @@ verify_jwt = true
 
 [functions.cancel-class-subscription]
 verify_jwt = true
+
+[functions.finalize-enrollment]
+verify_jwt = false

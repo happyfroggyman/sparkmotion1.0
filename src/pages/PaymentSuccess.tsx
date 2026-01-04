@@ -17,6 +17,7 @@ const PaymentSuccess = () => {
   
   const sessionId = searchParams.get('session_id');
   const isMobile = searchParams.get('mobile') === 'true';
+  const enrollmentToken = searchParams.get('token');
 
   useEffect(() => {
     const processEnrollment = async () => {
@@ -37,17 +38,58 @@ const PaymentSuccess = () => {
       try {
         const { data: sessionData } = await supabase.auth.getSession();
         const accessToken = sessionData?.session?.access_token;
+        
+        // Check if we have a valid JWT token (must be non-empty and look like a JWT)
+        const hasValidToken = accessToken && 
+          typeof accessToken === 'string' && 
+          accessToken.split('.').length === 3;
 
-        const { data, error: fnError } = await supabase.functions.invoke('create-enrollment', {
-          body: { session_id: sessionId },
-          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+        console.log('PaymentSuccess: Auth state', { 
+          hasAccessToken: !!accessToken, 
+          hasValidToken, 
+          hasEnrollmentToken: !!enrollmentToken,
+          isMobile 
         });
 
-        if (fnError) {
-          console.error('Error creating enrollment:', fnError);
-          setError(fnError.message || 'Failed to process enrollment');
+        let success = false;
+        let errorMessage = null;
+
+        if (hasValidToken) {
+          // Primary path: Use authenticated create-enrollment
+          console.log('Using authenticated create-enrollment');
+          const { data, error: fnError } = await supabase.functions.invoke('create-enrollment', {
+            body: { session_id: sessionId },
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+
+          if (fnError) {
+            console.error('Error with authenticated enrollment:', fnError);
+            errorMessage = fnError.message || 'Failed to process enrollment';
+          } else {
+            console.log('Enrollment created successfully via authenticated path:', data);
+            success = true;
+          }
+        } else if (enrollmentToken) {
+          // Fallback path: Use public finalize-enrollment with token
+          console.log('Using public finalize-enrollment with token');
+          const { data, error: fnError } = await supabase.functions.invoke('finalize-enrollment', {
+            body: { session_id: sessionId, token: enrollmentToken },
+          });
+
+          if (fnError) {
+            console.error('Error with token-based enrollment:', fnError);
+            errorMessage = fnError.message || 'Failed to finalize enrollment';
+          } else {
+            console.log('Enrollment finalized successfully via token:', data);
+            success = true;
+          }
         } else {
-          console.log('Enrollment created successfully:', data);
+          // No valid auth and no token - cannot process
+          console.log('No valid authentication or token available');
+          errorMessage = 'Unable to complete enrollment. Please return to the app to finish.';
+        }
+
+        if (success) {
           // Mark this session as processed
           sessionStorage.setItem(processedKey, 'true');
           
@@ -58,6 +100,8 @@ const PaymentSuccess = () => {
             title: "Enrollment Successful!",
             description: "Your enrollment has been completed.",
           });
+        } else if (errorMessage) {
+          setError(errorMessage);
         }
       } catch (err: any) {
         console.error('Error processing enrollment:', err);
@@ -68,7 +112,7 @@ const PaymentSuccess = () => {
     };
 
     processEnrollment();
-  }, [sessionId, queryClient, toast]);
+  }, [sessionId, queryClient, toast, enrollmentToken]);
 
   const handleReturnToApp = () => {
     if (isMobile) {
