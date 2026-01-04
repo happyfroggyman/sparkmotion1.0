@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle, Smartphone, Loader2 } from "lucide-react";
+import { CheckCircle, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -162,18 +162,9 @@ const PaymentSuccess = () => {
             </p>
           )}
 
-          {!processing && isMobile && (
-            <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
-              <Smartphone className="h-8 w-8 mx-auto text-blue-500 mb-2" />
-              <p className="text-sm text-blue-700 dark:text-blue-300">
-                Tap the button below to return to the SparkMotion app
-              </p>
-            </div>
-          )}
-
-          {!processing && (
+          {!processing && !isMobile && (
             <Button onClick={handleReturnToApp} className="w-full" size="lg">
-              {isMobile ? 'Return to App' : 'View Enrollments'}
+              View Enrollments
             </Button>
           )}
         </CardContent>
