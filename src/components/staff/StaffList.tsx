@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserRole } from '@/types/supabase';
 import { checkRLSPolicy, formatWage } from './StaffListUtils';
+import { StaffDetailsDialog } from './StaffDetailsDialog';
 
 // Define the User type based on what we need from the users table
 type User = {
@@ -33,6 +34,9 @@ type User = {
   gym_id: string | null;
   created_at: string;
   hourly_rate: number;
+  avatar_url?: string | null;
+  phone_number?: string | null;
+  weekly_hours?: number | null;
 };
 
 const supabase = getSupabase();
@@ -45,6 +49,8 @@ export function StaffList() {
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [deletingStaffId, setDeletingStaffId] = useState<string | null>(null);
+  const [selectedStaff, setSelectedStaff] = useState<User | null>(null);
+  const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -65,7 +71,7 @@ export function StaffList() {
       // Fetch only staff members with the correct gym_id
       const { data, error } = await supabase
         .from('users')
-        .select('id, first_name, last_name, email, role, gym_id, created_at, hourly_rate')
+        .select('id, first_name, last_name, email, role, gym_id, created_at, hourly_rate, avatar_url, phone_number, weekly_hours')
         .eq('role', 'staff')
         .eq('gym_id', gymId)
         .order('last_name');
@@ -230,6 +236,16 @@ export function StaffList() {
     setEditingStaff(member);
   };
 
+  const handleViewDetails = (member: User) => {
+    setSelectedStaff(member);
+    setShowDetailsDialog(true);
+  };
+
+  const handleCloseDetails = () => {
+    setShowDetailsDialog(false);
+    setSelectedStaff(null);
+  };
+
   const handleSaveWage = (updatedWage: number) => {
     if (editingStaff) {
       updateWageMutation.mutate({ staffId: editingStaff.id, newWage: updatedWage });
@@ -320,16 +336,18 @@ export function StaffList() {
             <TableBody>
               {staffMembers && staffMembers.length > 0 ? (
                 staffMembers.map(member => (
-                  <TableRow key={member.id}>
+                  <TableRow key={member.id} className="cursor-pointer hover:bg-muted/50" onClick={() => handleViewDetails(member)}>
                     <TableCell className="font-medium">
-                      {member.first_name} {member.last_name}
+                      <span className="text-primary hover:underline">
+                        {member.first_name} {member.last_name}
+                      </span>
                     </TableCell>
                     <TableCell>{member.email}</TableCell>
                     <TableCell>{member.role}</TableCell>
                     <TableCell>{formatWage(member.hourly_rate)}</TableCell>
                     <TableCell>{format(new Date(member.created_at), 'MMM d, yyyy')}</TableCell>
                     <TableCell>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                         <Button variant="ghost" size="sm" onClick={() => handleEditWage(member)}>
                           Edit Wage
                         </Button>
@@ -502,6 +520,13 @@ export function StaffList() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <StaffDetailsDialog
+        staff={selectedStaff}
+        isOpen={showDetailsDialog}
+        onClose={handleCloseDetails}
+        gymId={gymId || ''}
+      />
     </div>
   );
 }
