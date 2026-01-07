@@ -10,6 +10,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { Database } from '@/integrations/supabase/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -39,6 +40,7 @@ export function ClassScheduler() {
   const [classForm, setClassForm] = useState({
     gym_id: '',
     name: '',
+    description: '',
     date: format(new Date(), 'yyyy-MM-dd'),
     start_time: '09:00',
     end_time: '10:00',
@@ -420,6 +422,7 @@ export function ClassScheduler() {
     setClassForm({
       gym_id: cls.gym_id,
       name: cls.name,
+      description: cls.description || '',
       date: cls.date,
       start_time: cls.start_time,
       end_time: cls.end_time,
@@ -445,6 +448,7 @@ export function ClassScheduler() {
     setClassForm({
       gym_id: profile?.gym_id || '',
       name: '',
+      description: '',
       date: format(new Date(), 'yyyy-MM-dd'),
       start_time: '09:00',
       end_time: '10:00',
@@ -550,6 +554,7 @@ export function ClassScheduler() {
     const classData = {
       gym_id: profile?.gym_id,
       name: classForm.name,
+      description: classForm.description.trim() || null,
       date: classForm.date,
       start_time: classForm.start_time,
       end_time: classForm.end_time,
@@ -838,6 +843,16 @@ export function ClassScheduler() {
                 value={classForm.name}
                 onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
                 placeholder="e.g., Beginner Gymnastics"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="description">Description (Optional)</Label>
+              <Textarea
+                id="description"
+                value={classForm.description}
+                onChange={(e) => setClassForm({ ...classForm, description: e.target.value })}
+                placeholder="Describe what this class is about, what students will learn, etc."
+                rows={3}
               />
             </div>
             <div className="space-y-2">
