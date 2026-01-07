@@ -387,6 +387,7 @@ export type Database = {
           created_at: string | null
           date: string
           day_of_week: string | null
+          description: string | null
           end_time: string
           gender: string | null
           gym_id: string
@@ -410,6 +411,7 @@ export type Database = {
           created_at?: string | null
           date: string
           day_of_week?: string | null
+          description?: string | null
           end_time: string
           gender?: string | null
           gym_id: string
@@ -433,6 +435,7 @@ export type Database = {
           created_at?: string | null
           date?: string
           day_of_week?: string | null
+          description?: string | null
           end_time?: string
           gender?: string | null
           gym_id?: string

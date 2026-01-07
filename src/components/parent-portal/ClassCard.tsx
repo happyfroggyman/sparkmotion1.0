@@ -16,6 +16,7 @@ interface ClassCardProps {
     ageRange: string;
     maxStudents: number;
     price: number;
+    description?: string;
     enrollment_count?: number;
     registration_fee?: number;
     registration_fee_required?: boolean;
@@ -76,6 +77,11 @@ export function ClassCard({ classInfo, onEnroll }: ClassCardProps) {
           <Badge variant="secondary" className="text-xs">
             {classInfo.ageRange}
           </Badge>
+          {classInfo.description && (
+            <p className="text-xs text-muted-foreground mt-2 line-clamp-2">
+              {classInfo.description}
+            </p>
+          )}
         </div>
 
         {/* Details */}

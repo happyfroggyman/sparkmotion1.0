@@ -26,6 +26,7 @@ interface ClassInfo {
   maxAge: number | null;
   ageRange: string;
   price: number;
+  description?: string;
   gym_id?: string;
   payment_plans?: any;
   registration_fee?: number;
@@ -58,6 +59,7 @@ interface ClassData {
   min_age: number | null;
   max_age: number | null;
   price: number | null;
+  description: string | null;
   gym_id: string;
   payment_plans: any;
   registration_fee: number | null;
@@ -139,7 +141,7 @@ export function ClassesTab() {
       console.log('Fetching classes with age ranges for gym_id:', currentGymId);
       const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, gym_id, payment_plans, registration_fee, registration_fee_required, registration_fee_description')
+        .select('id, name, day_of_week, start_time, end_time, instructor, max_students, min_age, max_age, price, description, gym_id, payment_plans, registration_fee, registration_fee_required, registration_fee_description')
         .eq('gym_id', currentGymId);
         
       if (classError) throw classError;
@@ -194,6 +196,7 @@ export function ClassesTab() {
           maxAge: cls.max_age,
           ageRange,
           price: cls.price || 0,
+          description: cls.description || undefined,
           gym_id: cls.gym_id,
           payment_plans: cls.payment_plans,
           registration_fee: cls.registration_fee || undefined,

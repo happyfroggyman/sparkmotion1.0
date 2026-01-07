@@ -29,6 +29,7 @@ export interface Class {
   min_age?: number; // Age range support
   max_age?: number; // Age range support
   price?: number; // Class price
+  description?: string; // Optional class description
   registration_fee_required?: boolean; // Registration fee requirement
   registration_fee?: number; // Registration fee amount
   registration_fee_description?: string; // Registration fee description

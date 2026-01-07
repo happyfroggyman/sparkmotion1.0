@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -65,6 +66,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
   
   const [formData, setFormData] = useState({
     name: '',
+    description: '',
     start_time: '',
     end_time: '',
     day_of_week: '',
@@ -121,6 +123,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
     if (classData) {
       setFormData({
         name: classData.name || '',
+        description: classData.description || '',
         start_time: classData.start_time || '',
         end_time: classData.end_time || '',
         day_of_week: classData.day_of_week || '',
@@ -204,6 +207,7 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
         .from('classes')
         .update({
           name: formData.name.trim(),
+          description: formData.description.trim() || null,
           start_time: formData.start_time,
           end_time: formData.end_time,
           day_of_week: formData.day_of_week || null,
@@ -268,6 +272,18 @@ export const EditClassDialog: React.FC<EditClassDialogProps> = ({
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
                 placeholder="Enter class name"
+              />
+            </div>
+
+            {/* Description */}
+            <div>
+              <Label htmlFor="description">Description (Optional)</Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) => handleInputChange('description', e.target.value)}
+                placeholder="Describe what this class is about, what students will learn, etc."
+                rows={3}
               />
             </div>
 
