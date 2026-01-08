@@ -9,11 +9,25 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Settings, Bell, Shield } from 'lucide-react';
+import type { Json } from '@/integrations/supabase/types';
 
 interface NotificationPreferences {
-  email: boolean;
-  sms: boolean;
+  email_notifications: boolean;
+  sms_notifications: boolean;
+  marketing_emails: boolean;
+  new_features: boolean;
+  class_reminders: boolean;
+  billing_alerts: boolean;
 }
+
+const defaultPreferences: NotificationPreferences = {
+  email_notifications: true,
+  sms_notifications: false,
+  marketing_emails: false,
+  new_features: true,
+  class_reminders: true,
+  billing_alerts: true,
+};
 
 export function SettingsManager() {
   const { user } = useAuth();
@@ -21,7 +35,7 @@ export function SettingsManager() {
   const queryClient = useQueryClient();
   
   const [editNotificationsOpen, setEditNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationPreferences>({ email: false, sms: false });
+  const [notifications, setNotifications] = useState<NotificationPreferences>(defaultPreferences);
 
   // Fetch user notification preferences
   const { data: userPreferences, isLoading: loadingPreferences, error: preferencesError } = useQuery({
@@ -36,7 +50,7 @@ export function SettingsManager() {
         .single();
         
       if (error) throw error;
-      return (data.notification_preferences as any) || { email: false, sms: false };
+      return (data.notification_preferences as unknown as NotificationPreferences) || defaultPreferences;
     },
     enabled: !!user?.id,
   });
@@ -49,7 +63,7 @@ export function SettingsManager() {
       const { error } = await supabase
         .from('users')
         .update({
-          notification_preferences: notifications as any,
+          notification_preferences: notifications as unknown as Json,
         })
         .eq('id', user.id);
         
@@ -76,7 +90,14 @@ export function SettingsManager() {
   // Update state when notification preferences load
   useEffect(() => {
     if (userPreferences) {
-      setNotifications(userPreferences);
+      setNotifications({
+        email_notifications: userPreferences.email_notifications ?? defaultPreferences.email_notifications,
+        sms_notifications: userPreferences.sms_notifications ?? defaultPreferences.sms_notifications,
+        marketing_emails: userPreferences.marketing_emails ?? defaultPreferences.marketing_emails,
+        new_features: userPreferences.new_features ?? defaultPreferences.new_features,
+        class_reminders: userPreferences.class_reminders ?? defaultPreferences.class_reminders,
+        billing_alerts: userPreferences.billing_alerts ?? defaultPreferences.billing_alerts,
+      });
     }
   }, [userPreferences]);
 
@@ -158,12 +179,13 @@ export function SettingsManager() {
             </div>
             <Switch
               id="email-notifications"
-              checked={notifications.email}
+              checked={notifications.email_notifications}
               onCheckedChange={(checked) => 
-                setNotifications({ ...notifications, email: checked })
+                setNotifications({ ...notifications, email_notifications: checked })
               }
             />
           </div>
+          
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <Label htmlFor="sms-notifications">SMS Notifications</Label>
@@ -173,17 +195,89 @@ export function SettingsManager() {
             </div>
             <Switch
               id="sms-notifications"
-              checked={notifications.sms}
+              checked={notifications.sms_notifications}
               onCheckedChange={(checked) => 
-                setNotifications({ ...notifications, sms: checked })
+                setNotifications({ ...notifications, sms_notifications: checked })
               }
             />
           </div>
+          
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="marketing-emails">Marketing Emails</Label>
+              <p className="text-sm text-muted-foreground">
+                Receive promotional emails about special offers
+              </p>
+            </div>
+            <Switch
+              id="marketing-emails"
+              checked={notifications.marketing_emails}
+              onCheckedChange={(checked) => 
+                setNotifications({ ...notifications, marketing_emails: checked })
+              }
+            />
+          </div>
+          
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="new-features">New Features</Label>
+              <p className="text-sm text-muted-foreground">
+                Get notified about new features and improvements
+              </p>
+            </div>
+            <Switch
+              id="new-features"
+              checked={notifications.new_features}
+              onCheckedChange={(checked) => 
+                setNotifications({ ...notifications, new_features: checked })
+              }
+            />
+          </div>
+          
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="class-reminders">Class Reminders</Label>
+              <p className="text-sm text-muted-foreground">
+                Receive reminders about upcoming classes
+              </p>
+            </div>
+            <Switch
+              id="class-reminders"
+              checked={notifications.class_reminders}
+              onCheckedChange={(checked) => 
+                setNotifications({ ...notifications, class_reminders: checked })
+              }
+            />
+          </div>
+          
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="billing-alerts">Billing Alerts</Label>
+              <p className="text-sm text-muted-foreground">
+                Get notified about billing and payment information
+              </p>
+            </div>
+            <Switch
+              id="billing-alerts"
+              checked={notifications.billing_alerts}
+              onCheckedChange={(checked) => 
+                setNotifications({ ...notifications, billing_alerts: checked })
+              }
+            />
+          </div>
+          
           <Button
-            onClick={() => setEditNotificationsOpen(true)}
+            onClick={handleSaveNotifications}
             disabled={updateNotificationsMutation.isPending}
           >
-            {updateNotificationsMutation.isPending ? 'Saving...' : 'Save Preferences'}
+            {updateNotificationsMutation.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              'Save Preferences'
+            )}
           </Button>
         </CardContent>
       </Card>
@@ -225,9 +319,9 @@ export function SettingsManager() {
                 <Label htmlFor="edit-email-notifications">Email Notifications</Label>
                 <Switch
                   id="edit-email-notifications"
-                  checked={notifications.email}
+                  checked={notifications.email_notifications}
                   onCheckedChange={(checked) => 
-                    setNotifications({ ...notifications, email: checked })
+                    setNotifications({ ...notifications, email_notifications: checked })
                   }
                 />
               </div>
@@ -235,9 +329,49 @@ export function SettingsManager() {
                 <Label htmlFor="edit-sms-notifications">SMS Notifications</Label>
                 <Switch
                   id="edit-sms-notifications"
-                  checked={notifications.sms}
+                  checked={notifications.sms_notifications}
                   onCheckedChange={(checked) => 
-                    setNotifications({ ...notifications, sms: checked })
+                    setNotifications({ ...notifications, sms_notifications: checked })
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="edit-marketing-emails">Marketing Emails</Label>
+                <Switch
+                  id="edit-marketing-emails"
+                  checked={notifications.marketing_emails}
+                  onCheckedChange={(checked) => 
+                    setNotifications({ ...notifications, marketing_emails: checked })
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="edit-new-features">New Features</Label>
+                <Switch
+                  id="edit-new-features"
+                  checked={notifications.new_features}
+                  onCheckedChange={(checked) => 
+                    setNotifications({ ...notifications, new_features: checked })
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="edit-class-reminders">Class Reminders</Label>
+                <Switch
+                  id="edit-class-reminders"
+                  checked={notifications.class_reminders}
+                  onCheckedChange={(checked) => 
+                    setNotifications({ ...notifications, class_reminders: checked })
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="edit-billing-alerts">Billing Alerts</Label>
+                <Switch
+                  id="edit-billing-alerts"
+                  checked={notifications.billing_alerts}
+                  onCheckedChange={(checked) => 
+                    setNotifications({ ...notifications, billing_alerts: checked })
                   }
                 />
               </div>
