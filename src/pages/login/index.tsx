@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -7,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Helmet } from 'react-helmet';
+import { ForgotPasswordDialog } from '@/components/auth/ForgotPasswordDialog';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -16,6 +16,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<string | null>(null);
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
   // Check if a user is already signed in
   useEffect(() => {
@@ -180,6 +181,16 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
+              <div className="flex justify-end mt-1">
+                <Button 
+                  type="button" 
+                  variant="link" 
+                  className="p-0 h-auto text-sm"
+                  onClick={() => setForgotPasswordOpen(true)}
+                >
+                  Forgot password?
+                </Button>
+              </div>
             </div>
             <Button type="submit" disabled={loading} className="w-full">
               {loading ? 'Logging in...' : 'Login'}
@@ -195,6 +206,12 @@ export default function Login() {
           </div>
         </CardFooter>
       </Card>
+      
+      <ForgotPasswordDialog 
+        open={forgotPasswordOpen} 
+        onOpenChange={setForgotPasswordOpen}
+        defaultEmail={email}
+      />
     </div>
   );
 }

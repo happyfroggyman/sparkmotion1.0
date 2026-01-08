@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -35,6 +34,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
+import { ForgotPasswordDialog } from '@/components/auth/ForgotPasswordDialog';
 
 // Form schemas
 const loginFormSchema = z.object({
@@ -60,6 +60,7 @@ const ParentAuth = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [redirectInProgress, setRedirectInProgress] = useState(false);
   const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login');
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, session, profile, refreshProfile } = useAuth();
@@ -388,6 +389,17 @@ const ParentAuth = () => {
                       </FormItem>
                     )}
                   />
+                  
+                  <div className="flex justify-end">
+                    <Button 
+                      type="button" 
+                      variant="link" 
+                      className="p-0 h-auto text-sm"
+                      onClick={() => setForgotPasswordOpen(true)}
+                    >
+                      Forgot password?
+                    </Button>
+                  </div>
 
                   <Button type="submit" className="w-full" disabled={isLoading || redirectInProgress}>
                     {isLoading ? (
@@ -514,6 +526,12 @@ const ParentAuth = () => {
         </CardFooter>
       </Card>
     </div>
+    
+    <ForgotPasswordDialog 
+      open={forgotPasswordOpen} 
+      onOpenChange={setForgotPasswordOpen}
+      redirectPath="/reset-password"
+    />
   </div>
   );
 };

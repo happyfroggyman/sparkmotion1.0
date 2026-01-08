@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -21,16 +20,11 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { 
   User, 
-  Mail, 
-  Phone, 
-  Key, 
   Camera, 
-  Shield, 
-  Bell, 
-  MapPin,
-  Smartphone
+  Shield
 } from 'lucide-react';
 import { StaffPhotoDialog } from './StaffPhotoDialog';
+import { PasswordChangeForm } from '@/components/shared/PasswordChangeForm';
 
 export function StaffAccount() {
   const { user, profile, signOut, refreshProfile } = useAuth();
@@ -40,9 +34,6 @@ export function StaffAccount() {
     email: user?.email || '',
     phone: '',
     bio: '',
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
   });
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(true);
@@ -109,23 +100,6 @@ export function StaffAccount() {
     updateProfileMutation.mutate({
       first_name: formData.firstName,
       last_name: formData.lastName,
-    });
-  };
-  
-  const handleUpdatePassword = () => {
-    if (formData.newPassword !== formData.confirmPassword) {
-      toast({
-        title: "Passwords don't match",
-        description: "New password and confirmation password must match",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    // In a real app, we would update the password via Supabase Auth
-    toast({
-      title: "Password updated",
-      description: "Your password has been updated successfully",
     });
   };
   
@@ -271,40 +245,7 @@ export function StaffAccount() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="currentPassword">Current Password</Label>
-              <Input
-                id="currentPassword"
-                name="currentPassword"
-                type="password"
-                value={formData.currentPassword}
-                onChange={handleInputChange}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="newPassword">New Password</Label>
-              <Input
-                id="newPassword"
-                name="newPassword"
-                type="password"
-                value={formData.newPassword}
-                onChange={handleInputChange}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                value={formData.confirmPassword}
-                onChange={handleInputChange}
-              />
-            </div>
-            
-            <Button onClick={handleUpdatePassword} className="w-full">Update Password</Button>
+            <PasswordChangeForm showCurrentPassword={true} />
             
             <Separator className="my-4" />
             

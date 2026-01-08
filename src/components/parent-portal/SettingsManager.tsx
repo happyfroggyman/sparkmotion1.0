@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Settings, Bell, Shield } from 'lucide-react';
 import type { Json } from '@/integrations/supabase/types';
+import { PasswordChangeForm } from '@/components/shared/PasswordChangeForm';
 
 interface NotificationPreferences {
   email_notifications: boolean;
@@ -295,13 +296,11 @@ export function SettingsManager() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <Label>Password</Label>
-            <p className="text-sm text-muted-foreground mb-2">
-              Last updated: Not available
+            <Label className="text-base font-medium">Change Password</Label>
+            <p className="text-sm text-muted-foreground mb-4">
+              Update your password to keep your account secure
             </p>
-            <Button variant="outline" onClick={handlePasswordChange}>
-              Change Password
-            </Button>
+            <PasswordChangeForm showCurrentPassword={false} />
           </div>
         </CardContent>
       </Card>
