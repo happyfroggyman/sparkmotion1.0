@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabaseClient';
+import { ForgotPasswordDialog } from '@/components/auth/ForgotPasswordDialog';
 
 const loginFormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address' }),
@@ -22,6 +23,7 @@ type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 const AdminLogin = () => {
   const [isLoading, setIsLoading] = useState(false);
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, profile } = useAuth();
@@ -194,6 +196,16 @@ const AdminLogin = () => {
                     </FormItem>
                   )}
                 />
+                <div className="flex justify-end">
+                  <Button 
+                    type="button" 
+                    variant="link" 
+                    className="p-0 h-auto text-sm"
+                    onClick={() => setForgotPasswordOpen(true)}
+                  >
+                    Forgot password?
+                  </Button>
+                </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? (
                     <>
@@ -214,6 +226,11 @@ const AdminLogin = () => {
             </div>
           </CardContent>
         </Card>
+        
+        <ForgotPasswordDialog 
+          open={forgotPasswordOpen} 
+          onOpenChange={setForgotPasswordOpen}
+        />
       </div>
       
       {/* Footer */}

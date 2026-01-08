@@ -33,6 +33,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
+import { ForgotPasswordDialog } from '@/components/auth/ForgotPasswordDialog';
 
 // Form schemas
 const loginFormSchema = z.object({
@@ -54,6 +55,7 @@ type SignupFormValues = z.infer<typeof signupFormSchema>;
 const StaffAuth = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login');
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   
@@ -363,6 +365,16 @@ const StaffAuth = () => {
                       </FormItem>
                     )}
                   />
+                  <div className="flex justify-end">
+                    <Button 
+                      type="button" 
+                      variant="link" 
+                      className="p-0 h-auto text-sm"
+                      onClick={() => setForgotPasswordOpen(true)}
+                    >
+                      Forgot password?
+                    </Button>
+                  </div>
                   <Button type="submit" className="w-full" disabled={isLoading}>
                     {isLoading ? (
                       <>
@@ -474,6 +486,11 @@ const StaffAuth = () => {
           <Button variant="link" onClick={() => navigate('/')}>Back to Home</Button>
         </CardFooter>
       </Card>
+      
+      <ForgotPasswordDialog 
+        open={forgotPasswordOpen} 
+        onOpenChange={setForgotPasswordOpen}
+      />
     </div>
   );
 };

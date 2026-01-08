@@ -31,6 +31,7 @@ import TrialExpired from '@/pages/TrialExpired';
 import ParentAuth from '@/pages/ParentAuth';
 import StaffAuth from '@/pages/StaffAuth';
 import AuthSelection from '@/pages/auth';
+import ResetPassword from '@/pages/ResetPassword';
 import Index from '@/pages/Index';
 import Features from '@/pages/Features';
 import About from '@/pages/About';
@@ -81,6 +82,7 @@ function App() {
                 <Route path="/admin/cancel" element={<SubscriptionCancel />} />
                 <Route path="/trial-expired" element={<TrialExpired />} />
                 <Route path="/payment-success" element={<PaymentSuccess />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/parent/auth" element={<ParentAuth />} />
                 <Route path="/staff/auth" element={<StaffAuth />} />
                 
