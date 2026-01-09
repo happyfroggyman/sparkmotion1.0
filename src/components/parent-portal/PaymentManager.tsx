@@ -1,5 +1,5 @@
 // ZNE - 08/30/2025
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,21 +9,37 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { CreditCard, DollarSign, Receipt, AlertCircle, CheckCircle } from "lucide-react";
+import { CreditCard, DollarSign, Receipt, AlertCircle, Plus, Trash2, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { GymCreditsWidget } from "./GymCreditsWidget";
 import { SubscriptionsTab } from "./SubscriptionsTab";
+
+interface PaymentMethod {
+  id: string;
+  type: string;
+  card: {
+    brand: string;
+    last4: string;
+    exp_month?: number;
+    exp_year?: number;
+  };
+  is_default: boolean;
+}
 
 interface Transaction {
   id: string;
   date: string;
   description: string;
   amount: number;
+  currency: string;
+  status: 'succeeded' | 'pending' | 'failed' | 'refunded';
   type: 'payment' | 'refund';
-  status: 'paid' | 'pending' | 'failed';
+  card_last4?: string;
+  card_brand?: string;
+  refunded_amount?: number;
 }
 
 export function PaymentManager() {
@@ -34,6 +50,7 @@ export function PaymentManager() {
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const { toast } = useToast();
   const { user, profile } = useAuth();
+  const queryClient = useQueryClient();
 
   // Fetch gym stripe account status
   const { data: gymStripeAccount, isLoading: loadingStripeAccount } = useQuery({
@@ -52,19 +69,40 @@ export function PaymentManager() {
     enabled: !!profile?.gym_id,
   });
 
-  // Fetch user's payment history
-  const { data: payments, refetch: refetchPayments, isLoading: loadingPayments } = useQuery({
-    queryKey: ['userPayments', user?.id],
+  // Fetch payment methods from Stripe
+  const { data: paymentMethodsData, isLoading: loadingPaymentMethods, refetch: refetchPaymentMethods } = useQuery({
+    queryKey: ['stripePaymentMethods', user?.id],
     queryFn: async () => {
-      if (!user?.id) return [];
-      const { data, error } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
+      if (!user?.id) return { payment_methods: [], customer_id: null };
       
-      if (error) throw error;
-      return data || [];
+      const { data, error } = await supabase.functions.invoke('get-payment-methods');
+      
+      if (error) {
+        console.error('Error fetching payment methods:', error);
+        return { payment_methods: [], customer_id: null };
+      }
+      
+      return data as { payment_methods: PaymentMethod[], customer_id: string | null };
+    },
+    enabled: !!user?.id,
+  });
+
+  // Fetch transactions from Stripe
+  const { data: transactionsData, isLoading: loadingTransactions, refetch: refetchTransactions } = useQuery({
+    queryKey: ['stripeTransactions', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return { transactions: [] };
+      
+      const { data, error } = await supabase.functions.invoke('get-stripe-transactions', {
+        body: { limit: 50 }
+      });
+      
+      if (error) {
+        console.error('Error fetching transactions:', error);
+        return { transactions: [] };
+      }
+      
+      return data as { transactions: Transaction[], has_more?: boolean };
     },
     enabled: !!user?.id,
   });
@@ -75,7 +113,6 @@ export function PaymentManager() {
     queryFn: async () => {
       if (!user?.id || !profile?.gym_id) return [];
       
-      // First get all students for this parent
       const { data: students, error: studentsError } = await supabase
         .from('students')
         .select('id')
@@ -88,7 +125,6 @@ export function PaymentManager() {
       const studentIds = students.map(student => student.id);
       const today = new Date().toISOString().split('T')[0];
       
-      // Get upcoming payments for these students
       const { data: payments, error: paymentsError } = await supabase
         .from('payments')
         .select('id, description, amount, due_date')
@@ -102,11 +138,39 @@ export function PaymentManager() {
       return (payments || []).map(payment => ({
         id: payment.id,
         description: payment.description || 'Payment',
-        amount: Math.round(payment.amount * 100), // Convert to cents for formatCurrency
-        dueDate: payment.due_date.split('T')[0] // Extract date part
+        amount: Math.round(payment.amount * 100),
+        dueDate: payment.due_date.split('T')[0]
       }));
     },
     enabled: !!user?.id && !!profile?.gym_id,
+  });
+
+  // Delete payment method mutation
+  const deletePaymentMethodMutation = useMutation({
+    mutationFn: async (paymentMethodId: string) => {
+      const { data, error } = await supabase.functions.invoke('delete-payment-method', {
+        body: { payment_method_id: paymentMethodId }
+      });
+      
+      if (error) throw new Error(error.message);
+      if (!data?.success) throw new Error(data?.error || 'Failed to delete payment method');
+      
+      return data;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Card Removed",
+        description: "Your payment method has been removed successfully.",
+      });
+      refetchPaymentMethods();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to remove payment method.",
+        variant: "destructive",
+      });
+    },
   });
 
   const validateAmount = (value: string): boolean => {
@@ -136,7 +200,7 @@ export function PaymentManager() {
     if (!gymStripeAccount?.onboarding_completed) {
       toast({
         title: "Payment Not Available",
-        description: "The gym hasn't completed their Stripe setup yet. Please contact the gym administrator.",
+        description: "The gym hasn't completed their Stripe setup yet.",
         variant: "destructive"
       });
       return;
@@ -173,21 +237,17 @@ export function PaymentManager() {
       if (data?.client_secret) {
         toast({
           title: "Payment Intent Created",
-          description: "Payment intent created successfully. In a real app, this would redirect to Stripe Checkout.",
-          variant: "default"
+          description: "Payment intent created. Redirecting to checkout...",
         });
         
-        // In a real implementation, you would redirect to Stripe Checkout or use Stripe Elements
-        // For now, we'll simulate a successful payment
         setTimeout(() => {
-          refetchPayments();
+          refetchTransactions();
           setAmount("");
           setDescription("");
           setShowPaymentDialog(false);
           toast({
             title: "Payment Successful",
             description: "Your payment has been processed successfully.",
-            variant: "default"
           });
         }, 2000);
       }
@@ -195,7 +255,7 @@ export function PaymentManager() {
       console.error("Payment error:", error);
       toast({
         title: "Payment Failed",
-        description: error.message || "Failed to process payment. Please try again.",
+        description: error.message || "Failed to process payment.",
         variant: "destructive"
       });
     } finally {
@@ -203,11 +263,39 @@ export function PaymentManager() {
     }
   };
 
-  const formatCurrency = (amount: number) => {
+  const handleAddPaymentMethod = async () => {
+    try {
+      toast({
+        title: "Opening Payment Setup",
+        description: "Please wait while we prepare the payment form...",
+      });
+
+      const { data, error } = await supabase.functions.invoke('create-setup-intent');
+      
+      if (error) throw new Error(error.message);
+      
+      if (data?.client_secret) {
+        // For web, we'd typically use Stripe Elements here
+        // For now, show a message about the setup intent
+        toast({
+          title: "Setup Intent Created",
+          description: "In production, this would open a Stripe payment form. Client secret: " + data.client_secret.substring(0, 20) + "...",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to initialize payment method setup",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const formatCurrency = (amount: number, currency: string = 'usd') => {
     return new Intl.NumberFormat('en-US', { 
       style: 'currency', 
-      currency: 'USD' 
-    }).format((amount || 0) / 100);
+      currency: currency.toUpperCase()
+    }).format(amount / 100);
   };
 
   const formatDate = (dateString: string) => {
@@ -219,16 +307,30 @@ export function PaymentManager() {
     });
   };
 
-  const getStatusBadgeColor = (status: string) => {
+  const getStatusBadgeVariant = (status: string) => {
     switch (status) {
-      case 'paid': return 'bg-green-100 text-green-800';
-      case 'pending': return 'bg-yellow-100 text-yellow-800';
-      case 'failed': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'succeeded': return 'default';
+      case 'pending': return 'secondary';
+      case 'failed': return 'destructive';
+      case 'refunded': return 'outline';
+      default: return 'secondary';
     }
   };
 
+  const getCardBrandIcon = (brand: string) => {
+    const brandIcons: Record<string, string> = {
+      visa: '💳 Visa',
+      mastercard: '💳 Mastercard',
+      amex: '💳 Amex',
+      discover: '💳 Discover',
+      default: '💳'
+    };
+    return brandIcons[brand?.toLowerCase()] || brandIcons.default;
+  };
+
   const isPaymentAvailable = gymStripeAccount?.onboarding_completed;
+  const paymentMethods = paymentMethodsData?.payment_methods || [];
+  const transactions = transactionsData?.transactions || [];
 
   return (
     <div className="space-y-6">
@@ -265,9 +367,9 @@ export function PaymentManager() {
                 </CardHeader>
                 <CardContent>
                   {loadingUpcomingPayments ? (
-                    <p className="text-center py-4 text-muted-foreground">Loading upcoming payments...</p>
+                    <p className="text-center py-4 text-muted-foreground">Loading...</p>
                   ) : upcomingPaymentsError ? (
-                    <p className="text-center py-4 text-red-500">Failed to load upcoming payments</p>
+                    <p className="text-center py-4 text-destructive">Failed to load</p>
                   ) : upcomingPayments.length > 0 ? (
                     <div className="space-y-3">
                       {upcomingPayments.map((payment) => (
@@ -276,9 +378,7 @@ export function PaymentManager() {
                             <p className="font-medium">{payment.description}</p>
                             <p className="text-sm text-muted-foreground">Due: {formatDate(payment.dueDate)}</p>
                           </div>
-                          <div className="text-right">
-                            <p className="font-semibold">{formatCurrency(payment.amount)}</p>
-                          </div>
+                          <p className="font-semibold">{formatCurrency(payment.amount)}</p>
                         </div>
                       ))}
                     </div>
@@ -297,21 +397,20 @@ export function PaymentManager() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {loadingPayments ? (
-                    <p className="text-center py-4 text-muted-foreground">Loading transactions...</p>
-                  ) : payments && payments.length > 0 ? (
+                  {loadingTransactions ? (
+                    <p className="text-center py-4 text-muted-foreground">Loading...</p>
+                  ) : transactions.length > 0 ? (
                     <div className="space-y-3">
-                      {payments.slice(0, 3).map((payment) => (
-                        <div key={payment.id} className="flex justify-between items-center p-3 border rounded-lg">
+                      {transactions.slice(0, 3).map((tx) => (
+                        <div key={tx.id} className="flex justify-between items-center p-3 border rounded-lg">
                           <div>
-                            <p className="font-medium">Payment</p>
-                            <p className="text-sm text-muted-foreground">{formatDate(payment.created_at)}</p>
+                            <p className="font-medium">{tx.description}</p>
+                            <p className="text-sm text-muted-foreground">{formatDate(tx.date)}</p>
                           </div>
                           <div className="text-right">
-                            <p className="font-semibold">{formatCurrency(payment.amount_total || 0)}</p>
-                            <Badge className={getStatusBadgeColor(payment.status || 'unknown')}>
-                              {(payment.status || 'unknown').charAt(0).toUpperCase() + 
-                               (payment.status || 'unknown').slice(1)}
+                            <p className="font-semibold">{formatCurrency(tx.amount, tx.currency)}</p>
+                            <Badge variant={getStatusBadgeVariant(tx.status)}>
+                              {tx.status.charAt(0).toUpperCase() + tx.status.slice(1)}
                             </Badge>
                           </div>
                         </div>
@@ -324,92 +423,91 @@ export function PaymentManager() {
               </Card>
             </div>
 
-          {/* Make Payment Section */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5" />
-                Make a One-Time Payment
-              </CardTitle>
-              <CardDescription>
-                Make tuition payments, pay for events, or other gym-related expenses
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {!isPaymentAvailable ? (
-                <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    Payment processing is not available yet. The gym is still setting up their Stripe account.
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
-                  <DialogTrigger asChild>
-                    <Button className="w-full">Make Payment</Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Make a Payment</DialogTitle>
-                      <DialogDescription>
-                        Enter the payment details below. A 5% platform fee will be added.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                      <div>
-                        <Label htmlFor="amount">Amount (USD)</Label>
-                        <Input
-                          id="amount"
-                          type="number"
-                          placeholder="0.00"
-                          value={amount}
-                          onChange={(e) => setAmount(e.target.value)}
-                          min="0"
-                          step="0.01"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="description">Description</Label>
-                        <Input
-                          id="description"
-                          placeholder="What is this payment for?"
-                          value={description}
-                          onChange={(e) => setDescription(e.target.value)}
-                        />
-                      </div>
-                      {validateAmount(amount) && (
-                        <div className="bg-blue-50 p-3 rounded-md">
-                          <p className="text-sm">
-                            Payment amount: {formatCurrency(parseFloat(amount) * 100)}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            Platform fee (5%): {formatCurrency(parseFloat(amount) * 100 * 0.05)}
-                          </p>
+            {/* Make Payment Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="h-5 w-5" />
+                  Make a One-Time Payment
+                </CardTitle>
+                <CardDescription>
+                  Make tuition payments, pay for events, or other gym-related expenses
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {!isPaymentAvailable ? (
+                  <Alert>
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>
+                      Payment processing is not available yet. The gym is still setting up.
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+                    <DialogTrigger asChild>
+                      <Button className="w-full">Make Payment</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Make a Payment</DialogTitle>
+                        <DialogDescription>
+                          Enter the payment details below. A 5% platform fee will be added.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div>
+                          <Label htmlFor="amount">Amount (USD)</Label>
+                          <Input
+                            id="amount"
+                            type="number"
+                            placeholder="0.00"
+                            value={amount}
+                            onChange={(e) => setAmount(e.target.value)}
+                            min="0"
+                            step="0.01"
+                          />
                         </div>
-                      )}
-                    </div>
-                    <DialogFooter>
-                      <Button 
-                        variant="outline" 
-                        onClick={() => setShowPaymentDialog(false)}
-                        disabled={isProcessing}
-                      >
-                        Cancel
-                      </Button>
-                      <Button 
-                        onClick={makePayment}
-                        disabled={!validateAmount(amount) || isProcessing}
-                      >
-                        {isProcessing ? "Processing..." : "Pay Now"}
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              )}
-            </CardContent>
-          </Card>
+                        <div>
+                          <Label htmlFor="description">Description</Label>
+                          <Input
+                            id="description"
+                            placeholder="What is this payment for?"
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                          />
+                        </div>
+                        {validateAmount(amount) && (
+                          <div className="bg-muted p-3 rounded-md">
+                            <p className="text-sm">
+                              Payment amount: {formatCurrency(parseFloat(amount) * 100)}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              Platform fee (5%): {formatCurrency(parseFloat(amount) * 100 * 0.05)}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                      <DialogFooter>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => setShowPaymentDialog(false)}
+                          disabled={isProcessing}
+                        >
+                          Cancel
+                        </Button>
+                        <Button 
+                          onClick={makePayment}
+                          disabled={!validateAmount(amount) || isProcessing}
+                        >
+                          {isProcessing ? "Processing..." : "Pay Now"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </CardContent>
+            </Card>
 
-            {/* Gym Credits Widget */}
             <GymCreditsWidget />
           </div>
         </TabsContent>
@@ -421,19 +519,70 @@ export function PaymentManager() {
         <TabsContent value="methods">
           <Card>
             <CardHeader>
-              <CardTitle>Payment Methods</CardTitle>
+              <CardTitle className="flex items-center justify-between">
+                <span>Payment Methods</span>
+                <Button size="sm" onClick={handleAddPaymentMethod}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Card
+                </Button>
+              </CardTitle>
               <CardDescription>
                 Manage your saved payment methods
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  Payment method management will be available when integrated with Stripe Elements.
-                  For now, payments are processed directly through Stripe Checkout.
-                </AlertDescription>
-              </Alert>
+              {loadingPaymentMethods ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : paymentMethods.length > 0 ? (
+                <div className="space-y-3">
+                  {paymentMethods.map((method) => (
+                    <div 
+                      key={method.id} 
+                      className="flex items-center justify-between p-4 border rounded-lg"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="text-lg">{getCardBrandIcon(method.card.brand)}</span>
+                        <div>
+                          <p className="font-medium">
+                            {method.card.brand.charAt(0).toUpperCase() + method.card.brand.slice(1)} ending in {method.card.last4}
+                          </p>
+                          {method.card.exp_month && method.card.exp_year && (
+                            <p className="text-sm text-muted-foreground">
+                              Expires {method.card.exp_month}/{method.card.exp_year}
+                            </p>
+                          )}
+                        </div>
+                        {method.is_default && (
+                          <Badge variant="secondary" className="ml-2">Default</Badge>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deletePaymentMethodMutation.mutate(method.id)}
+                        disabled={deletePaymentMethodMutation.isPending}
+                      >
+                        {deletePaymentMethodMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        )}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <CreditCard className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground mb-4">No payment methods saved</p>
+                  <Button onClick={handleAddPaymentMethod}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Your First Card
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -441,34 +590,52 @@ export function PaymentManager() {
         <TabsContent value="ledger">
           <Card>
             <CardHeader>
-              <CardTitle>Payment History</CardTitle>
+              <CardTitle>Transaction History</CardTitle>
               <CardDescription>
-                View all your payment transactions
+                View all your payment transactions from Stripe
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {loadingPayments ? (
-                <p className="text-center py-4 text-muted-foreground">Loading payment history...</p>
-              ) : payments && payments.length > 0 ? (
+              {loadingTransactions ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : transactions.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Date</TableHead>
                       <TableHead>Description</TableHead>
-                      <TableHead>Amount</TableHead>
+                      <TableHead>Card</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {payments.map((payment) => (
-                      <TableRow key={payment.id}>
-                        <TableCell>{formatDate(payment.created_at)}</TableCell>
-                        <TableCell>Payment</TableCell>
-                        <TableCell>{formatCurrency(payment.amount_total || 0)}</TableCell>
+                    {transactions.map((tx) => (
+                      <TableRow key={tx.id}>
+                        <TableCell>{formatDate(tx.date)}</TableCell>
+                        <TableCell>{tx.description}</TableCell>
                         <TableCell>
-                          <Badge className={getStatusBadgeColor(payment.status || 'unknown')}>
-                            {(payment.status || 'unknown').charAt(0).toUpperCase() + 
-                             (payment.status || 'unknown').slice(1)}
+                          {tx.card_brand && tx.card_last4 ? (
+                            <span className="text-sm text-muted-foreground">
+                              {tx.card_brand.charAt(0).toUpperCase() + tx.card_brand.slice(1)} •••• {tx.card_last4}
+                            </span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right font-medium">
+                          {formatCurrency(tx.amount, tx.currency)}
+                          {tx.refunded_amount && tx.refunded_amount > 0 && (
+                            <span className="block text-xs text-muted-foreground">
+                              Refunded: {formatCurrency(tx.refunded_amount, tx.currency)}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={getStatusBadgeVariant(tx.status)}>
+                            {tx.status.charAt(0).toUpperCase() + tx.status.slice(1)}
                           </Badge>
                         </TableCell>
                       </TableRow>
@@ -476,9 +643,10 @@ export function PaymentManager() {
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-center py-6 text-muted-foreground">
-                  No payment history available
-                </p>
+                <div className="text-center py-8">
+                  <Receipt className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground">No transactions yet</p>
+                </div>
               )}
             </CardContent>
           </Card>

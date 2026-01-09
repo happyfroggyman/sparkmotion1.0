@@ -1,8 +1,8 @@
+project_id = "iaxqiebomkbwebxhzqcb"
 
 # A string used as a secret to generate JWT tokens for functions
 # You can generate one with `openssl rand -base64 32`
 jwt_secret = ""
-project_id = "iaxqiebomkbwebxhzqcb"
 
 [api]
 port = 54321
@@ -121,3 +121,15 @@ verify_jwt = false
 
 [functions.send-notification]
 verify_jwt = true
+
+[functions.get-payment-methods]
+verify_jwt = false
+
+[functions.create-setup-intent]
+verify_jwt = false
+
+[functions.get-stripe-transactions]
+verify_jwt = false
+
+[functions.delete-payment-method]
+verify_jwt = false
