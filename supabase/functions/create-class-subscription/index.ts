@@ -108,10 +108,10 @@ serve(async (req) => {
       );
     }
 
-    // Get gym slug for redirect URLs
+    // Get gym slug and billing settings for redirect URLs
     const { data: gymData } = await supabaseAdmin
       .from("gyms")
-      .select("slug")
+      .select("slug, billing_anchor_enabled, billing_anchor_day")
       .eq("id", gym_id)
       .single();
 
@@ -123,6 +123,10 @@ serve(async (req) => {
     // Construct redirect base path based on context
     const redirectBasePath = isPortalSubdomain && gymSlug ? `/${gymSlug}` : "/parent-portal";
     logStep("Redirect configuration", { headerOrigin, bodyOrigin, finalOrigin: origin, redirectBasePath, isPortalSubdomain, gymSlug });
+    logStep("Billing anchor settings", { 
+      billing_anchor_enabled: gymData?.billing_anchor_enabled, 
+      billing_anchor_day: gymData?.billing_anchor_day 
+    });
 
     // Initialize Stripe
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
@@ -204,6 +208,45 @@ serve(async (req) => {
     const mobileParam = is_mobile ? '&mobile=true' : '';
     const tokenParam = `&token=${enrollmentToken}`;
     
+    // Helper function to calculate next billing anchor date
+    const calculateNextAnchorDate = (anchorDay: number): number => {
+      const now = new Date();
+      const currentDay = now.getDate();
+      
+      let anchorDate = new Date(now.getFullYear(), now.getMonth(), anchorDay);
+      
+      // If anchor day has passed this month, use next month
+      if (currentDay >= anchorDay) {
+        anchorDate = new Date(now.getFullYear(), now.getMonth() + 1, anchorDay);
+      }
+      
+      return Math.floor(anchorDate.getTime() / 1000);
+    };
+
+    // Build subscription data with optional billing anchor
+    const subscriptionData: any = {
+      application_fee_percent: platformFeePercent * 100,
+      metadata: {
+        class_id,
+        student_id,
+        gym_id,
+        user_id: user.id,
+        payment_plan,
+      },
+    };
+
+    // Apply synchronized billing if enabled for the gym
+    if (gymData?.billing_anchor_enabled && gymData?.billing_anchor_day) {
+      const anchorTimestamp = calculateNextAnchorDate(gymData.billing_anchor_day);
+      subscriptionData.billing_cycle_anchor = anchorTimestamp;
+      subscriptionData.proration_behavior = 'create_prorations';
+      logStep("Applying synchronized billing", { 
+        anchorDay: gymData.billing_anchor_day, 
+        anchorTimestamp,
+        anchorDate: new Date(anchorTimestamp * 1000).toISOString()
+      });
+    }
+    
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       line_items: [{
@@ -211,16 +254,7 @@ serve(async (req) => {
         quantity: 1,
       }],
       mode: 'subscription',
-      subscription_data: {
-        application_fee_percent: platformFeePercent * 100,
-        metadata: {
-          class_id,
-          student_id,
-          gym_id,
-          user_id: user.id,
-          payment_plan,
-        },
-      },
+      subscription_data: subscriptionData,
       success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}${tokenParam}${mobileParam}`,
       cancel_url: `${origin}${redirectBasePath}?tab=classes${mobileParam}`,
       metadata: {

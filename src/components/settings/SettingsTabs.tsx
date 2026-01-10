@@ -8,7 +8,8 @@ import { SubscriptionSettings } from "./SubscriptionSettings";
 import { AnnouncementManager } from "../admin/AnnouncementManager";
 import { ImportDatabaseSettings } from "./ImportDatabaseSettings";
 import { SubscriptionManager } from "../admin/SubscriptionManager";
-import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard, Database } from "lucide-react";
+import { BillingSettings } from "./BillingSettings";
+import { User, Bell, Palette, Shield, Settings, MessageSquare, CreditCard, Database, CalendarDays } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 
@@ -41,6 +42,14 @@ export function SettingsTabs() {
         >
           <CreditCard className="h-4 w-4" />
           <span>Subscription</span>
+        </TabsTrigger>
+        
+        <TabsTrigger 
+          value="billing" 
+          className="flex items-center gap-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none pb-4 px-2"
+        >
+          <CalendarDays className="h-4 w-4" />
+          <span>Billing</span>
         </TabsTrigger>
         
         <TabsTrigger 
@@ -98,6 +107,10 @@ export function SettingsTabs() {
       
       <TabsContent value="subscription" className="p-6">
         <SubscriptionManager />
+      </TabsContent>
+      
+      <TabsContent value="billing" className="p-6">
+        <BillingSettings />
       </TabsContent>
       
       <TabsContent value="notifications" className="p-6">

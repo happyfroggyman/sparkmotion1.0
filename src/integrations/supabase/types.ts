@@ -1145,6 +1145,8 @@ export type Database = {
       gyms: {
         Row: {
           address: string | null
+          billing_anchor_day: number | null
+          billing_anchor_enabled: boolean | null
           city: string | null
           code: string | null
           created_at: string
@@ -1163,6 +1165,8 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          billing_anchor_day?: number | null
+          billing_anchor_enabled?: boolean | null
           city?: string | null
           code?: string | null
           created_at?: string
@@ -1181,6 +1185,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          billing_anchor_day?: number | null
+          billing_anchor_enabled?: boolean | null
           city?: string | null
           code?: string | null
           created_at?: string
