@@ -22,6 +22,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { format, subDays, startOfMonth } from 'date-fns';
+import { getAvatarUrlWithFallback, handleAvatarError } from '@/utils/avatarUtils';
 
 interface Student {
   id: string;
@@ -184,13 +185,13 @@ export function StudentAttendanceSearch() {
                           }}
                         >
                           <Avatar className="h-8 w-8">
-                            {student.avatar_url ? (
-                              <AvatarImage src={student.avatar_url} />
-                            ) : (
-                              <AvatarFallback className="text-xs">
-                                {getStudentInitials(student.first_name, student.last_name)}
-                              </AvatarFallback>
-                            )}
+                            <AvatarImage 
+                              src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
+                              onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
+                            />
+                            <AvatarFallback className="text-xs">
+                              {getStudentInitials(student.first_name, student.last_name)}
+                            </AvatarFallback>
                           </Avatar>
                           <span className="text-sm">
                             {student.first_name} {student.last_name}
@@ -227,13 +228,13 @@ export function StudentAttendanceSearch() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Avatar className="h-12 w-12">
-                  {selectedStudent.avatar_url ? (
-                    <AvatarImage src={selectedStudent.avatar_url} />
-                  ) : (
-                    <AvatarFallback>
-                      {getStudentInitials(selectedStudent.first_name, selectedStudent.last_name)}
-                    </AvatarFallback>
-                  )}
+                  <AvatarImage 
+                    src={getAvatarUrlWithFallback(selectedStudent.avatar_url, `${selectedStudent.first_name} ${selectedStudent.last_name}`)} 
+                    onError={(e) => handleAvatarError(e, `${selectedStudent.first_name} ${selectedStudent.last_name}`)}
+                  />
+                  <AvatarFallback>
+                    {getStudentInitials(selectedStudent.first_name, selectedStudent.last_name)}
+                  </AvatarFallback>
                 </Avatar>
                 <div>
                   <CardTitle>{selectedStudent.first_name} {selectedStudent.last_name}</CardTitle>

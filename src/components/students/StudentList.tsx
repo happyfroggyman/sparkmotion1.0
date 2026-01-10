@@ -17,6 +17,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useNavigate } from 'react-router-dom';
+import { getAvatarUrlWithFallback, handleAvatarError } from '@/utils/avatarUtils';
 
 interface Student {
   id: string;
@@ -136,9 +137,11 @@ export function StudentList({ students, isLoading }: StudentListProps) {
                   <TableCell className="font-medium">
                     <div className="flex items-center space-x-3">
                       <Avatar>
-                        {student.avatar_url ? (
-                          <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
-                        ) : null}
+                        <AvatarImage 
+                          src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
+                          alt={`${student.first_name} ${student.last_name}`}
+                          onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
+                        />
                         <AvatarFallback>
                           {getInitials(student.first_name, student.last_name)}
                         </AvatarFallback>

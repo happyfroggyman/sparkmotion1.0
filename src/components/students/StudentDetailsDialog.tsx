@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Pencil, X, Check } from "lucide-react";
+import { getAvatarUrlWithFallback, handleAvatarError } from '@/utils/avatarUtils';
 
 interface StudentDetailsDialogProps {
   student: Student | null;
@@ -101,7 +102,11 @@ export function StudentDetailsDialog({ student, isOpen, onClose }: StudentDetail
               <h3 className="font-medium text-lg mb-2">Personal Information</h3>
               <div className="flex items-start mb-4">
                 <Avatar className="h-16 w-16 mr-4">
-                  <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
+                  <AvatarImage 
+                    src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
+                    alt={`${student.first_name} ${student.last_name}`}
+                    onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
+                  />
                   <AvatarFallback>
                     {getStudentInitials(student.first_name, student.last_name)}
                   </AvatarFallback>

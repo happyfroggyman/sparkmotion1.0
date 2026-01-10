@@ -39,6 +39,7 @@ import { formatCurrency } from '@/components/staff/StaffListUtils';
 import { ApplyDiscountDialog } from './ApplyDiscountDialog';
 import { DiscountBadge } from './DiscountBadge';
 import { SubscriptionInfo } from './SubscriptionInfo';
+import { getAvatarUrlWithFallback, handleAvatarError } from '@/utils/avatarUtils';
 
 const supabase = getSupabase();
 
@@ -57,7 +58,6 @@ interface Student {
   emergency_contact_phone?: string;
   medical_notes?: string;
   notes?: string;
-  image_url?: string;
   avatar_url?: string;
   created_at?: string;
   updated_at?: string;
@@ -1277,7 +1277,10 @@ const StudentDetails: React.FC = () => {
           <CardContent>
             <div className="flex items-start mb-6">
               <Avatar className="h-20 w-20 mr-6">
-                <AvatarImage src={student.avatar_url || student.image_url} />
+                <AvatarImage 
+                  src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
+                  onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
+                />
                 <AvatarFallback>{getInitials(student.first_name, student.last_name)}</AvatarFallback>
               </Avatar>
               

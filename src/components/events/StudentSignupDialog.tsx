@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAvatarUrlWithFallback, handleAvatarError } from '@/utils/avatarUtils';
 
 interface Student {
   id: string;
@@ -229,9 +230,11 @@ const StudentSignupDialog: React.FC<StudentSignupDialogProps> = ({
                     onClick={() => setSelectedStudent(student.id)}
                   >
                     <Avatar className="h-8 w-8">
-                      {student.avatar_url ? (
-                        <AvatarImage src={student.avatar_url} alt={`${student.first_name} ${student.last_name}`} />
-                      ) : null}
+                      <AvatarImage 
+                        src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
+                        alt={`${student.first_name} ${student.last_name}`}
+                        onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
+                      />
                       <AvatarFallback>
                         {getInitials(student.first_name, student.last_name)}
                       </AvatarFallback>
