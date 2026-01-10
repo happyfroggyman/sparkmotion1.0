@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,6 +11,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { 
   Search, 
   User, 
@@ -48,6 +49,7 @@ export function StudentAttendanceSearch() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [dateRange, setDateRange] = useState<DateRange>('last30');
+  const [popoverOpen, setPopoverOpen] = useState(false);
   
   const { profile } = useAuth();
   const gymId = profile?.gym_id;
@@ -116,6 +118,11 @@ export function StudentAttendanceSearch() {
     return fullName.includes(searchQuery.toLowerCase());
   }) || [];
 
+  // Sync popover open state with search results
+  useEffect(() => {
+    setPopoverOpen(searchQuery.length > 0 && filteredStudents.length > 0);
+  }, [searchQuery, filteredStudents.length]);
+
   // Calculate attendance statistics
   const attendanceStats = {
     total: attendanceRecords?.length || 0,
@@ -157,51 +164,58 @@ export function StudentAttendanceSearch() {
             Student Attendance Lookup
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 overflow-visible">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 overflow-visible">
-            <div className="space-y-2 overflow-visible">
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
               <Label>Search Student</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Type to search students..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
-                
-                {searchQuery && filteredStudents.length > 0 && (
-                  <Card className="absolute top-full left-0 right-0 z-[100] mt-1 shadow-lg bg-background border">
-                    <ScrollArea className="max-h-64">
-                      <div className="p-2 space-y-1">
-                        {filteredStudents.slice(0, 10).map((student) => (
-                          <div
-                            key={student.id}
-                            className="flex items-center gap-3 p-2 rounded-md hover:bg-muted cursor-pointer"
-                            onClick={() => {
-                              setSelectedStudent(student);
-                              setSearchQuery('');
-                            }}
-                          >
-                            <Avatar className="h-8 w-8">
-                              <AvatarImage 
-                                src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
-                                onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
-                              />
-                              <AvatarFallback className="text-xs">
-                                {getStudentInitials(student.first_name, student.last_name)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <span className="text-sm">
-                              {student.first_name} {student.last_name}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                  </Card>
-                )}
-              </div>
+              <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Type to search students..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
+                </PopoverTrigger>
+                <PopoverContent 
+                  className="w-[--radix-popover-trigger-width] p-0" 
+                  align="start" 
+                  sideOffset={4}
+                  onOpenAutoFocus={(e) => e.preventDefault()}
+                >
+                  <ScrollArea className="max-h-64">
+                    <div className="p-2 space-y-1">
+                      {filteredStudents.slice(0, 10).map((student) => (
+                        <div
+                          key={student.id}
+                          className="flex items-center gap-3 p-2 rounded-md hover:bg-muted cursor-pointer"
+                          onClick={() => {
+                            setSelectedStudent(student);
+                            setSearchQuery('');
+                            setPopoverOpen(false);
+                          }}
+                        >
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage 
+                              src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
+                              onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
+                            />
+                            <AvatarFallback className="text-xs">
+                              {getStudentInitials(student.first_name, student.last_name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-sm">
+                            {student.first_name} {student.last_name}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </PopoverContent>
+              </Popover>
             </div>
             
             <div className="space-y-2">
