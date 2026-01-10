@@ -157,9 +157,9 @@ export function StudentAttendanceSearch() {
             Student Attendance Lookup
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
+        <CardContent className="space-y-4 overflow-visible">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 overflow-visible">
+            <div className="space-y-2 overflow-visible">
               <Label>Search Student</Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -171,7 +171,7 @@ export function StudentAttendanceSearch() {
                 />
                 
                 {searchQuery && filteredStudents.length > 0 && (
-                  <Card className="absolute top-full left-0 right-0 z-50 mt-1 shadow-lg bg-background">
+                  <Card className="absolute top-full left-0 right-0 z-[100] mt-1 shadow-lg bg-background border">
                     <ScrollArea className="max-h-64">
                       <div className="p-2 space-y-1">
                         {filteredStudents.slice(0, 10).map((student) => (
