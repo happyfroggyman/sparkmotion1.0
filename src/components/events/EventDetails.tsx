@@ -24,6 +24,7 @@ import {
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
 import { useAuth } from '@/contexts/AuthContext';
+import { getAvatarUrlWithFallback, handleAvatarError } from '@/utils/avatarUtils';
 
 interface Event {
   id: string;
@@ -603,7 +604,11 @@ const EventDetails = () => {
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <Avatar className="h-8 w-8">
-                                <AvatarImage src={registration.avatar_url || undefined} alt={`${registration.first_name} ${registration.last_name}`} />
+                                <AvatarImage 
+                                  src={getAvatarUrlWithFallback(registration.avatar_url, `${registration.first_name} ${registration.last_name}`)} 
+                                  alt={`${registration.first_name} ${registration.last_name}`}
+                                  onError={(e) => handleAvatarError(e, `${registration.first_name} ${registration.last_name}`)}
+                                />
                                 <AvatarFallback>{getInitials(registration.first_name, registration.last_name)}</AvatarFallback>
                               </Avatar>
                               <span>{registration.first_name} {registration.last_name}</span>
