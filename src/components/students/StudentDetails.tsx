@@ -24,7 +24,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
-import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX, DollarSign, Edit, Percent, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Target, UserPlus, Mail, User, Check, ChevronsUpDown, UserX, DollarSign, Edit, Percent, Trash2, Calendar, Clock, RotateCcw } from 'lucide-react';
+import { Progress } from "@/components/ui/progress";
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { getSupabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
@@ -217,6 +218,51 @@ const StudentDetails: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const gymId = profile?.gym_id;
+
+  // Fetch attendance statistics
+  const { data: attendanceStats } = useQuery({
+    queryKey: ['student-attendance-stats', studentId],
+    queryFn: async () => {
+      // Get all attendance records for this student
+      const { data: attendance, error: attendanceError } = await supabase
+        .from('attendance')
+        .select('id, status')
+        .eq('student_id', studentId);
+      
+      if (attendanceError) {
+        console.error('Error fetching attendance:', attendanceError);
+      }
+      
+      // Get makeup classes for this student
+      const { data: makeups, error: makeupsError } = await supabase
+        .from('makeup_classes')
+        .select('id, status')
+        .eq('student_id', studentId);
+      
+      if (makeupsError) {
+        console.error('Error fetching makeups:', makeupsError);
+      }
+      
+      const total = attendance?.length || 0;
+      const present = attendance?.filter(a => a.status === 'present').length || 0;
+      const absent = attendance?.filter(a => a.status === 'absent').length || 0;
+      const late = attendance?.filter(a => a.status === 'late').length || 0;
+      const excused = attendance?.filter(a => a.status === 'excused').length || 0;
+      
+      return {
+        total,
+        present,
+        absent,
+        late,
+        excused,
+        attendanceRate: total > 0 ? Math.round((present / total) * 100) : 0,
+        makeupsCompleted: makeups?.filter(m => m.status === 'completed').length || 0,
+        makeupsAvailable: makeups?.filter(m => m.status === 'available').length || 0,
+        makeupsScheduled: makeups?.filter(m => m.status === 'scheduled').length || 0,
+      };
+    },
+    enabled: !!studentId
+  });
   
   const parentLinkForm = useForm<ParentLinkValues>({
     resolver: zodResolver(parentLinkSchema),
@@ -1377,6 +1423,95 @@ const StudentDetails: React.FC = () => {
           </CardContent>
         </Card>
         
+        {/* Attendance Summary Card */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Attendance Summary
+            </CardTitle>
+            <CardDescription>Overview of class attendance and makeup classes</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {attendanceStats ? (
+              <div className="space-y-6">
+                {/* Main Stats Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                  <div className="text-center p-4 rounded-lg bg-muted">
+                    <p className="text-2xl font-bold">{attendanceStats.total}</p>
+                    <p className="text-sm text-muted-foreground">Total Classes</p>
+                  </div>
+                  <div className="text-center p-4 rounded-lg bg-green-50 dark:bg-green-950">
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400">{attendanceStats.present}</p>
+                    <p className="text-sm text-green-600/80 dark:text-green-400/80">Present</p>
+                  </div>
+                  <div className="text-center p-4 rounded-lg bg-red-50 dark:bg-red-950">
+                    <p className="text-2xl font-bold text-red-600 dark:text-red-400">{attendanceStats.absent}</p>
+                    <p className="text-sm text-red-600/80 dark:text-red-400/80">Absent</p>
+                  </div>
+                  <div className="text-center p-4 rounded-lg bg-yellow-50 dark:bg-yellow-950">
+                    <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">{attendanceStats.late}</p>
+                    <p className="text-sm text-yellow-600/80 dark:text-yellow-400/80">Late</p>
+                  </div>
+                  <div className="text-center p-4 rounded-lg bg-blue-50 dark:bg-blue-950">
+                    <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{attendanceStats.excused}</p>
+                    <p className="text-sm text-blue-600/80 dark:text-blue-400/80">Excused</p>
+                  </div>
+                </div>
+
+                {/* Attendance Rate */}
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <p className="text-sm font-medium">Attendance Rate</p>
+                    <p className="text-sm font-bold">{attendanceStats.attendanceRate}%</p>
+                  </div>
+                  <Progress 
+                    value={attendanceStats.attendanceRate} 
+                    className="h-3"
+                    indicatorClassName={
+                      attendanceStats.attendanceRate >= 80 
+                        ? "bg-green-500" 
+                        : attendanceStats.attendanceRate >= 60 
+                          ? "bg-yellow-500" 
+                          : "bg-red-500"
+                    }
+                  />
+                </div>
+
+                {/* Makeup Classes Summary */}
+                <div className="border rounded-lg p-4 bg-muted/30">
+                  <div className="flex items-center gap-2 mb-3">
+                    <RotateCcw className="h-4 w-4 text-muted-foreground" />
+                    <p className="font-medium">Makeup Classes</p>
+                  </div>
+                  <div className="flex flex-wrap gap-4">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-400 dark:border-orange-800">
+                        {attendanceStats.makeupsAvailable} Available
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-400 dark:border-blue-800">
+                        {attendanceStats.makeupsScheduled} Scheduled
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-400 dark:border-green-800">
+                        {attendanceStats.makeupsCompleted} Completed
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-6 text-muted-foreground">
+                <Clock className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p>No attendance records yet</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Class Enrollments Card */}
         <Card className="mb-6">
           <CardHeader className="flex flex-row justify-between items-start">
