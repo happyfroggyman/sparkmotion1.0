@@ -1152,6 +1152,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          makeup_expiration_days: number | null
+          makeup_system_enabled: boolean | null
+          max_makeups_per_month: number | null
           name: string
           parent_signup_code: string | null
           phone_number: string | null
@@ -1172,6 +1175,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          makeup_expiration_days?: number | null
+          makeup_system_enabled?: boolean | null
+          max_makeups_per_month?: number | null
           name: string
           parent_signup_code?: string | null
           phone_number?: string | null
@@ -1192,6 +1198,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          makeup_expiration_days?: number | null
+          makeup_system_enabled?: boolean | null
+          max_makeups_per_month?: number | null
           name?: string
           parent_signup_code?: string | null
           phone_number?: string | null
@@ -1691,6 +1700,93 @@ export type Database = {
             columns: ["item_id"]
             isOneToOne: false
             referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      makeup_classes: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          gym_id: string
+          id: string
+          makeup_class_id: string | null
+          makeup_date: string | null
+          notes: string | null
+          original_attendance_id: string | null
+          original_class_id: string | null
+          original_date: string
+          status: string
+          student_id: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          gym_id: string
+          id?: string
+          makeup_class_id?: string | null
+          makeup_date?: string | null
+          notes?: string | null
+          original_attendance_id?: string | null
+          original_class_id?: string | null
+          original_date: string
+          status?: string
+          student_id: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          gym_id?: string
+          id?: string
+          makeup_class_id?: string | null
+          makeup_date?: string | null
+          notes?: string | null
+          original_attendance_id?: string | null
+          original_class_id?: string | null
+          original_date?: string
+          status?: string
+          student_id?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "makeup_classes_gym_id_fkey"
+            columns: ["gym_id"]
+            isOneToOne: false
+            referencedRelation: "gyms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "makeup_classes_makeup_class_id_fkey"
+            columns: ["makeup_class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "makeup_classes_original_attendance_id_fkey"
+            columns: ["original_attendance_id"]
+            isOneToOne: false
+            referencedRelation: "attendance"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "makeup_classes_original_class_id_fkey"
+            columns: ["original_class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "makeup_classes_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
             referencedColumns: ["id"]
           },
         ]
