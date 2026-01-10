@@ -169,39 +169,39 @@ export function StudentAttendanceSearch() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
                 />
+                
+                {searchQuery && filteredStudents.length > 0 && (
+                  <Card className="absolute top-full left-0 right-0 z-50 mt-1 shadow-lg bg-background">
+                    <ScrollArea className="max-h-64">
+                      <div className="p-2 space-y-1">
+                        {filteredStudents.slice(0, 10).map((student) => (
+                          <div
+                            key={student.id}
+                            className="flex items-center gap-3 p-2 rounded-md hover:bg-muted cursor-pointer"
+                            onClick={() => {
+                              setSelectedStudent(student);
+                              setSearchQuery('');
+                            }}
+                          >
+                            <Avatar className="h-8 w-8">
+                              <AvatarImage 
+                                src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
+                                onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
+                              />
+                              <AvatarFallback className="text-xs">
+                                {getStudentInitials(student.first_name, student.last_name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="text-sm">
+                              {student.first_name} {student.last_name}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </Card>
+                )}
               </div>
-              
-              {searchQuery && filteredStudents.length > 0 && (
-                <Card className="absolute z-50 w-full max-w-md mt-1 shadow-lg">
-                  <ScrollArea className="max-h-48">
-                    <div className="p-2 space-y-1">
-                      {filteredStudents.slice(0, 10).map((student) => (
-                        <div
-                          key={student.id}
-                          className="flex items-center gap-3 p-2 rounded-md hover:bg-muted cursor-pointer"
-                          onClick={() => {
-                            setSelectedStudent(student);
-                            setSearchQuery('');
-                          }}
-                        >
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage 
-                              src={getAvatarUrlWithFallback(student.avatar_url, `${student.first_name} ${student.last_name}`)} 
-                              onError={(e) => handleAvatarError(e, `${student.first_name} ${student.last_name}`)}
-                            />
-                            <AvatarFallback className="text-xs">
-                              {getStudentInitials(student.first_name, student.last_name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-sm">
-                            {student.first_name} {student.last_name}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </Card>
-              )}
             </div>
             
             <div className="space-y-2">
