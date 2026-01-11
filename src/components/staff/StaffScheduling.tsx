@@ -185,19 +185,22 @@ export function StaffScheduling() {
     },
   });
   
-  // Function to check if a staff member is scheduled on a particular day
-  const getScheduleForStaffOnDay = (staffId: string, day: Date): ScheduleWithInstructor | null => {
-    if (!schedules) return null;
+  // Function to get all schedules for a staff member on a particular day (supports multiple shifts)
+  const getSchedulesForStaffOnDay = (staffId: string, day: Date): ScheduleWithInstructor[] => {
+    if (!schedules) return [];
     
     // Get the day of week for the calendar day (0 = Sunday, 1 = Monday, etc.)
     const dayOfWeek = day.getDay();
+    const dateStr = format(day, 'yyyy-MM-dd');
     
-    return schedules.find(schedule => 
+    // Filter schedules for this staff member on this specific date
+    return schedules.filter(schedule => 
       schedule.staff_id === staffId && 
-      schedule.day_of_week === dayOfWeek
-    ) || null;
+      schedule.day_of_week === dayOfWeek &&
+      schedule.date === dateStr
+    ).sort((a, b) => a.start_time.localeCompare(b.start_time));
   };
-  
+
   // Function to navigate to the previous week
   const previousWeek = () => {
     setCurrentDate(prevDate => addDays(prevDate, -7));
@@ -460,43 +463,62 @@ export function StaffScheduling() {
                 </div>
                 
                 {days.map(day => {
-                  const schedule = getScheduleForStaffOnDay(member.id, day);
+                  const daySchedules = getSchedulesForStaffOnDay(member.id, day);
                   return (
                     <div 
                       key={day.toString()} 
-                      className="col-span-1 p-2 border rounded flex flex-col justify-center items-center min-h-[80px] relative hover:bg-accent/10 cursor-pointer"
-                      onClick={() => schedule ? handleEditSchedule(schedule) : handleAddSchedule(member.id, day)}
+                      className="col-span-1 p-2 border rounded flex flex-col justify-start items-center min-h-[80px] relative hover:bg-accent/10 gap-1 overflow-y-auto max-h-[120px]"
                     >
-                      {schedule ? (
+                      {daySchedules.length > 0 ? (
                         <>
-                          <Badge className="mb-1">
-                            {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
-                          </Badge>
-                          <div className="absolute top-1 right-1 flex gap-1">
-                            <button 
-                              className="p-1 rounded-full bg-background hover:bg-accent"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEditSchedule(schedule);
-                              }}
+                          {daySchedules.map((schedule) => (
+                            <div
+                              key={schedule.id}
+                              className="w-full flex items-center justify-between gap-1 group"
                             >
-                              <Pencil className="h-3 w-3 text-muted-foreground" />
-                            </button>
-                            <button 
-                              className="p-1 rounded-full bg-background hover:bg-accent"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setScheduleToDelete(schedule);
-                              }}
-                            >
-                              <Trash2 className="h-3 w-3 text-destructive" />
-                            </button>
-                          </div>
+                              <Badge 
+                                className="cursor-pointer text-xs flex-1 justify-center"
+                                onClick={() => handleEditSchedule(schedule)}
+                              >
+                                {formatTimeTo12Hour(schedule.start_time)} - {formatTimeTo12Hour(schedule.end_time)}
+                              </Badge>
+                              <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button 
+                                  className="p-0.5 rounded-full bg-background hover:bg-accent"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEditSchedule(schedule);
+                                  }}
+                                >
+                                  <Pencil className="h-3 w-3 text-muted-foreground" />
+                                </button>
+                                <button 
+                                  className="p-0.5 rounded-full bg-background hover:bg-accent"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setScheduleToDelete(schedule);
+                                  }}
+                                >
+                                  <Trash2 className="h-3 w-3 text-destructive" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          {/* Add another schedule button */}
+                          <button
+                            className="w-full text-xs text-muted-foreground flex items-center justify-center gap-1 py-1 hover:bg-accent/20 rounded"
+                            onClick={() => handleAddSchedule(member.id, day)}
+                          >
+                            <Plus className="h-3 w-3" /> Add
+                          </button>
                         </>
                       ) : (
-                        <span className="text-xs text-muted-foreground flex items-center gap-1 cursor-pointer">
+                        <button 
+                          className="text-xs text-muted-foreground flex items-center gap-1 cursor-pointer hover:text-foreground"
+                          onClick={() => handleAddSchedule(member.id, day)}
+                        >
                           <Clock className="h-3 w-3" /> Add Schedule
-                        </span>
+                        </button>
                       )}
                     </div>
                   );
