@@ -2,7 +2,7 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Shield, Database, Lock, Eye, Mail, Users } from "lucide-react";
+import { ArrowLeft, Shield, Database, Lock, Eye, Mail, Users, Smartphone } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const PrivacyPolicy = () => {
@@ -27,7 +27,7 @@ const PrivacyPolicy = () => {
               <h1 className="text-4xl font-bold text-foreground">Privacy Policy</h1>
             </div>
             <p className="text-muted-foreground text-lg">SparkMotion Gym Management Platform</p>
-            <p className="text-sm text-muted-foreground mt-2">Effective Date: August 30, 2025</p>
+            <p className="text-sm text-muted-foreground mt-2">Effective Date: January 11, 2026</p>
           </div>
 
           <Card className="backdrop-blur-sm bg-card/95">
@@ -141,7 +141,59 @@ const PrivacyPolicy = () => {
 
           <Card className="backdrop-blur-sm bg-card/95">
             <CardHeader>
-              <CardTitle>5. Cookies & Tracking</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <Smartphone className="h-5 w-5 text-purple-500" />
+                5. Mobile App & Device Permissions
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="prose prose-slate dark:prose-invert max-w-none">
+              <h4 className="font-semibold mb-3">Camera & Photo Library Access:</h4>
+              <ul className="list-disc pl-6 space-y-1 mb-4">
+                <li><strong>Profile Pictures:</strong> Upload photos for students, parents, and staff member profiles</li>
+                <li><strong>Media Attachments:</strong> Share images in messaging features between staff and parents</li>
+                <li><strong>Staff Photo Management:</strong> Capture and manage staff identification photos</li>
+                <li><strong>Local Processing:</strong> Photos are cropped and compressed on your device before upload to reduce file size</li>
+                <li><strong>No Background Access:</strong> Camera and photo library are only accessed when you explicitly initiate an upload</li>
+              </ul>
+
+              <h4 className="font-semibold mb-3">Local Data Storage:</h4>
+              <ul className="list-disc pl-6 space-y-1 mb-4">
+                <li><strong>User Preferences:</strong> Theme settings, layout density, and color scheme choices</li>
+                <li><strong>Session Data:</strong> Authentication tokens for secure, persistent login</li>
+                <li><strong>Cached Data:</strong> Temporary storage for improved app performance and offline viewing</li>
+                <li><strong>Sidebar State:</strong> Navigation preferences and collapsed/expanded states</li>
+                <li><strong>Clearing Data:</strong> All local storage can be cleared through your browser or device settings</li>
+              </ul>
+
+              <h4 className="font-semibold mb-3">Data Transmission & Protection:</h4>
+              <ul className="list-disc pl-6 space-y-1 mb-4">
+                <li><strong>Secure Uploads:</strong> All file transfers use HTTPS/TLS encryption</li>
+                <li><strong>Cloud Storage:</strong> Media files are stored securely in encrypted Supabase Storage</li>
+                <li><strong>Temporary Files:</strong> Preview images are cleared from memory after upload completion</li>
+                <li><strong>Minimal Storage:</strong> Only files you explicitly upload are stored on our servers</li>
+              </ul>
+
+              <h4 className="font-semibold mb-3">Device Permissions Used:</h4>
+              <ul className="list-disc pl-6 space-y-1 mb-4">
+                <li><strong>Camera:</strong> Optional - Only when taking new profile photos directly</li>
+                <li><strong>Photo Library:</strong> Optional - Only when selecting existing photos to upload</li>
+                <li><strong>Storage:</strong> Optional - For downloading reports, receipts, or exported data</li>
+                <li><strong>Network:</strong> Required - For all app functionality and data synchronization</li>
+              </ul>
+
+              <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg p-4 mt-4">
+                <p className="font-semibold text-purple-800 dark:text-purple-200 mb-2">Your Control Over Permissions:</p>
+                <p className="text-purple-700 dark:text-purple-300 text-sm">
+                  All device permissions are optional and can be revoked at any time through your device settings. 
+                  The app will continue to function with limited features if permissions are denied.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="backdrop-blur-sm bg-card/95">
+            <CardHeader>
+              <CardTitle>6. Cookies & Tracking</CardTitle>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
               <p>
@@ -154,7 +206,7 @@ const PrivacyPolicy = () => {
 
           <Card className="backdrop-blur-sm bg-card/95">
             <CardHeader>
-              <CardTitle>6. Children's Privacy</CardTitle>
+              <CardTitle>7. Children's Privacy</CardTitle>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
               <p>
@@ -167,7 +219,7 @@ const PrivacyPolicy = () => {
 
           <Card className="backdrop-blur-sm bg-card/95">
             <CardHeader>
-              <CardTitle>7. International Data Transfers</CardTitle>
+              <CardTitle>8. International Data Transfers</CardTitle>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
               <p>
@@ -179,7 +231,7 @@ const PrivacyPolicy = () => {
 
           <Card className="backdrop-blur-sm bg-card/95">
             <CardHeader>
-              <CardTitle>8. Policy Updates</CardTitle>
+              <CardTitle>9. Policy Updates</CardTitle>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
               <p>
@@ -193,7 +245,7 @@ const PrivacyPolicy = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Mail className="h-5 w-5 text-primary" />
-                9. Contact Us
+                10. Contact Us
               </CardTitle>
             </CardHeader>
             <CardContent className="prose prose-slate dark:prose-invert max-w-none">
@@ -215,10 +267,10 @@ const PrivacyPolicy = () => {
         {/* Footer */}
         <div className="text-center mt-12 pt-8 border-t border-border">
           <p className="text-sm text-muted-foreground">
-            Last updated: August 30, 2025 | Version 1.0
+            Last updated: January 11, 2026 | Version 1.1
           </p>
           <p className="text-xs text-muted-foreground mt-2">
-            © 2025 SparkMotion. All rights reserved.
+            © 2026 SparkMotion. All rights reserved.
           </p>
         </div>
       </div>
