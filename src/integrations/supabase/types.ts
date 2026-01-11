@@ -3314,6 +3314,7 @@ export type Database = {
         }
         Returns: string
       }
+      day_name_to_number: { Args: { day_name: string }; Returns: number }
       delete_event_registration: {
         Args: { registration_id: string }
         Returns: undefined
