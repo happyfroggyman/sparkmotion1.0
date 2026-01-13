@@ -2,7 +2,7 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Shield, Database, Lock, Eye, Mail, Users, Smartphone } from "lucide-react";
+import { ArrowLeft, Shield, Database, Lock, Eye, Mail, Users, Smartphone, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const PrivacyPolicy = () => {
@@ -136,6 +136,15 @@ const PrivacyPolicy = () => {
                 <li><strong>Restrict Processing:</strong> Limit how we use your data in certain circumstances</li>
                 <li><strong>Opt-out:</strong> Unsubscribe from non-essential communications</li>
               </ul>
+              
+              <div className="mt-4">
+                <Link to="/request-deletion">
+                  <Button variant="outline" className="gap-2">
+                    <Trash2 className="h-4 w-4" />
+                    Request Account Deletion
+                  </Button>
+                </Link>
+              </div>
             </CardContent>
           </Card>
 
