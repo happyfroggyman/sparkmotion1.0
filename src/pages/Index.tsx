@@ -288,7 +288,7 @@ const Index = () => {
                 Try For Free
               </h3>
               <p className="text-xl text-white/90 mb-6">
-                Revolutionary gym management software designed specifically for gymnastics, cheer, and child activity centers.
+                Revolutionary gym management software designed specifically for gymnastics.
               </p>
               <p className="text-lg text-white/80 mb-8">
                 Experience the future of gym management with our free trial. No credit card required to get started.
