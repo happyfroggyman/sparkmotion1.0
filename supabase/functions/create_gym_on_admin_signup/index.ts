@@ -7,6 +7,19 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// Generate a URL-friendly slug from gym name with random suffix for uniqueness
+const generateSlug = (name: string): string => {
+  const baseSlug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim();
+  
+  const suffix = Math.random().toString(36).substring(2, 8);
+  return `${baseSlug}-${suffix}`;
+};
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -48,6 +61,7 @@ serve(async (req) => {
         .from('gyms')
         .insert({
           name: gym_name,
+          slug: generateSlug(gym_name),
           created_by: user_id,
           signup_code: staff_signup_code,
           parent_signup_code: parent_signup_code
