@@ -19,7 +19,6 @@ const signupFormSchema = z.object({
   first_name: z.string().min(1, { message: 'First name is required' }),
   last_name: z.string().min(1, { message: 'Last name is required' }),
   gym_name: z.string().min(3, { message: 'Gym name must be at least 3 characters' }),
-  access_code: z.string().min(1, { message: 'Beta access code is required' }),
 });
 
 type SignupFormValues = z.infer<typeof signupFormSchema>;
@@ -32,7 +31,7 @@ const AdminSignup = () => {
 
   const signupForm = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
-    defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '', access_code: '' },
+    defaultValues: { email: '', password: '', first_name: '', last_name: '', gym_name: '' },
   });
 
   // If user is already authenticated and has a gym, redirect to dashboard
@@ -124,13 +123,7 @@ const AdminSignup = () => {
     const minimumLoadingDuration = 1000; // 1 second minimum loading time
     
     try {
-      // Validate beta access code first
-      const validAccessCode = import.meta.env.VITE_BETA_ACCESS_CODE;
-      if (!validAccessCode || values.access_code !== validAccessCode) {
-        throw new Error("Invalid beta access code. Please contact support for access.");
-      }
-      
-      console.log("Access code validated, checking if user already exists...");
+      console.log("Checking if user already exists...");
       const userExists = await checkUserExists(values.email);
       
       if (userExists) {
@@ -428,22 +421,6 @@ const AdminSignup = () => {
                       <FormLabel>Gym Name</FormLabel>
                       <FormControl>
                         <Input placeholder="Enter your gym name" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={signupForm.control}
-                  name="access_code"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-1">
-                        Beta Access Code
-                        <span className="text-destructive">*</span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter your beta access code" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
