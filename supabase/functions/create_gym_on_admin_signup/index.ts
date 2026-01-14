@@ -7,17 +7,11 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Generate a URL-friendly slug from gym name with random suffix for uniqueness
+// Generate a URL-friendly slug from gym name (lowercase, alphanumeric only)
 const generateSlug = (name: string): string => {
-  const baseSlug = name
+  return name
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .trim();
-  
-  const suffix = Math.random().toString(36).substring(2, 8);
-  return `${baseSlug}-${suffix}`;
+    .replace(/[^a-z0-9]/g, '');
 };
 
 serve(async (req) => {
@@ -49,6 +43,8 @@ serve(async (req) => {
     // Create gym with retry on rare duplicate constraint errors
     let gymData: any = null;
     let lastGymError: any = null;
+    const baseSlug = generateSlug(gym_name);
+    
     for (let attempt = 1; attempt <= 5; attempt++) {
       const staff_signup_code = await generateUniqueCode();
       let parent_signup_code = await generateUniqueCode();
@@ -57,11 +53,14 @@ serve(async (req) => {
         parent_signup_code = await generateUniqueCode();
       }
 
+      // On first attempt, try without suffix. On retry, add a number.
+      const slug = attempt === 1 ? baseSlug : `${baseSlug}${attempt}`;
+
       const { data, error } = await supabaseClient
         .from('gyms')
         .insert({
           name: gym_name,
-          slug: generateSlug(gym_name),
+          slug: slug,
           created_by: user_id,
           signup_code: staff_signup_code,
           parent_signup_code: parent_signup_code
@@ -76,7 +75,7 @@ serve(async (req) => {
 
       lastGymError = error;
       console.error(`Error creating gym (attempt ${attempt}):`, error);
-      // Retry only on duplicate key
+      // Retry only on duplicate key (23505 = unique_violation)
       if (error?.code !== '23505') break;
     }
 

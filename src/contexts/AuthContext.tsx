@@ -276,7 +276,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             .from('gyms')
             .insert({
               name: userData.gymName,
-              slug: userData.gymName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+              slug: userData.gymName.toLowerCase().replace(/[^a-z0-9]/g, ''),
               signup_code: generateRandomCode(6),
               parent_signup_code: generateRandomCode(8),
             })
