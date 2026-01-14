@@ -5,15 +5,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { ArrowLeft, CheckCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Crown } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+
+// Test price at $0 - will be updated to $250/month after testing
+const PRO_PLAN_PRICE_ID = 'price_1RqaPYFv0oDpW4DdI0ZzalBr';
 
 const AdminSubscribe = () => {
   const { user, session, profile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loadingTrial, setLoadingTrial] = useState(false);
-  const [loadingMonthly, setLoadingMonthly] = useState(false);
+  const [loadingPro, setLoadingPro] = useState(false);
 
   useEffect(() => {
     if (!user || !session) {
@@ -131,28 +134,36 @@ const AdminSubscribe = () => {
     }
   };
 
-  const handleSubscribeMonthly = async () => {
-    if (!user) return;
+  const handleSubscribePro = async () => {
+    if (!user || !session) {
+      toast({
+        title: 'Authentication Error',
+        description: 'Please log in again to continue.',
+        variant: 'destructive',
+      });
+      navigate('/admin/login');
+      return;
+    }
     
-    setLoadingMonthly(true);
+    setLoadingPro(true);
     try {
-      const gymId = user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
+      const gymId = profile?.gym_id || user.user_metadata?.gym_id || localStorage.getItem('signupGymId');
       
       if (!gymId) {
         throw new Error('Gym ID is missing. Please contact support or try signing up again.');
       }
 
       const requestBody = {
-        priceId: 'price_1RqaPYFv0oDpW4DdI0ZzalBr', // Price ID for product prod_Sm8g3ckr8fdeqQ
+        priceId: PRO_PLAN_PRICE_ID,
         gymId: gymId,
       };
       
-      console.log('Sending SparkMotion subscription request:', requestBody);
+      console.log('Sending SparkMotion Pro subscription request:', requestBody);
 
       const { data, error } = await supabase.functions.invoke('create-sparkmotion-subscription', {
         body: requestBody,
         headers: {
-          Authorization: `Bearer ${session?.access_token}`,
+          Authorization: `Bearer ${session.access_token}`,
         },
       });
 
@@ -177,26 +188,21 @@ const AdminSubscribe = () => {
         return;
       }
 
-      // Open Stripe Checkout in a new window to bypass iframe restrictions
+      // Redirect to Stripe Checkout in the same window
       if (data?.checkout_url) {
-        console.log('Opening Checkout in new window:', data.checkout_url);
-        window.open(data.checkout_url, '_blank', 'noopener,noreferrer');
-        toast({
-          title: 'Checkout Opened',
-          description: 'Please complete your payment in the new window.',
-        });
-        setLoadingMonthly(false);
+        console.log('Redirecting to Stripe Checkout:', data.checkout_url);
+        window.location.href = data.checkout_url;
       } else {
         throw new Error('No checkout URL returned from server');
       }
     } catch (error: any) {
-      console.error('Error creating monthly subscription:', error);
+      console.error('Error creating pro subscription:', error);
       toast({
         title: 'Error',
-        description: error.message || 'Failed to start monthly subscription.',
+        description: error.message || 'Failed to start pro subscription.',
         variant: 'destructive',
       });
-      setLoadingMonthly(false);
+      setLoadingPro(false);
     }
     // Note: We don't reset loading state on success because we're redirecting to Stripe
   };
@@ -224,11 +230,11 @@ const AdminSubscribe = () => {
             </p>
           </div>
           
-          <div className="flex justify-center">
-            {/* Trial Plan */}
-            <Card className="relative max-w-md w-full">
+          <div className="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+            {/* Free Trial Plan */}
+            <Card className="relative">
               <CardHeader>
-                <CardTitle className="text-2xl">Beta Tester</CardTitle>
+                <CardTitle className="text-2xl">Free Trial</CardTitle>
                 <div className="text-3xl font-bold">
                   $0<span className="text-base font-normal text-muted-foreground"> for 14 days</span>
                 </div>
@@ -258,13 +264,65 @@ const AdminSubscribe = () => {
                 </div>
                 <Button 
                   onClick={handleSubscribeTrial} 
-                  disabled={loadingTrial}
-                  className="w-full bg-green-600 hover:bg-green-700"
+                  disabled={loadingTrial || loadingPro}
+                  variant="outline"
+                  className="w-full"
                 >
                   {loadingTrial ? 'Processing...' : 'Start Free Trial'}
                 </Button>
                 <p className="text-sm text-muted-foreground text-center">
                   No credit card required
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Pro Plan */}
+            <Card className="relative border-primary">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                <span className="bg-primary text-primary-foreground px-3 py-1 text-sm font-medium rounded-full flex items-center gap-1">
+                  <Crown className="h-3 w-3" />
+                  Recommended
+                </span>
+              </div>
+              <CardHeader className="pt-8">
+                <CardTitle className="text-2xl">Pro Plan</CardTitle>
+                <div className="text-3xl font-bold">
+                  $0<span className="text-base font-normal text-muted-foreground">/month</span>
+                </div>
+                <p className="text-sm text-muted-foreground">(Testing - normally $250/month)</p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-primary" />
+                    <span>Everything in Free Trial</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-primary" />
+                    <span>Unlimited students & classes</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-primary" />
+                    <span>Priority customer support</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-primary" />
+                    <span>Advanced analytics & reporting</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-primary" />
+                    <span>Payment processing integration</span>
+                  </div>
+                </div>
+                <Button 
+                  onClick={handleSubscribePro} 
+                  disabled={loadingTrial || loadingPro}
+                  className="w-full"
+                >
+                  {loadingPro ? 'Processing...' : 'Subscribe Now'}
+                </Button>
+                <p className="text-sm text-muted-foreground text-center">
+                  Cancel anytime
                 </p>
               </CardContent>
             </Card>
