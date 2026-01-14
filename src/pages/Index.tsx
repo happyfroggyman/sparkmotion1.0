@@ -285,20 +285,20 @@ const Index = () => {
             </motion.div>
             <motion.div className="bg-gradient-to-br from-purple-600 to-blue-600 p-8 rounded-lg text-center" variants={fadeInUp}>
               <h3 className="text-3xl font-bold text-white mb-4">
-                Coming Soon
+                Try For Free
               </h3>
               <p className="text-xl text-white/90 mb-6">
                 Revolutionary gym management software designed specifically for gymnastics, cheer, and child activity centers.
               </p>
               <p className="text-lg text-white/80 mb-8">
-                Be among the first to experience the future of gym management. Join our early access program and help shape the platform.
+                Experience the future of gym management with our free trial. No credit card required to get started.
               </p>
               <Button 
                 size="lg" 
                 onClick={handleGetStarted}
                 className="bg-white text-purple-600 hover:bg-slate-100 font-semibold px-8 py-3"
               >
-                Join Early Access
+                Get Started
               </Button>
             </motion.div>
           </div>
