@@ -120,7 +120,7 @@ serve(async (req) => {
         gym_id: finalGymId,
         stripe_subscription_id: subscriptionId,
         status: 'active',
-        plan: 'monthly',
+        plan: 'pro',
       };
 
       logStep("Upserting subscription", subscriptionData);
