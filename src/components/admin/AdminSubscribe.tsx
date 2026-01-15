@@ -288,9 +288,8 @@ const AdminSubscribe = () => {
             {/* Pro Plan */}
             <Card className="relative border-primary">
               <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                <span className="bg-primary text-primary-foreground px-3 py-1 text-sm font-medium rounded-full flex items-center gap-1">
-                  <Crown className="h-3 w-3" />
-                  Recommended
+                <span className="bg-primary text-primary-foreground p-2 rounded-full flex items-center justify-center">
+                  <Crown className="h-4 w-4" />
                 </span>
               </div>
               <CardHeader className="pt-8">
