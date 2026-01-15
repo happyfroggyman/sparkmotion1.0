@@ -136,3 +136,6 @@ verify_jwt = false
 
 [functions.cancel-sparkmotion-subscription]
 verify_jwt = true
+
+[functions.sync-subscription-periods]
+verify_jwt = false
