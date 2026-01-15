@@ -287,9 +287,8 @@ const AdminSubscribe = () => {
               <CardHeader className="pt-8">
                 <CardTitle className="text-2xl">Pro Plan</CardTitle>
                 <div className="text-3xl font-bold">
-                  $0<span className="text-base font-normal text-muted-foreground">/month</span>
+                  $250<span className="text-base font-normal text-muted-foreground">/month</span>
                 </div>
-                <p className="text-sm text-muted-foreground">(Testing - normally $250/month)</p>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-3">
