@@ -87,16 +87,25 @@ serve(async (req) => {
       throw new Error("Gym ID not found in session metadata");
     }
 
-    // Store subscription in database
+    // Store subscription in database (update existing trial record or create new)
     const { error: subscriptionError } = await supabaseAdmin
       .from("subscriptions")
-      .upsert({
-        user_id: user.id,
-        gym_id: gymId,
-        stripe_subscription_id: subscription.id,
-        status: subscription.status,
-        plan: "SparkMotion Pro",
-      });
+      .upsert(
+        {
+          user_id: user.id,
+          gym_id: gymId,
+          stripe_subscription_id: subscription.id,
+          status: subscription.status,
+          plan: "SparkMotion Pro",
+          trial_end: null, // Clear trial_end when upgrading to paid
+          current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+          current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+          cancel_at_period_end: subscription.cancel_at_period_end,
+        },
+        { 
+          onConflict: 'user_id,gym_id'
+        }
+      );
 
     if (subscriptionError) {
       logStep("Error storing subscription", { error: subscriptionError.message });
