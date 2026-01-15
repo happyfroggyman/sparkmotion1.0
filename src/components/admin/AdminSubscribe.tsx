@@ -8,8 +8,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ArrowLeft, CheckCircle, Crown } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
-// Test price at $0 - will be updated to $250/month after testing
-const PRO_PLAN_PRICE_ID = 'price_1RqaPYFv0oDpW4DdI0ZzalBr';
+// Pro Plan price ID from Stripe
+const PRO_PLAN_PRICE_ID = 'price_1SpeNK4Ra7PqeujuyPVYcZYx';
 
 const AdminSubscribe = () => {
   const { user, session, profile } = useAuth();
