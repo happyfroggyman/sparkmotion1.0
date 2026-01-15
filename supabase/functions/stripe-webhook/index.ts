@@ -114,14 +114,35 @@ serve(async (req) => {
         });
       }
 
+      // Fetch the full subscription from Stripe to get period info
+      let stripeSubscription = null;
+      if (subscriptionId) {
+        try {
+          stripeSubscription = await stripe.subscriptions.retrieve(subscriptionId);
+          logStep("Fetched subscription from Stripe", { 
+            currentPeriodStart: stripeSubscription.current_period_start,
+            currentPeriodEnd: stripeSubscription.current_period_end 
+          });
+        } catch (stripeErr) {
+          logStep("Could not fetch subscription from Stripe", { error: stripeErr.message });
+        }
+      }
+
       // Create or update subscription record
-      const subscriptionData = {
+      const subscriptionData: any = {
         user_id: userId,
         gym_id: finalGymId,
         stripe_subscription_id: subscriptionId,
         status: 'active',
         plan: 'pro',
       };
+
+      // Add period info if available
+      if (stripeSubscription) {
+        subscriptionData.current_period_start = new Date(stripeSubscription.current_period_start * 1000).toISOString();
+        subscriptionData.current_period_end = new Date(stripeSubscription.current_period_end * 1000).toISOString();
+        subscriptionData.cancel_at_period_end = stripeSubscription.cancel_at_period_end;
+      }
 
       logStep("Upserting subscription", subscriptionData);
 
@@ -194,7 +215,33 @@ serve(async (req) => {
         cancelAtPeriodEnd: subscription.cancel_at_period_end
       });
 
-      // Find enrollment by subscription ID and update period info
+      // First, check if this is a platform subscription (in subscriptions table)
+      const { data: platformSub, error: platformError } = await supabaseAdmin
+        .from('subscriptions')
+        .select('id, user_id, gym_id')
+        .eq('stripe_subscription_id', subscription.id)
+        .single();
+
+      if (!platformError && platformSub) {
+        // Update platform subscription
+        const { error: updateError } = await supabaseAdmin
+          .from('subscriptions')
+          .update({
+            status: subscription.status === 'active' ? 'active' : subscription.status,
+            current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+            current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+            cancel_at_period_end: subscription.cancel_at_period_end,
+          })
+          .eq('id', platformSub.id);
+
+        if (updateError) {
+          logStep("Error updating platform subscription", { error: updateError.message });
+        } else {
+          logStep("Platform subscription updated", { subscriptionId: platformSub.id });
+        }
+      }
+
+      // Also check for enrollment subscriptions
       const { data: enrollment, error: findError } = await supabaseAdmin
         .from('enrollments')
         .select('id')
@@ -202,7 +249,9 @@ serve(async (req) => {
         .single();
 
       if (findError) {
-        logStep("Enrollment not found for subscription update", { subscriptionId: subscription.id });
+        if (!platformSub) {
+          logStep("Subscription not found in enrollments or subscriptions", { subscriptionId: subscription.id });
+        }
       } else if (enrollment) {
         const { error: updateError } = await supabaseAdmin
           .from('enrollments')

@@ -133,3 +133,6 @@ verify_jwt = false
 
 [functions.delete-payment-method]
 verify_jwt = false
+
+[functions.cancel-sparkmotion-subscription]
+verify_jwt = true
