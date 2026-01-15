@@ -76,8 +76,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchGymData = async (gymId: string, signal?: AbortSignal): Promise<GymData | null> => {
     try {
-      console.log(`Fetching gym data for gym_id: ${gymId}`);
-      
       const { data: gymData, error: gymError } = await supabase
         .from('gyms')
         .select('id, name, code, parent_signup_code')
@@ -92,11 +90,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       if (!gymData) {
-        console.warn(`No gym found with id ${gymId}`);
         return { id: gymId, name: 'Unknown Gym', code: 'N/A' };
       }
 
-      console.log('Gym data fetched successfully:', gymData);
       return gymData;
     } catch (error) {
       if (signal?.aborted) return null;
@@ -108,15 +104,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const fetchUserProfile = async (currentUser: User, signal?: AbortSignal) => {
     try {
       if (lastFetchedUserIdRef.current === currentUser.id && profile) {
-        console.log('Profile already fetched for this user, skipping');
         return;
       }
 
-      console.log('Fetching user profile for user:', currentUser.id);
-      
       // First, set profile from metadata immediately to prevent loading delays
       const gymId = currentUser.user_metadata?.gym_id;
-      console.log('Initial gym_id from metadata:', gymId);
 
       if (currentUser.user_metadata) {
         const metadataProfile = {
@@ -130,7 +122,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         };
         
         if (!signal?.aborted && mountedRef.current) {
-          console.log('Setting initial profile from metadata:', metadataProfile);
           setProfile(metadataProfile);
           setLoading(false);
         }
@@ -139,7 +130,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (gymId && !signal?.aborted) {
           fetchGymData(gymId, signal).then(fetchedGymData => {
             if (fetchedGymData && !signal?.aborted && mountedRef.current) {
-              console.log('Setting gym data:', fetchedGymData);
               setGymData(fetchedGymData);
             }
           });
@@ -148,8 +138,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       // Try to enhance profile with database data
       try {
-        console.log('Fetching enhanced profile from database...');
-        
         const { data: userData, error: userError } = await supabase
           .from('users')
           .select('*, is_new_user')
@@ -159,7 +147,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (signal?.aborted) return;
 
         if (userError) {
-          console.log('Database profile fetch error:', userError);
           // Keep the metadata-based profile; we'll finalize loading below
         }
 
@@ -177,7 +164,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           };
           
           if (!signal?.aborted && mountedRef.current) {
-            console.log('Updating profile with database data:', enhancedProfile);
             setProfile(enhancedProfile);
 
             // Update gym data if we have a new gym_id
@@ -193,7 +179,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         
         lastFetchedUserIdRef.current = currentUser.id;
         if (!signal?.aborted && mountedRef.current) {
-          console.log('fetchUserProfile complete; marking loading=false');
           setLoading(false);
         }
       } catch (error) {
@@ -214,9 +199,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const refreshProfile = useCallback(async () => {
-    console.log('Manually refreshing profile data');
     if (!user) {
-      console.log('Cannot refresh profile: No authenticated user');
       return;
     }
     
@@ -230,7 +213,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     
     try {
       await fetchUserProfile(user, abortController.signal);
-      console.log('Profile data refreshed');
     } catch (error) {
       if (abortController.signal.aborted) return;
       console.error('Error refreshing profile:', error);

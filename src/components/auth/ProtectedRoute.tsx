@@ -32,21 +32,16 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     const confirmSession = async () => {
       // If we already have a session in context, we're good
       if (session && user) {
-        console.log('ProtectedRoute: Session confirmed from context');
         setSessionConfirmed(true);
         setSessionChecked(true);
         return;
       }
 
       // Otherwise, check with Supabase directly (even while loading)
-      console.log('ProtectedRoute: Checking session with Supabase');
       const { data } = await supabase.auth.getSession();
       if (cancelled) return;
       if (data.session) {
-        console.log('ProtectedRoute: Session confirmed from Supabase:', data.session.user.id);
         setSessionConfirmed(true);
-      } else {
-        console.log('ProtectedRoute: No session found in Supabase');
       }
       setSessionChecked(true);
     };
@@ -65,12 +60,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       if (cached) {
         const { data, timestamp } = JSON.parse(cached);
         if (Date.now() - timestamp < CACHE_DURATION) {
-          console.log('ProtectedRoute: Using cached subscription data');
           return data;
         }
       }
     } catch (error) {
-      console.warn('ProtectedRoute: Failed to read subscription cache:', error);
+      // Silently fail on cache read errors
     }
     return null;
   };
@@ -82,21 +76,19 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         timestamp: Date.now()
       }));
     } catch (error) {
-      console.warn('ProtectedRoute: Failed to cache subscription data:', error);
+      // Silently fail on cache write errors
     }
   };
 
   // Check subscription status with timeout and caching
   const checkSubscription = useCallback(async (userId: string, retryCount = 0) => {
     if (!userId) {
-      console.warn('ProtectedRoute: No userId provided for subscription check');
       return { isActive: false, isTrialExpired: false };
     }
 
     // Try cache first
     const cached = getCachedSubscription(userId);
     if (cached && retryCount === 0) {
-      console.log('ProtectedRoute: Using cached subscription:', cached);
       setSubscriptionInfo(cached);
       const isTrialExpired = cached.status === 'trialing' && cached.trial_end && new Date(cached.trial_end) < new Date();
       const isActive = (cached.status === 'active' || cached.status === 'trialing') && !isTrialExpired;
@@ -108,8 +100,6 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     const TIMEOUT_MS = 7000; // 7 second timeout
 
     try {
-      console.log('ProtectedRoute: Checking subscription for admin user:', userId, 'attempt:', retryCount + 1);
-      
       // Create timeout promise
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(() => reject(new Error('Subscription check timeout')), TIMEOUT_MS);
@@ -132,7 +122,6 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         
         // Retry on error if we haven't exceeded max retries
         if (retryCount < MAX_RETRIES) {
-          console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms');
           await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
           return checkSubscription(userId, retryCount + 1);
         }
@@ -142,11 +131,8 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
       // If no data found, user has no subscription
       if (!data) {
-        console.log('ProtectedRoute: No subscription found for user:', userId);
-        
-        // If this is the first attempt and we're within a few seconds of signup, retry
+        // If this is the first attempt, retry
         if (retryCount === 0) {
-          console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms (first attempt)');
           await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
           return checkSubscription(userId, retryCount + 1);
         }
@@ -154,23 +140,12 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         return { isActive: false, isTrialExpired: false };
       }
 
-      console.log('ProtectedRoute: Found subscription data:', data);
-
       // Cache the result
       setCachedSubscription(userId, data);
 
       // Check if trial is expired
       const isTrialExpired = data.status === 'trialing' && data.trial_end && new Date(data.trial_end) < new Date();
       const isActive = (data.status === 'active' || data.status === 'trialing') && !isTrialExpired;
-      
-      console.log('ProtectedRoute: Subscription check result:', { 
-        subscription: data, 
-        isActive,
-        isTrialExpired,
-        currentDate: new Date().toISOString(),
-        trialEnd: data.trial_end,
-        userId 
-      });
       
       // Always update subscription info
       setSubscriptionInfo({
@@ -180,12 +155,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       });
       
       return { isActive, isTrialExpired };
-    } catch (error) {
+    } catch (error: any) {
       console.error('ProtectedRoute: Subscription check error:', error);
       
       // If timeout or other error, use cached data if available
       if (error.message === 'Subscription check timeout' && cached) {
-        console.log('ProtectedRoute: Timeout occurred, falling back to cached data');
         setSubscriptionInfo(cached);
         const isTrialExpired = cached.status === 'trialing' && cached.trial_end && new Date(cached.trial_end) < new Date();
         const isActive = (cached.status === 'active' || cached.status === 'trialing') && !isTrialExpired;
@@ -194,19 +168,16 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       
       // If timeout and no cache, allow access optimistically
       if (error.message === 'Subscription check timeout') {
-        console.log('ProtectedRoute: Timeout with no cache, allowing access optimistically');
         return { isActive: true, isTrialExpired: false };
       }
       
       // Retry on error if we haven't exceeded max retries
       if (retryCount < MAX_RETRIES) {
-        console.log('ProtectedRoute: Retrying subscription check in', RETRY_DELAY, 'ms');
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
         return checkSubscription(userId, retryCount + 1);
       }
       
       // Final fallback - allow access rather than block
-      console.log('ProtectedRoute: Max retries exceeded, allowing access optimistically');
       return { isActive: true, isTrialExpired: false };
     }
   }, []);
@@ -219,11 +190,8 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
       
       // Only check subscription for admin users
       if (userRole === 'admin') {
-        console.log('ProtectedRoute: Starting subscription check for admin user');
-        
         // Set a timeout to ensure we don't get stuck
         const timeoutId = setTimeout(() => {
-          console.log('ProtectedRoute: Subscription check timeout, proceeding optimistically');
           setHasActiveSubscription(true);
           setIsTrialExpired(false);
           setSubscriptionChecked(true);
@@ -231,7 +199,6 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
         
         try {
           const { isActive, isTrialExpired } = await checkSubscription(user.id);
-          console.log('ProtectedRoute: Subscription check completed:', { isActive, isTrialExpired });
           setHasActiveSubscription(isActive);
           setIsTrialExpired(isTrialExpired);
         } catch (error) {
@@ -262,29 +229,18 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     }
   }, [subscriptionInfo]);
 
-  useEffect(() => {
-    console.log('ProtectedRoute: User authenticated:', !!user, 'Session:', !!session, 'Loading:', loading);
-    console.log('ProtectedRoute: User role from profile:', profile?.role);
-    console.log('ProtectedRoute: User role from metadata:', user?.user_metadata?.role);
-    console.log('ProtectedRoute: Current path:', location.pathname);
-    console.log('ProtectedRoute: Subscription checked:', subscriptionChecked, 'Has subscription:', hasActiveSubscription);
-  }, [user, session, loading, profile?.role, location.pathname, user?.user_metadata?.role, subscriptionChecked, hasActiveSubscription]);
-
   // Allow access to auth pages regardless of authentication state
   if (location.pathname === '/admin/auth' || location.pathname === '/parent/auth' || location.pathname === '/staff/auth' || location.pathname === '/auth') {
-    console.log('ProtectedRoute: On auth page, allowing access regardless of auth state');
     return <Outlet />;
   }
 
   // Allow access to subscription page regardless of subscription status
   if (location.pathname === '/admin/subscribe' || location.pathname === '/admin/success' || location.pathname === '/admin/cancel' || location.pathname === '/trial-expired') {
-    console.log('ProtectedRoute: On subscription-related page, allowing access');
     return <Outlet />;
   }
 
   // While checking authentication state or waiting for profile/gym, show loading spinner
   if (loading || !sessionChecked || (user && !profile) || (user && (!allowedRoles?.includes('parent')) && !profile?.gym_id)) {
-    console.log('ProtectedRoute: Loading (auth/session/profile/gym), showing spinner...', { loading, sessionChecked, hasUser: !!user, hasProfile: !!profile, hasGymId: !!profile?.gym_id });
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
@@ -294,17 +250,14 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
   // If not authenticated (from context OR direct Supabase check), redirect to auth selection page
   if (!session && !user && !sessionConfirmed) {
-    console.log('User not authenticated, redirecting to /auth from', location.pathname);
     return <Navigate to="/auth" replace state={{ from: location }} />;
   }
 
   // Determine the user role: prefer profile.role, fall back to user.user_metadata.role
   const userRole = profile?.role || user?.user_metadata?.role;
-  console.log('ProtectedRoute: Determined user role:', userRole);
 
   // If role is still undefined, wait (show loading) to avoid incorrect redirects
   if (!userRole) {
-    console.log('ProtectedRoute: User role not yet determined, waiting...');
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
@@ -314,7 +267,6 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
   // For admin users, check subscription status
   if (userRole === 'admin' && !subscriptionChecked) {
-    console.log('ProtectedRoute: Admin subscription check in progress, showing spinner...');
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
@@ -324,21 +276,17 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
   // If admin user has expired trial, redirect to trial expired page
   if (userRole === 'admin' && subscriptionChecked && isTrialExpired) {
-    console.log('ProtectedRoute: Admin user with expired trial, redirecting to /trial-expired');
     return <Navigate to="/trial-expired" replace />;
   }
 
   // If admin user doesn't have active or trialing subscription, redirect to subscribe page
   if (userRole === 'admin' && subscriptionChecked && !hasActiveSubscription && !isTrialExpired) {
-    console.log('ProtectedRoute: Admin user without active/trialing subscription, redirecting to /admin/subscribe');
     return <Navigate to="/admin/subscribe" replace />;
   }
 
   // Check if user has the required role (if allowedRoles is specified)
   if (allowedRoles && allowedRoles.length > 0) {
     if (!allowedRoles.includes(userRole)) {
-      console.log(`ProtectedRoute: User role ${userRole} not allowed, redirecting`);
-      
       // Redirect based on user role
       if (userRole === 'staff') {
         return <Navigate to="/staff-portal" replace />;
@@ -352,13 +300,11 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
   // If authenticated as parent, redirect to parent portal
   if (userRole === 'parent' && !location.pathname.startsWith('/parent-portal') && !location.pathname.startsWith('/checkout')) {
-    console.log('ProtectedRoute: Parent user detected, redirecting to parent portal');
     return <Navigate to="/parent-portal" replace />;
   }
 
   // If authenticated as admin or staff, but trying to access parent portal, redirect to dashboard
   if (userRole !== 'parent' && !allowedRoles && location.pathname.startsWith('/parent-portal')) {
-    console.log('ProtectedRoute: Non-parent user trying to access parent portal, redirecting to dashboard');
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -366,8 +312,6 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
   const gymId = profile?.gym_id;
   
   if (!gymId) {
-    console.log('ProtectedRoute: No gym_id found in profile, firstLoad:', firstLoad.current);
-    
     // Only show error if not on first load
     if (!firstLoad.current) {
       toast({
@@ -399,6 +343,5 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
     firstLoad.current = false;
   }
 
-  console.log('ProtectedRoute: Providing gym_id to children:', gymId);
   return <Outlet context={{ gymId }} />;
 };

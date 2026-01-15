@@ -22,7 +22,6 @@ export function Header({ sidebarExpanded }: HeaderProps) {
   useEffect(() => {
     const fetchGymName = async () => {
       if (!profile?.gym_id) {
-        console.warn('Header: No gym_id found in profile, using default');
         setGymName('Gym Name Unavailable');
         return;
       }
@@ -30,39 +29,33 @@ export function Header({ sidebarExpanded }: HeaderProps) {
       // Priority 1: Use gym_name from user metadata
       const metadataGymName = user?.user_metadata?.gym_name;
       if (metadataGymName && metadataGymName !== 'Unknown Gym') {
-        console.log('Header: Using gym_name from metadata:', metadataGymName);
         setGymName(metadataGymName);
         return;
       }
 
       // Priority 2: Use existing gymData if available and not "Unknown Gym"
       if (gymData?.name && gymData.name !== 'Unknown Gym') {
-        console.log('Header: Using gym_name from gymData:', gymData.name);
         setGymName(gymData.name);
         return;
       }
 
       // Priority 3: Call edge function to bypass RLS restrictions
-      console.log('Header: Calling edge function to fetch gym data for gym_id:', profile.gym_id);
       try {
         const { data, error } = await supabaseClient.functions.invoke('get-gym-info', {
           body: { gym_id: profile.gym_id }
         });
 
         if (error) {
-          console.error('Header: Edge function error:', error);
           setGymName('SparkMotion Gym');
           return;
         }
 
         if (data?.gym_name) {
-          console.log('Header: Gym data fetched via edge function:', data.gym_name);
           setGymName(data.gym_name);
           return;
         }
 
-        // Fallback: Direct database fetch with enhanced logging
-        console.log('Header: Fallback to direct database fetch for gym_id:', profile.gym_id);
+        // Fallback: Direct database fetch
         const { data: gymData, error: dbError } = await supabaseClient
           .from('gyms')
           .select('name, id')
@@ -70,18 +63,15 @@ export function Header({ sidebarExpanded }: HeaderProps) {
           .single();
 
         if (dbError) {
-          console.error('Header: Database error:', dbError.message, dbError.details, dbError.code);
-          setGymName('SparkMotion Gym'); // Generic fallback name
+          setGymName('SparkMotion Gym');
         } else if (gymData?.name) {
-          console.log('Header: Gym data fetched successfully:', gymData);
           setGymName(gymData.name);
         } else {
-          console.warn('Header: No gym name returned, using fallback');
           setGymName('SparkMotion Gym');
         }
       } catch (error) {
         console.error('Header: Exception during gym fetch:', error);
-        setGymName('SparkMotion Gym'); // Generic fallback
+        setGymName('SparkMotion Gym');
       }
     };
 
