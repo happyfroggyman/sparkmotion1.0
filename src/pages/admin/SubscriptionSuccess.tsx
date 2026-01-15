@@ -17,7 +17,58 @@ const SubscriptionSuccess = () => {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+    let hasProcessed = false;
+
+    const processSubscription = async (sessionId: string, retryCount = 0): Promise<boolean> => {
+      const maxRetries = 3;
+      const retryDelay = 1500;
+
+      try {
+        const { data, error } = await supabase.functions.invoke('handle-subscription-success', {
+          body: { sessionId },
+          headers: {
+            Authorization: `Bearer ${session?.access_token}`,
+          },
+        });
+
+        if (error) {
+          // Silently retry on transient errors
+          if (retryCount < maxRetries) {
+            console.log(`Retry ${retryCount + 1}/${maxRetries} for subscription processing...`);
+            await new Promise(resolve => setTimeout(resolve, retryDelay));
+            return processSubscription(sessionId, retryCount + 1);
+          }
+          throw new Error(`Failed to process subscription: ${error.message}`);
+        }
+
+        if (data?.error) {
+          // Silently retry on data errors (could be timing issue)
+          if (retryCount < maxRetries) {
+            console.log(`Retry ${retryCount + 1}/${maxRetries} for subscription processing...`);
+            await new Promise(resolve => setTimeout(resolve, retryDelay));
+            return processSubscription(sessionId, retryCount + 1);
+          }
+          throw new Error(data.error);
+        }
+
+        console.log('Subscription processed successfully:', data);
+        return true;
+      } catch (error) {
+        if (retryCount < maxRetries) {
+          console.log(`Retry ${retryCount + 1}/${maxRetries} for subscription processing...`);
+          await new Promise(resolve => setTimeout(resolve, retryDelay));
+          return processSubscription(sessionId, retryCount + 1);
+        }
+        throw error;
+      }
+    };
+
     const handleSubscriptionSuccess = async () => {
+      // Prevent duplicate processing
+      if (hasProcessed) return;
+      hasProcessed = true;
+
       const sessionId = searchParams.get('session_id');
       
       if (!sessionId) {
@@ -31,23 +82,9 @@ const SubscriptionSuccess = () => {
       }
 
       try {
-        const { data, error } = await supabase.functions.invoke('handle-subscription-success', {
-          body: { sessionId },
-          headers: {
-            Authorization: `Bearer ${session?.access_token}`,
-          },
-        });
-
-        if (error) {
-          console.error('Edge function error:', error);
-          throw new Error(`Failed to process subscription: ${error.message}`);
-        }
-
-        if (data?.error) {
-          throw new Error(data.error);
-        }
-
-        console.log('Subscription processed successfully:', data);
+        await processSubscription(sessionId);
+        
+        if (!isMounted) return;
         
         // Clear the subscription cache to force fresh data fetch on next page load
         const cacheKey = `subscription_cache_${session?.user?.id}`;
@@ -63,11 +100,15 @@ const SubscriptionSuccess = () => {
 
         // Redirect to dashboard after 2 seconds
         setTimeout(() => {
-          navigate('/dashboard');
+          if (isMounted) {
+            navigate('/dashboard');
+          }
         }, 2000);
 
       } catch (error: any) {
         console.error('Error processing subscription:', error);
+        if (!isMounted) return;
+        
         toast({
           title: 'Error',
           description: error.message || 'Failed to process subscription.',
@@ -75,11 +116,17 @@ const SubscriptionSuccess = () => {
         });
         navigate('/admin/subscribe');
       } finally {
-        setProcessing(false);
+        if (isMounted) {
+          setProcessing(false);
+        }
       }
     };
 
     handleSubscriptionSuccess();
+
+    return () => {
+      isMounted = false;
+    };
   }, [searchParams, session, navigate, toast]);
 
   return (
