@@ -48,6 +48,12 @@ const SubscriptionSuccess = () => {
         }
 
         console.log('Subscription processed successfully:', data);
+        
+        // Clear the subscription cache to force fresh data fetch on next page load
+        const cacheKey = `subscription_cache_${session?.user?.id}`;
+        localStorage.removeItem(cacheKey);
+        console.log('Subscription cache cleared for user:', session?.user?.id);
+        
         setSuccess(true);
         
         toast({
