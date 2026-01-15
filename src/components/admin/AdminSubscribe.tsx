@@ -9,7 +9,7 @@ import { ArrowLeft, CheckCircle, Crown } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 // Pro Plan price ID from Stripe
-const PRO_PLAN_PRICE_ID = 'price_1SpeNK4Ra7PqeujuyPVYcZYx';
+const PRO_PLAN_PRICE_ID = 'price_1Sph5B4Ra7PqeujuWVAMGtay';
 
 const AdminSubscribe = () => {
   const { user, session, profile } = useAuth();
