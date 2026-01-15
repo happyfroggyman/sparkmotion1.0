@@ -60,6 +60,15 @@ const AdminSubscribe = () => {
       }
 
       if (data?.error) {
+        // Handle trial already used case
+        if (data?.trialUsed) {
+          toast({
+            title: 'Trial Already Used',
+            description: data.error,
+            variant: 'destructive',
+          });
+          return;
+        }
         throw new Error(data.error);
       }
 
