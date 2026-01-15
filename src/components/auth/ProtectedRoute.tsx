@@ -145,7 +145,8 @@ export const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps = {}) => {
 
       // Check if trial is expired
       const isTrialExpired = data.status === 'trialing' && data.trial_end && new Date(data.trial_end) < new Date();
-      const isActive = (data.status === 'active' || data.status === 'trialing') && !isTrialExpired;
+      // Allow past_due status temporarily - Stripe will retry payment (typically 3-5 retries over ~2 weeks)
+      const isActive = (data.status === 'active' || data.status === 'trialing' || data.status === 'past_due') && !isTrialExpired;
       
       // Always update subscription info
       setSubscriptionInfo({

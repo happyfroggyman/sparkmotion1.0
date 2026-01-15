@@ -292,7 +292,32 @@ serve(async (req) => {
           logStep("Could not fetch subscription from Stripe", { subscriptionId, error: stripeErr.message });
         }
 
-        // Find enrollment by subscription ID and ensure it's active
+        // First, check if this is a platform subscription (in subscriptions table)
+        const { data: platformSub, error: platformLookupError } = await supabaseAdmin
+          .from('subscriptions')
+          .select('id, user_id, gym_id')
+          .eq('stripe_subscription_id', subscriptionId)
+          .single();
+
+        if (!platformLookupError && platformSub && subscriptionData) {
+          const { error: updateError } = await supabaseAdmin
+            .from('subscriptions')
+            .update({
+              status: 'active',
+              current_period_start: new Date(subscriptionData.current_period_start * 1000).toISOString(),
+              current_period_end: new Date(subscriptionData.current_period_end * 1000).toISOString(),
+              cancel_at_period_end: subscriptionData.cancel_at_period_end,
+            })
+            .eq('id', platformSub.id);
+
+          if (updateError) {
+            logStep("Error updating platform subscription on payment success", { error: updateError.message });
+          } else {
+            logStep("Platform subscription renewed successfully", { subscriptionId: platformSub.id });
+          }
+        }
+
+        // Also check for enrollment subscriptions
         const { data: enrollment, error: findError } = await supabaseAdmin
           .from('enrollments')
           .select('id, payment_status')
@@ -300,7 +325,9 @@ serve(async (req) => {
           .single();
 
         if (findError) {
-          logStep("Enrollment not found for subscription", { subscriptionId, error: findError.message });
+          if (!platformSub) {
+            logStep("Subscription not found in enrollments or subscriptions", { subscriptionId, error: findError.message });
+          }
         } else if (enrollment) {
           // Update payment status to active and sync period info
           const updateData: any = { payment_status: 'active' };
@@ -350,7 +377,27 @@ serve(async (req) => {
       });
 
       if (subscriptionId) {
-        // Find enrollment and update status
+        // First, check if this is a platform subscription
+        const { data: platformSub, error: platformFindError } = await supabaseAdmin
+          .from('subscriptions')
+          .select('id, user_id, gym_id')
+          .eq('stripe_subscription_id', subscriptionId)
+          .single();
+
+        if (!platformFindError && platformSub) {
+          const { error: updateError } = await supabaseAdmin
+            .from('subscriptions')
+            .update({ status: 'past_due' })
+            .eq('id', platformSub.id);
+
+          if (updateError) {
+            logStep("Error updating platform subscription to past_due", { error: updateError.message });
+          } else {
+            logStep("Platform subscription marked as past_due", { subscriptionId: platformSub.id });
+          }
+        }
+
+        // Also check for enrollment subscriptions
         const { data: enrollment, error: findError } = await supabaseAdmin
           .from('enrollments')
           .select('id')
@@ -380,7 +427,30 @@ serve(async (req) => {
         subscriptionId: subscription.id
       });
 
-      // Find enrollment and update status
+      // First, check if this is a platform subscription
+      const { data: platformSub, error: platformFindError } = await supabaseAdmin
+        .from('subscriptions')
+        .select('id, user_id, gym_id')
+        .eq('stripe_subscription_id', subscription.id)
+        .single();
+
+      if (!platformFindError && platformSub) {
+        const { error: updateError } = await supabaseAdmin
+          .from('subscriptions')
+          .update({ 
+            status: 'cancelled',
+            cancel_at_period_end: true
+          })
+          .eq('id', platformSub.id);
+
+        if (updateError) {
+          logStep("Error updating platform subscription to cancelled", { error: updateError.message });
+        } else {
+          logStep("Platform subscription marked as cancelled", { subscriptionId: platformSub.id });
+        }
+      }
+
+      // Also check for enrollment subscriptions
       const { data: enrollment, error: findError } = await supabaseAdmin
         .from('enrollments')
         .select('id')
