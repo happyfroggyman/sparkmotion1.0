@@ -2,10 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { withTimeout, getCache, setCache } from './queryHelpers';
 
 export const getTotalStudentsWithTrend = async (gymId: string) => {
-  console.log('[StudentUtils] getTotalStudentsWithTrend called with gymId:', gymId);
-  
   if (!gymId) {
-    console.error('[StudentUtils] No gymId provided');
     throw new Error('No gym ID provided');
   }
 
@@ -14,7 +11,6 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
   // Try cache first
   const cached = getCache(cacheKey);
   if (cached) {
-    console.log('[StudentUtils] Using cached data');
     return cached;
   }
 
@@ -25,7 +21,6 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
 
   try {
     // Get all current active students
-    console.log('[StudentUtils] Querying students for gym:', gymId);
     const totalStudentsPromise = supabase
       .from('students')
       .select('*', { count: 'estimated', head: true })
@@ -56,10 +51,7 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
       { count: lastMonthEnrollments, error: lastError }
     ] = results;
     
-    console.log('[StudentUtils] Query results:', { totalStudents, currentMonthEnrollments, lastMonthEnrollments });
-    
     if (totalError || currentError || lastError) {
-      console.error('[StudentUtils] Query errors:', { totalError, currentError, lastError });
       throw totalError || currentError || lastError;
     }
 
@@ -84,19 +76,15 @@ export const getTotalStudentsWithTrend = async (gymId: string) => {
       },
     };
     
-    console.log('[StudentUtils] Final result:', result);
     setCache(cacheKey, result);
     return result;
   } catch (error) {
     console.error('[StudentUtils] Query failed:', error);
     
     // Return fallback values on timeout/error
-    const fallback = {
+    return {
       value: 0,
       trend: { value: '+0%', isPositive: true }
     };
-    
-    console.log('[StudentUtils] Using fallback:', fallback);
-    return fallback;
   }
 };
