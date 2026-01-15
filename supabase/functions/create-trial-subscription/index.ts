@@ -133,18 +133,17 @@ serve(async (req) => {
       console.log('User record created successfully')
     }
 
-    // Check for existing subscription
-    const { data: existingSubscription, error: fetchError } = await supabase
+    // Check if user has EVER had any subscription (trial or paid) to prevent trial abuse
+    const { data: subscriptionHistory, error: fetchError } = await supabase
       .from('subscriptions')
-      .select('status, plan')
+      .select('id, status, plan, trial_end, created_at')
       .eq('user_id', user.id)
       .eq('gym_id', gymId)
-      .maybeSingle()
 
     if (fetchError && fetchError.code !== 'PGRST116') {
-      console.error('Error checking existing subscription:', fetchError)
+      console.error('Error checking subscription history:', fetchError)
       return new Response(
-        JSON.stringify({ error: 'Failed to check existing subscription' }),
+        JSON.stringify({ error: 'Failed to check subscription history' }),
         { 
           status: 500, 
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
@@ -152,15 +151,51 @@ serve(async (req) => {
       )
     }
 
-    if (existingSubscription) {
-      console.log('Existing subscription found:', existingSubscription)
+    // If user has any subscription history, they cannot start a new trial
+    if (subscriptionHistory && subscriptionHistory.length > 0) {
+      const existingSub = subscriptionHistory[0]
+      console.log('Existing subscription history found:', existingSub)
+      
+      // If they have an active subscription, tell them
+      if (existingSub.status === 'active') {
+        return new Response(
+          JSON.stringify({ 
+            success: false,
+            error: 'You already have an active subscription.',
+            existing: true,
+            subscription: existingSub 
+          }),
+          { 
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          }
+        )
+      }
+      
+      // If they have a trialing subscription that's still valid, redirect them
+      if (existingSub.status === 'trialing') {
+        return new Response(
+          JSON.stringify({ 
+            success: true,
+            existing: true,
+            subscription: existingSub 
+          }),
+          { 
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          }
+        )
+      }
+      
+      // If they had a trial before (expired) or any other subscription, prevent new trial
+      console.log('User has used trial before, blocking new trial request')
       return new Response(
         JSON.stringify({ 
-          success: true, 
-          existing: true, 
-          subscription: existingSubscription 
+          success: false,
+          error: 'You have already used your free trial. Please subscribe to the Pro plan to continue.',
+          trialUsed: true
         }),
         { 
+          status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         }
       )
